@@ -1,0 +1,256 @@
+namespace bloodmoon
+
+// Baseline TIFF. Store one chunky strip and keep the sample types explicit.
+priv fn tag(mut b: std.bytes.Bytes, id: u16, kind: u16, n: u64, value: u64) {
+    b.push_u16_le(id)
+    b.push_u16_le(kind)
+    b.push_u32_le(n.to_u32())
+    b.push_u32_le(value.to_u32())
+}
+
+priv fn quantize(x: f32) -> u16 { (clamp(x)*65535.0+0.5).to_u16() }
+
+priv fn tagged_tiff(f: Frame, floating: bool, profile: [u8]) -> Vec<u8> {
+    let count = f.planes
+    let bits: u64 = if floating { 32 } else { 16 }
+    let kind: u64 = if floating { 3 } else { 1 }
+    let length = f.data.len()*(bits/8)
+    let extra: u64 = if profile.is_empty() { 0 } else { 12 }
+    let pixels = 160+extra+((profile.len()+3)/4)*4
+    let b = std.bytes.Bytes.with_capacity(pixels+length)
+    b.push_str("II")
+    b.push_u16_le(42)
+    b.push_u32_le(8)
+    b.push_u16_le(if profile.is_empty() { 11 } else { 12 })
+    tag(mut b,256,4,1,f.w)
+    tag(mut b,257,4,1,f.h)
+    tag(mut b,258,3,count,if count == 3 { 146+extra } else { bits })
+    tag(mut b,259,3,1,1)
+    tag(mut b,262,3,1,if count == 3 { 2 } else { 1 })
+    tag(mut b,273,4,1,pixels)
+    tag(mut b,277,3,1,count)
+    tag(mut b,278,4,1,f.h)
+    tag(mut b,279,4,1,length)
+    tag(mut b,284,3,1,1)
+    tag(mut b,339,3,count,if count == 3 { 152+extra } else { kind })
+    if !profile.is_empty() { tag(mut b,34675,7,profile.len(),160+extra) }
+    b.push_u32_le(0)
+    for i in 0..3 { b.push_u16_le(bits.to_u16()) }
+    for i in 0..3 { b.push_u16_le(kind.to_u16()) }
+    b.push_u16_le(0)
+    b.push_bytes(profile)
+    while b.len() < pixels { b.push_byte(0) }
+    for i in 0..f.w*f.h {
+        for c in 0..count {
+            let x = f.data[c*f.w*f.h+i]
+            if floating { b.push_u32_le(x.to_bits()) }
+            else { b.push_u16_le(quantize(x)) }
+        }
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+priv fn tiff_number(b: [u8], at: u64, short: bool, le: bool) -> u64 fails { Problem } {
+    if at+(if short { 2u64 } else { 4u64 }) > b.len() { fail .Format }
+    if short {
+        if le { return std.bytes.load_u16_le(b,at).to_u64() }
+        return std.bytes.load_u16_be(b,at).to_u64()
+    }
+    if le { return std.bytes.load_u32_le(b,at).to_u64() }
+    std.bytes.load_u32_be(b,at).to_u64()
+}
+
+pub fn read_tiff(b: [u8]) -> Frame fails { Problem } {
+    if b.len() < 8 { fail .Format }
+    let le = b[0] == 73
+    if tiff_number(b,2,true,le)? != 42 { fail .Format }
+    let at = tiff_number(b,4,false,le)?
+    let n = tiff_number(b,at,true,le)?
+    let values = Vec.filled<u64>(340,1)
+    let strips: Vec<u64> = []
+    let lengths: Vec<u64> = []
+    for i in 0..n {
+        let p = at+2+i*12
+        let key = tiff_number(b,p,true,le)?
+        match key {
+            256 | 257 | 258 | 259 | 262 | 273 | 274 | 277 | 278 | 279 | 284 | 339 => {}
+            _ => { continue }
+        }
+        let kind = tiff_number(b,p+2,true,le)?
+        let count = tiff_number(b,p+4,false,le)?
+        if (kind != 3 && kind != 4) || count == 0 || count > 100000 { fail .Format }
+        let stride: u64 = if kind == 3 { 2 } else { 4 }
+        let ptr = if stride*count <= 4 { p+8 } else { tiff_number(b,p+8,false,le)? }
+        for j in 0..count {
+            let x = tiff_number(b,ptr+j*stride,kind == 3,le)?
+            if key == 273 { strips.push(x) }
+            else if key == 279 { lengths.push(x) }
+            else if j != 0 && values[key] != x { fail .Format }
+            values[key] = x
+        }
+    }
+    let w = values[256]
+    let h = values[257]
+    let planes = values[277]
+    let depth = values[258]
+    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > 67000000 { fail .Size }
+    if values[259] != 1 || values[274] != 1 || values[284] != 1 { fail .Format }
+    if !((planes == 3 && values[262] == 2) || (planes == 1 && values[262] == 1)) { fail .Format }
+    if !((depth == 32 && values[339] == 3) || ((depth == 16 || depth == 8) && values[339] == 1)) { fail .Format }
+    if strips.len() != lengths.len() || values[278] == 0 { fail .Format }
+    let f = blank(w,h,planes)
+    let row: u64 = 0
+    for i in 0..strips.len() {
+        let rows = std.num.min(h-row,values[278])
+        let p = strips[i]
+        if rows == 0 || p+lengths[i] > b.len() || lengths[i] < rows*w*planes*(depth/8) { fail .Format }
+        for j in 0..rows*w {
+            for c in 0..planes {
+                let x = if depth == 8 { b[p].to_f32()/255.0 }
+                    else if depth == 16 { tiff_number(b,p,true,le)?.to_f32()/65535.0 }
+                    else { std.f32.from_bits(tiff_number(b,p,false,le)?.to_u32()) }
+                if !std.f32.is_finite(x) { fail .NonFinite }
+                f.data[(c*h+row)*w+j] = x
+                p += depth/8
+            }
+        }
+        row += rows
+    }
+    if row != h { fail .Format }
+    f
+}
+
+priv fn chunk(mut b: std.bytes.Bytes, name: str, data: [u8]) {
+    b.push_u32_be(data.len().to_u32())
+    let at = b.len()
+    b.push_str(name)
+    b.push_bytes(data)
+    let crc = std.hash.crc32(b.view_of()[at..b.len()])
+    b.push_u32_be(crc)
+}
+
+pub fn png16(f: Frame, compact: bool) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_bytes(b"\x89PNG\r\n\x1a\n")
+    let header = std.bytes.Bytes.new()
+    header.push_u32_be(f.w.to_u32())
+    header.push_u32_be(f.h.to_u32())
+    header.push_byte(16)
+    header.push_byte(if f.planes == 3 { 2 } else { 0 })
+    header.push_bytes(b"\x00\x00\x00")
+    chunk(mut b,"IHDR",header.view_of())
+    let raw = std.bytes.Bytes.with_capacity(f.h+f.data.len()*2)
+    for y in 0..f.h {
+        raw.push_byte(0)
+        for x in 0..f.w {
+            for c in 0..f.planes { raw.push_u16_be(quantize(f.data[(c*f.h+y)*f.w+x])) }
+        }
+    }
+    let z = if compact { std.compress.deflate.deflate_zlib_level(raw.view_of(),9) }
+        else { image.png.compress_rows(std.bytes.Bytes.into_vec(move raw)) }
+    chunk(mut b,"IDAT",z)
+    chunk(mut b,"IEND",b"")
+    std.bytes.Bytes.into_vec(move b)
+}
+
+test "TIFF preserves float range and PNG encodes sixteen bits" {
+    let f = Frame { w: 2, h: 1, planes: 3, data: [-1.25,1.0,0.5,0.1,0.2,125.0] }
+    assert read_tiff(tagged_tiff(f,true,b""))?.data == f.data
+    let b = read_tiff(tagged_tiff(f,false,b""))?
+    assert b.data[0] == 0.0 && b.data[5] == 1.0 && std.f32.abs(b.data[2]-0.5) < 0.00001
+    let bytes = png16(f,false)
+    assert bytes[24] == 16
+    assert image.decode(bytes,image.Caps.default())?.w == 2
+}
+
+priv fn tag_raster(bytes: [u8], profile: [u8], png: bool) -> Vec<u8> fails { Problem } {
+    if profile.len() > 65000 || bytes.len() < 33 { fail .Format }
+    let b = std.bytes.Bytes.new()
+    if png {
+        b.push_bytes(bytes[0..33])
+        let icc = std.bytes.Bytes.new()
+        icc.push_bytes(b"RGB\x00\x00")
+        icc.push_bytes(std.compress.deflate.deflate_zlib(profile))
+        chunk(mut b,"iCCP",icc.view_of())
+        b.push_bytes(bytes[33..bytes.len()])
+    } else {
+        b.push_bytes(bytes[0..2])
+        b.push_u16_be(0xffe2)
+        b.push_u16_be((profile.len()+16).to_u16())
+        b.push_bytes(b"ICC_PROFILE\x00\x01\x01")
+        b.push_bytes(profile)
+        b.push_bytes(bytes[2..bytes.len()])
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+priv fn assign_profile(choice: u64) -> Vec<u8> needs { std.sys.Fs } fails { Problem } {
+    if choice == 0 { return [] }
+    let name = if choice == 1 { "sRGB Profile" } else { "Display P3" }
+    std.sys.Fs.read("/System/Library/ColorSync/Profiles/$name.icc") ?? { fail .Read }
+}
+
+priv fn paeth(a: u64, b: u64, c: u64) -> u64 {
+    let p = a.to_i64()+b.to_i64()-c.to_i64()
+    let x = std.i64.abs(p-a.to_i64())
+    let y = std.i64.abs(p-b.to_i64())
+    let z = std.i64.abs(p-c.to_i64())
+    if x <= y && x <= z { return a }
+    if y <= z { return b }
+    c
+}
+
+// Read non-interlaced, high-depth PNG directly into the planar buffer.
+// The standard image decoder reduces samples to 8 bits for display.
+priv fn read_png16(b: [u8]) -> Frame fails { Problem } {
+    if b.len() < 45 || std.bytes.load_u32_be(b,8) != 13 || std.bytes.load_u32_be(b,12) != 0x49484452 { fail .Format }
+    let w = std.bytes.load_u32_be(b,16).to_u64()
+    let h = std.bytes.load_u32_be(b,20).to_u64()
+    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > 67000000 { fail .Size }
+    if b[24] != 16 || b[26] != 0 || b[27] != 0 || b[28] != 0 { fail .Format }
+    let planes: u64 = match b[25] { 0 | 4 => 1, 2 | 6 => 3, _ => { fail .Format } }
+    let stride = 2*planes+(if b[25] >= 4 { 2u64 } else { 0u64 })
+    let row = w*stride+1
+    let at = 8u64
+    let compressed = std.bytes.Bytes.new()
+    while true {
+        if at+12 > b.len() { fail .Format }
+        let end = at+8+std.bytes.load_u32_be(b,at).to_u64()
+        if end+4 > b.len() || std.hash.crc32(b[at+4..end]) != std.bytes.load_u32_be(b,end) { fail .Format }
+        let kind = std.bytes.load_u32_be(b,at+4)
+        if kind == 0x49454e44 { break }
+        if kind == 0x49444154 { compressed.push_bytes(b[at+8..end]) }
+        at = end+4
+    }
+    let raw = std.compress.deflate.inflate_into_exact(compressed.view_of(),h*row,1000000) ?? { fail .Format }
+    let f = blank(w,h,planes)
+    for y in 0..h {
+        let start = y*row+1
+        let filter = raw[start-1]
+        if filter > 4 { fail .Format }
+        if filter != 0 {
+            for i in start..start+row-1 {
+                let left: u64 = if i >= start+stride { raw[i-stride].to_u64() } else { 0 }
+                let up: u64 = if y > 0 { raw[i-row].to_u64() } else { 0 }
+                let diag: u64 = if y > 0 && i >= start+stride { raw[i-row-stride].to_u64() } else { 0 }
+                let pred = match filter { 1 => left, 2 => up, 3 => (left+up)/2, _ => paeth(left,up,diag) }
+                raw[i] = ((raw[i].to_u64()+pred)%256).to_u8()
+            }
+        }
+        for x in 0..w {
+            for c in 0..planes {
+                f.data[(c*h+y)*w+x] = std.bytes.load_u16_be(raw,start+x*stride+c*2).to_f32()/65535.0
+            }
+        }
+    }
+    f
+}
+
+test "PNG round trip retains low bits at both compression settings" {
+    let f = Frame { w: 2, h: 2, data: [0.0,1.0/65535.0,0.835,1.0] }
+    for compact in [false,true] {
+        let result = read_png16(png16(f,compact))?
+        assert result.planes == 1 && result.data[1] == f.data[1]
+        assert std.f32.abs(result.data[2]-f.data[2]) < 0.00001
+    }
+}

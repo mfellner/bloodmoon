@@ -46,7 +46,9 @@ pub fn stats(data: [f32]) -> Stats {
 pub struct Tune {
     black: f32 = 0.0, white: f32 = 1.0, exposure: f32 = 0.0
     stretch: f32 = 0.0, saturation: f32 = 1.0, warmth: f32 = 0.0
-    channel: u64 = 0
+    channel: u64 = 0, mid: f32 = 0.5
+    strength: f32 = 0.0, shape: f32 = 1.0, symmetry: f32 = 0.0
+    low: f32 = 0.25, center: f32 = 0.5, high: f32 = 0.75
 }
 
 pub fn automatic(s: Stats) -> Tune {
@@ -63,6 +65,7 @@ pub fn develop(f: Frame, t: Tune) -> Frame {
     let n = f.w*f.h
     let out = blank(f.w, f.h, f.planes)
     out.cards = f.cards.clone()
+    let g = hyperbola(t)
     let gain = std.f32.exp2(t.exposure)/std.num.max(1.0e-30f32, t.white-t.black)
     let factor: f32 = if t.stretch > 0.0 { 1.0/arcsinh(t.stretch) } else { 1.0 }
     for i in 0..n {
@@ -70,7 +73,8 @@ pub fn develop(f: Frame, t: Tune) -> Frame {
         for c in 0..f.planes {
             let j = i+c*n
             let x = clamp((f.data[j]-t.black)*gain)
-            let v = if t.stretch > 0.0 { arcsinh(x*t.stretch)*factor } else { x }
+            let stretched = if t.stretch > 0.0 { arcsinh(x*t.stretch)*factor } else { x }
+            let v = tone(stretched,t,g)
             out.data[j] = v
             gray += v
         }

@@ -1,0 +1,104 @@
+namespace bloodmoon
+
+// Integrate the symmetric GHS slope on either side of the symmetry point.
+// Evaluate in double precision near the limiting exponential and log curves.
+priv fn branch(x: f64, b: f64) -> f64 {
+    if std.f64.abs(b) < 0.000001 { return 1.0-std.f64.exp(-x) }
+    if b > 0.0 { return 1.0-std.f64.pow(1.0+b*x,-1.0/b) }
+    if std.f64.abs(b+1.0) < 0.000001 { return std.f64.ln(1.0+x) }
+    (std.f64.pow(1.0-b*x,1.0+1.0/b)-1.0)/(-b-1.0)
+}
+
+@derive(Copy)
+priv struct Hyperbola { left: f64, span: f64 }
+
+priv fn hyperbola(t: Tune) -> Hyperbola {
+    let d = t.strength.to_f64()
+    let p = t.symmetry.to_f64()
+    let b = t.shape.to_f64()
+    let left = branch(d*p,b)
+    Hyperbola { left, span: left+branch(d*(1.0-p),b) }
+}
+
+priv fn curve(x: f32, t: Tune) -> f32 {
+    if x < 0.25 { return 4.0*x*t.low }
+    if x < 0.5 { return t.low+(4.0*x-1.0)*(t.center-t.low) }
+    if x < 0.75 { return t.center+(4.0*x-2.0)*(t.high-t.center) }
+    t.high+(4.0*x-3.0)*(1.0-t.high)
+}
+
+priv fn tone(x: f32, t: Tune, g: Hyperbola) -> f32 {
+    let v = x
+    if t.strength > 0.000001 {
+        let dx = x.to_f64()-t.symmetry.to_f64()
+        let y = branch(t.strength.to_f64()*std.f64.abs(dx),t.shape.to_f64())
+        v = clamp(((g.left+(if dx < 0.0 { -y } else { y }))/g.span).to_f32())
+    }
+    let m = t.mid
+    if m != 0.5 { v = (1.0-m)*v/(m+(1.0-2.0*m)*v) }
+    if t.low == 0.25 && t.center == 0.5 && t.high == 0.75 { return clamp(v) }
+    clamp(curve(v,t))
+}
+
+priv fn tune_token(t: Tune) -> str {
+    "develop=${t.black},${t.white},${t.exposure},${t.stretch},${t.saturation},${t.warmth},${t.channel},${t.mid},${t.strength},${t.shape},${t.symmetry},${t.low},${t.center},${t.high}"
+}
+
+priv fn parse_tone(op: str, a: [str]) -> Tune fails { Problem } {
+    let t = Tune {}
+    if op == "develop" {
+        if a.len() != 14 { fail .Arguments }
+        t.black = scalar(a[0])?
+        t.white = scalar(a[1])?
+        t.exposure = scalar(a[2])?
+        t.stretch = scalar(a[3])?
+        t.saturation = scalar(a[4])?
+        t.warmth = scalar(a[5])?
+        t.channel = positive(a[6])?
+        t.mid = scalar(a[7])?
+        t.strength = scalar(a[8])?
+        t.shape = scalar(a[9])?
+        t.symmetry = scalar(a[10])?
+        t.low = scalar(a[11])?
+        t.center = scalar(a[12])?
+        t.high = scalar(a[13])?
+    } else if op == "ghs" || op == "curve" {
+        if a.len() != 3 { fail .Arguments }
+        if op == "ghs" {
+            t.strength = scalar(a[0])?
+            t.shape = scalar(a[1])?
+            t.symmetry = scalar(a[2])?
+        } else {
+            t.low = scalar(a[0])?
+            t.center = scalar(a[1])?
+            t.high = scalar(a[2])?
+        }
+    } else {
+        if a.len() != 1 { fail .Arguments }
+        if op == "midtones" { t.mid = scalar(a[0])? }
+        else { t.warmth = scalar(a[0])? }
+    }
+    if t.black >= t.white || t.channel > 3 || t.mid < 0.001 || t.mid > 0.999 { fail .Arguments }
+    if t.strength < 0.0 || t.strength > 10000.0 || std.f32.abs(t.shape) > 10.0 { fail .Arguments }
+    if std.f32.abs(t.exposure) > 32.0 || std.f32.abs(t.warmth) > 1.0 || t.stretch < 0.0 || t.stretch > 10000.0 || t.saturation < 0.0 || t.saturation > 10.0 { fail .Arguments }
+    for x in [t.low,t.center,t.high,t.symmetry] { if x != clamp(x) { fail .Arguments } }
+    t
+}
+
+test "GHS limiting branches and midtones are normalized and monotonic" {
+    for b in [-3.0f32,-1.0,-0.5,0.0,1.0,3.0] {
+        let t = Tune { shape: b, strength: 8.0, symmetry: 0.23, mid: 0.3 }
+        let g = hyperbola(t)
+        assert tone(0.0,t,g) == 0.0 && std.f32.abs(tone(1.0,t,g)-1.0) < 0.00001
+        let last: f32 = 0.0
+        for i in 1..101 {
+            let y = tone(i.to_f32()/100.0,t,g)
+            assert y >= last
+            last = y
+        }
+        let parsed = parse_tone("develop",tune_token(t).split("=")[1].split(","))?
+        assert parsed.shape == b && parsed.symmetry == t.symmetry
+    }
+    let t = Tune { strength: 2.0, shape: 1.0 }
+    assert std.f32.abs(tone(0.5,t,hyperbola(t))-0.75) < 0.00001
+}

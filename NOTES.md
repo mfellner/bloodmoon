@@ -6,12 +6,12 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 
 | Area | Available | Main gaps |
 | --- | --- | --- |
-| Data | Single primary FITS, SER frame access, common 8-bit raster formats | RAW, TIFF, XISF, compressed FITS, FITS sequences, extensions |
+| Data | Single primary FITS, SER frame access, PNG16, uncompressed TIFF, common 8-bit raster formats | RAW, compressed TIFF, XISF, compressed FITS, FITS sequences, extensions |
 | Calibration | Bias, dark, per-plane normalized flat, four Bayer patterns | Dark optimization, bad-pixel maps, X-Trans |
 | Alignment | Integer displacement voting, centroid-based rotation, translation and uniform scale | Distortion, moving targets, mosaics |
 | Integration | Mean, median, trimmed and robust means, sum, min, max | Drizzle, weighting, normalization, disk-based integration |
 | Analysis | Statistics, peak lists, single-object aperture photometry | Catalogs, plate solving, WCS updates, calibrated photometry, light curves |
-| Processing | Color planes, filters, levels, asinh, gradient removal, wavelets, fixed-PSF deconvolution | Masks, star separation, SPCC, generalized hyperbolic stretch, fitted PSFs |
+| Processing | Color planes, filters, levels, asinh, GHS, point curves, gradient removal, wavelets, fixed-PSF deconvolution | Masks, star separation, SPCC, fitted PSFs |
 | Automation | Headless CLI and ordered text recipes | Siril command compatibility, sequence project files, interprocess API, plug-ins |
 
 ## Conventions and limits
@@ -19,7 +19,9 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 * The first stored pixel is (0, 0), displayed at the upper left. FITS rows stay in storage order. Check orientation before comparing coordinates to a viewer using a bottom-left origin.
 * Primary FITS images have one plane or three planar channels. Supported BITPIX values are 8, 16, 32, −32 and −64. BSCALE and BZERO are applied before conversion to float32. Float64 and large integer data can lose precision. The reader rejects non-finite samples. The integer BLANK sentinel has no special treatment.
 * FITS writes are uncompressed float32. Structural and scaling cards are regenerated. Extra cards are retained for pointwise processing and filters. Geometry changes, stacking, debayering and channel conversions discard extra cards. No WCS solution is inferred. Preserve original headers separately.
-* Raster inputs use Blood's image codec and are treated as RGB8, even for higher-depth PNG. Alpha and color profiles are ignored. Raster exports clamp each sample to [0, 1] and quantize to 8 bits. Use FITS throughout calibration and integration.
+* Non-interlaced 16-bit PNG uses a full-precision path with all five scanline filters. Other PNG and ordinary raster formats use the RGB8 codec. TIFF input supports uncompressed contiguous mono or RGB strips, top-left orientation, either byte order and uint8, uint16 or float32 samples. TIFF output is uncompressed uint16 or float32. Input alpha and profiles are ignored. Integer outputs clamp to 0–1. PNG export defaults to 16 bits.
+* GHS uses a normalized symmetric transfer around SP with fixed protection boundaries 0 and 1. D is the direct coefficient. Tool-specific logarithmic strength values from other applications may need conversion. The final tone pass applies levels and gain, asinh, GHS, midtones, point curve, saturation and warmth in that order. Channel isolation uses one plane after the curve.
+* The editor retains a source frame and current result plus bounded recipe history. Changing the pipeline replays enabled operations from the input. File-dependent steps reread their inputs. Replacing a calibration file can change a future replay. Session history is held in memory. The GUI’s quality proof encodes its viewport proxy and the size estimate reports uncompressed sample bytes.
 * Statistics use population standard deviation and a 65,536-bin approximation to percentiles. Auto uses the 0.1 and 99.99 percentiles and a linked stretch based on the median. Preview controls operate on a sampled proxy, and export runs at full resolution. The histogram represents the displayed proxy.
 * SER uses a 178-byte header and supports monochrome, Bayer IDs 8–11, RGB and BGR at up to 16 bits. Byte-order flag 0 means little-endian. Frame indices start at zero. The reader fetches only requested frames. Timestamps are ignored. Bayer input stays monochrome until you request interpolation.
 * Stars are strict local maxima above median plus 2.5 standard deviations in the green or monochrome plane. Shift alignment uses up to 100 bright peaks per frame. Similarity fits a transform to 3×3 centroids with at least three matches among the 32 brightest stars. Candidate pairs come from the brightest 12 and must imply scale within 10% of unity. Sampling is bilinear. Isolated hot pixels can mislead either method. Check frames before integration. Reference geometry is preserved and out-of-bounds samples are excluded.

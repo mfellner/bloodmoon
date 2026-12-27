@@ -1,10 +1,12 @@
 namespace bloodmoon
 
-@derive(Copy)
 pub enum Msg {
-    None, Open, Export, Linear, Stack, Auto, Reset, Compare, Channel(u64),
-    Exposure(f32), Stretch(f32), Saturation(f32), Warmth(f32), Shadows(f32),
-    Zoom, Undo, Tab(u64), Apply(u64), Align, Mode, Quit, Pick(f32,f32), Radius(f32)
+    None, Open, PasteFiles, Export, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
+    Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Align, Mode, Quit, Pick(f32,f32),
+    Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
+    Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset,
+    Page(u64), Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
+    Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof
 }
 
 pub struct Studio {
@@ -12,18 +14,54 @@ pub struct Studio {
     name: str
     measurements: Stats
     tex: ui.ImageId
+    other: ui.ImageId = ui.ImageId.none()
     logo: ui.ImageId = ui.ImageId.none()
     hist: Vec<u64> = []
     tune: Tune = Tune {}
     base: Tune = Tune {}
-    history: Vec<Tune> = []
-    previous: Vec<Frame> = []
+    pixel_scale: f32 = 1.0
+    saved: Vec<SavedEdit> = []
+    file_time: i64 = 0
+    thumbs: Vec<ui.ImageId> = []
+    thumbs_for: Vec<str> = []
+    original_tune: Tune = Tune {}
+    original: Vec<Frame> = []
+    steps: Vec<str> = []
+    history: Vec<Revision> = []
+    at: u64 = 0
+    editing: u64 = 64
+    command: str = ""
+    numeric: u64 = 99
+    digits: str = ""
+    output: Output = Output {}
+    to_open: str = ""
+    config: str = ""
+    path: str = ""
+    demo: str = ""
+    recent: Vec<str> = []
     sample: bool = false
     pending: Msg = .None
     dirty: bool = true
     before: bool = false
-    zoom: bool = false
+    screen: bool = false
+    clipping: bool = false
+    proof: bool = false
+    night: bool = false
+    fast: bool = false
+    split: bool = false
+    pair: bool = false
+    divider: f32 = 0.5
+    native_pixels: bool = false
+    zoom: f32 = 1.0
+    pan_x: f32 = 0.5
+    pan_y: f32 = 0.5
+    drag_x: f32 = 0.5
+    drag_y: f32 = 0.5
+    page: u64 = 2
     tab: u64 = 0
+    sidebar: bool = false
+    inspector: bool = true
+    film: bool = false
     target: Option<Star> = .None
     radius: u64 = 6
     align: Alignment = .Shift
@@ -37,17 +75,39 @@ priv fn initial(s: Stats) -> Tune {
 }
 
 priv fn replace_frame(mut s: Studio, move f: Frame, move name: str) {
+    stash(mut s)
     s.frame = move f
     s.name = move name
     s.measurements = stats(s.frame.data)
     s.base = initial(s.measurements)
     s.tune = s.base
+    s.original_tune = s.base
     s.history.clear()
-    s.previous.clear()
+    s.original.clear()
+    s.steps.clear()
+    s.at = 0
+    s.path = ""
+    s.editing = 64
+    s.command = ""
+    s.numeric = 99
+    s.screen = false
+    s.pair = false
+    s.split = false
+    s.proof = false
+    s.output.crop = ""
+    s.output.channel = 0
+    s.output.name = "{object}_v{version}"
+    s.page = 2
+    s.tab = 0
+    s.inspector = true
+    s.history.push(Revision { title: "Original", steps: [], tune: s.base })
     s.target = .None
     s.sample = false
     s.before = false
-    s.zoom = false
+    s.zoom = 1.0
+    s.native_pixels = false
+    s.pan_x = 0.5
+    s.pan_y = 0.5
     s.dirty = true
     s.status = "Ready"
 }
@@ -57,25 +117,184 @@ priv fn decimal(x: f32, units: f64) -> f32 {
     (std.f64.round(x.to_f64()*units)/units).to_f32()
 }
 
+
+priv fn control(k: u64) -> str {
+    match k {
+        0 => "Exposure", 1 => "Black point", 2 => "White point", 3 => "Midtones",
+        4 => "Asinh", 5 => "Saturation", 6 => "Warmth", 7 => "Strength",
+        8 => "Shape", 9 => "Symmetry", 10 => "Shadows", 11 => "Midrange",
+        12 => "Highlights", 13 => "Radius", _ => "Quality"
+    }
+}
+
+priv fn value(t: Tune, k: u64) -> f32 {
+    match k {
+        0 => t.exposure, 1 => t.black, 2 => t.white, 3 => t.mid, 4 => t.stretch, 5 => t.saturation,
+        6 => t.warmth, 7 => t.strength, 8 => t.shape, 9 => t.symmetry, 10 => t.low, 11 => t.center, _ => t.high
+    }
+}
+
+priv fn limits(s: Studio, k: u64) -> (f32,f32) {
+    let span = s.base.white-s.base.black
+    match k {
+        0 => (-6.0,6.0)
+        1 => (s.base.black-0.1*span,s.tune.white-0.00001*span)
+        2 => (s.tune.black+0.00001*span,s.base.white+0.1*span)
+        3 => (0.001,0.999)
+        4 => (0.0,100.0)
+        5 => (0.0,3.0)
+        6 => (-1.0,1.0)
+        7 => (0.0,100.0)
+        8 => (-5.0,5.0)
+        13 => (1.0,30.0)
+        14 => (1.0,100.0)
+        _ => (0.0,1.0)
+    }
+}
+
+priv fn adjust_value(mut s: Studio, k: u64, x: f32, end: bool) {
+    let (lo,hi) = limits(s,k)
+    let y = std.num.clamp(x,lo,hi)
+    s.numeric = 99
+    s.fast = !end
+    s.dirty = true
+    if k == 13 { s.radius = std.f32.round(y).to_u64()
+        return }
+    if k == 14 { s.output.quality = std.f32.round(y).to_u64()
+        return }
+    s.before = false
+    s.screen = false
+    match k {
+        0 => s.tune.exposure = y
+        1 => s.tune.black = y
+        2 => s.tune.white = y
+        3 => s.tune.mid = y
+        4 => s.tune.stretch = y
+        5 => s.tune.saturation = y
+        6 => s.tune.warmth = y
+        7 => s.tune.strength = y
+        8 => s.tune.shape = y
+        9 => s.tune.symmetry = y
+        10 => s.tune.low = y
+        11 => s.tune.center = y
+        _ => s.tune.high = y
+    }
+    if end { remember(mut s,control(k)) }
+}
+
 priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
         .None => {}
         .Quit => cmds.quit()
+        .Full => cmds.fullscreen()
+        .Page(i) => { s.page = i
+            s.inspector = true
+            s.proof = false
+            s.dirty = true }
+        .Sidebar => s.sidebar = !s.sidebar
+        .Inspector => s.inspector = !s.inspector
+        .Film => s.film = !s.film
+        .Screen => { s.screen = !s.screen
+            s.before = false
+            s.dirty = true }
+        .Clip => { s.clipping = !s.clipping
+            s.dirty = true }
+        .Proof => { s.proof = !s.proof
+            s.split = false
+            s.pair = false
+            s.before = false
+            s.dirty = true }
+        .Night => { s.night = !s.night
+            s.pair = false
+            s.dirty = true }
+        .Split => { s.split = !s.split
+            s.before = false
+            s.pair = false
+            s.dirty = true }
+        .Pair => { s.pair = !s.pair
+            s.split = false
+            s.before = false
+            s.dirty = true }
+        .Divider(x) => { s.divider = clamp(x)
+            s.dirty = true }
+        .Drag(dx,dy,start) => {
+            if start { s.drag_x = s.pan_x
+                s.drag_y = s.pan_y }
+            let edge = 0.5/s.zoom
+            s.pan_x = std.num.clamp(s.drag_x-dx/s.zoom,edge,1.0-edge)
+            s.pan_y = std.num.clamp(s.drag_y-dy/s.zoom,edge,1.0-edge)
+            s.dirty = true
+        }
+        .Zoom(x) => {
+            s.zoom = std.num.clamp(s.zoom*x,1.0,512.0)
+            if s.zoom == 1.0 && x < 1.0 { s.native_pixels = false }
+            s.dirty = true
+        }
+        .Actual(x) => {
+            s.native_pixels = x < 1.0
+            s.zoom = std.num.clamp(x,1.0,512.0)
+            if s.zoom == 1.0 { s.pan_x = 0.5
+                s.pan_y = 0.5 }
+            s.dirty = true
+        }
         .Tab(tab) => {
             s.tab = tab
+            s.inspector = true
+            s.proof = false
+            s.numeric = 99
             s.dirty = true
         }
-        .Radius(r) => {
-            s.radius = std.num.clamp(std.f32.round(r).to_u64(),1,30)
+        .Export => {
+            s.page = 2
+            s.tab = 4
+            s.before = false
+            s.inspector = true
             s.dirty = true
         }
+        .Type(k) => { s.numeric = k
+            s.digits = "${value(s.tune,k)}" }
+        .Commit => {
+            if s.numeric < 13 {
+                if (try scalar(s.digits)) is .Ok(x) { adjust_value(mut s,s.numeric,x,true) }
+                else { s.status = "Enter a number" }
+            }
+        }
+        .Field(k,text) => match k {
+            0 => s.digits = text.clone()
+            1 => s.output.name = text.clone()
+            2 => { s.output.crop = text.clone()
+                if s.proof { s.dirty = true } }
+            _ => s.command = text.clone()
+        }
+        .Option(k,i) => {
+            match k {
+                0 => s.output.format = i
+                1 => s.output.source = i
+                2 => s.output.channel = i
+                3 => s.output.bin = i
+                4 => s.output.metadata = !s.output.metadata
+                5 => s.output.reveal = !s.output.reveal
+                6 => s.output.name = "{object}_{date}_{filter}_v{version}"
+                7 => s.output = Output { format: 1, quality: 92, bin: 2 }
+                8 => s.output = Output { format: 2 }
+                9 => s.output = Output { format: 4, source: 2 }
+                10 => s.output.name = "{name}_v{version}"
+                12 => s.output.profile = i
+                14 => s.output.compact = !s.output.compact
+                13 => s.output.open = !s.output.open
+                _ => s.numeric = 99
+            }
+            if k == 1 { s.output.channel = 0 }
+            if s.output.format != 1 { s.proof = false }
+            s.dirty = true
+        }
+        .Adjust(k,x,end) => adjust_value(mut s,k,x,end)
+        .Revert(k) => adjust_value(mut s,k,if k == 13 { 6.0 } else if k == 14 { 96.0 } else { value(s.base,k) },true)
         .Pick(u,v) => {
             let f = s.frame
-            let zoom = s.zoom && f.w >= 2 && f.h >= 2
-            let w = if zoom { f.w/2 } else { f.w }
-            let h = if zoom { f.h/2 } else { f.h }
-            let x = (f.w-w)/2+std.num.min(w-1,(clamp(u)*w.to_f32()).to_u64())
-            let y = (f.h-h)/2+std.num.min(h-1,(clamp(v)*h.to_f32()).to_u64())
+            let (left,top,w,h) = viewport(f,s.zoom,s.pan_x,s.pan_y)
+            let x = left+std.num.min(w-1,(clamp(u)*w.to_f32()).to_u64())
+            let y = top+std.num.min(h-1,(clamp(v)*h.to_f32()).to_u64())
             let base = if f.planes == 3 { f.w*f.h } else { 0 }
             let best = Star { x: x.to_i64(), y: y.to_i64(), peak: f.data[base+y*f.w+x] }
             for j in std.num.max(y,4)-4..std.num.min(f.h,y+5) {
@@ -89,36 +308,18 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
         }
         .Mode => s.mode = (s.mode+1)%5
         .Align => s.align = match s.align { .Shift => .Similarity, .Similarity => .Off, .Off => .Shift }
-        .Open | .Stack | .Export | .Linear | .Apply(_) => s.pending = msg
+
         .Compare => { s.before = !s.before
+            s.pair = false
+            s.split = false
             s.dirty = true }
-        .Zoom => { s.zoom = !s.zoom
-            s.dirty = true }
-        .Undo => {
-            if !s.history.is_empty() {
-                s.tune = s.history.pop() ?? s.base
-            } else if !s.previous.is_empty() {
-                s.pending = .Undo
-            }
-            s.before = false
-            s.dirty = true
-        }
-        _ => {
-            s.history.push(s.tune)
-            s.before = false
-            s.dirty = true
-            match msg {
-                .Channel(c) => s.tune.channel = c
-                .Exposure(x) => s.tune.exposure = decimal(x,100.0)
-                .Stretch(x) => s.tune.stretch = x
-                .Saturation(x) => s.tune.saturation = decimal(x,100.0)
-                .Warmth(x) => s.tune.warmth = decimal(x,1000.0)
-                .Shadows(x) => s.tune.black = s.base.black+x*(s.base.white-s.base.black)
-                .Auto => s.tune = automatic(s.measurements)
-                .Reset => s.tune = s.base
-                _ => {}
-            }
-        }
+        .Channel(c) => { s.tune.channel = c
+            remember(mut s,"Channel") }
+        .Auto => { s.tune = automatic(s.measurements)
+            remember(mut s,"Auto stretch") }
+        .Reset => { s.tune = s.base
+            remember(mut s,"Reset tone") }
+        _ => s.pending = move msg
     }
     move cmds
 }
@@ -135,22 +336,58 @@ priv fn tool_name(i: u64) -> str {
     }
 }
 
+priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fails { Problem } {
+    let f = load(path)?
+    replace_frame(mut s,move f,if demo { "M42 · Orion Nebula" } else { std.path.file_name(path) ?? "Image" })
+    s.path = path.clone()
+    s.sample = demo
+    resume_edit(mut s)
+    if !demo { recent(mut s,path) }
+}
+
 priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
     match msg {
-        .Undo => {
-            let f = s.previous.pop() ?? { return }
-            let sample = s.sample
-            let name = s.name.clone()
-            replace_frame(mut s,move f,move name)
-            s.sample = sample
-            s.status = "Source restored"
+        .Undo => if s.at > 0 { restore(mut s,s.at-1)? }
+        .Redo => restore(mut s,s.at+1)?
+        .Visit(i) => restore(mut s,i)?
+        .Save => export_one(mut s)?
+        .Batch => export_batch(mut s)?
+        .Demo => {
+            let path = s.demo.clone()
+            open_path(mut s,path,true)?
         }
-        .Open | .Stack => {
+        .Recent(i) => {
+            if i < s.recent.len() {
+                let path = s.recent[i].clone()
+                open_path(mut s,path,false)?
+            }
+        }
+        .Step(i,k) => {
+            if k == 4 && i < s.steps.len() {
+                s.editing = i
+                s.command = s.steps[i].replace("#~ ","")
+            } else { modify_step(mut s,i,k)? }
+        }
+        .LoadPreset => {
+            let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Load a trusted processing recipe") }) ?? { fail .Read }
+            let .Some(paths) = files else { return }
+            if paths.is_empty() { return }
+            apply_preset(mut s,std.sys.Fs.read_text(paths[0]) ?? { fail .Read })?
+        }
+        .SavePreset => {
+            let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name: .Some("My look.txt"), allowed_extensions: ["txt"] }) ?? { fail .Write }
+            let .Some(path) = result else { return }
+            if path == s.path { fail .Exists }
+            write_settings(path,preset(s))?
+            s.status = "Recipe saved"
+        }
+        .Open | .PasteFiles | .Stack => {
             let multiple = msg is .Stack
-            let files = ui.desktop.open_files(ui.desktop.OpenFileOptions {
-                allows_multiple: multiple
+            let files: Option<Vec<str>> = if msg is .PasteFiles { .Some(ui.desktop.clipboard_read_files() ?? { fail .Read }) }
+            else { ui.desktop.open_files(ui.desktop.OpenFileOptions {
+                allows_multiple: true
                 title: .Some(if multiple { "Select frames to stack" } else { "Open image" })
-            }) ?? { fail .Read }
+            }) ?? { fail .Read } }
             let .Some(paths) = files else { return }
             if paths.is_empty() { return }
             if multiple {
@@ -159,21 +396,13 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
                 let f = stack(frames,s.align,stack_mode(s.mode))?
                 replace_frame(mut s,move f,"Stack  ·  ${paths.len()} frames")
             } else {
-                let f = load(paths[0])?
-                replace_frame(mut s,move f,std.path.file_name(paths[0]) ?? "Image")
+                open_path(mut s,paths[0],false)?
+                for j in 1..std.num.min(paths.len(),8) { recent(mut s,paths[std.num.min(paths.len(),8)-j]) }
+                recent(mut s,paths[0])
+                s.film = paths.len() > 1
             }
         }
-        .Export | .Linear => {
-            let linear = msg is .Linear
-            let path = ui.desktop.save_file(ui.desktop.SaveFileOptions {
-                default_name: .Some(if linear { "Master.fits" } else { "Blood Moon.png" })
-                allowed_extensions: if linear { ["fits"] } else { ["png","jpg","webp","fits"] }
-            }) ?? { fail .Write }
-            let .Some(p) = path else { return }
-            if linear { save(p,s.frame,true)? }
-            else { save(p,develop(s.frame,s.tune),true)? }
-            s.status = "Saved  ·  ${std.path.file_name(p) ?? "Image"}"
-        }
+
         .Apply(i) => {
             let op = tool_name(i)
             if i >= 8 && i <= 10 {
@@ -182,51 +411,104 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
                 if paths.is_empty() { return }
                 op.push("=${paths[0]}")
             }
-            let f = s.frame.clone()
-            operation(mut f,op)?
-            let previous = std.mem.replace(mut s.frame,blank(1,1,1))
-            let sample = s.sample
-            let name = s.name.clone()
-            replace_frame(mut s,move f,move name)
-            s.sample = sample
-            s.previous.push(move previous)
-            s.status = "Applied  ·  ${tool_name(i)}"
+
+            if i == 64 { op = s.command.trim() }
+            let steps = s.steps.clone()
+            steps.push(op.clone())
+            if s.history.is_empty() { s.history.push(Revision { title: "Original", steps: [], tune: s.base }) }
+            rebuild(mut s,steps)?
+            remember(mut s,op.split("=")[0])
+            s.command = ""
+            s.editing = 64
         }
         _ => {}
     }
 }
 
-priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
-    let tune = if s.before { s.base } else { s.tune }
-    let w = s.frame.w
-    let h = s.frame.h
-    let zoom = s.zoom && w >= 2 && h >= 2
-    let pw = if zoom { w/2 } else { w }
-    let ph = if zoom { h/2 } else { h }
-    let step = (std.num.max(pw,ph)+1599)/1600
-    let rw = std.num.max(1,pw/step)
-    let rh = std.num.max(1,ph/step)
-    let small = blank(rw,rh,s.frame.planes)
-    for c in 0..s.frame.planes {
+priv fn viewport(f: Frame, zoom: f32, px: f32, py: f32) -> (u64,u64,u64,u64) {
+    let w = std.num.max(1,(f.w.to_f32()/zoom).to_u64())
+    let h = std.num.max(1,(f.h.to_f32()/zoom).to_u64())
+    let x = std.num.clamp(px*f.w.to_f32()-w.to_f32()*0.5,0.0,(f.w-w).to_f32())
+    let y = std.num.clamp(py*f.h.to_f32()-h.to_f32()*0.5,0.0,(f.h-h).to_f32())
+    (x.to_u64(),y.to_u64(),w,h)
+}
+
+priv fn proxy(f: Frame, z: f32, px: f32, py: f32, rw: u64, rh: u64, tune: Tune) -> image.Image {
+    let (left,top,w,h) = viewport(f,z,px,py)
+    let small = blank(rw,rh,f.planes)
+    for c in 0..f.planes {
         for y in 0..rh {
-            let row = (c*h+(h-ph)/2+y*step)*w+(w-pw)/2
-            for x in 0..rw { small.data[(c*rh+y)*rw+x] = s.frame.data[row+x*step] }
+            let row = (c*f.h+top+y*h/rh)*f.w+left
+            for x in 0..rw { small.data[(c*rh+y)*rw+x] = f.data[row+x*w/rw] }
         }
     }
-    let im = raster(develop(small,tune))
-    s.hist = Vec.filled<u64>(3*80,0)
-    for i in 0..rw*rh {
-        for c in 0..3 {
-            let bin = im.pixels[4*i+c].to_u64()*80/256
-            s.hist[c*80+bin] += 1
+    raster(develop(small,tune))
+}
+
+priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
+    let tune = if s.screen { automatic(s.measurements) } else { s.tune }
+    let (left,top,pw,ph) = viewport(s.frame,s.zoom,s.pan_x,s.pan_y)
+    let limit: u64 = if s.fast { 640 } else { 2800 }
+    let span = std.num.max(limit,std.num.max(pw,ph))
+    let rw = std.num.max(1,pw*limit/span)
+    let rh = std.num.max(1,ph*limit/span)
+    let step = pw.to_f32()/rw.to_f32()
+    let im = proxy(s.frame,s.zoom,s.pan_x,s.pan_y,rw,rh,tune)
+    if s.proof {
+        // Proof the selected source after the same frame and channel transforms.
+        // Keep the viewport proxy for the common full-frame edited case.
+        if s.output.source != 0 || s.screen || s.output.bin != 1 || s.output.channel != 0 || !s.output.crop.is_empty() {
+            if (try prepare_output(export_image(s),s.output)) is .Ok(out) {
+                im = proxy(out,s.zoom,s.pan_x,s.pan_y,rw,rh,Tune {})
+            } else {
+                s.proof = false
+                s.status = "Check export crop and channel"
+            }
         }
+        if (try image.jpeg_encode(im,s.output.quality.to_u32())) is .Ok(bytes) {
+            if (try image.decode(bytes,image.Caps.default())) is .Ok(decoded) { im = move decoded }
+        }
+    }
+    if s.before || s.split || s.pair {
+        let t = s.original_tune
+        let prior = if s.original.is_empty() { proxy(s.frame,s.zoom,s.pan_x,s.pan_y,rw,rh,t) }
+            else { proxy(s.original[0],s.zoom,s.pan_x,s.pan_y,rw,rh,t) }
+        if s.pair { s.other = sh.replace_image(s.other,prior.pixels,rw,rh) }
+        else if s.before { im = move prior }
+        else {
+            let boundary = (s.divider*rw.to_f32()).to_u64()
+            for y in 0..rh {
+                for x in 0..std.num.min(rw,boundary+2) {
+                    let k = 4*(y*rw+x)
+                    for c in 0..3 { im.pixels[k+c] = if x < boundary { prior.pixels[k+c] } else { 255 } }
+                }
+            }
+        }
+    }
+    s.hist = Vec.filled<u64>(3*64,0)
+    for i in 0..rw*rh {
+        let k = 4*i
+        let peak: u8 = 0
+        for c in 0..3 {
+            peak = std.num.max(peak,im.pixels[k+c])
+            let bin = im.pixels[k+c].to_u64()/4
+            s.hist[c*64+bin] += 1
+        }
+        if s.clipping && (peak == 255 || peak == 0) {
+            im.pixels[k] = peak
+            im.pixels[k+1] = 45
+            im.pixels[k+2] = 255-peak
+        }
+        if s.night { im.pixels[k] = peak
+            im.pixels[k+1] = 0
+            im.pixels[k+2] = 0 }
     }
     // The marker is a display overlay. It never enters the histogram or exports.
-    if s.tab == 2 {
+    if s.tab == 2 && !s.night {
         if s.target is .Some(p) {
-            let cx = (p.x.to_f32()-((w-pw)/2).to_f32())/step.to_f32()
-            let cy = (p.y.to_f32()-((h-ph)/2).to_f32())/step.to_f32()
-            let radius = s.radius.to_f32()/step.to_f32()
+            let cx = (p.x.to_f32()-left.to_f32())/step
+            let cy = (p.y.to_f32()-top.to_f32())/step
+            let radius = s.radius.to_f32()/step
             let outer = 2.0*radius
             for y in 0..rh {
                 let dy = y.to_f32()-cy
@@ -249,7 +531,7 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     s.dirty = false
 }
 
-pub fn gui(path: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, ui.WindowHost, ui.desktop.Host } {
+pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, ui.WindowHost, ui.desktop.Host } {
     {
         let home = std.sys.Env.var("HOME") ?? ""
         let demo = if std.sys.Fs.exists("assets/orion.jpg") ?? false { "assets/orion.jpg" } else { "$home/Applications/Blood Moon.app/Contents/Resources/orion.jpg" }
@@ -266,22 +548,51 @@ pub fn gui(path: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, ui.W
         if !sh.is_open() { return 2 }
         let _ = sh.font(ui.FACE_USER,"Avenir Next",3)
         let m = stats(f.data)
-        let name = if path.is_empty() { "M42   /   Orion Nebula" } else { std.path.file_name(path) ?? "Image" }
+        let name = if path.is_empty() { "M42 · Orion Nebula" } else { std.path.file_name(path) ?? "Image" }
         let logo = upload_logo(mut sh)
         let s = Studio { frame: move f, name, sample: path.is_empty(), measurements: m, tex: ui.ImageId.none(), logo, base: initial(m), tune: initial(m) }
-        let scene = ui.Scene.open<Msg>(512,width,height)
+        s.config = "$home/Library/Preferences/at.mfellner.bloodmoon.settings"
+        s.demo = demo.clone()
+        s.path = target.clone()
+        s.history.push(Revision { title: "Original", steps: [], tune: s.base })
+        load_preferences(mut s)
+        if path.is_empty() { s.page = 0 }
+        else { recent(mut s,path) }
+        s.original_tune = s.base
+        resume_edit(mut s)
+        if !panel.is_empty() {
+            s.page = if panel == "stack" { 1 } else { 2 }
+            s.tab = match panel { "process" => 1, "measure" => 2, "curves" => 3, "export" => 4, _ => 0 }
+        }
+        if sh.window_display() is .Some(display) { s.pixel_scale = display.scale }
+        let scene = ui.Scene.open<Msg>(1536,width,height)
         let ev = std.buf.filled<ui.engine.HostEvent>(32,ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
         let text = ui.OutlineText { advance: 8.5 }
         while true {
             if !(s.pending is .None) {
-                let job = s.pending
-                s.pending = .None
+                let job = std.mem.replace(mut s.pending,.None)
                 if (try action(mut s,job)) is .Err(e) { s.status = explain(e) }
+                if !s.to_open.is_empty() {
+                    let cmd = std.sys.command("/usr/bin/open")
+                    std.sys.arg(mut cmd,s.to_open)
+                    if (try std.sys.Process.run_status(cmd)) is .Err(_) { s.status = "Exported · could not open file" }
+                    s.to_open = ""
+                }
                 scene.invalidate()
             }
             if s.dirty {
                 refresh(mut s,mut sh)
                 scene.invalidate()
+            }
+            if s.film && s.thumbs_for != s.recent {
+                thumbnails(mut s,mut sh)
+                scene.invalidate()
+            }
+            if sh.window_display() is .Some(display) {
+                if display.scale != s.pixel_scale {
+                    s.pixel_scale = display.scale
+                    scene.invalidate()
+                }
             }
             let kind = scene.step_host_with(s,mut sh,draw)
             if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }

@@ -11,7 +11,7 @@ test "pipeline from recipe to RGB and protected outputs" {
         assert out.data[0] == 0.75 && out.data[1] == 0.25
         save("/preview.png",out,false)?
         let rgb = load("/preview.png")?
-        assert rgb.planes == 3 && rgb.data[3] == rgb.data[7]
+        assert rgb.planes == 1 && std.f32.abs(rgb.data[3]-out.data[3]) < 0.00001
     }
 }
 

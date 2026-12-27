@@ -1,0 +1,187 @@
+namespace bloodmoon
+
+test "editor input routes sliders, comparison, zoom and export fields" {
+    let f = blank(32,32,3)
+    let m = stats(f.data)
+    let s = Studio {
+        frame: move f, name: "Test", measurements: m, tex: ui.ImageId { raw: 1 }
+        hist: Vec.filled<u64>(192,0)
+    }
+    let scene = ui.Scene.open<Msg>(1536,1170.0,800.0)
+    let sh = ui.FakeShell {}
+    let text = ui.OutlineText { advance: 7.0 }
+    let _ = scene.step_with(s,mut sh,text,draw)
+    let root = ui.key("root")
+    let inspector = root.child("workspace").child("inspector")
+    let input = inspector.child("Exposure").child("range").child("input")
+    let .Some(box) = scene.rect_of(input) else { assert false
+        return }
+    let x = box.x+box.w*0.6
+    let y = box.y+box.h/2.0
+    scene.input_with(mut s,.Down { x,y },draw,change)
+    scene.input_with(mut s,.Move { x: x+20.0,y },draw,change)
+    scene.input_with(mut s,.Up { x: x+20.0,y },draw,change)
+    assert !s.fast
+    assert s.tune.exposure > 1.0 && s.history.len() == 2
+    let _ = scene.step_with(s,mut sh,text,draw)
+    let image_id = root.child("workspace").child("stage").child("lightbox").child("frame")
+    let .Some(im) = scene.rect_of(image_id) else { assert false
+        return }
+    scene.input_with(mut s,.Wheel { x: im.x+10.0, y: im.y+10.0, dy: -45.0 },draw,change)
+    assert s.zoom > 1.0
+    scene.input_with(mut s,.Key { key: .Char { ch: 'b' } },draw,change)
+    assert s.before
+    let _ = scene.step_with(s,mut sh,text,draw)
+    scene.input_with(mut s,.Activate { id: root.child("top").child("export") },draw,change)
+    assert s.tab == 4 && !s.before
+    let _ = scene.step_with(s,mut sh,text,draw)
+    let name = root.child("workspace").child("exportPanel").child("options").child("Name")
+    scene.input_with(mut s,.Focus { id: name },draw,change)
+    scene.input_with(mut s,.Commit { text: "M42" },draw,change)
+    let _ = scene.step_with(s,mut sh,text,draw)
+    assert (try s.output.name.find("M42")) is .Ok(_)
+}
+
+test "screen preview leaves linear and edited exports alone" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame { w: 2, h: 1, data: [-5.0,25.0] }
+        let m = stats(f.data)
+        let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none(), base: initial(m), tune: initial(m) }
+        action(mut s,.Apply(1))?
+        adjust_value(mut s,0,-1.0,true)
+        s.screen = true
+        assert export_image(s).data[0] == 0.5
+        s.output.source = 1
+        assert export_image(s).data[0] == -5.0
+        s.output.source = 2
+        assert export_image(s).data[0] == 25.0
+        s.output.source = 3
+        assert export_image(s).data[0] == 1.0
+        action(mut s,.Undo)?
+        assert s.tune.exposure == 0.0
+        action(mut s,.Redo)?
+        assert s.tune.exposure == -1.0
+        let text = preset(s)
+        std.sys.write_text("/look.txt",text)?
+        let original = s.original[0].clone()
+        for op in recipe("@/look.txt")? { operation(mut original,op)? }
+        s.output.source = 0
+        assert original.data == export_image(s).data
+    }
+}
+
+test "cancel save, suggested names, source protection and batch collisions" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame { w: 2, h: 1, data: [-0.1,50.0] }
+        let m = stats(f.data)
+        save("/light.fit",f,false)?
+        save("/light.fits",f,false)?
+        let s = Studio { frame: move f, path: "/light.fit", name: "light.fit", measurements: m, tex: ui.ImageId.none(), base: initial(m), tune: initial(m) }
+        s.output = Output { format: 4, source: 1 }
+        action(mut s,.Save)?
+        assert !(std.sys.Fs.exists("/light_v01.fits")?)
+        let calls = ui.desktop.MemoryDesktopCtrl.save_calls()
+        assert (calls[0].default_name ?? "") == "light_v01.fits"
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/light.fit"))
+        assert (try action(mut s,.Save)) is .Err(.Exists)
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/requested.fits"))
+        action(mut s,.Save)?
+        assert load("/requested.fits")?.data == s.frame.data
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/light.fit","/light.fits"]))
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/"]))
+        action(mut s,.Batch)?
+        assert load("/light_v01.fits")?.data == s.frame.data
+        assert load("/light_v02.fits")?.data == s.frame.data
+    }
+}
+
+test "switching images retains the per-file edit cursor" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame { w: 2, h: 1, data: [0.1,0.2] }
+        let m = stats(f.data)
+        save("/a.fit",f,false)?
+        save("/b.fit",f,false)?
+        let s = Studio { frame: move f, name: "none", measurements: m, tex: ui.ImageId.none() }
+        open_path(mut s,"/a.fit",false)?
+        action(mut s,.Apply(0))?
+        adjust_value(mut s,0,1.0,true)
+        action(mut s,.Undo)?
+        open_path(mut s,"/b.fit",false)?
+        assert s.frame.w == 2 && s.at == 0
+        open_path(mut s,"/a.fit",false)?
+        assert s.frame.w == 1 && s.at == 1
+        action(mut s,.Redo)?
+        assert s.tune.exposure == 1.0
+    }
+}
+
+test "draggable black point and curve anchors commit on release" {
+    let f = blank(32,32,1)
+    let m = stats(f.data)
+    let s = Studio {
+        frame: move f, name: "Test", measurements: m, tex: ui.ImageId { raw: 1 }
+        hist: Vec.filled<u64>(192,0)
+    }
+    let scene = ui.Scene.open<Msg>(1536,1170.0,800.0)
+    let sh = ui.FakeShell {}
+    let text = ui.OutlineText { advance: 7.0 }
+    let plot = ui.key("root").child("workspace").child("inspector").child("plot").child("density")
+    for tab in [0u64,3] {
+        s.tab = tab
+        scene.invalidate()
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let .Some(box) = scene.rect_of(plot) else { assert false
+            return }
+        let x = box.x+box.w*(if tab == 0 { 0.02f32 } else { 0.5f32 })
+        let y = box.y+box.h/2.0
+        scene.input_with(mut s,.Down { x,y },draw,change)
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let end = if tab == 0 { box.x+box.w*0.1 } else { x }
+        scene.input_with(mut s,.Move { x: end,y: y-15.0 },draw,change)
+        let _ = scene.step_with(s,mut sh,text,draw)
+        scene.input_with(mut s,.Up { x: end,y: y-20.0 },draw,change)
+        assert !s.fast
+        if tab == 0 { assert std.f32.abs(s.tune.black-0.1) < 0.001 }
+        else { assert s.tune.center > 0.6 }
+    }
+    assert s.history.len() == 3
+}
+
+test "pipeline step ordering, replacement and removal" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame { w: 2, h: 1, data: [0.2,0.8] }
+        let m = stats(f.data)
+        let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none() }
+        apply_preset(mut s,"exposure=-1\ninvert")?
+        assert s.frame.data[0] == 0.9
+        modify_step(mut s,1,1)?
+        assert s.frame.data[0] == 0.4
+        s.command = "exposure=-2"
+        modify_step(mut s,1,3)?
+        assert s.frame.data[0] == 0.2
+        modify_step(mut s,0,2)?
+        assert s.frame.data[0] == 0.05
+        assert s.original[0].data[0] == 0.2
+    }
+}
+
+test "small images fit or show one source pixel per backing pixel" {
+    let f = blank(300,300,1)
+    let m = stats(f.data)
+    let s = Studio {
+        frame: move f, name: "M13", measurements: m, tex: ui.ImageId { raw: 1 }
+        hist: Vec.filled<u64>(192,0), pixel_scale: 2.0
+    }
+    let scene = ui.Scene.open<Msg>(1536,1170.0,800.0)
+    let sh = ui.FakeShell {}
+    let text = ui.OutlineText { advance: 7.0 }
+    let stage = ui.key("root").child("workspace").child("stage")
+    let _ = scene.step_with(s,mut sh,text,draw)
+    scene.input_with(mut s,.Activate { id: stage.child("caption").child("actual") },draw,change)
+    let _ = scene.step_with(s,mut sh,text,draw)
+    let .Some(box) = scene.rect_of(stage.child("lightbox").child("frame")) else { assert false
+        return }
+    assert box.w == 150.0 && box.h == 150.0
+    scene.input_with(mut s,.Activate { id: stage.child("caption").child("fit") },draw,change)
+    assert !s.native_pixels
+}

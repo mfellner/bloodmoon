@@ -1,0 +1,232 @@
+namespace bloodmoon
+
+// History stores recipes, never pixels. The two frame buffers hold the original
+// and latest materialized pipeline result. Only allocate the second on first use.
+priv struct Revision {
+    title: str
+    steps: Vec<str>
+    tune: Tune
+}
+
+priv fn remember(mut s: Studio, title: str) {
+    if s.history.is_empty() {
+        s.history.push(Revision { title: "Original", steps: [], tune: s.base })
+    }
+    s.history.truncate(s.at+1)
+    if s.history.len() >= 64 { let _ = s.history.remove(0) ?? { return } }
+    s.history.push(Revision { title: title.clone(), steps: s.steps.clone(), tune: s.tune })
+    s.at = s.history.len()-1
+    s.status = title.clone()
+    s.before = false
+    s.screen = false
+    s.dirty = true
+}
+
+priv fn execute(mut f: Frame, steps: [str]) needs { std.sys.Fs } fails { Problem } {
+    if steps.len() > 64 { fail .Arguments }
+    for op in steps {
+        if op.len() > 4096 || op.is_empty() { fail .Arguments }
+        if !op.starts_with("#~ ") { operation(mut f,op)? }
+    }
+}
+
+priv fn rebuild(mut s: Studio, steps: Vec<str>) needs { std.sys.Fs } fails { Problem } {
+    if s.steps == steps { return }
+    let f = if s.original.is_empty() { s.frame.clone() } else { s.original[0].clone() }
+    execute(mut f,steps)?
+    let old = std.mem.replace(mut s.frame,move f)
+    if s.original.is_empty() { s.original.push(move old) }
+    s.steps = steps.clone()
+    s.measurements = stats(s.frame.data)
+    let next = initial(s.measurements)
+    if s.tune.black == s.base.black && s.tune.white == s.base.white {
+        s.tune.black = next.black
+        s.tune.white = next.white
+    }
+    s.base = next
+    s.target = .None
+    if s.frame.planes == 1 { s.output.channel = 0 }
+    s.dirty = true
+}
+
+priv fn restore(mut s: Studio, at: u64) needs { std.sys.Fs } fails { Problem } {
+    if at >= s.history.len() { return }
+    let rev = s.history[at].clone()
+    rebuild(mut s,rev.steps)?
+    s.tune = rev.tune
+    s.editing = 64
+    s.command = ""
+    s.numeric = 99
+    s.at = at
+    s.status = rev.title.clone()
+    s.screen = false
+    s.before = false
+    s.dirty = true
+}
+
+priv fn modify_step(mut s: Studio, i: u64, mode: u64) needs { std.sys.Fs } fails { Problem } {
+    let steps = s.steps.clone()
+    if i >= steps.len() { return }
+    let title = "Edit step"
+    match mode {
+        0 => {
+            title = "Toggle step"
+            let op = steps[i].clone()
+            steps[i] = if op.starts_with("#~ ") { op[3..op.len()].clone() } else { "#~ $op" }
+        }
+        1 => {
+            if i == 0 { return }
+            steps.swap(i,i-1)
+            title = "Move step"
+        }
+        2 => {
+            let _ = steps.remove(i) ?? { return }
+            title = "Remove step"
+        }
+        _ => steps[i] = s.command.trim()
+    }
+    rebuild(mut s,steps)?
+    s.editing = 64
+    s.command = ""
+    remember(mut s,title)
+}
+
+priv fn preset(s: Studio) -> str {
+    let text = "# Blood Moon 0.3\n"
+    for op in s.steps { text.push("$op\n") }
+    text.push("${tune_token(s.tune)}\n")
+    text
+}
+
+priv fn apply_preset(mut s: Studio, text: str) needs { std.sys.Fs } fails { Problem } {
+    let steps: Vec<str> = []
+    let tune: Option<Tune> = .None
+    for line in text.lines() {
+        let op = line.trim()
+        if op.is_empty() || (op.starts_with("#") && !op.starts_with("#~ ")) { continue }
+        if op.starts_with("develop=") {
+            tune = .Some(parse_tone("develop",op[8..op.len()].clone().split(","))?)
+        } else {
+            if tune is .Some(_) { fail .Arguments }
+            steps.push(op)
+        }
+    }
+    rebuild(mut s,steps)?
+    s.tune = tune ?? s.base
+    remember(mut s,"Load preset")
+}
+
+priv fn write_settings(path: str, text: str) needs { std.sys.Fs } fails { Problem } {
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_str(text)
+    std.sys.Fs.write_atomic(path,bytes.view_of()) ?? { fail .Write }
+}
+
+priv fn store_preferences(s: Studio) needs { std.sys.Fs } fails { Problem } {
+    if s.config.is_empty() { return }
+    let o = s.output
+    write_settings(s.config,"${o.format}\n${o.quality}\n${o.directory}\n${std.text.join(s.recent,"\n")}")?
+}
+
+priv fn load_preferences(mut s: Studio) needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text(s.config) ?? { return }
+    let a = text.split("\n")
+    if a.len() < 3 { return }
+    s.output.format = std.num.min(6,positive(a[0]) ?? 0)
+    s.output.quality = std.num.clamp(positive(a[1]) ?? 96,1,100)
+    s.output.directory = a[2].clone()
+    for i in 3..std.num.min(11,a.len()) {
+        if a[i].starts_with("/") { s.recent.push(a[i].clone()) }
+    }
+}
+
+priv fn recent(mut s: Studio, path: str) needs { std.sys.Fs } {
+    if path.is_empty() || ((try path.find("\n")) is .Ok(_)) { return }
+    let files: Vec<str> = [path.clone()]
+    for p in s.recent {
+        if p != path && files.len() < 8 { files.push(p.clone()) }
+    }
+    s.recent = move files
+    if (try store_preferences(s)) is .Err(_) { s.status = "Could not save recent files" }
+}
+
+test "history replay, branch, disabled recipe and rollback" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame { w: 2, h: 1, data: [0.2,0.8] }
+        let m = stats(f.data)
+        let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none() }
+        remember(mut s,"Open")
+        action(mut s,.Apply(0))?
+        modify_step(mut s,0,0)?
+        assert s.frame.w == 2 && s.frame.data[0] == 0.2
+        let text = preset(s)
+        restore(mut s,2)?
+        assert s.frame.w == 1
+        apply_preset(mut s,text)?
+        assert s.frame.w == 2 && s.steps[0] == "#~ rotate"
+        assert (try apply_preset(mut s,"rotate\nno-such-tool")) is .Err(.Arguments)
+        assert s.frame.w == 2 && s.steps[0] == "#~ rotate"
+        for i in 0..80 { remember(mut s,"Edit") }
+        assert s.history.len() == 64 && s.at == 63
+    }
+}
+
+priv struct SavedEdit {
+    path: str
+    time: i64
+    history: Vec<Revision>
+    at: u64
+}
+
+priv fn stash(mut s: Studio) {
+    if s.path.is_empty() || s.history.len() < 2 { return }
+    for i in 0..s.saved.len() {
+        if s.saved[i].path == s.path {
+            let _ = s.saved.remove(i) ?? { return }
+            break
+        }
+    }
+    if s.saved.len() == 8 { let _ = s.saved.remove(0) ?? { return } }
+    s.saved.push(SavedEdit { path: s.path.clone(), time: s.file_time, history: s.history.clone(), at: s.at })
+}
+
+priv fn resume_edit(mut s: Studio) needs { std.sys.Fs } {
+    let path = s.path.clone()
+    let stat = std.sys.Fs.stat(path) ?? { return }
+    s.file_time = stat.modified.ns
+    for i in 0..s.saved.len() {
+        if s.saved[i].path != path || s.saved[i].time != s.file_time { continue }
+        let edit = s.saved.remove(i) ?? { return }
+        s.history = edit.history.clone()
+        if (try restore(mut s,edit.at)) is .Err(_) {
+            s.history = [Revision { title: "Original", steps: [], tune: s.base }]
+            s.status = "Could not replay recipe · opened original"
+        }
+        return
+    }
+}
+
+priv fn thumbnails(mut s: Studio, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
+    if !s.film || s.thumbs_for == s.recent { return }
+    let ids: Vec<ui.ImageId> = []
+    for path in s.recent {
+        let id = ui.ImageId.none()
+        for i in 0..s.thumbs_for.len() {
+            if s.thumbs_for[i] == path { id = s.thumbs[i] }
+        }
+        if id.is_none() {
+            if (try load(path)) is .Ok(f) {
+                let im = proxy(f,1.0,0.5,0.5,76,76,automatic(stats(f.data)))
+                id = sh.upload_image(im.pixels,76,76)
+            }
+        }
+        ids.push(id)
+    }
+    for i in 0..s.thumbs_for.len() {
+        let retain = false
+        for path in s.recent { if path == s.thumbs_for[i] { retain = true } }
+        if !retain { sh.release_image(s.thumbs[i]) }
+    }
+    s.thumbs = move ids
+    s.thumbs_for = s.recent.clone()
+}

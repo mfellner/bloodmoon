@@ -1,0 +1,152 @@
+namespace bloodmoon
+
+priv struct Output {
+    format: u64 = 0
+    name: str = "{object}_v{version}"
+    directory: str = ""
+    source: u64 = 0
+    quality: u64 = 96
+    bin: u64 = 1
+    channel: u64 = 0
+    crop: str = ""
+    metadata: bool = true
+    reveal: bool = false
+    open: bool = false
+    compact: bool = false
+    profile: u64 = 0
+}
+
+priv fn suffix(format: u64) -> str {
+    match format { 0 | 5 => "png", 1 => "jpg", 2 | 3 => "tif", 4 => "fits", _ => "webp" }
+}
+
+priv fn stem(path: str) -> str {
+    let name = std.path.file_name(path) ?? "Image"
+    let ext = std.path.extension(path) ?? ""
+    if ext.is_empty() || ext.len()+1 >= name.len() { return name }
+    name[0..name.len()-ext.len()-1].clone()
+}
+
+priv fn keyword(f: Frame, key: str, fallback: str) -> str {
+    for card in f.cards {
+        if card.len() == 80 && card[0..8].clone().trim() == key {
+            let value = card[10..80].clone().split("/")[0].replace("'","").trim()
+            if !value.is_empty() { return value }
+        }
+    }
+    fallback.clone()
+}
+
+priv fn filename(o: Output, f: Frame, path: str, version: u64) -> str {
+    let name = stem(path)
+    let object = keyword(f,"OBJECT",name)
+    let date = keyword(f,"DATE-OBS","undated").split("T")[0].clone()
+    let filter = keyword(f,"FILTER","clear")
+    let v = if version < 10 { "0$version" } else { "$version" }
+    let pattern = o.name.trim()
+    let ext = suffix(o.format)
+    if pattern.is_empty() { pattern = "{object}_v{version}" }
+    if std.text.lower(pattern).ends_with(".$ext") { pattern = pattern[0..pattern.len()-ext.len()-1].clone() }
+    let base = pattern.replace("{object}",object).replace("{name}",name).replace("{date}",date).replace("{filter}",filter).replace("{version}",v).replace("/","-").replace(":","-").replace("\n","-")
+    if version > 1 && (try pattern.find("{version}")) is .Err(_) { return "${base}_v$v.$ext" }
+    "$base.$ext"
+}
+
+priv fn available(o: Output, f: Frame, path: str, dir: str) -> str needs { std.sys.Fs } fails { Problem } {
+    for i in 1..10001 {
+        let leaf = filename(o,f,path,i)
+        if dir.is_empty() || !(std.sys.Fs.exists(std.path.join(dir,leaf)) ?? { fail .Write }) { return leaf }
+    }
+    fail .Exists
+}
+
+priv fn prepare_output(move f: Frame, o: Output) -> Frame fails { Problem } {
+    let cards = f.cards.clone()
+    if !o.crop.trim().is_empty() {
+        let a = o.crop.split(",")
+        if a.len() != 4 { fail .Arguments }
+        f = geometry(f,"crop",positive(a[0].trim())?,positive(a[1].trim())?,positive(a[2].trim())?,positive(a[3].trim())?)?
+    }
+    if o.bin > 1 { f = binning(f,o.bin)? }
+    if o.channel != 0 { f = mono(f,o.channel%4)? }
+    if !o.metadata { f.cards.clear() }
+    else if o.bin == 1 && o.crop.trim().is_empty() { f.cards = move cards }
+    if o.metadata {
+        let history = "HISTORY Blood Moon 0.3   source ${o.source}   bin ${o.bin}   channel ${o.channel}"
+        history.push(std.text.repeat(" ",80-history.len()))
+        f.cards.push(history)
+    }
+    f
+}
+
+priv fn write_output(path: str, move f: Frame, o: Output, replace: bool) needs { std.sys.Fs } fails { Problem } {
+    let depth: u64 = match o.format { 3 => 32, 5 => 8, _ => 16 }
+    let out = prepare_output(move f,o)?
+    let profile = if out.planes == 3 && o.format != 4 && o.format != 6 { o.profile } else { 0u64 }
+    encode_output(path,out,replace,depth,o.quality,profile,o.compact)?
+}
+
+priv fn export_image(s: Studio) -> Frame {
+    if s.output.source == 1 {
+        if !s.original.is_empty() { return s.original[0].clone() }
+        return s.frame.clone()
+    }
+    if s.output.source == 2 { return s.frame.clone() }
+    if s.output.source == 3 && s.screen { return develop(s.frame,automatic(s.measurements)) }
+    develop(s.frame,s.tune)
+}
+
+priv fn export_one(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    let o = s.output.clone()
+    let dir = if o.directory.is_empty() { std.path.parent(s.path) ?? "" } else { o.directory.clone() }
+    let leaf = available(o,s.frame,s.name,dir)?
+    let ext = suffix(o.format)
+    let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {
+        title: .Some("Export image"), default_name: .Some(leaf), allowed_extensions: [ext.clone()]
+        directory: if dir.is_empty() { .None } else { .Some(dir) }
+    }) ?? { fail .Write }
+    let .Some(path) = result else { return }
+    if path == s.path { fail .Exists }
+    if std.text.lower(std.path.extension(path) ?? "") != ext { fail .Format }
+    write_output(path,export_image(s),o,true)?
+    s.output.directory = std.path.parent(path) ?? ""
+    s.status = "Exported  ·  ${std.path.file_name(path) ?? "Image"}"
+    if (try store_preferences(s)) is .Err(_) { s.status = "Exported · settings could not be saved" }
+    if o.reveal && ((try ui.desktop.reveal_file(path)) is .Err(_)) { s.status = "Exported · Finder unavailable" }
+    if o.open { s.to_open = path.clone() }
+}
+
+priv fn export_batch(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Choose images for this recipe"), allows_multiple: true }) ?? { fail .Read }
+    let .Some(paths) = files else { return }
+    let folders = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Export new copies to folder"), can_choose_files: false, can_choose_directories: true }) ?? { fail .Write }
+    let .Some(dirs) = folders else { return }
+    if dirs.is_empty() { return }
+    let o = s.output.clone()
+    for path in paths {
+        let f = load(path)?
+        let leaf = available(o,f,path,dirs[0])?
+        if o.source != 1 { execute(mut f,s.steps)? }
+        if o.source == 3 && s.screen { f = develop(f,automatic(stats(f.data))) }
+        else if o.source == 0 || o.source == 3 { f = develop(f,s.tune) }
+        write_output(std.path.join(dirs[0],leaf),move f,o,false)?
+    }
+    s.status = "Exported ${paths.len()} images"
+    s.output.directory = dirs[0].clone()
+    if (try store_preferences(s)) is .Err(_) { s.status = "Exported · settings could not be saved" }
+    if o.reveal && ((try ui.desktop.reveal_file(dirs[0])) is .Err(_)) { s.status = "Exported · Finder unavailable" }
+}
+
+test "delivery templates avoid collisions and preserve float data" {
+    provide { std.sys.MemFs } {
+        let f = Frame { w: 2, h: 1, data: [-0.1,50.0] }
+        let card = "OBJECT  = 'M42'"
+        card.push(std.text.repeat(" ",80-card.len()))
+        f.cards.push(card)
+        let o = Output { format: 4, source: 1 }
+        assert available(o,f,"x.fit","/")? == "M42_v01.fits"
+        write_output("/M42_v01.fits",f.clone(),o,false)?
+        assert available(o,f,"x.fit","/")? == "M42_v02.fits"
+        assert load("/M42_v01.fits")?.data == f.data
+    }
+}

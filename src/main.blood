@@ -1,12 +1,13 @@
 namespace bloodmoon
 
 priv const HELP: str = """
-Blood Moon 0.1  /  Astrophotography on macOS
+Blood Moon 0.3  /  Astrophotography on macOS
 
-bloodmoon gui [IMAGE]
+bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon info|stars|header IMAGE
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
+bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
 bloodmoon stack MODE OUTPUT [--align|--similarity] [@recipe.txt] INPUT INPUT...
 bloodmoon stack MODE OUTPUT [--align|--similarity] [@recipe.txt] --ser FILE FIRST COUNT
 bloodmoon frame FILE.ser INDEX OUTPUT
@@ -20,8 +21,13 @@ Operations run left to right
   median blur sharpen mono red green blue scnr
   wavelet=G1,G2,... (finest first) deconv=ITERATIONS
   auto levels=BLACK,WHITE asinh=N exposure=EV saturation=N invert
+  ghs=D,B,SP midtones=M curve=Y25,Y50,Y75 warmth=N
+  --quality=1..100 (JPEG) --depth=8|16 (PNG) or 16|32 (TIFF)
+  --compact (maximum compression for PNG 16)
+  --strip (remove additional FITS header cards)
+  --profile=srgb|p3 (assign an ICC profile to RGB PNG, JPEG or TIFF)
   @recipe.txt  (one operation per line, # comments)
-Output   .fits .fit .fts .png .jpg .webp .ppm
+Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 FITS preserves float samples. Raster output clips to 0..1. Use auto for ADU.
 Existing files are protected. Append --force to replace one.
 """
@@ -91,6 +97,7 @@ pub fn operation(mut f: Frame, token: str) needs { std.sys.Fs } fails { Problem 
             }
         }
         "invert" => for x in mut f.data { x = 1.0-x }
+        "develop" | "ghs" | "midtones" | "curve" | "warmth" => f = develop(f,parse_tone(op,parts)?)
         "auto" => f = develop(f,automatic(stats(f.data)))
         "levels" => {
             if parts.len() != 2 { fail .Arguments }
@@ -165,12 +172,37 @@ priv fn print_line(s: str) needs { std.sys.Stdio } fails { Problem } {
     std.sys.Stdio.write_out("$s\n") ?? { fail .Write }
 }
 
+priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { std.sys.Fs } fails { Problem } {
+    let compact = false
+    let profile: u64 = 0
+    let quality: u64 = 96
+    let depth: u64 = 16
+    let ext = std.text.lower(std.path.extension(output) ?? "")
+    for i in 0..a.len() {
+        if a[i] == "--compact" { compact = true }
+        else if a[i] == "--strip" { f.cards.clear() }
+        else if a[i] == "--profile=srgb" { profile = 1 }
+        else if a[i] == "--profile=p3" { profile = 2 }
+        else if a[i].starts_with("--quality=") {
+            quality = positive(a[i][10..a[i].len()].clone())?
+            if quality == 0 || quality > 100 || (ext != "jpg" && ext != "jpeg") { fail .Arguments }
+        } else if a[i].starts_with("--depth=") {
+            depth = positive(a[i][8..a[i].len()].clone())?
+            if !((ext == "png" && (depth == 8 || depth == 16)) || ((ext == "tif" || ext == "tiff") && (depth == 16 || depth == 32))) { fail .Arguments }
+        } else if a[i].starts_with("@") {
+            for op in recipe(a[i])? { operation(mut f,op)? }
+        } else { operation(mut f,a[i])? }
+    }
+    if compact && (depth != 16 || ext != "png") { fail .Arguments }
+    encode_output(output,f,force,depth,quality,profile,compact)?
+}
+
 priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
     let force = a[a.len()-1] == "--force"
     let n = if force { a.len()-1 } else { a.len() }
     match a[0] {
         "--help" | "-h" | "help" => print_line(HELP)?
-        "--version" => print_line("Blood Moon 0.1.0")?
+        "--version" => print_line("Blood Moon 0.3.0")?
         "frame" => {
             if n != 4 { fail .Arguments }
             let f = read_ser(a[1],sequence(a[1])?,positive(a[2])?)?
@@ -209,12 +241,26 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "process" => {
             if n < 3 { fail .Arguments }
             let f = load(a[1])?
-            for i in 3..n {
-                if a[i].starts_with("@") {
-                    for op in recipe(a[i])? { operation(mut f,op)? }
-                } else { operation(mut f,a[i])? }
+            process_file(move f,a[2],a[3..n],force)?
+        }
+        "batch" => {
+            if n < 5 || force { fail .Arguments }
+            let end = 3u64
+            while end < n && a[end] != "--" { end += 1 }
+            if end+1 >= n { fail .Arguments }
+            let ext = std.text.lower(std.path.extension(a[2]) ?? "")
+            let format: u64 = match ext {
+                "png" => 0, "jpg" => 1, "tif" => 2, "fits" => 4, "webp" => 6
+                _ => { fail .Format }
             }
-            save(a[2],f,force)?
+            let o = Output { name: stem(a[2]), format }
+            for i in end+1..n {
+                let f = load(a[i])?
+                let leaf = available(o,f,a[i],a[1])?
+                let path = std.path.join(a[1],leaf)
+                process_file(move f,path,a[3..end],false)?
+                print_line(path)?
+            }
         }
         "stack" => {
             if n < 5 { fail .Arguments }
@@ -242,7 +288,13 @@ pub fn main() -> u8 {
     provide { std.sys.Host } {
         let a = std.os.args()
         if a.is_empty() || a[0] == "gui" {
-            provide { ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(if a.len() > 1 && !a[1].starts_with("--") { a[1].clone() } else { "" }) }
+            let panel = ""
+            for arg in a {
+                if arg.starts_with("--panel=") { panel = arg[8..arg.len()].clone() }
+            }
+            let path = if a.len() > 1 && !a[1].starts_with("--") { a[1].clone() } else { "" }
+            if !path.is_empty() && !path.starts_with("/") { path = std.sys.Fs.resolve(path) ?? path.clone() }
+            provide { ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(path,panel) }
         }
         if (try cli(a)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
