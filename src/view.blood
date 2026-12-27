@@ -6,6 +6,10 @@ priv const PANEL: u32 = 0x1b1e2b
 priv const WELL: u32 = 0x10121b
 priv const EDGE: u32 = 0x313649
 priv const LILAC: u32 = 0xc3b4ff
+// AppKit owns pointer events in the transparent title bar, including its
+// draggable area. Reserve that entire strip above the app toolbar in points.
+priv const TITLEBAR_HEIGHT: f32 = 30.0
+priv const TOOLBAR_HEIGHT: f32 = TITLEBAR_HEIGHT+48.0
 
 priv fn rgb(x: u32) -> ui.Color {
     ui.Color.srgb((x/65536).to_u8(),((x/256)%256).to_u8(),(x%256).to_u8(),1.0)
@@ -188,17 +192,26 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
 pub fn draw(s: Studio, mut v: ui.View<Msg>) {
     let vw = v.width()
     let vh = v.height()
-    let ratio = std.num.min(std.num.max(1.0,vw-366.0)/s.frame.w.to_f32(),std.num.max(1.0,vh-184.0)/s.frame.h.to_f32())
+    let compact = vw < 900.0
+    let wrap_credit = s.sample && vw < 1000.0
+    let caption: f32 = if wrap_credit { 68.0 } else { 52.0 }
+    let preview_height = vh-TOOLBAR_HEIGHT-caption-32.0-2.0-36.0
+    let ratio = std.num.min(std.num.max(1.0,vw-366.0)/s.frame.w.to_f32(),std.num.max(1.0,preview_height)/s.frame.h.to_f32())
     let size = ui.Size { w: ratio*s.frame.w.to_f32(), h: ratio*s.frame.h.to_f32() }
     v.col("root",ui.Box { h: .Fill, style: fill(mut v,WELL,0.0,0.0) }) { v =>
         v.key(.Char { ch: 'o' },ui.Mods { cmd: true },.Open)
         v.key(.Char { ch: 's' },ui.Mods { cmd: true },.Export)
         v.key(.Char { ch: 'z' },ui.Mods { cmd: true },.Undo)
         v.key(.Char { ch: 'b' },ui.Mods {},.Compare)
-        v.row("top",ui.Box { h: .Fixed(62.0), align: .Center, gap: 10.0, style: fill(mut v,PANEL,20.0,0.0) }) { v =>
-            v.system_symbol("sign","moon.circle.fill",26.0,22.0,2,.Color { color: rgb(0xff6d65) })
-            label(mut v,"brand","Blood Moon",21.0,INK,ui.FACE_USER)
-            v.spacer("sep",.Fixed(14.0),.Fixed(1.0))
+        v.row("top",ui.Box {
+            h: .Fixed(TOOLBAR_HEIGHT), align: .Center, gap: if compact { 6.0 } else { 10.0 }
+            pad: ui.Insets { top: TITLEBAR_HEIGHT, left: 14.0, right: if compact { 12.0 } else { 20.0 } }
+            style: v.style(ui.Style { bg: .Some(rgb(PANEL)) })
+        }) { v =>
+            v.image("sign",ui.Size { w: 40.0, h: 40.0 },s.logo)
+            v.decorative()
+            label(mut v,"brand","Blood Moon",if compact { 17.0 } else { 21.0 },INK,ui.FACE_USER)
+            if !compact { v.spacer("sep",.Fixed(14.0),.Fixed(1.0)) }
             button(mut v,"open","Open…",.Open,false)
             button(mut v,"stack","Stack…",.Stack,false)
             v.space()
@@ -219,10 +232,13 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
                         }
                     } else { v.on_click(.Zoom) }
                 }
-                v.row("caption",ui.Box { h: .Fixed(52.0), align: .Center, gap: 12.0, style: fill(mut v,WELL,20.0,0.0) }) { v =>
+                v.row("caption",ui.Box { h: .Fixed(caption), align: .Center, gap: 12.0, style: fill(mut v,WELL,20.0,0.0) }) { v =>
                     v.col("subject",ui.Box { w: .Fill, gap: 3.0 }) { v =>
                         label(mut v,"name",s.name,14.0,INK,ui.FACE_SEMIBOLD)
-                        if s.sample {
+                        if wrap_credit {
+                            label(mut v,"credit","NASA, ESA, M. Robberto (STScI/ESA)",10.0,MUTED,ui.FACE_REGULAR)
+                            label(mut v,"team","Hubble Space Telescope Orion Treasury Project Team",10.0,MUTED,ui.FACE_REGULAR)
+                        } else if s.sample {
                             label(mut v,"credit","NASA, ESA, M. Robberto (STScI/ESA) & Hubble Space Telescope Orion Treasury Project Team",10.0,MUTED,ui.FACE_REGULAR)
                         }
                     }
@@ -256,5 +272,32 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             }
             label(mut v,"mode","32-bit float",11.0,LILAC,ui.FACE_MONO)
         }
+    }
+}
+
+test "toolbar clears window controls and keeps every action visible" {
+    let f = blank(32,32,3)
+    let m = stats(f.data)
+    let s = Studio {
+        frame: move f, name: "Orion", measurements: m, tex: ui.ImageId.none(), logo: ui.ImageId { raw: 1 }
+        hist: Vec.filled<u64>(240,0), sample: true, before: true
+    }
+    for width in [760.0f32,899.0,900.0,1170.0] {
+        let scene = ui.Scene.open<Msg>(512,width,590.0)
+        let sh = ui.FakeShell {}
+        let _ = scene.step_with(s,mut sh,ui.OutlineText { advance: 8.5 },draw)
+        let top = ui.key("root").child("top")
+        let edge: f32 = 0.0
+        for key in ["sign","brand","open","stack","undo","compare","export"] {
+            let .Some(box) = scene.rect_of(top.child(key)) else {
+                assert false
+                return
+            }
+            assert box.x >= edge
+            assert box.w > 0.0 && box.h > 0.0
+            assert box.y >= 30.0 && box.y+box.h <= TOOLBAR_HEIGHT
+            edge = box.x+box.w
+        }
+        assert edge <= width-10.0
     }
 }

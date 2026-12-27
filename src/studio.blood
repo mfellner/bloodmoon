@@ -12,6 +12,7 @@ pub struct Studio {
     name: str
     measurements: Stats
     tex: ui.ImageId
+    logo: ui.ImageId = ui.ImageId.none()
     hist: Vec<u64> = []
     tune: Tune = Tune {}
     base: Tune = Tune {}
@@ -259,13 +260,15 @@ pub fn gui(path: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, ui.W
         }
         let width: f32 = 1170.0
         let height: f32 = 800.0
-        let sh = ui.Window.open(width,height,"Blood Moon",.Dark,.Standard {})
+        let sh = ui.Window.open(width,height,"Blood Moon",.Dark,.Standard {
+            min_w_pt: 760.0, min_h_pt: 590.0
+        })
         if !sh.is_open() { return 2 }
-        let _ = sh.set_min_size(760.0,590.0)
         let _ = sh.font(ui.FACE_USER,"Avenir Next",3)
         let m = stats(f.data)
         let name = if path.is_empty() { "M42   /   Orion Nebula" } else { std.path.file_name(path) ?? "Image" }
-        let s = Studio { frame: move f, name, sample: path.is_empty(), measurements: m, tex: ui.ImageId.none(), base: initial(m), tune: initial(m) }
+        let logo = upload_logo(mut sh)
+        let s = Studio { frame: move f, name, sample: path.is_empty(), measurements: m, tex: ui.ImageId.none(), logo, base: initial(m), tune: initial(m) }
         let scene = ui.Scene.open<Msg>(512,width,height)
         let ev = std.buf.filled<ui.engine.HostEvent>(32,ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
         let text = ui.OutlineText { advance: 8.5 }
@@ -288,6 +291,12 @@ pub fn gui(path: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, ui.W
         sh.close()
         0
     }
+}
+
+priv fn upload_logo(mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } {
+    let art = bloodmoon.icon.artwork()
+    let thumb = image.resize(art,80,80) ?? { return ui.ImageId.none() }
+    sh.upload_image(thumb.pixels,80,80)
 }
 
 test "slider and CLI use the same exposure" {

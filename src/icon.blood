@@ -1,43 +1,47 @@
-// Build-time artwork. A copper lunar eclipse with a bright limb and a single star.
+// Shared app and toolbar artwork. A copper lunar eclipse with a bright limb and a single star.
 namespace bloodmoon.icon
 
 priv fn component(x: f32) -> u8 { std.num.clamp(x,0.0,255.0).to_u8() }
 
+pub fn artwork() -> image.Image {
+    let pixels = Vec.with_capacity<u8>(4194304)
+    for j in 0..1024 {
+        for i in 0..1024 {
+            let x = std.f32.abs(i.to_f32()-512.0)
+            let y = j.to_f32()-512.0
+            let t = j.to_f32()/1024.0
+            let u = std.num.max(0.0,x-230.0)
+            let v = std.num.max(0.0,std.f32.abs(y)-230.0)
+            let alpha = component(255.0*(183.0-std.f32.sqrt(u*u+v*v)))
+            let dx = i.to_f32()-512.0
+            let r = std.f32.sqrt(x*x+y*y)
+            let shade = std.f32.sqrt((dx-92.0)*(dx-92.0)+(y+100.0)*(y+100.0))
+            let star = std.f32.sqrt(std.f32.abs(dx-184.0)/93.0)+std.f32.sqrt(std.f32.abs(y+189.0)/109.0)
+            if star < 1.0 {
+                pixels.push(255)
+                pixels.push(248)
+                pixels.push(243)
+            } else if r < 269.0 {
+                let f = shade/408.0
+                let rim = std.num.clamp((r-258.0)/11.0,0.0,1.0)
+                pixels.push(component(77.0+215.0*f+92.0*rim))
+                pixels.push(component(11.0+115.0*f*f*f+57.0*rim))
+                pixels.push(component(56.0+26.0*f+18.0*rim))
+            } else {
+                let glow = std.f32.exp((269.0-r)/38.0)
+                pixels.push(component(28.0+60.0*glow))
+                pixels.push(component(22.0-9.0*t))
+                pixels.push(component(52.0-20.0*t+14.0*glow))
+            }
+            pixels.push(alpha)
+        }
+    }
+    image.Image { w: 1024, h: 1024, pixels }
+}
+
 pub fn main() fails { std.sys.IoError, image.Error } {
     provide { std.sys.Host } {
-        let pixels = Vec.with_capacity<u8>(4194304)
-        for j in 0..1024 {
-            for i in 0..1024 {
-                let x = std.f32.abs(i.to_f32()-512.0)
-                let y = j.to_f32()-512.0
-                let t = j.to_f32()/1024.0
-                let u = std.num.max(0.0,x-230.0)
-                let v = std.num.max(0.0,std.f32.abs(y)-230.0)
-                let alpha = component(255.0*(183.0-std.f32.sqrt(u*u+v*v)))
-                let dx = i.to_f32()-512.0
-                let r = std.f32.sqrt(x*x+y*y)
-                let shade = std.f32.sqrt((dx-92.0)*(dx-92.0)+(y+100.0)*(y+100.0))
-                let star = std.f32.sqrt(std.f32.abs(dx-184.0)/93.0)+std.f32.sqrt(std.f32.abs(y+189.0)/109.0)
-                if star < 1.0 {
-                    pixels.push(255)
-                    pixels.push(248)
-                    pixels.push(243)
-                } else if r < 269.0 {
-                    let f = shade/408.0
-                    let rim = std.num.clamp((r-258.0)/11.0,0.0,1.0)
-                    pixels.push(component(77.0+215.0*f+92.0*rim))
-                    pixels.push(component(11.0+115.0*f*f*f+57.0*rim))
-                    pixels.push(component(56.0+26.0*f+18.0*rim))
-                } else {
-                    let glow = std.f32.exp((269.0-r)/38.0)
-                    pixels.push(component(28.0+60.0*glow))
-                    pixels.push(component(22.0-9.0*t))
-                    pixels.push(component(52.0-20.0*t+14.0*glow))
-                }
-                pixels.push(alpha)
-            }
-        }
-        let im = image.Image { w: 1024, h: 1024, pixels }
+        let im = artwork()
         std.sys.Fs.write("build/icon.png",image.png_encode(im)?)?
     }
 }
