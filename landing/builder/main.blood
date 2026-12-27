@@ -1,0 +1,168 @@
+namespace astro_site
+
+priv const ORIGIN: str = "https://bloodmoonastro.com"
+priv const REPO: str = "https://github.com/mfellner/bloodmoon"
+
+priv fn header(mut v: web.View<web.NoMsg>) {
+    v.header { v =>
+        v.a("/") { v =>
+            v.class("identity")
+            v.img("/moon.png","") { v => v.attr("width","36")
+                v.attr("height","36") }
+            v.text("Blood Moon Astro")
+        }
+        v.nav { v =>
+            v.a("/docs/") { v => v.text("Guide") }
+            v.a(REPO) { v => v.text("GitHub ↗") }
+        }
+    }
+}
+
+priv fn hero(mut v: web.View<web.NoMsg>) {
+    v.section { v =>
+        v.class("cover")
+        v.h1 { v =>
+            v.span { v => v.class("orb")
+                v.aria_hidden() }
+            v.picture { v =>
+                v.class("plate")
+                v.source { v =>
+                    v.attr("media","(max-width: 690px)")
+                    v.attr("srcset","/cover-mobile.jpg")
+                }
+                v.img("/banner.png","Blood Moon") { v =>
+                    v.attr("width","2172")
+                    v.attr("height","724")
+                    v.attr("fetchpriority","high")
+                }
+            }
+        }
+        v.div { v =>
+            v.class("ruler")
+            v.aria_hidden()
+            v.span { v => v.text("−") }
+            v.span { v => v.text("✦") }
+            v.span { v => v.text("+") }
+        }
+        v.p { v =>
+            v.class("lead")
+            v.text("Astrophotography in your browser.")
+        }
+        v.p { v =>
+            v.class("deck")
+            v.text("Stack exposures, stretch FITS images and measure starlight. Your files stay on your device.")
+        }
+        v.div { v =>
+            v.class("actions")
+            v.a("/app/") { v =>
+                v.class("launch")
+                v.text("Open editor")
+                v.span { v => v.text("↗") }
+            }
+            v.a("$REPO#install-on-macos") { v =>
+                v.class("mac")
+                v.text("Install on Mac")
+                v.span { v => v.text("↓") }
+            }
+        }
+    }
+}
+
+priv fn entry(mut v: web.View<web.NoMsg>, number: str, title: str, body: str) {
+    v.div { v =>
+        v.class("entry")
+        v.span { v => v.text(number) }
+        v.div { v =>
+            v.h3 { v => v.text(title) }
+            v.p { v => v.text(body) }
+        }
+    }
+}
+
+priv fn showcase(mut v: web.View<web.NoMsg>) {
+    v.section { v =>
+        v.class("scope")
+        v.figure { v =>
+            v.label { v =>
+                v.class("finder")
+                v.input { v =>
+                    v.type_attr("checkbox")
+                    v.aria_label("Magnify the Orion Nebula")
+                }
+                v.img("/orion.jpg","Orion Nebula in pink and gold, with dark dust lanes around its bright core") { v =>
+                    v.attr("width","1280")
+                    v.attr("height","1280")
+                    v.attr("loading","lazy")
+                }
+                v.span { v => v.class("lens")
+                    v.aria_hidden() }
+            }
+            v.figcaption { v =>
+                v.text("M42  /  Orion Nebula")
+                v.a("/docs/#credits") { v => v.text("Hubble · Credits ↗") }
+            }
+        }
+        v.div { v =>
+            v.class("copy")
+            v.h2 { v => v.text("Start with Orion.") }
+            v.p { v =>
+                v.text("Zoom in on the dust lanes here, then open the editor to try the Hubble sample or bring your own images.")
+            }
+            entry(mut v,"01","Stack","Review a sequence, skip blurry frames and align the stars.")
+            entry(mut v,"02","Develop","Lift faint detail with curves and an asinh stretch. Compare each edit with the original.")
+            entry(mut v,"03","Measure","Pick a star to measure its brightness and width before tone adjustments.")
+            v.a("/app/") { v => v.text("Edit the Orion Nebula ↗") }
+        }
+    }
+}
+
+priv fn home(css: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    header(mut v)
+    v.main_el { v =>
+        hero(mut v)
+        showcase(mut v)
+    }
+    v.footer { v =>
+        v.span { v =>
+            v.text("Built with ")
+            v.a("https://blood-lang.org/") { v => v.text("Blood") }
+            v.text(" by ")
+            v.a("https://github.com/mfellner") { v => v.text("mfellner") }
+        }
+        v.nav { v =>
+            v.a("/docs/#credits") { v => v.text("Privacy & credits") }
+            v.a("$REPO/blob/main/docs/command-line.md") { v => v.text("CLI ↗") }
+            v.a("$REPO/blob/main/LICENSE") { v => v.text("MIT ↗") }
+        }
+    }
+    let h = web.Head.new("Blood Moon Astro — Astrophotography in your browser")
+    h.description = "A free, open-source astrophotography editor for the web and Mac. Stack frames, develop FITS files and measure stars locally."
+    h.canonical = "$ORIGIN/"
+    h.view_transitions = false
+    h.theme_color = "#000000"
+    h.color_scheme = "dark"
+    h.favicon_png("/moon.png","160x160")
+    h.stylesheet(css)
+    h.og = web.OgMeta {
+        site_name: "Blood Moon Astro", title: "Blood Moon Astro", url: "$ORIGIN/",
+        description: h.description.clone(), image: "$ORIGIN/banner.png",
+        image_alt: "Blood Moon with a crimson lunar eclipse"
+    }
+    web.Document.from_view(move h,v)
+}
+
+priv fn generate() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let site = web_build.Site.new("dist")
+    site.origin = ORIGIN
+    site.emit_cf_headers = false
+    site.emit_manifest = false
+    let css = site.add_asset("home.css","home.css")?
+    site.add_page("/",home(css))
+    let report = site.build()?
+    std.sys.Stdio.write_out(report.format_table())?
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } { generate()? }
+}

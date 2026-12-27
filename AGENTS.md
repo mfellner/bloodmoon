@@ -1,6 +1,6 @@
 # Working on Blood Moon
 
-Blood Moon shares a Blood engine across the Apple silicon app, headless CLI and [web editor](docs/web.md). Keep image algorithms, file codecs and scientific tests in Blood. Browser controls and Web APIs live in `site/`. Use [the user guide](README.md) for workflows, [NOTES.md](tracking/NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
+Blood Moon shares a Blood engine across the Apple silicon app, headless CLI and [web editor](docs/web.md). Keep image algorithms, file codecs and scientific tests in Blood. The script-free homepage uses Blood and blood-web in `landing/`. Browser controls and Web APIs live in `site/`. Use [the user guide](README.md) for workflows, [NOTES.md](tracking/NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
 
 ## Build and verify
 
@@ -15,7 +15,6 @@ out=$(mktemp -d)
 "$bin" info "$out/sample.fits"
 "$bin" gui --panel=light --headless-render "$out/editor.png" --frames 3
 ```
-
 - For web or shared changes run `make web-test` with Node 22+ and `wasm-ld`. Serve `build/site/` over HTTP. Check both desktop and phone layouts, local open, exports and failure recovery. The Pages workflow publishes pushes to main. Keep private research, local files and generated binaries out of the artifact.
 
 ## Invariants worth testing

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Open https://bloodmoonastro.com/ on a computer or phone and start with the actual Orion image. Let a photographer inspect, combine, develop and export their own exposures locally. Guide Mac users to the source install. Keep native features intact.
+Visit [Blood Moon Astro](https://bloodmoonastro.com/) on a computer or phone and open the [editor](https://bloodmoonastro.com/app/) with the Orion sample. Let a photographer inspect, combine, develop and export their own exposures locally. Guide Mac users to the source install. Keep native features intact.
 
 ## Delivery sequence
 
@@ -11,6 +11,10 @@ Open https://bloodmoonastro.com/ on a computer or phone and start with the actua
 3. Build a responsive editor around the photo. Keep the eclipse mark, coral controls, near-black canvas and live channel histogram. Use native HTML controls and Canvas for keyboard support, accessible labels, touch and downloads without a WebGPU requirement. Support undo, comparison, screen stretch, recipe exchange, stack review, photometry and named exports.
 4. Publish the guide, credits and build notices with the app. Build a clean Pages artifact in CI, run engine smoke tests and deploy main to the existing custom domain. Enable HTTPS after certificate issuance.
 5. Exercise the local and deployed editor in real browsers, including narrow layouts, opening files, editing and saving. Verify sample and local-file behavior, DNS, HTTP redirects, GitHub links, documentation and native regression checks.
+
+## Homepage and phone layout
+
+The second rollout adds a separate homepage generated in Blood with the framework snapshot used by [blood-lang.org](https://blood-lang.org/). The first screen serves static HTML, a hashed stylesheet and artwork. On phones, the eclipse and title are stacked using a 135 KiB version of the README artwork. The editor uses a split viewport, touch controls and pinch zoom. The standalone guide remains at `/docs/`.
 
 ## Scope
 
@@ -22,4 +26,4 @@ Keep project state in the tab. Persist only display preferences. Use the existin
 - Inspected local Chromium layouts at 1280 × 720 and 390 × 844. Changed exposure, rotated Orion and downloaded a 1280 × 1280 RGB16 PNG. Selected three local images, excluded the middle one and combined two into a floating-point FITS master.
 - On the deployed site, opened a 1280 × 1280 mono FITS created with the Mac CLI. Confirmed automatic display stretch. Set exposure to +1 EV and downloaded an edited 16-bit PNG. The downloaded file matched the CLI result byte for byte.
 - All 41 native tests passed. Type checking, lint and Mac app build passed. The [web tests](../web/test.mjs) cover no imports, Orion decode, exact rotation and mean pixels, recipe application, codecs, photometry, file count, malformed files and dimension mismatch.
-- Phone checks used browser viewport emulation. Physical iOS and Android devices remain unverified. See [build and deployment](../docs/web.md) for reproduction.
+- Verified the homepage and editor at 320 and 390 CSS pixels in Chromium. With WebKit’s iPhone 15 emulation, followed Open editor, edited exposure and downloaded a 1280 × 1280 RGB16 PNG. Physical iOS and Android devices remain unverified. See [build and deployment](../docs/web.md) for reproduction.

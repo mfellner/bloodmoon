@@ -16,7 +16,7 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 
 ## Browser target
 
-[Blood Moon on the web](https://bloodmoonastro.com/) uses the shared decoders, operation parser, development, stack and measurement code. The browser host uses full-resolution previews, a sampled RGB histogram and cancellable worker jobs. It retains the current file, frame selections and undo history in the tab. See [browser limits and deployment](../docs/web.md). The native workspace and CLI have additional features, including SER, calibration by path and batch processing.
+[Blood Moon on the web](https://bloodmoonastro.com/app/) uses the shared decoders, operation parser, development, stack and measurement code. The browser host uses full-resolution previews, a sampled RGB histogram and cancellable worker jobs. It retains the current file, frame selections and undo history in the tab. See [browser limits and deployment](../docs/web.md). The native workspace and CLI have additional features, including SER, calibration by path and batch processing.
 
 ## Conventions and limits
 

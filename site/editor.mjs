@@ -43,7 +43,7 @@ function pump() {
   lockEditor(job.exclusive===true)
   status(label)
   $('cancel').hidden = false
-  worker ??= new Worker('./worker.mjs',{type:'module'})
+  worker ??= new Worker('/worker.mjs',{type:'module'})
   const complete = result => {
     lockEditor(false)
     running = null
@@ -376,19 +376,37 @@ new ResizeObserver(layout).observe($('viewport'))
 function magnify(factor){zoom=Math.max(1,Math.min(16,zoom*factor));layout()}
 on('fit',()=>magnify(0));on('minus',()=>magnify(1/1.5));on('plus',()=>magnify(1.5))
 $('viewport').onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.002))}
-let drag
+let drag, pinch
+const fingers=new Map()
+function spacing(){
+  const [a,b]=fingers.values()
+  return Math.hypot(a[0]-b[0],a[1]-b[1])
+}
 canvas.onpointerdown=e=>{
   if(!file)return
   canvas.setPointerCapture(e.pointerId)
-  drag=[e.clientX,e.clientY,...pan]
+  fingers.set(e.pointerId,[e.clientX,e.clientY])
+  if(fingers.size>1){
+    drag=null
+    pinch=Math.max(1,spacing())
+  }else drag=[e.clientX,e.clientY,...pan]
 }
 canvas.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return
+  fingers.set(e.pointerId,[e.clientX,e.clientY])
+  if(fingers.size>1){
+    const distance=Math.max(1,spacing())
+    magnify(distance/pinch)
+    pinch=distance
+    return
+  }
   if(!drag)return
   pan=[drag[2]+e.clientX-drag[0],drag[3]+e.clientY-drag[1]]
   layout()
 }
-canvas.onpointercancel=()=>{drag=null}
+canvas.onpointercancel=e=>{fingers.delete(e.pointerId);drag=null}
 canvas.onpointerup=e=>{
+  fingers.delete(e.pointerId)
   if(!drag)return
   const moved=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>4
   drag=null
@@ -506,7 +524,7 @@ document.onkeydown=e=>{
 async function sample(){
   const at=serial
   try{
-    const response=await fetch('./orion.jpg')
+    const response=await fetch('/orion.jpg')
     if(!response.ok)throw Error()
     const blob=await response.blob()
     if(at===serial)openFile(new File([blob],'Orion.jpg'),true)

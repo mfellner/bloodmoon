@@ -14,3 +14,5 @@ done
 )
 cp -R site/. build/site/
 cp assets/orion.jpg assets/banner.png LICENSE build/site/
+
+sh landing/build.sh

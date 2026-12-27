@@ -119,3 +119,25 @@ dialog .primary{width:100%;padding:11px}
 
 .pref{display:flex;align-items:center;margin-top:18px;gap:7px;color:var(--soft);font-size:12px}
 #stackError{color:var(--coral)}
+
+@media(max-width:730px),(pointer:coarse){
+  input:not([type=range],[type=checkbox]),select,.control input[type=number]{font-size:16px}
+  #tabs button,.segments button{min-height:34px}
+  #rows button,#steps button{min-height:36px}
+  .toolbar button{min-height:36px}
+  footer{padding-bottom:env(safe-area-inset-bottom);height:calc(30px + env(safe-area-inset-bottom))}
+  #rows input{width:20px;height:20px}
+  .scroll{overscroll-behavior:contain}
+}
+@media(max-width:730px) and (orientation:landscape){
+  main{grid-template-columns:1fr 48%;grid-template-rows:100%}
+  .toolbar #screen svg,#tabs svg,.toolbar #before svg{display:none}
+  .toolbar button{padding:4px}
+}
+@media(max-width:355px){
+  #tabs button{padding:5px 3px}#tabs svg{display:none}
+  #tabs{gap:0}
+  .caption{gap:6px}
+  dialog{padding:14px}
+  .pair{gap:5px}
+}

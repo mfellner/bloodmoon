@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {render} from '../build/site/engine.mjs'
+const html = await readFile('build/site/index.html','utf8')
+assert.ok(!/<script|\.wasm/i.test(html), 'The landing page must stay static')
+assert.match(html,/href="\/app\/"/)
+assert.match(html,/href="\/docs\/"/)
+for (const path of ['app/index.html','docs/index.html','cover-mobile.jpg','banner.png','moon.png','editor.mjs','worker.mjs','style.css']) {
+  assert.ok((await readFile('build/site/'+path)).length > 0)
+}
 const wasm = await WebAssembly.compile(await readFile('build/site/engine.wasm'))
 assert.deepEqual(WebAssembly.Module.imports(wasm), [])
 const run = (files, mode, recipe = '', pixels = 6) => render(wasm, {files, mode, recipe, pixels})
