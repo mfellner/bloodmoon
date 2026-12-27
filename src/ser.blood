@@ -1,0 +1,63 @@
+namespace bloodmoon
+
+// SER v3. Header fields are little-endian. The sample byte-order flag uses
+// the convention of common capture tools (zero for little-endian).
+@derive(Copy)
+pub struct Sequence {
+    w: u64, h: u64, count: u64, depth: u64, color: u32, big: bool
+    planes: u64, stride: u64
+}
+
+pub fn sequence(path: str) -> Sequence needs { std.sys.Fs } fails { Problem } {
+    let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let bytes = std.sys.Fs.read_exact_at(fd,0,178) ?? { fail .Truncated }
+    let color = std.bytes.load_u32_le(bytes,18)
+    let order = std.bytes.load_u32_le(bytes,22)
+    let w = std.bytes.load_u32_le(bytes,26).to_u64()
+    let h = std.bytes.load_u32_le(bytes,30).to_u64()
+    let depth = std.bytes.load_u32_le(bytes,34).to_u64()
+    let count = std.bytes.load_u32_le(bytes,38).to_u64()
+    if depth < 1 || depth > 16 || order > 1 || count == 0 { fail .Format }
+    let planes: u64 = match color {
+        0 | 8 | 9 | 10 | 11 => 1
+        100 | 101 => 3
+        _ => { fail .Format }
+    }
+    if w == 0 || h == 0 || w*h > 67000000 { fail .Size }
+    let stride = w*h*planes*((depth+7)/8)
+    Sequence { w, h, count, depth, color, big: order == 1, planes, stride }
+}
+
+pub fn read_ser(path: str, seq: Sequence, index: u64) -> Frame needs { std.sys.Fs } fails { Problem } {
+    if index >= seq.count { fail .Size }
+    let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let data = std.sys.Fs.read_exact_at(fd,178+index*seq.stride,seq.stride) ?? { fail .Truncated }
+    let f = blank(seq.w,seq.h,seq.planes)
+    let n = seq.w*seq.h
+    for i in 0..n {
+        for c in 0..seq.planes {
+            let at = i*seq.planes+(if seq.color == 101 { 2-c } else { c })
+            f.data[c*n+i] = if seq.depth <= 8 { data[at].to_f32() }
+                else if seq.big { std.bytes.load_u16_be(data,2*at).to_f32() }
+                else { std.bytes.load_u16_le(data,2*at).to_f32() }
+        }
+    }
+    f
+}
+
+test "SER selects second frame, reorders BGR and respects byte order" {
+    provide { std.sys.MemFs } {
+        let b = std.bytes.Bytes.new()
+        b.push_str("LUCAM-RECORDER")
+        for field in [0u32,101,1,1,1,16,2] { b.push_u32_le(field) }
+        while b.len() < 184 { b.push_byte(0) }
+        for v in [255u16,2048,43001] { b.push_u16_be(v) }
+        std.sys.Fs.write("/capture.ser",std.bytes.Bytes.into_vec(move b))?
+        let seq = sequence("/capture.ser")?
+        let f = read_ser("/capture.ser",seq,1)?
+        assert f.data[0] == 43001.0 && f.data[1] == 2048.0 && f.data[2] == 255.0
+        assert (try read_ser("/capture.ser",seq,2)) is .Err(.Size)
+    }
+}

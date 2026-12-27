@@ -1,0 +1,95 @@
+namespace bloodmoon
+
+pub fn debayer(f: Frame, pattern: str) -> Frame fails { Problem } {
+    if f.planes != 1 || f.w < 2 || f.h < 2 { fail .Mismatch }
+    if pattern != "RGGB" && pattern != "BGGR" && pattern != "GRBG" && pattern != "GBRG" { fail .Arguments }
+    let out = blank(f.w,f.h,3)
+    let colors = [82u8,71,66]
+    for y in 0..f.h {
+        for x in 0..f.w {
+            for c in 0..3 {
+                let idx = c*f.w*f.h+y*f.w+x
+                if pattern.byte(y%2*2+x%2) == colors[c] {
+                    out.data[idx] = f.data[y*f.w+x]
+                    continue
+                }
+                let sum: f32 = 0.0
+                let count: f32 = 0.0
+                for yy in std.num.max(y,1)-1..std.num.min(y+2,f.h) {
+                    for xx in std.num.max(x,1)-1..std.num.min(x+2,f.w) {
+                        if pattern.byte(yy%2*2+xx%2) == colors[c] {
+                            sum += f.data[yy*f.w+xx]
+                            count += 1.0
+                        }
+                    }
+                }
+                out.data[idx] = sum/count
+            }
+        }
+    }
+    out
+}
+
+pub fn binning(f: Frame, size: u64) -> Frame fails { Problem } {
+    if size == 0 || size > f.w || size > f.h { fail .Size }
+    let out = blank(f.w/size, f.h/size, f.planes)
+    for c in 0..f.planes {
+        for y in 0..out.h {
+            for x in 0..out.w {
+                let sum: f64 = 0.0
+                for j in 0..size {
+                    for i in 0..size {
+                        sum += f.data[(c*f.h+y*size+j)*f.w+x*size+i].to_f64()
+                    }
+                }
+                out.data[(c*out.h+y)*out.w+x] = (sum/(size*size).to_f64()).to_f32()
+            }
+        }
+    }
+    out
+}
+
+pub fn mono(f: Frame, channel: u64) -> Frame fails { Problem } {
+    if f.planes != 3 || channel > 3 { fail .Mismatch }
+    let n = f.w*f.h
+    let out = blank(f.w,f.h,1)
+    for i in 0..n {
+        out.data[i] = if channel == 0 {
+            0.2126*f.data[i]+0.7152*f.data[n+i]+0.0722*f.data[2*n+i]
+        } else { f.data[(channel-1)*n+i] }
+    }
+    out
+}
+
+// Remove a bilinear sky model through the mean of four corner patches.
+pub fn background(mut f: Frame) fails { Problem } {
+    if f.w < 2 || f.h < 2 { fail .Size }
+    let k = std.num.max(1,std.num.min(f.w,f.h)/12)
+    for c in 0..f.planes {
+        let corners = Vec.filled<f32>(4,0.0)
+        for i in 0..4 {
+            let start = (c*f.h+(i/2)*(f.h-k))*f.w+(i%2)*(f.w-k)
+            for y in 0..k {
+                for x in 0..k { corners[i] += f.data[start+y*f.w+x]/(k*k).to_f32() }
+            }
+        }
+        for y in 0..f.h {
+            let v = (y.to_f32()-0.5*(k-1).to_f32())/(f.h-k).to_f32()
+            let left = corners[0]*(1.0-v)+corners[2]*v
+            let right = corners[1]*(1.0-v)+corners[3]*v
+            for x in 0..f.w {
+                let u = (x.to_f32()-0.5*(k-1).to_f32())/(f.w-k).to_f32()
+                f.data[(c*f.h+y)*f.w+x] -= left*(1.0-u)+right*u
+            }
+        }
+    }
+}
+
+test "Bayer interpolation and 2x2 bin" {
+    let f = Frame { w: 2, h: 2, data: [1.0,2.0,2.0,3.0] }
+    let rgb = debayer(f,"RGGB")?
+    let b = binning(rgb,2)?
+    assert b.data[0] == 1.0 && b.data[1] == 2.0 && b.data[2] == 3.0
+    background(mut f)?
+    assert stats(f.data).high == 0.0
+}

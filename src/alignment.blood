@@ -1,0 +1,159 @@
+namespace bloodmoon
+
+@derive(Copy)
+pub struct Point { x: f64, y: f64 }
+
+// The linear part is a complex product, which gives one rotation and uniform
+// scale without introducing shear. Map output pixel centers to input centers.
+@derive(Copy)
+pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0 }
+
+priv fn project(t: Transform, p: Point) -> Point {
+    Point { x: t.a*p.x-t.b*p.y+t.dx, y: t.b*p.x+t.a*p.y+t.dy }
+}
+
+priv fn centroids(f: Frame) -> Vec<Point> {
+    let peaks = stars(f)
+    let out: Vec<Point> = []
+    let base = if f.planes == 3 { f.w*f.h } else { 0 }
+    for i in 0..std.num.min(32,peaks.len()) {
+        let p = peaks[i]
+        let at = base+p.y.to_u64()*f.w+p.x.to_u64()
+        let floor = p.peak
+        for j in 0..9 {
+            let v = f.data[at-f.w-1+(j/3)*f.w+j%3]
+            if v < floor { floor = v }
+        }
+        let sx: f64 = 0.0
+        let sy: f64 = 0.0
+        let weight: f64 = 0.0
+        for j in 0..9 {
+            let v = f.data[at-f.w-1+(j/3)*f.w+j%3].to_f64()-floor.to_f64()
+            weight += v
+            sx += v*((j%3).to_f64()-1.0)
+            sy += v*((j/3).to_f64()-1.0)
+        }
+        if weight > 0.0 { out.push(Point { x: p.x.to_f64()+sx/weight, y: p.y.to_f64()+sy/weight }) }
+    }
+    out
+}
+
+priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> (u64, f64, Transform) {
+    let n: u64 = 0
+    let used: u64 = 0
+    let error: f64 = 0.0
+    let x: f64 = 0.0
+    let y: f64 = 0.0
+    let u: f64 = 0.0
+    let v: f64 = 0.0
+    let dot: f64 = 0.0
+    let cross: f64 = 0.0
+    let norm: f64 = 0.0
+    for p in refs {
+        let target = project(t,p)
+        let nearest = src.len()
+        let best = tolerance*tolerance
+        for j in 0..src.len() {
+            if (used & (1u64 << j)) != 0 { continue }
+            let dx = src[j].x-target.x
+            let dy = src[j].y-target.y
+            let dist = dx*dx+dy*dy
+            if dist < best {
+                best = dist
+                nearest = j
+            }
+        }
+        if nearest == src.len() { continue }
+        used = used | (1u64 << nearest)
+        let q = src[nearest]
+        error += best
+        n += 1
+        x += p.x
+        y += p.y
+        u += q.x
+        v += q.y
+        dot += p.x*q.x+p.y*q.y
+        cross += p.x*q.y-p.y*q.x
+        norm += p.x*p.x+p.y*p.y
+    }
+    if n < 3 { return (n,error,t) }
+    let count = n.to_f64()
+    let variance = norm-(x*x+y*y)/count
+    if variance <= 0.0 { return (0,error,t) }
+    let a = (dot-(x*u+y*v)/count)/variance
+    let b = (cross-(x*v-y*u)/count)/variance
+    (n,error,Transform { a, b, dx: (u-a*x+b*y)/count, dy: (v-b*x-a*y)/count })
+}
+
+pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem } {
+    let refs = centroids(reference)
+    let src = centroids(source)
+    let nr = std.num.min(refs.len(),12)
+    let ns = std.num.min(src.len(),12)
+    let best = Transform {}
+    let matches: u64 = 0
+    let residual: f64 = 0.0
+    // Score ordered pairs of bright stars, then refit with every inlier.
+    for i in 0..nr {
+        for j in i+1..nr {
+            let x = refs[j].x-refs[i].x
+            let y = refs[j].y-refs[i].y
+            let den = x*x+y*y
+            if den < 36.0 { continue }
+            for k in 0..ns {
+                for l in 0..ns {
+                    if k == l { continue }
+                    let u = src[l].x-src[k].x
+                    let v = src[l].y-src[k].y
+                    let ratio = (u*u+v*v)/den
+                    if ratio < 0.81 || ratio > 1.21 { continue }
+                    let a = (u*x+v*y)/den
+                    let b = (v*x-u*y)/den
+                    let trial = Transform { a, b, dx: src[k].x-a*refs[i].x+b*refs[i].y, dy: src[k].y-b*refs[i].x-a*refs[i].y }
+                    let (n,err,model) = fit(trial,refs,src,1.5)
+                    if n > matches || (n == matches && err < residual) {
+                        matches = n
+                        residual = err
+                        best = model
+                    }
+                }
+            }
+        }
+    }
+    if matches < 3 { fail .NoStars }
+    let (n,_,final) = fit(best,refs,src,1.0)
+    if n < 3 { fail .NoStars }
+    final
+}
+
+pub fn interpolate(f: Frame, c: u64, x: u64, y: u64, t: Transform) -> Option<f32> {
+    let p = project(t,Point { x: x.to_f64(), y: y.to_f64() })
+    let right = (f.w-1).to_f64()
+    let bottom = (f.h-1).to_f64()
+    if p.x < -0.000001 || p.y < -0.000001 || p.x > right+0.000001 || p.y > bottom+0.000001 { return .None }
+    let sx = std.num.clamp(p.x,0.0,right)
+    let sy = std.num.clamp(p.y,0.0,bottom)
+    let x0 = sx.to_u64()
+    let y0 = sy.to_u64()
+    let x1 = std.num.min(f.w-1,x0+1)
+    let y1 = std.num.min(f.h-1,y0+1)
+    let u = (sx-x0.to_f64()).to_f32()
+    let v = (sy-y0.to_f64()).to_f32()
+    let top = (c*f.h+y0)*f.w
+    let bot = (c*f.h+y1)*f.w
+    let a = (1.0-u)*f.data[top+x0]+u*f.data[top+x1]
+    let b = (1.0-u)*f.data[bot+x0]+u*f.data[bot+x1]
+    .Some((1.0-v)*a+v*b)
+}
+
+test "rotated star field, missing border and fractional interpolation" {
+    let f = blank(50,50,1)
+    for i in [159u64,505,671,1781,2042] { f.data[i] = i.to_f32() }
+    let g = geometry(f,"rotate",0,0,50,50)?
+    let t = similarity(f,g)?
+    assert std.f64.abs(t.b-1.0) < 0.00001
+    assert std.f64.abs(t.dx-49.0) < 0.00001
+    assert (interpolate(g,0,9,3,t) ?? 0.0) == 159.0
+    assert (interpolate(f,0,9,3,Transform { dx: 0.5 }) ?? 0.0) == 79.5
+    assert interpolate(f,0,49,10,Transform { dx: 0.5 }) is .None
+}

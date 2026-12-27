@@ -1,0 +1,54 @@
+namespace bloodmoon
+
+test "pipeline from recipe to RGB and protected outputs" {
+    provide { std.sys.MemFs } {
+        let f = Frame { w: 2, h: 2, data: [1.0,2.0,3.0,4.0] }
+        save("/light.fit",f,false)?
+        assert (try save("/light.fit",f,false)) is .Err(.Exists)
+        std.sys.write_text("/edit.txt","# Test recipe\nlevels=0,4\nrotate\n")?
+        let out = load("/light.fit")?
+        for op in recipe("@/edit.txt")? { operation(mut out,op)? }
+        assert out.data[0] == 0.75 && out.data[1] == 0.25
+        save("/preview.png",out,false)?
+        let rgb = load("/preview.png")?
+        assert rgb.planes == 3 && rgb.data[3] == rgb.data[7]
+    }
+}
+
+test "calibration recipe runs on each exposure before integration" {
+    provide { std.sys.MemFs } {
+        save("/dark.fit",Frame { w: 2, h: 1, data: [1.0,2.0] },false)?
+        save("/a.fit",Frame { w: 2, h: 1, data: [3.0,5.0] },false)?
+        save("/b.fit",Frame { w: 2, h: 1, data: [5.0,7.0] },false)?
+        std.sys.write_text("/ops","dark=/dark.fit\n")?
+        let paths: Vec<str> = ["@/ops","/a.fit","/b.fit"]
+        let frames = prepare(paths,0,3)?
+        let result = stack(frames,.Off,"mean")?
+        assert result.data[0] == 3.0 && result.data[1] == 4.0
+    }
+}
+
+test "FITS invalid inputs return errors" {
+    let bad: Vec<u8> = []
+    assert (try fits(bad)) is .Err(.Header)
+    let f = blank(2,2,1)
+    let bytes = encode_fits(f)?
+    assert (try fits(bytes[0..2881])) is .Err(.Truncated)
+    f.data[2] = std.f32.from_bits(0x7f800000)
+    assert (try encode_fits(f)) is .Err(.NonFinite)
+}
+
+test "median filter removes isolated impulse, geometry rejects extreme offsets" {
+    let f = blank(5,5,1)
+    f.data[12] = 100.0
+    let clean = filter(f,"median")
+    assert clean.data[12] == 0.0
+    assert (try geometry(f,"crop",std.u64.MAX,1,1,1)) is .Err(.Size)
+}
+
+test "stack rejects mismatched geometry and unrelated frames" {
+    let frames: Vec<Frame> = [blank(3,3,1),blank(4,4,1)]
+    assert (try stack(frames,.Off,"mean")) is .Err(.Mismatch)
+    let flat: Vec<Frame> = [blank(3,3,1),blank(3,3,1)]
+    assert (try stack(flat,.Shift,"mean")) is .Err(.NoStars)
+}

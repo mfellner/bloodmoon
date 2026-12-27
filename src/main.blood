@@ -1,0 +1,253 @@
+namespace bloodmoon
+
+priv const HELP: str = """
+Blood Moon 0.1  /  Astrophotography on macOS
+
+bloodmoon gui [IMAGE]
+bloodmoon info|stars|header IMAGE
+bloodmoon photometry IMAGE X Y RADIUS
+bloodmoon process INPUT OUTPUT [OPERATIONS...]
+bloodmoon stack MODE OUTPUT [--align|--similarity] [@recipe.txt] INPUT INPUT...
+bloodmoon stack MODE OUTPUT [--align|--similarity] [@recipe.txt] --ser FILE FIRST COUNT
+bloodmoon frame FILE.ser INDEX OUTPUT
+bloodmoon rgb OUTPUT RED GREEN BLUE
+
+Modes    mean, median, trim, sigma, sum, min, max
+Operations run left to right
+  bias=FILE dark=FILE flat=FILE debayer=RGGB background
+  add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
+  crop=X,Y,W,H rotate flip mirror bin=N
+  median blur sharpen mono red green blue scnr
+  wavelet=G1,G2,... (finest first) deconv=ITERATIONS
+  auto levels=BLACK,WHITE asinh=N exposure=EV saturation=N invert
+  @recipe.txt  (one operation per line, # comments)
+Output   .fits .fit .fts .png .jpg .webp .ppm
+FITS preserves float samples. Raster output clips to 0..1. Use auto for ADU.
+Existing files are protected. Append --force to replace one.
+"""
+
+pub fn explain(e: Problem) -> str {
+    match e {
+        .Read => "Could not read the input file."
+        .Write => "Could not write the output file."
+        .Header => "Malformed FITS header."
+        .Unsupported => "Expected a primary mono or RGB FITS image."
+        .Truncated => "The FITS pixel array is incomplete."
+        .NonFinite => "Image contains non-finite pixel values."
+        .Size => "Invalid dimensions or crop bounds."
+        .Format => "Unknown file format or codec error."
+        .Mismatch => "Check dimensions and number of channels."
+        .Negative => "Deconvolution requires non-negative samples."
+        .BadFlat => "Invalid divisor or non-positive flat sample."
+        .NoStars => "No reliable star signal. Check alignment or aperture."
+        .Arguments => "Invalid arguments. Run bloodmoon --help."
+        .Exists => "Output exists. Choose a new name or append --force."
+        .Empty => "Choose at least two frames."
+    }
+}
+
+priv fn scalar(s: str) -> f32 fails { Problem } {
+    let v = (std.num.parse_f64(s) ?? { fail .Arguments }).to_f32()
+    if !std.f32.is_finite(v) { fail .Arguments }
+    v
+}
+
+priv fn positive(s: str) -> u64 fails { Problem } {
+    std.num.parse_u64(s) ?? { fail .Arguments }
+}
+
+pub fn operation(mut f: Frame, token: str) needs { std.sys.Fs } fails { Problem } {
+    let pos = token.find("=") ?? token.len()
+    let op = token[0..pos].clone()
+    let val = if pos == token.len() { "" } else { token[pos+1..token.len()].clone() }
+    let parts = val.split(",")
+    match op {
+        "bias" | "dark" | "flat" | "add" | "sub" | "mul" | "div" | "max" | "min" => combine(mut f,load(val)?,op)?
+        "background" => background(mut f)?
+        "debayer" => f = debayer(f,val)?
+        "crop" => {
+            if parts.len() != 4 { fail .Arguments }
+            f = geometry(f,op,positive(parts[0])?,positive(parts[1])?,positive(parts[2])?,positive(parts[3])?)?
+        }
+        "rotate" | "flip" | "mirror" => f = geometry(f,op,0,0,f.w,f.h)?
+        "bin" => f = binning(f,positive(val)?)?
+        "median" | "blur" | "sharpen" => f = filter(f,op)
+        "wavelet" => {
+            let gains: Vec<f32> = []
+            for entry in parts { gains.push(scalar(entry)?) }
+            f = wavelet(f,gains)?
+        }
+        "deconv" => f = deconvolve(f,positive(val)?)?
+        "mono" | "red" | "green" | "blue" => {
+            let channel: u64 = match op { "red" => 1, "green" => 2, "blue" => 3, _ => 0 }
+            f = mono(f,channel)?
+        }
+        "scnr" => {
+            if f.planes != 3 { fail .Mismatch }
+            let n = f.w*f.h
+            for i in 0..n {
+                let ceiling = 0.5*(f.data[i]+f.data[2*n+i])
+                f.data[n+i] = std.num.min(f.data[n+i],ceiling)
+            }
+        }
+        "invert" => for x in mut f.data { x = 1.0-x }
+        "auto" => f = develop(f,automatic(stats(f.data)))
+        "levels" => {
+            if parts.len() != 2 { fail .Arguments }
+            let black = scalar(parts[0])?
+            let white = scalar(parts[1])?
+            if black >= white { fail .Arguments }
+            f = develop(f,Tune { black, white })
+        }
+        "exposure" | "asinh" | "saturation" => {
+            let x = scalar(val)?
+            if x < -32.0 || x > 10000.0 || (op != "exposure" && x < 0.0) || (op == "exposure" && x > 32.0) { fail .Arguments }
+            if op == "asinh" && x < 0.00001 { return }
+            let t = match op {
+                "exposure" => Tune { exposure: x }
+                "asinh" => Tune { stretch: x }
+                _ => Tune { saturation: x }
+            }
+            f = develop(f,t)
+        }
+        _ => { fail .Arguments }
+    }
+    for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
+}
+
+pub fn read_many(paths: [str]) -> Vec<Frame> needs { std.sys.Fs } fails { Problem } {
+    let frames: Vec<Frame> = []
+    for path in paths { frames.push(load(path)?) }
+    frames
+}
+
+priv fn recipe(path: str) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
+    let source = std.sys.Fs.read_text(path[1..path.len()].clone()) ?? { fail .Read }
+    let ops: Vec<str> = []
+    for line in source.lines() {
+        let op = line.trim()
+        if !op.is_empty() && !op.starts_with("#") { ops.push(op) }
+    }
+    ops
+}
+
+priv fn prepare(a: Vec<str>, start: u64, end: u64) -> Vec<Frame> needs { std.sys.Fs } fails { Problem } {
+    let first = start
+    let ops: Vec<str> = []
+    if first < end && a[first].starts_with("@") {
+        ops = recipe(a[first])?
+        first += 1
+    }
+    if first+2 > end { fail .Empty }
+    let frames: Vec<Frame> = []
+    if a[first] == "--ser" {
+        if end != first+4 { fail .Arguments }
+        let seq = sequence(a[first+1])?
+        let at = positive(a[first+2])?
+        let count = positive(a[first+3])?
+        if count < 2 || at >= seq.count || count > seq.count-at { fail .Size }
+        for i in at..at+count {
+            let f = read_ser(a[first+1],seq,i)?
+            for op in ops { operation(mut f,op)? }
+            frames.push(f)
+        }
+    } else {
+        for i in first..end {
+            let f = load(a[i])?
+            for op in ops { operation(mut f,op)? }
+            frames.push(f)
+        }
+    }
+    frames
+}
+
+priv fn print_line(s: str) needs { std.sys.Stdio } fails { Problem } {
+    std.sys.Stdio.write_out("$s\n") ?? { fail .Write }
+}
+
+priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    let force = a[a.len()-1] == "--force"
+    let n = if force { a.len()-1 } else { a.len() }
+    match a[0] {
+        "--help" | "-h" | "help" => print_line(HELP)?
+        "--version" => print_line("Blood Moon 0.1.0")?
+        "frame" => {
+            if n != 4 { fail .Arguments }
+            let f = read_ser(a[1],sequence(a[1])?,positive(a[2])?)?
+            save(a[3],f,force)?
+        }
+        "info" | "stars" | "header" => {
+            if n != 2 { fail .Arguments }
+            let f = load(a[1])?
+            if a[0] == "stars" {
+                print_line("x,y,peak")?
+                for s in stars(f) { print_line("${s.x},${s.y},${s.peak}")? }
+            } else if a[0] == "header" {
+                for card in f.cards { print_line(card)? }
+            } else {
+                if std.text.lower(a[1]).ends_with(".ser") {
+                    let seq = sequence(a[1])?
+                    print_line("SER  ${seq.count} frames  ${seq.depth} bits  color ID ${seq.color}  statistics for frame 0")?
+                }
+                print_line("${f.w} x ${f.h} x ${f.planes}")?
+                let size = f.w*f.h
+                for c in 0..f.planes {
+                    let s = stats(f.data[c*size..(c+1)*size])
+                    print_line("plane ${c+1}  min ${s.low}  max ${s.high}  mean ${s.mean}  median ~${s.median}  sigma ${s.sigma}")?
+                }
+            }
+        }
+        "photometry" => {
+            if n != 5 { fail .Arguments }
+            let f = load(a[1])?
+            print_line("plane,x,y,sky,flux,pixels,sky_pixels,instrumental_mag,fwhm_px")?
+            for c in 0..f.planes {
+                let p = measure(f,c,positive(a[2])?,positive(a[3])?,positive(a[4])?)?
+                print_line("${c+1},${p.x},${p.y},${p.sky},${p.flux},${p.pixels},${p.sky_pixels},${p.magnitude},${p.fwhm}")?
+            }
+        }
+        "process" => {
+            if n < 3 { fail .Arguments }
+            let f = load(a[1])?
+            for i in 3..n {
+                if a[i].starts_with("@") {
+                    for op in recipe(a[i])? { operation(mut f,op)? }
+                } else { operation(mut f,a[i])? }
+            }
+            save(a[2],f,force)?
+        }
+        "stack" => {
+            if n < 5 { fail .Arguments }
+            let align: Alignment = match a[3] { "--align" => .Shift, "--similarity" => .Similarity, _ => .Off }
+            let start: u64 = if align is .Off { 3 } else { 4 }
+            if n < start+2 { fail .Arguments }
+            let frames = prepare(a,start,n)?
+            save(a[2],stack(frames,align,a[1])?,force)?
+        }
+        "rgb" => {
+            if n != 5 { fail .Arguments }
+            let frames = read_many(a[2..5])?
+            let f = blank(frames[0].w,frames[0].h,3)
+            for c in 0..3 {
+                if frames[c].planes != 1 || !compatible(frames[0],frames[c]) { fail .Mismatch }
+                for i in 0..f.w*f.h { f.data[c*f.w*f.h+i] = frames[c].data[i] }
+            }
+            save(a[1],f,force)?
+        }
+        _ => { fail .Arguments }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        if a.is_empty() || a[0] == "gui" {
+            provide { ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(if a.len() > 1 && !a[1].starts_with("--") { a[1].clone() } else { "" }) }
+        }
+        if (try cli(a)) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}

@@ -1,0 +1,33 @@
+APP := build/BloodMoon.app
+DEST := $(HOME)/Applications/Blood Moon.app
+CONTENTS := $(APP)/Contents
+ICONS := build/BloodMoon.iconset
+
+.PHONY: app test install
+app: $(CONTENTS)/MacOS/bloodmoon $(CONTENTS)/Resources/BloodMoon.icns assets/Info.plist assets/orion.jpg
+	cp assets/Info.plist $(CONTENTS)/
+	cp assets/orion.jpg $(CONTENTS)/Resources/
+	codesign --force --sign - $(APP)
+
+$(CONTENTS)/MacOS/bloodmoon: src/*.blood package.blood package.lock
+	mkdir -p $(CONTENTS)/MacOS
+	blood build -o $@
+
+$(CONTENTS)/Resources/BloodMoon.icns: src/icon.blood
+	mkdir -p $(CONTENTS)/Resources $(ICONS)
+	blood run bloodmoon.icon.main
+	for s in 16 32 128 256 512; do \
+		sips -z $$s $$s build/icon.png --out $(ICONS)/icon_$${s}x$${s}.png >/dev/null && \
+		sips -z $$((2*s)) $$((2*s)) build/icon.png --out $(ICONS)/icon_$${s}x$${s}@2x.png >/dev/null || exit 1; \
+	done
+	iconutil -c icns $(ICONS) -o $@
+
+test:
+	blood test
+	blood check
+	blood lint
+
+install: app
+	mkdir -p "$(HOME)/Applications" "$(HOME)/.local/bin"
+	ditto $(APP) "$(DEST)"
+	ln -sfn "$(DEST)/Contents/MacOS/bloodmoon" "$(HOME)/.local/bin/bloodmoon"

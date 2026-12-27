@@ -1,0 +1,260 @@
+namespace bloodmoon
+
+priv const INK: u32 = 0xeff1fa
+priv const MUTED: u32 = 0xa2abc2
+priv const PANEL: u32 = 0x1b1e2b
+priv const WELL: u32 = 0x10121b
+priv const EDGE: u32 = 0x313649
+priv const LILAC: u32 = 0xc3b4ff
+
+priv fn rgb(x: u32) -> ui.Color {
+    ui.Color.srgb((x/65536).to_u8(),((x/256)%256).to_u8(),(x%256).to_u8(),1.0)
+}
+
+priv fn fill(mut v: ui.View<Msg>, color: u32, x: f32, y: f32) -> ui.StyleId {
+    v.style(ui.Style { bg: .Some(rgb(color)), pad: ui.Insets.xy(x,y) })
+}
+
+priv fn label(mut v: ui.View<Msg>, key: str, text: str, size: f32, color: u32, face: u8) {
+    v.text(key,text,v.style(ui.Style { color: .Some(rgb(color)), font: ui.Font { size_pt: size, face, explicit_face: true } }))
+}
+
+priv fn button(mut v: ui.View<Msg>, key: str, text: str, msg: Msg, active: bool) {
+    let st = v.style(ui.Style {
+        radius: 7.0, pad: ui.Insets.xy(10.0,7.0)
+        font: ui.Font { face: ui.FACE_SEMIBOLD, size_pt: 13.0 }
+        color: .Some(rgb(if active { WELL } else { INK }))
+        bg: .Some(rgb(if active { LILAC } else { EDGE }))
+        hover_bg: .Some(rgb(if active { 0xddd4ff } else { 0x484f69 }))
+        pressed_bg: .Some(rgb(0x9589d0))
+    })
+    v.row(key,ui.Box { w: .Hug, h: .Fixed(31.0), align: .Center, justify: .Center, style: st }) { v =>
+        v.on_click(msg)
+        label(mut v,"label",text,13.0,if active { WELL } else { INK },ui.FACE_SEMIBOLD)
+    }
+}
+
+priv fn rule(mut v: ui.View<Msg>, key: str) {
+    v.rect(key,ui.Box { h: .Fixed(1.0), style: fill(mut v,EDGE,0.0,0.0) })
+}
+
+priv fn histogram(s: Studio, mut v: ui.View<Msg>) {
+    v.col("plot",ui.Box { gap: 8.0, style: v.style(ui.Style { radius: 9.0, bg: .Some(rgb(WELL)), pad: ui.Insets.all(12.0) }) }) { v =>
+        v.canvas_static("density",ui.Size { w: 254.0, h: 86.0 }) { mut ctx =>
+            for k in 1..4 {
+                let x = k.to_f32()*63.5
+                ctx.line(ui.canvas.Pt.new(x,0.0),ui.canvas.Pt.new(x,86.0),ui.canvas.StrokeStyle { width: 1.0, ink: rgb(EDGE) })
+            }
+            let peak: u64 = 1
+            for n in s.hist { if n > peak { peak = n } }
+            let colors = [0xff7689u32,0x52e0bd,0x84a8ff]
+            for c in 0..3 {
+                let prev: f32 = 86.0
+                for i in 0..80 {
+                    let x = i.to_f32()*254.0/79.0
+                    let y = 85.0-82.0*std.f32.sqrt(s.hist[80*c+i].to_f32()/peak.to_f32())
+                    let ink = rgb(colors[c])
+                    if i > 0 {
+                        ctx.line(ui.canvas.Pt.new(x-254.0/79.0,prev),ui.canvas.Pt.new(x,y),ui.canvas.StrokeStyle { width: 1.4, ink })
+                    }
+                    prev = y
+                }
+            }
+        }
+        v.row("axis",ui.Box { justify: .SpaceBetween }) { v =>
+            label(mut v,"low","0",10.0,MUTED,ui.FACE_MONO)
+            label(mut v,"mid","128",10.0,MUTED,ui.FACE_MONO)
+            label(mut v,"high","255",10.0,MUTED,ui.FACE_MONO)
+        }
+    }
+}
+
+priv fn slider(mut v: ui.View<Msg>, title: str, x: f32, lo: f32, hi: f32, send: |f32| -> Msg) {
+    v.col(title,ui.Box { gap: 1.0 }) { v =>
+        v.row("value",ui.Box { justify: .SpaceBetween, align: .Center }) { v =>
+            label(mut v,"title",title,13.0,INK,ui.FACE_MEDIUM)
+            label(mut v,"digits",std.text.fmt_f32_fixed(x,if title == "Black point" { 4 } else if title == "Warmth" { 3 } else { 2 }),12.0,LILAC,ui.FACE_MONO)
+        }
+        let spec = ui.kit.SliderSpec { min: lo, max: hi, width: 278.0, step: (hi-lo)/200.0 }
+        let amount = ui.kit.slider_ratio(x,spec)
+        v.stack("range",ui.Box { h: .Fixed(24.0) }) { v =>
+            let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), font: ui.Font.sized(0.0,0), pad: ui.Insets.zero() })
+            v.button_box("input",title,.Fill,.Fill,st,send(ui.kit.slider_step_by(x,1,spec)))
+            v.describe_u64(0,(amount*100.0).to_u64())
+            v.on_drag { ev =>
+                if ev.kind is .Cancel { return .None }
+                let t = (ev.x-ev.rect.x-7.0)/std.num.max(1.0,ev.rect.w-14.0)
+                .Some(send(ui.kit.slider_from_ratio(t,spec)))
+            }
+            v.on_key(.Left,ui.Mods {},send(ui.kit.slider_step_by(x,-1,spec)))
+            v.on_key(.Right,ui.Mods {},send(ui.kit.slider_step_by(x,1,spec)))
+            v.on_key(.Home,ui.Mods {},send(lo))
+            v.on_key(.End,ui.Mods {},send(hi))
+            v.canvas_static("rail",ui.Size { w: 278.0, h: 24.0 }) { mut c =>
+                let start = ui.canvas.Pt.new(7.0,12.0)
+                let knob = ui.canvas.Pt.new(7.0+264.0*amount,12.0)
+                c.line(start,ui.canvas.Pt.new(271.0,12.0),ui.canvas.StrokeStyle { width: 3.0, ink: rgb(0x45495b), caps: ui.CAP_ROUND })
+                c.line(start,knob,ui.canvas.StrokeStyle { width: 3.0, ink: rgb(LILAC), caps: ui.CAP_ROUND })
+                c.ring(knob,3.5,0.0,6.283185,1.0,ui.canvas.StrokeStyle { width: 7.0, ink: rgb(INK) })
+            }
+            v.decorative()
+        }
+    }
+}
+
+priv fn adjust(s: Studio, mut v: ui.View<Msg>) {
+    v.row("levels",ui.Box { align: .Center, gap: 8.0 }) { v =>
+        label(mut v,"title","Light & color",16.0,INK,ui.FACE_SEMIBOLD)
+        v.space()
+        button(mut v,"auto","Auto",.Auto,true)
+        button(mut v,"reset","Reset",.Reset,false)
+    }
+    slider(mut v,"Exposure  ·  EV",s.tune.exposure,-4.0,4.0,{ x => .Exposure(x) })
+    let black = (s.tune.black-s.base.black)/std.num.max(1.0e-30f32,s.base.white-s.base.black)
+    slider(mut v,"Black point",black,-0.1,1.0,{ x => .Shadows(x) })
+    slider(mut v,"Asinh stretch",s.tune.stretch,0.0,100.0,{ x => .Stretch(x) })
+    if s.frame.planes == 3 {
+        slider(mut v,"Saturation",s.tune.saturation,0.0,2.0,{ x => .Saturation(x) })
+        slider(mut v,"Warmth",s.tune.warmth,-0.5,0.5,{ x => .Warmth(x) })
+    }
+    rule(mut v,"split")
+    v.row("modes",ui.Box { gap: 6.0, align: .Center }) { v =>
+        label(mut v,"title","Channel",13.0,MUTED,ui.FACE_MEDIUM)
+        v.space()
+        if s.frame.planes == 3 {
+            for i in 0..4 {
+                let names = ["RGB","R","G","B"]
+                button(mut v,names[i],names[i],.Channel(i),s.tune.channel == i)
+            }
+        } else { label(mut v,"mono","Mono",13.0,INK,ui.FACE_MEDIUM) }
+    }
+}
+
+priv fn tools(s: Studio, mut v: ui.View<Msg>) {
+    label(mut v,"stackTitle","Stack frames",16.0,INK,ui.FACE_SEMIBOLD)
+    v.row("stacking",ui.Box { gap: 6.0 }) { v =>
+        button(mut v,"align",match s.align { .Shift => "Shift", .Similarity => "Similarity", .Off => "Align off" },.Align,!(s.align is .Off))
+        button(mut v,"mode",stack_mode(s.mode),.Mode,false)
+        button(mut v,"load","Select…",.Stack,true)
+    }
+    rule(mut v,"line")
+    label(mut v,"title","Process source",16.0,INK,ui.FACE_SEMIBOLD)
+    label(mut v,"note","Replaces the working frame and clears edits.",12.0,MUTED,ui.FACE_REGULAR)
+    let names = ["Rotate 90°","Mirror","Median","Sharpen","Remove gradient","Mono","Reduce green","Bayer RGGB","Bias…","Dark…","Flat…"]
+    for row in 0..5 {
+        v.row_ix(row,ui.Box { gap: 7.0 }) { v =>
+            for j in 0..(if row == 4 { 3u64 } else { 2u64 }) {
+                let i = row*2+j
+                button(mut v,names[i],names[i],.Apply(i),false)
+            }
+        }
+    }
+    v.row("detail",ui.Box { gap: 7.0 }) { v =>
+        button(mut v,"wavelet","Wavelets",.Apply(11),false)
+        button(mut v,"deconv","Deconvolve",.Apply(12),false)
+    }
+    button(mut v,"linear","Save source as FITS…",.Linear,false)
+}
+
+priv fn reading(mut v: ui.View<Msg>, name: str, value: str) {
+    v.row(name,ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
+        label(mut v,"name",name,13.0,MUTED,ui.FACE_MEDIUM)
+        label(mut v,"value",value,13.0,INK,ui.FACE_MONO)
+    }
+}
+
+priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
+    label(mut v,"title","Aperture photometry",16.0,INK,ui.FACE_SEMIBOLD)
+    label(mut v,"hint","Click a star to find its local peak.",13.0,MUTED,ui.FACE_REGULAR)
+    slider(mut v,"Radius  ·  px",s.radius.to_f32(),1.0,30.0,{ r => .Radius(r) })
+    let c: u64 = if s.frame.planes == 3 { 1 } else { 0 }
+    reading(mut v,"Source",if c == 1 { "Green" } else { "Mono" })
+    if s.target is .Some(p) {
+        reading(mut v,"Peak pixel","${p.x}, ${p.y}")
+        reading(mut v,"Peak",std.text.fmt_f32_fixed(p.peak,4))
+        rule(mut v,"results")
+        if (try measure(s.frame,c,p.x.to_u64(),p.y.to_u64(),s.radius)) is .Ok(m) {
+            reading(mut v,"Centroid","${std.text.fmt_f64_fixed(m.x,2)}, ${std.text.fmt_f64_fixed(m.y,2)}")
+            reading(mut v,"Sky",std.text.fmt_f64_fixed(m.sky,4))
+            reading(mut v,"Flux",std.text.fmt_f64_fixed(m.flux,4))
+            reading(mut v,"FWHM","${std.text.fmt_f64_fixed(m.fwhm,2)} px")
+            reading(mut v,"Instrumental mag",std.text.fmt_f64_fixed(m.magnitude,3))
+        } else {
+            label(mut v,"error","Check the image edge and source signal.",12.0,0xff9199,ui.FACE_MEDIUM)
+        }
+    }
+}
+
+pub fn draw(s: Studio, mut v: ui.View<Msg>) {
+    let vw = v.width()
+    let vh = v.height()
+    let ratio = std.num.min(std.num.max(1.0,vw-366.0)/s.frame.w.to_f32(),std.num.max(1.0,vh-184.0)/s.frame.h.to_f32())
+    let size = ui.Size { w: ratio*s.frame.w.to_f32(), h: ratio*s.frame.h.to_f32() }
+    v.col("root",ui.Box { h: .Fill, style: fill(mut v,WELL,0.0,0.0) }) { v =>
+        v.key(.Char { ch: 'o' },ui.Mods { cmd: true },.Open)
+        v.key(.Char { ch: 's' },ui.Mods { cmd: true },.Export)
+        v.key(.Char { ch: 'z' },ui.Mods { cmd: true },.Undo)
+        v.key(.Char { ch: 'b' },ui.Mods {},.Compare)
+        v.row("top",ui.Box { h: .Fixed(62.0), align: .Center, gap: 10.0, style: fill(mut v,PANEL,20.0,0.0) }) { v =>
+            v.system_symbol("sign","moon.circle.fill",26.0,22.0,2,.Color { color: rgb(0xff6d65) })
+            label(mut v,"brand","Blood Moon",21.0,INK,ui.FACE_USER)
+            v.spacer("sep",.Fixed(14.0),.Fixed(1.0))
+            button(mut v,"open","Open…",.Open,false)
+            button(mut v,"stack","Stack…",.Stack,false)
+            v.space()
+            button(mut v,"undo","Undo",.Undo,false)
+            button(mut v,"compare",if s.before { "Show edits" } else { "Before" },.Compare,s.before)
+            button(mut v,"export","Export…",.Export,true)
+        }
+        rule(mut v,"topline")
+        v.row("workspace",ui.Box { h: .Fill }) { v =>
+            v.col("stage",ui.Box { w: .Fill, h: .Fill }) { v =>
+                v.col("lightbox",ui.Box { h: .Fill, align: .Center, justify: .Center }) { v =>
+                    v.image("frame",size,s.tex)
+                    if s.tab == 2 {
+                        v.on_click(.None)
+                        v.on_drag { ev =>
+                            if !(ev.kind is .End) { return .None }
+                            .Some(.Pick(ev.ratio_x(),(ev.y-ev.rect.y)/std.num.max(1.0,ev.rect.h)))
+                        }
+                    } else { v.on_click(.Zoom) }
+                }
+                v.row("caption",ui.Box { h: .Fixed(52.0), align: .Center, gap: 12.0, style: fill(mut v,WELL,20.0,0.0) }) { v =>
+                    v.col("subject",ui.Box { w: .Fill, gap: 3.0 }) { v =>
+                        label(mut v,"name",s.name,14.0,INK,ui.FACE_SEMIBOLD)
+                        if s.sample {
+                            label(mut v,"credit","NASA, ESA, M. Robberto (STScI/ESA) & Hubble Space Telescope Orion Treasury Project Team",10.0,MUTED,ui.FACE_REGULAR)
+                        }
+                    }
+                    label(mut v,"pixels","${s.frame.w} × ${s.frame.h}",12.0,MUTED,ui.FACE_MONO)
+                    button(mut v,"zoom",if s.zoom { "2×" } else { "Fit" },.Zoom,s.zoom)
+                }
+            }
+            v.scroll("inspector",ui.Box { w: .Fixed(318.0), h: .Fill, gap: 14.0, style: fill(mut v,PANEL,20.0,20.0) }) { v =>
+                v.row("tabs",ui.Box { gap: 8.0 }) { v =>
+                    button(mut v,"adjust","Adjust",.Tab(0),s.tab == 0)
+                    button(mut v,"process","Process",.Tab(1),s.tab == 1)
+                    button(mut v,"measure","Measure",.Tab(2),s.tab == 2)
+                }
+                rule(mut v,"tabline")
+                v.row("histTitle",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
+                    label(mut v,"title","Histogram",16.0,INK,ui.FACE_SEMIBOLD)
+                    label(mut v,"kind",if s.before { "BEFORE" } else { "PREVIEW" },11.0,MUTED,ui.FACE_MONO)
+                }
+                histogram(s,mut v)
+                if s.tab == 1 { tools(s,mut v) }
+                else if s.tab == 2 { inspect(s,mut v) }
+                else { adjust(s,mut v) }
+            }
+        }
+        rule(mut v,"baseline")
+        v.row("bottom",ui.Box { h: .Fixed(32.0), align: .Center, gap: 12.0, style: fill(mut v,PANEL,18.0,0.0) }) { v =>
+            label(mut v,"status",s.status,12.0,INK,ui.FACE_MEDIUM)
+            v.space()
+            if vw > 880.0 {
+                label(mut v,"mean","Mean  ${std.text.fmt_f64_fixed(s.measurements.mean,4)}     σ  ${std.text.fmt_f64_fixed(s.measurements.sigma,4)}",11.0,MUTED,ui.FACE_MONO)
+            }
+            label(mut v,"mode","32-bit float",11.0,LILAC,ui.FACE_MONO)
+        }
+    }
+}

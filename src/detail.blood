@@ -1,0 +1,80 @@
+namespace bloodmoon
+
+// Separable cubic B-spline filter with dilated taps and replicated borders.
+priv fn smooth(f: Frame, step: u64) -> Frame {
+    let tmp = blank(f.w,f.h,f.planes)
+    let out = blank(f.w,f.h,f.planes)
+    for row in 0..f.h*f.planes {
+        let start = row*f.w
+        for x in 0..f.w {
+            let i = start+x
+            let near = f.data[start+std.num.max(x,step)-step]+f.data[start+std.num.min(f.w-1,x+step)]
+            let far = f.data[start+std.num.max(x,2*step)-2*step]+f.data[start+std.num.min(f.w-1,x+2*step)]
+            tmp.data[i] = (6.0*f.data[i]+4.0*near+far)/16.0
+        }
+    }
+    for c in 0..f.planes {
+        let start = c*f.w*f.h
+        for y in 0..f.h {
+            let a = start+(std.num.max(y,2*step)-2*step)*f.w
+            let b = start+(std.num.max(y,step)-step)*f.w
+            let d = start+std.num.min(f.h-1,y+step)*f.w
+            let e = start+std.num.min(f.h-1,y+2*step)*f.w
+            for x in 0..f.w {
+                let i = start+y*f.w+x
+                let near = tmp.data[b+x]+tmp.data[d+x]
+                out.data[i] = (6.0*tmp.data[i]+4.0*near+tmp.data[a+x]+tmp.data[e+x])/16.0
+            }
+        }
+    }
+    out
+}
+
+// Undecimated à trous detail layers, finest first. Always retain the residual.
+pub fn wavelet(f: Frame, gains: Vec<f32>) -> Frame fails { Problem } {
+    if gains.is_empty() || gains.len() > 8 { fail .Arguments }
+    let out = blank(f.w,f.h,f.planes)
+    out.cards = f.cards.clone()
+    let current = f.clone()
+    let step: u64 = 1
+    for gain in gains {
+        if std.f32.abs(gain) > 16.0 { fail .Arguments }
+        let coarse = smooth(current,step)
+        for i in 0..out.data.len() {
+            out.data[i] += gain*(current.data[i]-coarse.data[i])
+        }
+        current = move coarse
+        step *= 2
+    }
+    for i in 0..out.data.len() { out.data[i] += current.data[i] }
+    out
+}
+
+// Richardson-Lucy update using a symmetric 5x5 B-spline PSF (~1 px sigma).
+pub fn deconvolve(f: Frame, iterations: u64) -> Frame fails { Problem } {
+    if iterations < 1 || iterations > 50 { fail .Arguments }
+    let estimate = f.clone()
+    for x in mut estimate.data { if x < 0.0 { fail .Negative } }
+    for k in 0..iterations {
+        let ratio = smooth(estimate,1)
+        for i in 0..ratio.data.len() {
+            ratio.data[i] = f.data[i]/std.num.max(1.0e-30f32,ratio.data[i])
+        }
+        let correction = smooth(ratio,1)
+        for i in 0..estimate.data.len() { estimate.data[i] *= correction.data[i] }
+    }
+    estimate
+}
+
+test "wavelet reconstruction preserves samples and smooths impulses" {
+    let f = blank(13,11,3)
+    f.data[67] = 1.0
+    f.data[175] = 0.5
+    let restored = wavelet(f,[1.0,1.0,1.0])?
+    for i in 0..f.data.len() { assert std.f32.abs(f.data[i]-restored.data[i]) < 0.00001 }
+    let blurred = wavelet(f,[0.0])?
+    assert blurred.data[67] == 36.0/256.0
+    let sharpened = deconvolve(blurred,3)?
+    assert sharpened.data[67] > blurred.data[67]
+    assert sharpened.data[350] == 0.0
+}

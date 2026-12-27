@@ -1,0 +1,172 @@
+namespace bloodmoon
+
+@derive(Copy, Show)
+pub struct Star { x: i64, y: i64, peak: f32 }
+
+pub fn stars(f: Frame) -> Vec<Star> {
+    let n = f.w*f.h
+    let base = if f.planes == 3 { n } else { 0 }
+    let s = stats(f.data[base..base+n])
+    let threshold = s.median + 2.5*s.sigma.to_f32()
+    let found: Vec<Star> = []
+    for y in 1..f.h-1 {
+        for x in 1..f.w-1 {
+            let i = base+y*f.w+x
+            let v = f.data[i]
+            if v <= threshold { continue }
+            let peak = true
+            for j in 0..9 {
+                if j != 4 && f.data[i-f.w-1+(j/3)*f.w+j%3] >= v { peak = false }
+            }
+            if peak {
+                found.push(Star { x: x.to_i64(), y: y.to_i64(), peak: v })
+            }
+        }
+    }
+    found.sort_by { a, b =>
+        if a.peak > b.peak { .Less } else if a.peak < b.peak { .Greater } else { .Equal }
+    }
+    found
+}
+
+@derive(Copy, Eq, Show)
+pub struct Offset { x: i64 = 0, y: i64 = 0 }
+
+// Vote with the strongest peaks. Offsets point from reference to source.
+pub fn register(refs: Vec<Star>, src: Vec<Star>) -> Offset fails { Problem } {
+    let votes = Map.new<i64, u64>()
+    let best = Offset {}
+    let count: u64 = 0
+    for i in 0..std.num.min(refs.len(), 100) {
+        for j in 0..std.num.min(src.len(), 100) {
+            let dx = src[j].x-refs[i].x
+            let dy = src[j].y-refs[i].y
+            let key = dy*300000+dx
+            let v = (votes.get(key) ?? 0)+1
+            votes.insert(key,v)
+            if v > count {
+                count = v
+                best = Offset { x: dx, y: dy }
+            }
+        }
+    }
+    if count == 0 || (count < 2 && refs.len()+src.len() > 2) { fail .NoStars }
+    best
+}
+
+priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
+    let n = values.len()
+    if n == 0 { return 0.0 }
+    if mode == "median" || mode == "sigma" {
+        for i in 1..n {
+            let x = values[i]
+            let j = i
+            while j > 0 && values[j-1] > x {
+                values[j] = values[j-1]
+                j -= 1
+            }
+            values[j] = x
+        }
+        let median = 0.5*values[n/2]+0.5*values[(n-1)/2]
+        if mode == "median" || n < 3 { return median }
+        // Merge the two ordered halves by absolute distance from the median.
+        let left = n/2
+        let right = left
+        let mad: f32 = 0.0
+        for k in 0..=n/2 {
+            if right == n || (left > 0 && median-values[left-1] < values[right]-median) {
+                left -= 1
+                mad = median-values[left]
+            } else {
+                mad = values[right]-median
+                right += 1
+            }
+        }
+        let accepted: u64 = 0
+        let clean: f64 = 0.0
+        for x in values {
+            if std.f32.abs(x-median) <= 4.4478*mad {
+                clean += x.to_f64()
+                accepted += 1
+            }
+        }
+        if accepted == 0 { return median }
+        return (clean/accepted.to_f64()).to_f32()
+    }
+    let sum: f64 = 0.0
+    let hi = values[0]
+    let lo = hi
+    for x in values {
+        sum += x.to_f64()
+        if x > hi { hi = x }
+        if x < lo { lo = x }
+    }
+    if mode == "max" { return hi }
+    if mode == "min" { return lo }
+    if mode == "sum" { return sum.to_f32() }
+    if mode == "trim" && n > 2 { return ((sum-hi.to_f64()-lo.to_f64())/(n-2).to_f64()).to_f32() }
+    (sum/n.to_f64()).to_f32()
+}
+
+@derive(Copy)
+pub enum Alignment { Off, Shift, Similarity }
+
+pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { Problem } {
+    if frames.is_empty() { fail .Empty }
+    let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma"]
+    if !modes.contains(mode) { fail .Arguments }
+    let w = frames[0].w
+    let h = frames[0].h
+    let planes = frames[0].planes
+    let offsets: Vec<Offset> = [Offset {}]
+    let models: Vec<Transform> = [Transform {}]
+    let refs = if align is .Shift { stars(frames[0]) } else { [] }
+    for i in 1..frames.len() {
+        if !compatible(frames[0], frames[i]) { fail .Mismatch }
+        if align is .Similarity { models.push(similarity(frames[0],frames[i])?) }
+        offsets.push(if align is .Shift { register(refs, stars(frames[i]))? } else { Offset {} })
+    }
+    let out = blank(w,h,planes)
+    let values = Vec.with_capacity<f32>(frames.len())
+    for y in 0..h {
+        for x in 0..w {
+            for c in 0..planes {
+                values.clear()
+                for k in 0..frames.len() {
+                    if (align is .Similarity) && k > 0 {
+                        if interpolate(frames[k],c,x,y,models[k]) is .Some(v) { values.push(v) }
+                        continue
+                    }
+                    let sx = x.to_i64()+offsets[k].x
+                    let sy = y.to_i64()+offsets[k].y
+                    if sx >= 0 && sy >= 0 && sx < w.to_i64() && sy < h.to_i64() {
+                        values.push(frames[k].data[(c*h+sy.to_u64())*w+sx.to_u64()])
+                    }
+                }
+                out.data[(c*h+y)*w+x] = reduce(mut values,mode)
+            }
+        }
+    }
+    out
+}
+
+test "register shifts and ignore uncovered borders" {
+    let a = blank(20,20,1)
+    let b = blank(20,20,1)
+    a.data[0] = 4.0
+    for i in [45u64, 155, 322] {
+        a.data[i] = 8.0
+        b.data[i-19] = 6.0
+    }
+    assert register(stars(a),stars(b))? == Offset { x: 1, y: -1 }
+    let frames: Vec<Frame> = [a,b]
+    let output = stack(frames,.Shift,"mean")?
+    assert output.data[45] == 7.0 && output.data[0] == 4.0
+}
+
+test "median and trimmed mean reject outliers" {
+    let samples: Vec<f32> = [3.0,99.0,1.0,2.0]
+    assert reduce(mut samples,"median") == 2.5
+    assert reduce(mut samples,"trim") == 2.5
+    assert reduce(mut samples,"sigma") == 2.0
+}

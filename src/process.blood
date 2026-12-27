@@ -1,0 +1,182 @@
+namespace bloodmoon
+
+@derive(Copy, Show)
+pub struct Stats {
+    low: f32, high: f32, mean: f64, sigma: f64
+    median: f32, black: f32, white: f32
+}
+
+priv fn quantile(hist: Vec<u64>, rank: u64, lo: f32, hi: f32) -> f32 {
+    let count: u64 = 0
+    for i in 0..hist.len() {
+        count += hist[i]
+        if count > rank { return lo + (hi-lo)*i.to_f32()/65535.0 }
+    }
+    hi
+}
+
+pub fn stats(data: [f32]) -> Stats {
+    let lo = data[0]
+    let hi = lo
+    let sum: f64 = 0.0
+    for x in data {
+        if x < lo { lo = x }
+        if x > hi { hi = x }
+        sum += x.to_f64()
+    }
+    let n = data.len()
+    let mean = sum/n.to_f64()
+    let ss: f64 = 0.0
+    let hist = Vec.filled<u64>(65536, 0)
+    for x in data {
+        let d = x.to_f64()-mean
+        ss += d*d
+        let bin = if hi > lo { (clamp((x-lo)/(hi-lo))*65535.0+0.5).to_u64() } else { 0 }
+        hist[bin] += 1
+    }
+    Stats {
+        low: lo, high: hi, mean, sigma: std.f64.sqrt(ss/n.to_f64())
+        median: quantile(hist, n/2, lo, hi)
+        black: quantile(hist, n/1000, lo, hi)
+        white: quantile(hist, n-1-n/10000, lo, hi)
+    }
+}
+
+@derive(Copy)
+pub struct Tune {
+    black: f32 = 0.0, white: f32 = 1.0, exposure: f32 = 0.0
+    stretch: f32 = 0.0, saturation: f32 = 1.0, warmth: f32 = 0.0
+    channel: u64 = 0
+}
+
+pub fn automatic(s: Stats) -> Tune {
+    if s.white <= s.black {
+        return Tune { black: s.low, white: if s.high > s.low { s.high } else { s.low+1.0 } }
+    }
+    let bg = (s.median-s.black)/(s.white-s.black)
+    Tune { black: s.black, white: s.white, stretch: if bg < 0.02 { 80.0 } else if bg < 0.12 { 10.0 } else { 0.0 } }
+}
+
+priv fn arcsinh(x: f32) -> f32 { std.f32.ln(x+std.f32.sqrt(1.0+x*x)) }
+
+pub fn develop(f: Frame, t: Tune) -> Frame {
+    let n = f.w*f.h
+    let out = blank(f.w, f.h, f.planes)
+    out.cards = f.cards.clone()
+    let gain = std.f32.exp2(t.exposure)/std.num.max(1.0e-30f32, t.white-t.black)
+    let factor: f32 = if t.stretch > 0.0 { 1.0/arcsinh(t.stretch) } else { 1.0 }
+    for i in 0..n {
+        let gray: f32 = 0.0
+        for c in 0..f.planes {
+            let j = i+c*n
+            let x = clamp((f.data[j]-t.black)*gain)
+            let v = if t.stretch > 0.0 { arcsinh(x*t.stretch)*factor } else { x }
+            out.data[j] = v
+            gray += v
+        }
+        if f.planes == 3 {
+            gray /= 3.0
+            let single = out.data[i+(std.num.max(t.channel,1)-1)*n]
+            for c in 0..3 {
+                let j = i+c*n
+                let color = gray + (out.data[j]-gray)*t.saturation
+                out.data[j] = if t.channel > 0 { single } else { clamp(color*(1.0+t.warmth*(1.0-c.to_f32()))) }
+            }
+        }
+    }
+    out
+}
+
+pub fn compatible(a: Frame, b: Frame) -> bool {
+    a.w == b.w && a.h == b.h && a.planes == b.planes
+}
+
+pub fn combine(mut f: Frame, b: Frame, op: str) fails { Problem } {
+    if !compatible(f,b) { fail .Mismatch }
+    let n = f.w*f.h
+    for c in 0..f.planes {
+        let start = n*c
+        let level = if op == "flat" { stats(b.data[start..start+n]).mean.to_f32() } else { 1.0 }
+        for i in start..start+n {
+            let x = f.data[i]
+            let y = b.data[i]
+            f.data[i] = match op {
+                "add" => x+y
+                "mul" => x*y
+                "max" => std.num.max(x,y)
+                "min" => std.num.min(x,y)
+                "flat" | "div" => {
+                    if y == 0.0 || (op == "flat" && y < 0.0) { fail .BadFlat }
+                    x*level/y
+                }
+                _ => x-y
+            }
+        }
+    }
+}
+
+pub fn geometry(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame fails { Problem } {
+    if w == 0 || h == 0 || w > f.w || h > f.h || left > f.w-w || top > f.h-h { fail .Size }
+    let turn = op == "rotate"
+    let out = blank(if turn { h } else { w }, if turn { w } else { h }, f.planes)
+    for c in 0..f.planes {
+        for y in 0..h {
+            for x in 0..w {
+                let dst = match op {
+                    "rotate" => x*h+h-1-y
+                    "mirror" => y*w+w-1-x
+                    "flip" => (h-1-y)*w+x
+                    _ => y*w+x
+                }
+                out.data[c*w*h+dst] = f.data[c*f.w*f.h+(top+y)*f.w+left+x]
+            }
+        }
+    }
+    out
+}
+
+pub fn filter(f: Frame, op: str) -> Frame {
+    let out = f.clone()
+    if f.w < 3 || f.h < 3 { return out }
+    let samples = Vec.filled<f32>(9, 0.0)
+    for c in 0..f.planes {
+        for y in 1..f.h-1 {
+            for x in 1..f.w-1 {
+                let i = (c*f.h+y)*f.w+x
+                let total: f32 = 0.0
+                for j in 0..9 {
+                    let v = f.data[i-f.w-1+(j/3)*f.w+j%3]
+                    total += v
+                    if op == "median" {
+                        let k = j
+                        while k > 0 && samples[k-1] > v {
+                            samples[k] = samples[k-1]
+                            k -= 1
+                        }
+                        samples[k] = v
+                    }
+                }
+                out.data[i] = match op {
+                    "median" => samples[4]
+                    "sharpen" => 2.0*f.data[i]-total/9.0
+                    _ => total/9.0
+                }
+            }
+        }
+    }
+    out
+}
+
+test "master flat and bias" {
+    let light = Frame { w: 2, h: 1, data: [6.0, 16.0] }
+    combine(mut light, Frame { w: 2, h: 1, data: [1.0, 1.0] }, "bias")?
+    combine(mut light, Frame { w: 2, h: 1, data: [1.0, 3.0] }, "flat")?
+    assert light.data[0] == 10.0 && light.data[1] == 10.0
+    assert stats(light.data).sigma == 0.0
+}
+
+test "develop and rotate" {
+    let f = Frame { w: 2, h: 1, data: [0.0, 0.5] }
+    let out = geometry(develop(f, Tune { exposure: 1.0 }), "rotate", 0, 0, 2, 1)?
+    assert out.w == 1 && out.h == 2 && out.data[1] == 1.0
+}

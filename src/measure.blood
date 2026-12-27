@@ -1,0 +1,75 @@
+namespace bloodmoon
+
+@derive(Copy, Show)
+pub struct Measurement {
+    x: f64, y: f64
+    sky: f64, flux: f64
+    pixels: u64, sky_pixels: u64
+    magnitude: f64, fwhm: f64
+}
+
+// Circular aperture with an annulus from 1.5r to 2r. Reject clipped apertures.
+// Coordinates refer to pixel centers. FWHM assumes a circular Gaussian PSF.
+pub fn measure(f: Frame, channel: u64, x: u64, y: u64, r: u64) -> Measurement fails { Problem } {
+    if r == 0 || r > std.num.min(f.w,f.h)/4 || channel >= f.planes { fail .Size }
+    if x < 2*r || y < 2*r || x >= f.w-2*r || y >= f.h-2*r { fail .Size }
+    let background_sum: f64 = 0.0
+    let sky_pixels: u64 = 0
+    let total: f64 = 0.0
+    let pixels: u64 = 0
+    let mx: f64 = 0.0
+    let my: f64 = 0.0
+    let radial: f64 = 0.0
+    let radial_sky: f64 = 0.0
+    let radius2 = (r*r).to_f64()
+    for j in y-2*r..=y+2*r {
+        for i in x-2*r..=x+2*r {
+            let dx = i.to_f64()-x.to_f64()
+            let dy = j.to_f64()-y.to_f64()
+            let d2 = dx*dx+dy*dy
+            let sample = f.data[(channel*f.h+j)*f.w+i].to_f64()
+            if d2 <= radius2 {
+                total += sample
+                pixels += 1
+                mx += dx*sample
+                my += dy*sample
+                radial += d2*sample
+                radial_sky += d2
+            } else if d2 >= 2.25*radius2 && d2 <= 4.0*radius2 {
+                background_sum += sample
+                sky_pixels += 1
+            }
+        }
+    }
+    let sky = background_sum/sky_pixels.to_f64()
+    let flux = total-sky*pixels.to_f64()
+    if flux <= 0.0 { fail .NoStars }
+    let dx = mx/flux
+    let dy = my/flux
+    let moment = (radial-sky*radial_sky)/flux-dx*dx-dy*dy
+    // On a steep background, sky subtraction can yield an impossible
+    // centroid or a negative second moment even with positive net flux.
+    if dx*dx+dy*dy > radius2 || moment < -0.000001 { fail .NoStars }
+    Measurement {
+        x: x.to_f64()+dx, y: y.to_f64()+dy, sky, flux, pixels, sky_pixels
+        magnitude: -2.5*std.f64.log10(flux)
+        fwhm: 2.354820045*std.f64.sqrt(std.num.max(0.0,moment*0.5))
+    }
+}
+
+test "reject off-target aperture with positive flux but invalid centroid" {
+    let f = Frame { w: 17, h: 17, data: Vec.filled<f32>(289, 10.0) }
+    f.data[8*17+10] = 20.0
+    f.data[8*17+6] = 1.0
+    assert (try measure(f,0,8,8,4)) is .Err(.NoStars)
+}
+
+test "aperture subtracts constant sky and finds the centroid" {
+    let f = Frame { w: 17, h: 17, data: Vec.filled<f32>(289, 2.0) }
+    f.data[8*17+8] += 75.0
+    f.data[8*17+9] += 25.0
+    let p = measure(f,0,8,8,4)?
+    assert p.sky == 2.0 && p.flux == 100.0 && p.x == 8.25 && p.y == 8.0
+    assert std.f64.abs(p.magnitude+5.0) < 0.00001
+    assert (try measure(f,0,0,8,4)) is .Err(.Size)
+}

@@ -1,0 +1,175 @@
+namespace bloodmoon
+
+// Planar floating point samples in physical FITS units. Raster files use 0..1.
+pub struct Frame {
+    w: u64
+    h: u64
+    planes: u64 = 1
+    data: Vec<f32>
+    cards: Vec<str> = []
+}
+
+@derive(Show, Eq, Copy)
+pub enum Problem {
+    Read, Write, Header, Unsupported, Truncated, NonFinite, Size, Format,
+    Mismatch, Negative, BadFlat, NoStars, Arguments, Exists, Empty
+}
+
+pub fn blank(w: u64, h: u64, planes: u64) -> Frame {
+    Frame { w, h, planes, data: Vec.filled<f32>(w*h*planes, 0.0) }
+}
+
+priv fn number(value: str) -> f64 fails { Problem } {
+    let n = std.num.parse_f64(value.replace("D", "E")) ?? { fail .Header }
+    if !std.f64.is_finite(n) { fail .NonFinite }
+    n
+}
+
+priv fn axis(value: str) -> u64 fails { Problem } {
+    std.num.parse_u64(value) ?? { fail .Header }
+}
+
+pub fn fits(bytes: [u8]) -> Frame fails { Problem } {
+    let at: u64 = 0
+    let bits: i64 = 0
+    let axes: u64 = 0
+    let w: u64 = 0
+    let h: u64 = 0
+    let planes: u64 = 0
+    let scale: f64 = 1.0
+    let zero: f64 = 0.0
+    let cards: Vec<str> = []
+    while true {
+        if at + 80 > bytes.len() || at > 8000000 { fail .Header }
+        for i in at..at+80 {
+            if bytes[i] < 32 || bytes[i] > 126 { fail .Header }
+        }
+        let line = std.text.from_utf8_slice(bytes[at..at+80]) ?? { fail .Header }
+        let key = line[0..8].clone().trim()
+        if at == 0 && key != "SIMPLE" { fail .Header }
+        at += 80
+        if key == "END" { break }
+        let parts = line[10..80].clone().split("/")
+        let value = parts[0].trim()
+        match key {
+            "SIMPLE" => if value != "T" { fail .Header }
+            "BITPIX" => bits = std.num.parse_i64(value) ?? { fail .Header }
+            "NAXIS" => axes = axis(value)?
+            "NAXIS1" => w = axis(value)?
+            "NAXIS2" => h = axis(value)?
+            "NAXIS3" => planes = axis(value)?
+            "BZERO" => zero = number(value)?
+            "BSCALE" => scale = number(value)?
+            "EXTEND" | "DATASUM" | "CHECKSUM" | "BLANK" | "DATAMIN" | "DATAMAX" => {}
+            _ => cards.push(line)
+        }
+    }
+    if axes == 2 && planes == 0 { planes = 1 }
+    if (axes != 2 && axes != 3) || (planes != 1 && planes != 3) || (axes == 2 && planes != 1) { fail .Unsupported }
+    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > 67000000 { fail .Size }
+    let stride: u64 = match bits {
+        8 => 1
+        16 => 2
+        32 | -32 => 4
+        -64 => 8
+        _ => { fail .Unsupported }
+    }
+    at = (at + 2879) / 2880 * 2880
+    let n = w*h*planes
+    if at + n*stride > bytes.len() { fail .Truncated }
+    let data = Vec.with_capacity<f32>(n)
+    for i in 0..n {
+        let p = at + i*stride
+        let sample = match bits {
+            8 => bytes[p].to_f64()
+            16 => std.bytes.load_i16_be(bytes, p).to_f64()
+            32 => std.bytes.load_i32_be(bytes, p).to_f64()
+            -32 => std.f32.from_bits(std.bytes.load_u32_be(bytes, p)).to_f64()
+            _ => std.f64.from_bits(std.bytes.load_u64_be(bytes, p))
+        }
+        let v = (sample*scale + zero).to_f32()
+        if !std.f32.is_finite(v) { fail .NonFinite }
+        data.push(v)
+    }
+    Frame { w, h, planes, data, cards }
+}
+
+priv fn card(mut b: std.bytes.Bytes, key: str, value: str) {
+    b.push_str(key)
+    b.push_str(std.text.repeat(" ", 8-key.len()))
+    b.push_str("= ")
+    b.push_str(std.text.repeat(" ", 20-value.len()))
+    b.push_str(value)
+    b.push_str(std.text.repeat(" ", 50))
+}
+
+pub fn encode_fits(f: Frame) -> Vec<u8> fails { Problem } {
+    let b = std.bytes.Bytes.with_capacity(5760 + f.data.len()*4)
+    card(mut b, "SIMPLE", "T")
+    card(mut b, "BITPIX", "-32")
+    card(mut b, "NAXIS", if f.planes == 1 { "2" } else { "3" })
+    card(mut b, "NAXIS1", "${f.w}")
+    card(mut b, "NAXIS2", "${f.h}")
+    if f.planes == 3 { card(mut b, "NAXIS3", "3") }
+    for c in f.cards { b.push_str(c) }
+    b.push_str("END")
+    while b.len()%2880 != 0 { b.push_byte(32) }
+    for x in f.data {
+        if !std.f32.is_finite(x) { fail .NonFinite }
+        b.push_u32_be(x.to_bits())
+    }
+    while b.len()%2880 != 0 { b.push_byte(0) }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+pub fn load(path: str) -> Frame needs { std.sys.Fs } fails { Problem } {
+    if std.text.lower(path).ends_with(".ser") { return read_ser(path,sequence(path)?,0)? }
+    let bytes = std.sys.Fs.read(path) ?? { fail .Read }
+    if bytes.len() >= 6 && bytes[0] == 83 && bytes[1] == 73 { return fits(bytes)? }
+    let im = image.decode(bytes, image.Caps.default()) ?? { fail .Format }
+    let f = blank(im.w.to_u64(), im.h.to_u64(), 3)
+    let n = f.w*f.h
+    for i in 0..n {
+        for c in 0..3 {
+            f.data[i+c*n] = im.pixels[i*4+c].to_f32()/255.0
+        }
+    }
+    f
+}
+
+pub fn clamp(x: f32) -> f32 { std.num.clamp(x, 0.0, 1.0) }
+
+pub fn raster(f: Frame) -> image.Image {
+    let n = f.w*f.h
+    let pixels = Vec.with_capacity<u8>(n*4)
+    for i in 0..n {
+        for c in 0..3 {
+            let v = f.data[i + (c%f.planes)*n]
+            pixels.push((clamp(v)*255.0 + 0.5).to_u8())
+        }
+        pixels.push(255)
+    }
+    image.Image { w: f.w.to_u32(), h: f.h.to_u32(), pixels }
+}
+
+pub fn save(path: str, f: Frame, overwrite: bool) needs { std.sys.Fs } fails { Problem } {
+    if !overwrite && (std.sys.Fs.exists(path) ?? true) { fail .Exists }
+    let ext = std.text.lower(std.path.extension(path) ?? "")
+    let bytes = match ext {
+        "fit" | "fits" | "fts" => encode_fits(f)?
+        "png" => image.png_encode(raster(f)) ?? { fail .Format }
+        "jpg" | "jpeg" => image.jpeg_encode(raster(f), 96) ?? { fail .Format }
+        "webp" => image.webp_encode(raster(f)) ?? { fail .Format }
+        "ppm" => image.ppm_encode(raster(f)) ?? { fail .Format }
+        _ => { fail .Format }
+    }
+    std.sys.Fs.write_atomic(path, bytes) ?? { fail .Write }
+}
+
+test "float FITS round trip" {
+    let f = Frame { w: 2, h: 1, data: [-1.25, 1000.125] }
+    let bytes = encode_fits(f)?
+    assert bytes.len() == 5760
+    let copy = fits(bytes)?
+    assert copy.data == f.data
+}
