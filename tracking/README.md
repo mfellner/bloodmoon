@@ -9,6 +9,7 @@ The goal is to complete an observing session from camera files to a scientifical
 | [0.3](0.3-develop.md) | Reversible development and astronomical stretches | Implemented and tested |
 | [0.3.1](0.3.1-macos.md) | Native macOS menus, About and Settings | Implemented and tested |
 | [0.3.2](0.3.2-review.md) | Frame selection, stack preview and reversible adjustments | Implemented and tested |
+| [Web](web.md) | [Browser editor](https://bloodmoonastro.com/) and [guide](https://bloodmoonastro.com/docs/) | Published on GitHub Pages |
 | [0.4–1.0](roadmap.md) | Session management through validated Siril replacement | Planned |
 
 [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)

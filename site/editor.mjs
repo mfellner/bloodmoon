@@ -21,8 +21,14 @@ const status = (text, error = false) => {
   $('status').textContent = text
   $('status').classList.toggle('error',error)
 }
+function lockEditor(locked) {
+  document.querySelector('main').inert=locked
+  document.querySelector('header').inert=locked
+}
 function cancel() {
   serial++
+  if (running?.job.preview || pending?.job.preview) revertPreview()
+  lockEditor(false)
   worker?.terminate()
   worker = null
   running = pending = null
@@ -34,10 +40,12 @@ function pump() {
   running = pending
   pending = null
   const {job, done, failed, id, label} = running
+  lockEditor(job.exclusive===true)
   status(label)
   $('cancel').hidden = false
   worker ??= new Worker('./worker.mjs',{type:'module'})
   const complete = result => {
+    lockEditor(false)
     running = null
     $('cancel').hidden = true
     if (id === serial) {
@@ -65,9 +73,19 @@ function queue(job, label, done, failed) {
 }
 on('cancel',cancel)
 
-const canvas = $('canvas'), ctx = canvas.getContext('2d')
+const canvas = $('canvas')
 let file, info, base, state, history = [], cursor = 0, tab = 'light'
-let view = 'edited', zoom = 1, pan = [0,0], point, revision = 0
+let view = 'edited', zoom = 1, pan = [0,0], point, displayed
+function revertPreview(){
+  if(!displayed)return
+  state=structuredClone(displayed.state)
+  cursor=displayed.cursor
+  history=displayed.history.slice()
+  view=displayed.view
+  pressed($('screen'),view==='screen')
+  pressed($('before'),view==='original')
+  sync()
+}
 const defaults = meta => [meta[5],meta[6],0,0,1,0,0,0.5,0,1,0,0.25,0.5,0.75]
 const autoTone = meta => [meta[7],meta[8],0,meta[9],1,0,0,0.5,0,1,0,0.25,0.5,0.75]
 const blank = meta => ({steps:[],tone:defaults(meta)})
@@ -115,6 +133,7 @@ function table(id, names, data) {
   })
 }
 function show(result) {
+  displayed={state:structuredClone(state),cursor,history:history.slice(),view}
   info=result.meta
   raster(canvas,result)
   histogram(result.bytes)
@@ -131,17 +150,14 @@ function render() {
   $('readings').replaceChildren()
   pressed($('screen'),view==='screen')
   pressed($('before'),view==='original')
-  queue({files:[file],recipe:recipe(view),pixels:base[0]*base[1]},'Developing…',show,()=>{
-    if(view==='edited' && cursor>0){history.splice(cursor);cursor--;state=structuredClone(history[cursor]);sync()}
-  })
+  queue({files:[file],recipe:recipe(view),pixels:base[0]*base[1],preview:true},'Developing…',show,revertPreview)
 }
 function openFile(next, sample=false) {
-  cancel()
-  queue({files:[next],mode:0},'Reading image…',({meta})=>{
+  if(running)cancel()
+  queue({files:[next],mode:0,exclusive:true},'Reading image…',({meta})=>{
     const linear = /\.(fit|fits|fts)$/i.test(next.name)
     const stretch = linear && $('stretchPref').checked
-    queue({files:[next],recipe:stretch?'auto':'',pixels:meta[0]*meta[1]},'Preparing preview…', result=>{
-      revision++
+    queue({files:[next],exclusive:true,recipe:stretch?'auto':'',pixels:meta[0]*meta[1]},'Preparing preview…', result=>{
       file=next; base=meta; state=blank(base)
       history=[structuredClone(state)]; cursor=0
       view=stretch?'screen':'edited'
@@ -235,6 +251,7 @@ function sync() {
 }
 function switchTab(name) {
   tab=name
+  $('target').hidden=tab!=='measure' || !point
   for(const b of $('tabs').children){
     const active=b.dataset.tab===tab
     $(b.dataset.tab).hidden=!active
@@ -293,7 +310,7 @@ function processPanel(){
     toggle.type='checkbox';toggle.checked=s.on;toggle.setAttribute('aria-label','Enable '+s.op)
     toggle.onchange=()=>edit(()=>{s.on=toggle.checked})
     const name=key(s), parts=s.op.split('=')
-    const label=(tools[name]?.[0]||name)+(parts.length>1?' · '+parts[1]:'')
+    const label=(tools[name]?.[0]||({rotate:'Rotation',mirror:'Flip horizontal',flip:'Flip vertical'})[name]||name)+(name==='rotate'?' · '+(parts[1]||90)+'°':parts.length>1?' · '+parts[1]:'')
     const text=document.createElement('span')
     text.textContent=label;text.title=s.op
     row.append(toggle,text)
@@ -401,7 +418,7 @@ function hint(){
 }
 $('format').onchange=hint
 on('export',()=>{
-  if(!file)return
+  if(!file || running?.job.exclusive)return
   $('filename').value=stem()+'-developed'
   $('source').value=view==='screen'?'screen':'edited'
   hint();$('output').showModal()
@@ -413,7 +430,7 @@ $('exportForm').onsubmit=e=>{
   const name=($('filename').value.trim().replace(/\.(fits?|fts|tiff?|png|jpe?g)$/i,'').replace(/[\\/]/g,'-')||'bloodmoon')+'.'+ext
   const source=$('source').value
   $('output').close()
-  queue({files:[file],recipe:recipe(source),mode,quality:+$('quality').value,pixels:base[0]*base[1]},'Exporting…',({bytes})=>{
+  queue({files:[file],exclusive:true,recipe:recipe(source),mode,quality:+$('quality').value,pixels:base[0]*base[1]},'Exporting…',({bytes})=>{
     download(new Blob([bytes],{type:mime}),name)
     status('Downloaded '+name)
   })
@@ -461,7 +478,7 @@ on('clear',()=>{frames=[];review()})
 on('integrate',()=>{
   const files=frames.filter(f=>f.on).map(f=>f.file)
   $('review').close()
-  queue({files,mode:4,options:$('method').value+','+$('align').value},'Stacking '+files.length+' frames…',({bytes})=>{
+  queue({files,exclusive:true,mode:4,options:$('method').value+','+$('align').value},'Stacking '+files.length+' frames…',({bytes})=>{
     openFile(new File([bytes],'stack-'+files.length+'.fits'))
   })
 })
@@ -472,13 +489,14 @@ document.ondragover=e=>{e.preventDefault();$('drop').hidden=false}
 document.ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true}
 document.ondrop=e=>{
   e.preventDefault();$('drop').hidden=true
+  if(running?.job.exclusive)return
   const files=e.dataTransfer.files
   if(!files.length)return
   if(files.length>1||$('review').open)addFiles(files)
   else openFile(files[0])
 }
 document.onkeydown=e=>{
-  if(document.querySelector('dialog[open]')||e.target.matches('input,select'))return
+  if(running?.job.exclusive||document.querySelector('dialog[open]')||e.target.matches('input,select'))return
   const key=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey
   if(mod && ['z','s','o'].includes(key)){
     e.preventDefault()
@@ -486,11 +504,13 @@ document.onkeydown=e=>{
   } else if(!mod && key==='b')$('before').click()
 }
 async function sample(){
+  const at=serial
   try{
     const response=await fetch('./orion.jpg')
     if(!response.ok)throw Error()
-    openFile(new File([await response.blob()],'Orion.jpg'),true)
-  }catch{status('Sample unavailable. Open a local file or reload.',true)}
+    const blob=await response.blob()
+    if(at===serial)openFile(new File([blob],'Orion.jpg'),true)
+  }catch{if(at===serial)status('Sample unavailable. Open a local file or reload.',true)}
 }
 try{$('stretchPref').checked=localStorage.getItem('autoFits')!=='off'}catch{}
 $('stretchPref').onchange=()=>{

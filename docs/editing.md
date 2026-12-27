@@ -2,6 +2,8 @@
 
 [Back to the user guide](../README.md) · [Command-line guide](command-line.md)
 
+These instructions cover the Mac app. For touch controls and browser downloads, see the [web editor guide](https://bloodmoonastro.com/docs/).
+
 ## Workspaces and shortcuts
 
 **Blood Moon → About Blood Moon** shows the app icon, version, build and credits, with links to [mfellner](https://github.com/mfellner) and the [repository](https://github.com/mfellner/bloodmoon).

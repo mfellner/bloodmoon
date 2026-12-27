@@ -1,10 +1,20 @@
 # ![Blood Moon](assets/banner.png)
 
-**Blood Moon is an astrophotography editor for Apple silicon Macs.** Combine exposures, bring out faint detail in a FITS image, and export a picture to share while keeping the original data intact. Work in a native Mac window or run the same processing steps from Terminal. Your images stay on your Mac.
+**[Open Blood Moon in your browser](https://bloodmoonastro.com/)** · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+
+Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. The browser editor, Mac app and command line run the same Blood image-processing code locally. Your images stay on your device.
 
 [Install](#install-on-macos) · [Try the Orion Nebula](#your-first-image) · [Stack exposures](#stack-exposures) · [Export](#choose-what-to-export) · [Command line](docs/command-line.md)
 
 ![The Develop workspace with the Orion Nebula, edit history, RGB histogram and light controls](assets/studio.png)
+
+## Try it in your browser
+
+1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) to edit the Orion Nebula immediately. Choose **Open** for a local image, or drop multiple exposures to review a stack.
+2. Try **Auto** and adjust **Exposure**. Use **Before** to compare. For linear FITS, **Screen stretch** reveals faint signal without changing the underlying samples.
+3. Choose **Export** for PNG, JPEG, FITS or TIFF. Save a recipe in **Process** to reuse your edits. Closing the tab ends the session.
+
+The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. For larger sets, SER capture review, calibration masters or batch exports, use the Mac app and CLI. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](docs/web.md).
 
 ## Install on macOS
 
@@ -103,7 +113,7 @@ The CLI protects existing outputs by default. Run `bloodmoon --help` or see the 
 
 ## About the project
 
-[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The editor and CLI share a 32-bit floating-point engine. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
+[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The browser runs it as WebAssembly with an HTML, CSS and JavaScript interface. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
 
 [Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
 

@@ -32,7 +32,7 @@ Use `rotate` for a 90° clockwise turn or give an explicit angle with `rotate=90
 
 ## Apply one recipe to a folder
 
-Choose **File → Save Recipe…** in the editor and save the file as `look.txt`. Run the following from the directory containing both the recipe and a `lights` folder of FITS images.
+Choose **File → Save Recipe…** in the Mac editor or **Process → Recipe → Save recipe** in the [browser editor](https://bloodmoonastro.com/) and save the file as `look.txt`. Run the following from the directory containing both the recipe and a `lights` folder of FITS images.
 
 ```sh
 mkdir -p finished
