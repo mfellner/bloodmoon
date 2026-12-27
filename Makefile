@@ -4,9 +4,9 @@ CONTENTS := $(APP)/Contents
 ICONS := build/BloodMoon.iconset
 
 .PHONY: app test install
-app: $(CONTENTS)/MacOS/bloodmoon $(CONTENTS)/Resources/BloodMoon.icns assets/Info.plist assets/orion.jpg assets/Credits.rtf
+app: $(CONTENTS)/MacOS/bloodmoon $(CONTENTS)/Resources/BloodMoon.icns assets/Info.plist assets/orion.jpg assets/Credits.rtf LICENSE
 	cp assets/Info.plist $(CONTENTS)/
-	cp assets/orion.jpg assets/Credits.rtf $(CONTENTS)/Resources/
+	cp assets/orion.jpg assets/Credits.rtf LICENSE $(CONTENTS)/Resources/
 	codesign --force --sign - $(APP)
 	test "$$($(CONTENTS)/MacOS/bloodmoon --version)" = "Blood Moon $$(plutil -extract CFBundleShortVersionString raw $(CONTENTS)/Info.plist)"
 

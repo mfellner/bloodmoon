@@ -13,13 +13,39 @@
 ## Working with an image
 
 1. **Library** opens recent images, files copied in Finder or the bundled Orion sample. Use ⌘O to open one or more files. Multiple selections show a filmstrip. The app remembers up to eight paths and shows up to six on the welcome screen.
-2. **Stack** lets you cycle alignment and integration methods before selecting files. Translation handles integer offsets. Rotation + scale estimates a similarity transform. Choose No alignment for registered images or calibration masters.
-3. **Develop → Process** adds ordered steps before the final tone controls. Use the buttons or type an operation such as `deconv=5`. Click a step to edit, ↑ to move it earlier, On to bypass or × to remove. Export an unsaved stack and save a recipe before switching files or closing the app. A recipe references any external calibration files by path. Keep them available and only load trusted recipes.
+2. **Stack** opens a [frame list](#review-a-stack) where you can compare exposures before combining them.
+3. **Develop → Process** keeps an [ordered list of adjustments](#edit-a-processing-recipe) that runs before the final Light and Curves controls.
 4. **Light** has linked levels, exposure in stops, midtones, asinh, saturation and warmth. Drag the white dots under the histogram to set black, midpoint and white. Click a value to enter a number. Double-click a slider or press Home to reset it. Shift + left/right arrows make fine adjustments. **Curves** offers three draggable points and a generalized hyperbolic stretch.
 5. **Inspect** with the wheel or trackpad scroll, drag to pan, and press ⌘0 to fit. Compare using B, Split or Pair. Screen stretch temporarily replaces tone adjustments with an automatic stretch. Clipping highlights all-black pixels in blue and any saturated channel in red. The moon button opens a red viewing mode. Click to return.
 6. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
 7. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
 8. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
+
+## Review a stack
+
+![Frame list, preview and stacking controls](../assets/stack.png)
+
+*Frame review demonstrated with four copies of the [Orion sample](../README.md#about-the-project), stretched for display.*
+
+Click **Add frames…** to select matching exposures. Add more files later with **Add…** or ⌘O. **Use open file** starts the list with the current source, without its Develop edits. Selecting a SER capture adds individual frames, numbered from 1 in the gallery. The CLI uses zero-based frame indices. A single stacked image cannot be separated into its original exposures.
+
+- Click a filename or use ↑ and ↓ to review frames. **Screen stretch** helps reveal faint detail and only affects the preview.
+- Toggle the checkbox or press Space to include or exclude the previewed shot. **All** and **None** change the whole list. **Remove** drops the highlighted row and **Clear list** empties the list. Both leave the files on disk.
+- **Set reference** includes the selected frame and uses its coordinates for alignment. Excluding the reference promotes the first remaining included frame.
+- Choose **Translation** for whole-pixel shifts or **Rotation + scale** when the field rotates. Both need detectable stars. Use **No alignment** for registered frames, calibration masters or trails.
+- **Mean** averages samples. **Median** uses the middle value. **Trimmed mean** discards one high and one low sample when at least three are available. **Sigma clipping** rejects outliers around the median. **Maximum** preserves the brightest samples for star trails.
+
+Click **Stack** once at least two frames are included. The result opens in Develop. Export the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
+
+## Edit a processing recipe
+
+![Transform and grouped adjustments beside the Orion sample](../assets/process.png)
+
+**Transform** sets one clockwise rotation. Select **0°** to remove it. Horizontal and vertical flips toggle independently. Each change can be undone.
+
+Choose tools under **Detail & noise**, **Sky & color** or **Calibration & Bayer**. The **Adjustments** list shows processing order. Uncheck a row to bypass it while preserving its position. Click the name to change parameters, move the adjustment or remove it. Wavelet gains run from fine to coarse, separated by commas. Deconvolution accepts 1–50 iterations. For mono Bayer input, select the sensor pattern in the Debayer row.
+
+Use **Advanced** to enter a recipe operation such as `crop=0,0,512,512`. Save a recipe to reuse it from the GUI or CLI. Recipes keep references to calibration files by path. Keep those files available and only load trusted recipes.
 
 ## Export choices
 
@@ -36,4 +62,4 @@ A filename can include `{name}`, `{object}`, `{date}`, `{filter}` and `{version}
 
 **Share** selects a half-size JPEG at quality 92. **Print** selects a full-size 16-bit TIFF. **Archive** selects Pipeline with 32-bit FITS. Choose a preset first, then customize the other options.
 
-For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selected quality. The size estimate is for uncompressed pixels. Assigning an sRGB or Display P3 profile labels the existing RGB samples without converting them. See [the format notes](../NOTES.md) for metadata and precision limits.
+For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selected quality. The size estimate is for uncompressed pixels. Assigning an sRGB or Display P3 profile labels the existing RGB samples without converting them. See [the format notes](../tracking/NOTES.md) for metadata and precision limits.

@@ -121,13 +121,15 @@ pub fn combine(mut f: Frame, b: Frame, op: str) fails { Problem } {
 
 pub fn geometry(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame fails { Problem } {
     if w == 0 || h == 0 || w > f.w || h > f.h || left > f.w-w || top > f.h-h { fail .Size }
-    let turn = op == "rotate"
+    let turn = op == "rotate" || op == "rotate=270"
     let out = blank(if turn { h } else { w }, if turn { w } else { h }, f.planes)
     for c in 0..f.planes {
         for y in 0..h {
             for x in 0..w {
                 let dst = match op {
                     "rotate" => x*h+h-1-y
+                    "rotate=180" => w*h-1-y*w-x
+                    "rotate=270" => (w-1-x)*h+y
                     "mirror" => y*w+w-1-x
                     "flip" => (h-1-y)*w+x
                     _ => y*w+x

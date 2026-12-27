@@ -1,0 +1,200 @@
+namespace bloodmoon
+
+priv fn review_fixture() -> Studio {
+    let f = Frame { w: 3, h: 2, data: [1.0,2.0,3.0,4.0,5.0,6.0] }
+    let m = stats(f.data)
+    Studio { frame: move f, path: "/original.fits", name: "test", measurements: m, tex: ui.ImageId.none(), base: initial(m), tune: initial(m) }
+}
+
+test "one absolute rotation survives bypass, undo, recipe and failed updates" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        action(mut s,.Rotate(90))?
+        assert s.frame.data == [4.0,1.0,5.0,2.0,6.0,3.0]
+        action(mut s,.Rotate(90))?
+        assert s.steps.len() == 1 && s.at == 1
+        action(mut s,.Rotate(180))?
+        assert s.frame.w == 3 && s.frame.data == [6.0,5.0,4.0,3.0,2.0,1.0]
+        action(mut s,.Rotate(270))?
+        assert s.frame.w == 2 && s.frame.data == [3.0,6.0,2.0,5.0,1.0,4.0]
+        let t = review_fixture()
+        apply_preset(mut t,preset(s))?
+        assert t.frame.data == s.frame.data && t.steps.len() == 1
+        assert (try action(mut s,.Rotate(30))) is .Err(.Arguments)
+        assert s.frame.data == t.frame.data && s.steps == t.steps
+        action(mut s,.Step(0,0))?
+        assert s.frame.w == 3 && !tool_active(s,"rotate")
+        action(mut s,.Rotate(180))?
+        assert s.steps.len() == 1 && tool_active(s,"rotate")
+        action(mut s,.Rotate(0))?
+        assert s.steps.is_empty() && s.frame.data[0] == 1.0
+        action(mut s,.Undo)?
+        assert s.frame.data[0] == 6.0
+        action(mut s,.Redo)?
+        assert s.frame.data[0] == 1.0
+        action(mut s,.Apply(1))?
+        action(mut s,.Apply(1))?
+        assert s.steps.is_empty()
+    }
+}
+
+test "parameter edits, bypass, reorder and removal replay from source" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        action(mut s,.Apply(11))?
+        action(mut s,.Step(0,4))?
+        assert s.command == "0.4,1.1,1.2"
+        s.command = "1,1,1"
+        action(mut s,.Step(0,3))?
+        assert s.steps == ["wavelet=1,1,1"]
+        action(mut s,.Apply(11))?
+        assert s.steps.len() == 1
+        action(mut s,.Step(0,0))?
+        action(mut s,.Apply(1))?
+        action(mut s,.Step(0,5))?
+        assert s.steps[0] == "mirror" && s.steps[1].starts_with("#~ ")
+        action(mut s,.Step(1,1))?
+        action(mut s,.Step(0,2))?
+        assert s.steps == ["mirror"] && s.frame.data == [3.0,2.0,1.0,6.0,5.0,4.0]
+    }
+}
+
+test "review excludes outliers, skips duplicates and never deletes source files" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        for i in [2u64,4,99] { save("/$i.fit",Frame { w: 1, h: 1, data: [i.to_f32()] },false)? }
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/2.fit","/4.fit","/99.fit","/4.fit"]))
+        action(mut s,.Stack)?
+        action(mut s,.Stack)?
+        assert s.page == 1 && included_count(s.review) == 3 && s.frame.w == 3
+        review_action(mut s,.Align(.Off))
+        review_action(mut s,.Include(2))
+        action(mut s,.Integrate)?
+        assert s.frame.data == [3.0] && s.review.rows.len() == 3 && s.page == 2
+        let _ = change(mut s,.Page(1),ui.Cmds.new<Msg>())
+        review_action(mut s,.All(false))
+        assert (try action(mut s,.Integrate)) is .Err(.Empty)
+        review_action(mut s,.All(true))
+        review_action(mut s,.Select(2))
+        review_action(mut s,.Reference)
+        review_action(mut s,.Select(1))
+        review_action(mut s,.Remove)
+        assert s.review.reference == 1 && load("/4.fit")?.data == [4.0]
+        action(mut s,.Integrate)?
+        assert s.review.confirm && s.frame.data == [3.0]
+        action(mut s,.Integrate)?
+        assert s.frame.data == [50.5]
+        review_action(mut s,.Include(1))
+        assert s.review.reference == 0
+        review_action(mut s,.Clear)
+        assert s.review.rows.is_empty() && load("/99.fit")?.data == [99.0]
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/99.fit"))
+        assert (try action(mut s,.Save)) is .Err(.Exists)
+        assert load("/99.fit")?.data == [99.0]
+    }
+}
+
+test "selected alignment reference defines the output coordinates" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let a = blank(20,20,1)
+        let b = blank(20,20,1)
+        for i in [45u64,155,322] { a.data[i] = 8.0
+            b.data[i-19] = 6.0 }
+        save("/a.fit",a,false)?
+        save("/b.fit",b,false)?
+        add_exposures(mut s.review,["/a.fit","/b.fit"])?
+        review_action(mut s,.Select(1))
+        review_action(mut s,.Reference)
+        action(mut s,.Integrate)?
+        assert s.frame.data[26] == 7.0 && s.frame.data[45] == 0.0
+        assert s.review.rows[0].path == "/a.fit"
+    }
+}
+
+test "incompatible and missing frames leave current document intact" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        save("/a.fit",blank(3,3,1),false)?
+        save("/b.fit",blank(4,4,1),false)?
+        add_exposures(mut s.review,["/a.fit","/b.fit","/missing"])?
+        action(mut s,.Integrate)?
+        assert s.review.notice.contains("Frame 2") && s.frame.h == 2
+        review_action(mut s,.Include(1))
+        action(mut s,.Integrate)?
+        assert s.review.notice.contains("frame 3") && s.frame.h == 2
+    }
+}
+
+test "SER review includes individual exposures in one capture" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let b = std.bytes.Bytes.new()
+        b.push_str("LUCAM-RECORDER")
+        for field in [0u32,0,0,1,1,8,3] { b.push_u32_le(field) }
+        while b.len() < 178 { b.push_byte(0) }
+        for x in [6u8,100,10] { b.push_byte(x) }
+        std.sys.Fs.write("/capture.ser",std.bytes.Bytes.into_vec(move b))?
+        add_exposures(mut s.review,["/capture.ser"])?
+        review_action(mut s,.Include(1))
+        review_action(mut s,.Align(.Off))
+        action(mut s,.Integrate)?
+        assert s.frame.data == [8.0] && s.review.rows.len() == 3
+    }
+}
+
+test "compact and normal review clicks route to the selected exposure" {
+    for w in [760.0f32,1170.0] {
+        let s = review_fixture()
+        s.page = 1
+        for i in 0..50 { s.review.rows.push(Exposure { path: "exposure_20261227_long_name_$i.fit" }) }
+        let scene = ui.Scene.open<Msg>(1536,w,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance: 7.0 }
+        let root = ui.key("root").child("stacking")
+        let list = root.child("list")
+        let second = list.child("frames").child("1")
+        for id in [second.child("preview"),second.child("include"),list.child("manage").child("ref"),root.child("settings").child("run").child("go")] {
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(box) = scene.rect_of(id) else { assert false
+                return }
+            assert box.y >= 78.0 && box.y+box.h < 560.0 && box.x+box.w <= w
+            let x = box.x+box.w/2.0
+            let y = box.y+box.h/2.0
+            scene.input_with(mut s,.Down { x,y },draw,change)
+            scene.input_with(mut s,.Up { x,y },draw,change)
+            if id == second.child("include") { assert !s.review.rows[1].included }
+        }
+        assert s.review.current == 1 && s.review.reference == 1 && s.review.rows[1].included
+        assert s.pending is .Integrate
+    }
+}
+
+test "Process clicks set an angle and open an adjustment in both layouts" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        for width in [760.0f32,1170.0] {
+            let s = review_fixture()
+            s.tab = 1
+            let scene = ui.Scene.open<Msg>(1536,width,590.0)
+            let sh = ui.FakeShell {}
+            let text = ui.OutlineText { advance: 7.0 }
+            let panel = ui.key("root").child("workspace").child("inspector")
+            let row = panel.child("edits").child("0")
+            for id in [panel.child("angles").child("270"),row.child("row").child("edit"),row.child("actions").child("remove")] {
+                scene.invalidate()
+                let _ = scene.step_with(s,mut sh,text,draw)
+                let .Some(box) = scene.rect_of(id) else { assert false
+                    return }
+                assert box.x+box.w <= width && box.y+box.h < 560.0
+                let x = box.x+box.w/2.0
+                let y = box.y+box.h/2.0
+                scene.input_with(mut s,.Down { x,y },draw,change)
+                scene.input_with(mut s,.Up { x,y },draw,change)
+                let job = std.mem.replace(mut s.pending,.None)
+                action(mut s,job)?
+                if id == panel.child("angles").child("270") { assert s.steps == ["rotate=270"] }
+            }
+            assert s.steps.is_empty() && s.frame.w == 3
+        }
+    }
+}

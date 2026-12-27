@@ -10,7 +10,7 @@
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.3.1 installs from source. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.3.2 installs from source. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/heads/main.zip) and double-click it to unpack it in **Downloads**. If prompted, sign in with a GitHub account that has access to this repository.
+[Download the source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/heads/main.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
@@ -63,11 +63,15 @@ You can try the editor without a telescope or a folder of exposures.
 
 **Does your FITS image look almost black?** Try **Screen stretch** to see faint stars without changing the saved data. When you want that look in the finished image, choose **Screen** as the export source. Use **Light → Auto** to start an editable stretch.
 
+In **Develop → Process**, select a rotation angle or flip an axis. Expand a tool group to try an adjustment. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
+
 ## Stack exposures
 
-Open **Stack** with **⌘2**. Choose **Translation** for small shifts, **Rotation + scale** for a rotated field or **No alignment** for frames already registered. Choose a method such as **mean**, then click **Select frames and stack…** and select at least two matching exposures.
+1. Press **⌘2** and choose **Add frames…**. Select matching shots of the same target or a SER capture. If you already opened a file, **Use open file** adds its original exposures.
+2. Click a filename to preview it. Use **↑** and **↓** to browse, **Space** to exclude or include a shot and **Set reference** to choose a sharp guide frame. **Remove** takes the selected frame out of the list and keeps the file on disk.
+3. Choose **Translation** for small shifts, **Rotation + scale** for a rotating star field or **No alignment** for registered frames. Start with **Mean** to reduce noise. Click **Stack** with the included frame count.
 
-The result opens in **Develop**. **Export the stack before opening another image.** Choose **Archive** to save a floating-point FITS master. To apply darks, flats or a Bayer pattern to each frame before stacking, follow the [calibration example](docs/command-line.md#calibrate-and-integrate-lights).
+The result opens in **Develop**. Return to **Stack** to refine the selection during this session. **Export the stack before opening another image.** Choose **Archive** to save a floating-point FITS master. To apply darks, flats or a Bayer pattern to each frame before stacking, follow the [calibration example](docs/command-line.md#calibrate-and-integrate-lights).
 
 ## Choose what to export
 
@@ -82,7 +86,7 @@ For a full master, keep **All** channels, **Full size** and an empty crop. Integ
 
 **To keep working later**, save a recipe with **File → Save Recipe…**. History lasts for the current session. A recipe stores the steps and settings, so keep the source image, any stacked master and referenced calibration files. Reopen the image and choose **File → Load Recipe…** to replay it.
 
-[Editing, measurements and export options](docs/editing.md) · [Supported formats and limits](NOTES.md)
+[Editing, measurements and export options](docs/editing.md) · [Supported formats and limits](tracking/NOTES.md)
 
 ## Use Terminal
 
@@ -102,5 +106,7 @@ The CLI protects existing outputs by default. Run `bloodmoon --help` or see the 
 [Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The editor and CLI share a 32-bit floating-point engine. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
 
 [Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
+
+The code and documentation are available under the [MIT License](LICENSE).
 
 The bundled [Orion Nebula image](https://esahubble.org/images/heic0601a/) is credited to NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep the credit and identify your changes when sharing an edit of the sample.

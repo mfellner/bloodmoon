@@ -198,48 +198,6 @@ priv fn adjust(s: Studio, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn tools(s: Studio, mut v: ui.View<Msg>) {
-    section(mut v,"title","ADD PROCESSING STEP")
-    let names = ["Rotate 90°","Mirror","Median","Sharpen","Remove gradient","Mono","Reduce green","Bayer RGGB","Bias…","Dark…","Flat…"]
-    for row in 0..5 {
-        v.row_ix(row,ui.Box { gap: 7.0 }) { v =>
-            for j in 0..(if row == 4 { 3u64 } else { 2u64 }) {
-                let i = row*2+j
-                button(mut v,names[i],names[i],.Apply(i),false)
-            }
-        }
-    }
-    v.row("detail",ui.Box { gap: 7.0 }) { v =>
-        button(mut v,"wavelet","Wavelets",.Apply(11),false)
-        button(mut v,"deconv","Deconvolve",.Apply(12),false)
-    }
-
-    rule(mut v,"split")
-    section(mut v,"list","PIPELINE   /   ${s.steps.len()} STEPS")
-    v.row("command",ui.Box { gap: 6.0 }) { v =>
-        field(mut v,"Operation",s.command,3)
-        if s.editing < s.steps.len() { button(mut v,"update","Update",.Step(s.editing,3),true) }
-        else { button(mut v,"add","Add",.Apply(64),true) }
-    }
-    label(mut v,"example","Try  deconv=5  or  crop=0,0,512,512",11.0,MUTED,ui.FACE_MONO)
-    for i in 0..s.steps.len() {
-        let op = s.steps[i].clone()
-        let enabled = !op.starts_with("#~ ")
-        v.row_ix(i+10,ui.Box { gap: 5.0, align: .Center }) { v =>
-            button(mut v,"toggle",if enabled { "On" } else { "Off" },.Step(i,0),enabled)
-            button(mut v,"edit",shorten(op.replace("#~ ",""),17),.Step(i,4),i == s.editing)
-            v.space()
-            button(mut v,"up","↑",.Step(i,1),false)
-            button(mut v,"remove","×",.Step(i,2),false)
-        }
-    }
-    label(mut v,"help","Click a step to edit it. Tone is applied last.",12.0,MUTED,ui.FACE_MEDIUM)
-    v.row("presets",ui.Box { gap: 6.0 }) { v =>
-        button(mut v,"load","Load recipe…",.LoadPreset,false)
-        button(mut v,"save","Save recipe…",.SavePreset,false)
-    }
-}
-
 priv fn reading(mut v: ui.View<Msg>, name: str, value: str) {
     v.row(name,ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
         label(mut v,"name",name,13.0,MUTED,ui.FACE_MEDIUM)
@@ -415,41 +373,29 @@ priv fn inspector(s: Studio, mut v: ui.View<Msg>) {
         return
     }
     v.scroll("inspector",ui.Box { w: .Fixed(318.0), h: .Fill, gap: 10.0, style: fill(mut v,PANEL,20.0,16.0) }) { v =>
-        if s.page == 1 {
-            label(mut v,"stackTitle","Stack frames",20.0,INK,ui.FACE_SEMIBOLD)
-            label(mut v,"hint","Select matching exposures to integrate.",12.0,MUTED,ui.FACE_REGULAR)
-            rule(mut v,"sep")
-            section(mut v,"align","01    REGISTRATION")
-            button(mut v,"alignMode",match s.align { .Shift => "Translation", .Similarity => "Rotation + scale", .Off => "No alignment" },.Align,false)
-            section(mut v,"mode","02    INTEGRATION")
-            button(mut v,"modeName",stack_mode(s.mode),.Mode,false)
-            section(mut v,"select","03    INPUT")
-            button(mut v,"load","Select frames and stack…",.Stack,true)
-        } else {
-            v.row("tabs",ui.Box { gap: 4.0 }) { v =>
-                button(mut v,"adjust","Light",.Tab(0),s.tab == 0)
-                button(mut v,"curve","Curves",.Tab(3),s.tab == 3)
-                button(mut v,"process","Process",.Tab(1),s.tab == 1)
-                button(mut v,"measure","Measure",.Tab(2),s.tab == 2)
-            }
-            rule(mut v,"tabline")
-            if s.tab == 0 || s.tab == 3 {
-                v.row("histTitle",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
-                    section(mut v,"title",if s.tab == 3 { "POINT CURVE" } else { "RGB HISTOGRAM" })
-                    button(mut v,"clip","Clipping",.Clip,s.clipping)
-                }
-                histogram(s,mut v)
-            }
-            if s.tab == 1 { tools(s,mut v) }
-            else if s.tab == 2 { inspect(s,mut v) }
-            else if s.tab == 3 {
-                for k in 10..13 { slider(s,mut v,k) }
-                rule(mut v,"split")
-                section(mut v,"ghs","GENERALIZED HYPERBOLIC STRETCH")
-                for k in 7..10 { slider(s,mut v,k) }
-                button(mut v,"reset","Reset tone",.Reset,false)
-            } else { adjust(s,mut v) }
+        v.row("tabs",ui.Box { gap: 4.0 }) { v =>
+            button(mut v,"adjust","Light",.Tab(0),s.tab == 0)
+            button(mut v,"curve","Curves",.Tab(3),s.tab == 3)
+            button(mut v,"process","Process",.Tab(1),s.tab == 1)
+            button(mut v,"measure","Measure",.Tab(2),s.tab == 2)
         }
+        rule(mut v,"tabline")
+        if s.tab == 0 || s.tab == 3 {
+            v.row("histTitle",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
+                section(mut v,"title",if s.tab == 3 { "POINT CURVE" } else { "RGB HISTOGRAM" })
+                button(mut v,"clip","Clipping",.Clip,s.clipping)
+            }
+            histogram(s,mut v)
+        }
+        if s.tab == 1 { tools(s,mut v) }
+        else if s.tab == 2 { inspect(s,mut v) }
+        else if s.tab == 3 {
+            for k in 10..13 { slider(s,mut v,k) }
+            rule(mut v,"split")
+            section(mut v,"ghs","GENERALIZED HYPERBOLIC STRETCH")
+            for k in 7..10 { slider(s,mut v,k) }
+            button(mut v,"reset","Reset tone",.Reset,false)
+        } else { adjust(s,mut v) }
     }
 }
 
@@ -541,11 +487,20 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
     v.col("root",ui.Box { h: .Fill, style: fill(mut v,WELL,0.0,0.0) }) { v =>
         v.key(.Char { ch: 'o' },ui.Mods { cmd: true },.Open)
         v.key(.Char { ch: 's' },ui.Mods { cmd: true },.Export)
-        v.key(.Char { ch: 'z' },ui.Mods { cmd: true },.Undo)
-        v.key(.Char { ch: 'z' },ui.Mods { cmd: true, shift: true },.Redo)
+        if s.page == 1 {
+            let i = s.review.current
+            if !s.review.rows.is_empty() {
+                v.key(.Space,ui.Mods {},.Review(.Include(i)))
+                if i > 0 { v.key(.Up,ui.Mods {},.Review(.Select(i-1))) }
+                if i+1 < s.review.rows.len() { v.key(.Down,ui.Mods {},.Review(.Select(i+1))) }
+            }
+        } else {
+            v.key(.Char { ch: 'z' },ui.Mods { cmd: true },.Undo)
+            v.key(.Char { ch: 'z' },ui.Mods { cmd: true, shift: true },.Redo)
+            v.key(.Char { ch: '0' },ui.Mods { cmd: true },.Actual(1.0))
+            v.key(.Char { ch: 'b' },ui.Mods {},.Compare)
+        }
         v.key(.Char { ch: 'f' },ui.Mods { cmd: true, shift: true },.Full)
-        v.key(.Char { ch: '0' },ui.Mods { cmd: true },.Actual(1.0))
-        v.key(.Char { ch: 'b' },ui.Mods {},.Compare)
         v.row("top",ui.Box {
             h: .Fixed(TOOLBAR_HEIGHT), align: .Center, gap: if compact { 5.0 } else { 9.0 }
             pad: ui.Insets { top: TITLEBAR_HEIGHT, left: 14.0, right: 16.0 }
@@ -554,19 +509,24 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             v.image("sign",ui.Size { w: 37.0, h: 37.0 },s.logo)
             v.decorative()
             label(mut v,"brand","Blood Moon",if compact { 16.0 } else { 19.0 },INK,ui.FACE_USER)
-            button(mut v,"open","Open…",.Open,false)
+            button(mut v,"open",if s.page == 1 { "Add frames…" } else { "Open…" },.Open,false)
             v.space()
             button(mut v,"library","Library",.Page(0),s.page == 0)
             button(mut v,"stack","Stack",.Page(1),s.page == 1)
             button(mut v,"develop","Develop",.Page(2),s.page == 2)
             v.space()
-            icon_button(mut v,"undo","arrow.uturn.backward",.Undo,false)
-            icon_button(mut v,"redo","arrow.uturn.forward",.Redo,false)
-            if !compact { icon_button(mut v,"full","arrow.up.left.and.arrow.down.right",.Full,false) }
-            button(mut v,"export","Export…",.Export,true)
+            if s.page == 1 {
+                label(mut v,"review","Frame review",12.0,MUTED,ui.FACE_MEDIUM)
+            } else {
+                icon_button(mut v,"undo","arrow.uturn.backward",.Undo,false)
+                icon_button(mut v,"redo","arrow.uturn.forward",.Redo,false)
+                if !compact { icon_button(mut v,"full","arrow.up.left.and.arrow.down.right",.Full,false) }
+                button(mut v,"export","Export…",.Export,true)
+            }
         }
         rule(mut v,"topline")
-        if s.page == 0 { library(s,mut v,vw,vh) }
+        if s.page == 1 { stack_workspace(s,mut v,vw,h) }
+        else if s.page == 0 { library(s,mut v,vw,vh) }
         else {
             v.row("workspace",ui.Box { h: .Fill }) { v =>
                 if sidebar { side(s,mut v) }
@@ -576,11 +536,11 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         }
         rule(mut v,"baseline")
         v.row("bottom",ui.Box { h: .Fixed(31.0), align: .Center, gap: 12.0, style: fill(mut v,PANEL,18.0,0.0) }) { v =>
-            let mode = if s.before { "Original" } else if s.proof { "JPEG proof" } else if s.screen { "Auto stretch · display only" } else if s.split { "Drag to compare" } else if s.fast { "Preview" } else { "" }
-            label(mut v,"status",shorten(s.status,42),12.0,INK,ui.FACE_MEDIUM)
+            let mode = if s.page == 1 { "" } else if s.before { "Original" } else if s.proof { "JPEG proof" } else if s.screen { "Auto stretch · display only" } else if s.split { "Drag to compare" } else if s.fast { "Preview" } else { "" }
+            label(mut v,"status",if s.page == 1 { shorten(s.review.notice,68) } else { shorten(s.status,42) },12.0,INK,ui.FACE_MEDIUM)
             if !mode.is_empty() { label(mut v,"mode",mode,11.0,CORAL,ui.FACE_SEMIBOLD) }
             v.space()
-            if !compact && s.page != 0 {
+            if !compact && s.page == 2 {
                 label(mut v,"mean","Mean  ${std.text.fmt_f64_fixed(s.measurements.mean,4)}     σ  ${std.text.fmt_f64_fixed(s.measurements.sigma,4)}",11.0,MUTED,ui.FACE_MONO)
             }
             label(mut v,"format","32-bit float",11.0,MUTED,ui.FACE_MONO)

@@ -96,6 +96,12 @@ priv fn export_image(s: Studio) -> Frame {
     develop(s.frame,s.tune)
 }
 
+priv fn source_path(s: Studio, path: str) -> bool {
+    if path == s.path || s.stack_sources.contains(path) { return true }
+    for row in s.review.rows { if row.path == path { return true } }
+    false
+}
+
 priv fn export_one(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let o = s.output.clone()
     let dir = if o.directory.is_empty() { std.path.parent(s.path) ?? "" } else { o.directory.clone() }
@@ -106,7 +112,7 @@ priv fn export_one(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { 
         directory: if dir.is_empty() { .None } else { .Some(dir) }
     }) ?? { fail .Write }
     let .Some(path) = result else { return }
-    if path == s.path { fail .Exists }
+    if source_path(s,path) { fail .Exists }
     if std.text.lower(std.path.extension(path) ?? "") != ext { fail .Format }
     write_output(path,export_image(s),o,true)?
     s.output.directory = std.path.parent(path) ?? ""

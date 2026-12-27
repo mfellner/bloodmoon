@@ -64,6 +64,63 @@ priv fn restore(mut s: Studio, at: u64) needs { std.sys.Fs } fails { Problem } {
     s.dirty = true
 }
 
+priv fn raw_step(op: str) -> str {
+    if op.starts_with("#~ ") { op[3..op.len()].clone() } else { op.clone() }
+}
+
+priv fn step_key(op: str) -> str { raw_step(op).split("=")[0].clone() }
+
+priv fn tool_index(s: Studio, key: str) -> u64 {
+    for i in 0..s.steps.len() { if step_key(s.steps[i]) == key { return i } }
+    64
+}
+
+priv fn tool_title(op: str) -> str {
+    match step_key(op) {
+        "rotate" => "Rotation", "mirror" => "Flip horizontal", "flip" => "Flip vertical",
+        "median" => "Median denoise", "sharpen" => "Sharpen", "background" => "Remove gradient",
+        "mono" => "Monochrome", "scnr" => "Reduce green", "debayer" => "Debayer",
+        "bias" => "Master bias", "dark" => "Master dark", "flat" => "Master flat",
+        "wavelet" => "Wavelets", "deconv" => "Deconvolution", _ => shorten(step_key(op),17)
+    }
+}
+
+priv fn set_rotation(mut s: Studio, angle: u64) needs { std.sys.Fs } fails { Problem } {
+    if angle == 0 { modify_step(mut s,tool_index(s,"rotate"),2)?
+        return }
+    set_tool(mut s,if angle == 90 { "rotate" } else { "rotate=$angle" },false)?
+}
+
+// A tool owns one position in the recipe. Updating it must not move it across
+// calibration or crop operations. Preserve explicit repeats in imported recipes.
+priv fn set_tool(mut s: Studio, op: str, custom: bool) needs { std.sys.Fs } fails { Problem } {
+    if op.is_empty() || op.starts_with("#") || op.contains("\n") { fail .Arguments }
+    let key = step_key(op)
+    let i = tool_index(s,key)
+    let steps = s.steps.clone()
+    if i < steps.len() && (!custom || key == "rotate" || key == "mirror" || key == "flip") {
+        if !custom && (key == "mirror" || key == "flip") && !steps[i].starts_with("#~ ") {
+            modify_step(mut s,i,2)?
+            return
+        }
+        steps[i] = op.clone()
+    } else { steps.push(op.clone()) }
+    if steps == s.steps { return }
+    rebuild(mut s,steps)?
+    remember(mut s,tool_title(op))
+    s.command = ""
+    s.editing = 64
+}
+
+priv fn step_parameter(op: str) -> str {
+    let token = raw_step(op)
+    let key = step_key(op)
+    if key == "wavelet" || key == "deconv" || key == "debayer" || key == "crop" {
+        if token.len() > key.len() { return token[key.len()+1..token.len()].clone() }
+    }
+    token
+}
+
 priv fn modify_step(mut s: Studio, i: u64, mode: u64) needs { std.sys.Fs } fails { Problem } {
     let steps = s.steps.clone()
     if i >= steps.len() { return }
@@ -83,7 +140,22 @@ priv fn modify_step(mut s: Studio, i: u64, mode: u64) needs { std.sys.Fs } fails
             let _ = steps.remove(i) ?? { return }
             title = "Remove step"
         }
-        _ => steps[i] = s.command.trim()
+        5 => {
+            if i+1 >= steps.len() { return }
+            steps.swap(i,i+1)
+            title = "Move step"
+        }
+        _ => {
+            let next = s.command.trim()
+            if next.is_empty() || next.starts_with("#") || next.contains("\n") { fail .Arguments }
+            let prior = step_key(steps[i])
+            if prior == "wavelet" || prior == "deconv" || prior == "debayer" || prior == "crop" {
+                next = "$prior=$next"
+            }
+            let key = step_key(next)
+            if (key == "rotate" || key == "mirror" || key == "flip") && key != step_key(steps[i]) && tool_index(s,key) < steps.len() { fail .Arguments }
+            steps[i] = next
+        }
     }
     rebuild(mut s,steps)?
     s.editing = 64
@@ -113,6 +185,8 @@ priv fn apply_preset(mut s: Studio, text: str) needs { std.sys.Fs } fails { Prob
     }
     rebuild(mut s,steps)?
     s.tune = tune ?? s.base
+    s.editing = 64
+    s.command = ""
     remember(mut s,"Load preset")
 }
 

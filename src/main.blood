@@ -1,11 +1,12 @@
 namespace bloodmoon
 
-priv const VERSION: str = "0.3.1"
+priv const VERSION: str = "0.3.2"
 
 priv const HELP: str = """
-Blood Moon 0.3.1  /  Astrophotography on macOS
+Blood Moon 0.3.2  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
+bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
@@ -19,7 +20,7 @@ Modes    mean, median, trim, sigma, sum, min, max
 Operations run left to right
   bias=FILE dark=FILE flat=FILE debayer=RGGB background
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
-  crop=X,Y,W,H rotate flip mirror bin=N
+  crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
   median blur sharpen mono red green blue scnr
   wavelet=G1,G2,... (finest first) deconv=ITERATIONS
   auto levels=BLACK,WHITE asinh=N exposure=EV saturation=N invert
@@ -77,7 +78,13 @@ pub fn operation(mut f: Frame, token: str) needs { std.sys.Fs } fails { Problem 
             if parts.len() != 4 { fail .Arguments }
             f = geometry(f,op,positive(parts[0])?,positive(parts[1])?,positive(parts[2])?,positive(parts[3])?)?
         }
-        "rotate" | "flip" | "mirror" => f = geometry(f,op,0,0,f.w,f.h)?
+        "rotate" => {
+            let turn = match val {
+                "" | "90" => "rotate", "180" | "270" => token.clone(), _ => { fail .Arguments }
+            }
+            f = geometry(f,turn,0,0,f.w,f.h)?
+        }
+        "flip" | "mirror" => f = geometry(f,op,0,0,f.w,f.h)?
         "bin" => f = binning(f,positive(val)?)?
         "median" | "blur" | "sharpen" => f = filter(f,op)
         "wavelet" => {
@@ -294,9 +301,12 @@ pub fn main() -> u8 {
             for arg in a {
                 if arg.starts_with("--panel=") { panel = arg[8..arg.len()].clone() }
             }
-            let path = if a.len() > 1 && !a[1].starts_with("--") { a[1].clone() } else { "" }
-            if !path.is_empty() && !path.starts_with("/") { path = std.sys.Fs.resolve(path) ?? path.clone() }
-            provide { AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(path,panel) }
+            let paths: Vec<str> = []
+            for i in 1..a.len() {
+                if a[i].starts_with("--") { break }
+                paths.push(std.sys.Fs.resolve(a[i]) ?? a[i].clone())
+            }
+            provide { AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(paths,panel) }
         }
         if (try cli(a)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))

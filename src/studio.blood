@@ -2,7 +2,7 @@ namespace bloodmoon
 
 pub enum Msg {
     None, Open, PasteFiles, Export, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
-    Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Align, Mode, Quit, Pick(f32,f32),
+    Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), Integrate, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset,
     Page(u64), Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
@@ -65,6 +65,9 @@ pub struct Studio {
     film: bool = false
     target: Option<Star> = .None
     radius: u64 = 6
+    stack_sources: Set<str> = Set.new<str>()
+    review: Review = Review {}
+    group: u64 = 1
     align: Alignment = .Shift
     mode: u64 = 0
     status: str = "Ready"
@@ -88,6 +91,7 @@ priv fn replace_frame(mut s: Studio, move f: Frame, move name: str) {
     s.steps.clear()
     s.at = 0
     s.path = ""
+    s.stack_sources = Set.new<str>()
     s.editing = 64
     s.command = ""
     s.numeric = 99
@@ -189,6 +193,7 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
         .Quit => cmds.quit()
         .Full => cmds.fullscreen()
         .Page(i) => { s.page = i
+            if i == 1 { update_review(mut s.review,true) }
             s.inspector = true
             s.proof = false
             s.dirty = true }
@@ -307,8 +312,12 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             s.target = .Some(best)
             s.dirty = true
         }
-        .Mode => s.mode = (s.mode+1)%5
-        .Align => s.align = match s.align { .Shift => .Similarity, .Similarity => .Off, .Off => .Shift }
+        .Review(event) => review_action(mut s,event)
+        .Group(i) => {
+            s.group = if s.group == i { 0 } else { i }
+            s.editing = 64
+            s.command = ""
+        }
 
         .Compare => { s.before = !s.before
             s.pair = false
@@ -333,7 +342,7 @@ priv fn tool_name(i: u64) -> str {
     match i {
         0 => "rotate", 1 => "mirror", 2 => "median", 3 => "sharpen", 4 => "background",
         5 => "mono", 6 => "scnr", 7 => "debayer=RGGB", 8 => "bias", 9 => "dark",
-        10 => "flat", 11 => "wavelet=0.4,1.1,1.2", _ => "deconv=3"
+        10 => "flat", 11 => "wavelet=0.4,1.1,1.2", 13 => "flip", _ => "deconv=3"
     }
 }
 
@@ -364,10 +373,16 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
                 open_path(mut s,path,false)?
             }
         }
+        .Integrate => integrate_selection(mut s)?
+        .AddSource => if !s.path.is_empty() {
+            let path = s.path.clone()
+            add_exposures(mut s.review,[path])?
+        }
+        .Rotate(angle) => set_rotation(mut s,angle)?
         .Step(i,k) => {
             if k == 4 && i < s.steps.len() {
-                s.editing = i
-                s.command = s.steps[i].replace("#~ ","")
+                s.editing = if s.editing == i { 64 } else { i }
+                s.command = if s.editing == i { step_parameter(s.steps[i]) } else { "" }
             } else { modify_step(mut s,i,k)? }
         }
         .LoadPreset => {
@@ -379,24 +394,22 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
         .SavePreset => {
             let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name: .Some("My look.txt"), allowed_extensions: ["txt"] }) ?? { fail .Write }
             let .Some(path) = result else { return }
-            if path == s.path { fail .Exists }
+            if source_path(s,path) { fail .Exists }
             write_settings(path,preset(s))?
             s.status = "Recipe saved"
         }
         .Open | .PasteFiles | .Stack => {
-            let multiple = msg is .Stack
+            let multiple = (msg is .Stack) || s.page == 1
             let files: Option<Vec<str>> = if msg is .PasteFiles { .Some(ui.desktop.clipboard_read_files() ?? { fail .Read }) }
             else { ui.desktop.open_files(ui.desktop.OpenFileOptions {
                 allows_multiple: true
-                title: .Some(if multiple { "Select frames to stack" } else { "Open image" })
+                title: .Some(if multiple { "Add exposures to the stack" } else { "Open image" })
             }) ?? { fail .Read } }
             let .Some(paths) = files else { return }
             if paths.is_empty() { return }
             if multiple {
-                if paths.len() < 2 { fail .Empty }
-                let frames = read_many(paths)?
-                let f = stack(frames,s.align,stack_mode(s.mode))?
-                replace_frame(mut s,move f,"Stack  ·  ${paths.len()} frames")
+                s.page = 1
+                add_exposures(mut s.review,paths)?
             } else {
                 open_path(mut s,paths[0],false)?
                 for j in 1..std.num.min(paths.len(),8) { recent(mut s,paths[std.num.min(paths.len(),8)-j]) }
@@ -415,13 +428,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
             }
 
             if i == 64 { op = s.command.trim() }
-            let steps = s.steps.clone()
-            steps.push(op.clone())
-            if s.history.is_empty() { s.history.push(Revision { title: "Original", steps: [], tune: s.base }) }
-            rebuild(mut s,steps)?
-            remember(mut s,op.split("=")[0])
-            s.command = ""
-            s.editing = 64
+            set_tool(mut s,op,i == 64)?
         }
         _ => {}
     }
@@ -533,8 +540,9 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     s.dirty = false
 }
 
-pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
+pub fn gui(paths: [str], panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
     {
+        let path = if paths.is_empty() || panel == "stack" { "" } else { paths[0].clone() }
         let home = std.sys.Env.var("HOME") ?? ""
         let demo = if std.sys.Fs.exists("assets/orion.jpg") ?? false { "assets/orion.jpg" } else { "$home/Applications/Blood Moon.app/Contents/Resources/orion.jpg" }
         let target = if path.is_empty() { demo } else { path.clone() }
@@ -565,6 +573,9 @@ pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys
         resume_edit(mut s)
         if !panel.is_empty() {
             s.page = if panel == "stack" { 1 } else { 2 }
+            if s.page == 1 && !paths.is_empty() {
+                if (try add_exposures(mut s.review,paths)) is .Err(e) { s.review.notice = explain(e) }
+            }
             s.tab = match panel { "process" => 1, "measure" => 2, "curves" => 3, "export" => 4, _ => 0 }
         }
         if sh.window_display() is .Some(display) { s.pixel_scale = display.scale }
@@ -578,13 +589,20 @@ pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys
             }
             if !(s.pending is .None) {
                 let job = std.mem.replace(mut s.pending,.None)
-                if (try action(mut s,job)) is .Err(e) { s.status = explain(e) }
+                if (try action(mut s,job)) is .Err(e) {
+                    if s.page == 1 { s.review.notice = explain(e) }
+                    else { s.status = explain(e) }
+                }
                 if !s.to_open.is_empty() {
                     let cmd = std.sys.command("/usr/bin/open")
                     std.sys.arg(mut cmd,s.to_open)
                     if (try std.sys.Process.run_status(cmd)) is .Err(_) { s.status = "Exported · could not open file" }
                     s.to_open = ""
                 }
+                scene.invalidate()
+            }
+            if s.page == 1 && s.review.dirty {
+                review_preview(mut s.review,mut sh)
                 scene.invalidate()
             }
             if s.dirty {

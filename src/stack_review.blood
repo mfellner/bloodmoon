@@ -1,0 +1,163 @@
+namespace bloodmoon
+
+// The list survives trips to Develop. Keep only the selected preview in GPU memory.
+// A SER entry identifies one exposure, not the entire capture.
+priv struct Exposure {
+    path: str
+    index: u64 = 0
+    included: bool = true
+}
+
+priv struct Review {
+    rows: Vec<Exposure> = []
+    current: u64 = 0
+    reference: u64 = 0
+    preview: ui.ImageId = ui.ImageId.none()
+    w: u64 = 0
+    h: u64 = 0
+    channels: u64 = 0
+    dirty: bool = false
+    stretch: bool = true
+    notice: str = "Add two or more exposures of the same target."
+    confirm: bool = false
+}
+
+priv fn exposure_frame(row: Exposure) -> Frame needs { std.sys.Fs } fails { Problem } {
+    if std.text.lower(row.path).ends_with(".ser") {
+        return read_ser(row.path,sequence(row.path)?,row.index)?
+    }
+    load(row.path)?
+}
+
+priv fn included_count(r: Review) -> u64 {
+    let count: u64 = 0
+    for row in r.rows { if row.included { count += 1 } }
+    count
+}
+
+priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { Problem } {
+    let keys = Set.new<str>()
+    for row in r.rows { let _ = keys.insert("${row.index}:${row.path}") }
+    let additions: Vec<Exposure> = []
+    for path in paths {
+        let n = if std.text.lower(path).ends_with(".ser") { sequence(path)?.count } else { 1u64 }
+        // Reject corrupt capture counts before allocating a row per exposure.
+        if n > 100000 { fail .Size }
+        for i in 0..n {
+            if keys.insert("$i:$path") { additions.push(Exposure { path: path.clone(), index: i }) }
+        }
+    }
+    if additions.is_empty() { r.notice = "These frames are already in the list."
+        return }
+    r.current = r.rows.len()
+    for row in additions { r.rows.push(row.clone()) }
+    update_review(mut r,true)
+}
+
+priv fn update_review(mut r: Review, refresh_preview: bool) {
+    r.confirm = false
+    if r.rows.is_empty() {
+        r.current = 0
+        r.reference = 0
+        r.notice = "Add two or more exposures of the same target."
+        return
+    }
+    r.current = std.num.min(r.current,r.rows.len()-1)
+    if r.reference >= r.rows.len() || !r.rows[r.reference].included {
+        r.reference = 0
+        for i in 0..r.rows.len() {
+            if r.rows[i].included { r.reference = i
+                break }
+        }
+    }
+    if refresh_preview { r.dirty = true
+        r.w = 0 }
+    r.notice = if included_count(r) < 2 { "Include at least two frames to stack." } else { "Only checked frames will be combined." }
+}
+
+@derive(Copy)
+priv enum ReviewAction {
+    Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Clear,
+    Align(Alignment), Method(u64), Cancel
+}
+
+priv fn review_action(mut s: Studio, event: ReviewAction) {
+    if event is .Align(a) { s.align = a }
+    if event is .Method(i) { s.mode = i }
+    edit_selection(mut s.review,event)
+}
+
+priv fn edit_selection(mut r: Review, event: ReviewAction) {
+    let reload = false
+    match event {
+        .Select(i) => if i < r.rows.len() { r.current = i
+            reload = true }
+        .Include(i) => if i < r.rows.len() { r.rows[i].included = !r.rows[i].included }
+        .All(state) => for row in mut r.rows { row.included = state }
+        .Remove => if r.current < r.rows.len() {
+            let _ = r.rows.remove(r.current) ?? { return }
+            if r.current < r.reference { r.reference -= 1 }
+            reload = true
+        }
+        .Reference => if r.current < r.rows.len() {
+            r.rows[r.current].included = true
+            r.reference = r.current
+        }
+        .Clear => r.rows.clear()
+        .Stretch => { r.stretch = !r.stretch
+            reload = true }
+        .Align(_) | .Method(_) | .Cancel => {}
+    }
+    update_review(mut r,reload)
+}
+
+priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
+    r.dirty = false
+    if r.current >= r.rows.len() { return }
+    let f = exposure_frame(r.rows[r.current]) ?? { r.notice = "Cannot read frame ${r.current+1}. Exclude it or remove it."
+        return }
+    let m = stats(f.data)
+    let span = std.num.max(1800,std.num.max(f.w,f.h))
+    let rw = std.num.max(1,f.w*1800/span)
+    let rh = std.num.max(1,f.h*1800/span)
+    let im = proxy(f,1.0,0.5,0.5,rw,rh,if r.stretch { automatic(m) } else { initial(m) })
+    r.preview = sh.replace_image(r.preview,im.pixels,rw,rh)
+    r.w = f.w
+    r.h = f.h
+    r.channels = f.planes
+}
+
+priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem } {
+    let n = included_count(s.review)
+    if n < 2 { fail .Empty }
+    if !s.review.confirm && (s.at > 0 || s.path.is_empty()) {
+        s.review.confirm = true
+        s.review.notice = "Export your current edits first if you want to keep them."
+        return
+    }
+    s.review.confirm = false
+    let frames: Vec<Frame> = []
+    // Registration always uses element zero. Preserve the visible list order.
+    let first = s.review.reference
+    for j in 0..s.review.rows.len() {
+        let i = if j == 0 { first } else if j <= first { j-1 } else { j }
+        let row = s.review.rows[i]
+        if !row.included { continue }
+        let f = exposure_frame(row) ?? {
+            s.review.notice = "Cannot read frame ${i+1}. Exclude it or remove it."
+            return
+        }
+        if !frames.is_empty() && !compatible(frames[0],f) {
+            s.review.notice = "Frame ${i+1} has different dimensions or channels."
+            return
+        }
+        frames.push(move f)
+    }
+    let f = stack(frames,s.align,stack_mode(s.mode))?
+    replace_frame(mut s,move f,"Stack · $n frames")
+    for row in s.review.rows {
+        if row.included { let _ = s.stack_sources.insert(row.path.clone()) }
+    }
+    s.status = "Stacked $n frames · ${stack_mode(s.mode)}"
+    s.review.notice = "Change the selection to build another stack."
+}

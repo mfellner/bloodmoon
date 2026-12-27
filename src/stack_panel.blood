@@ -1,0 +1,151 @@
+namespace bloodmoon
+
+priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
+    v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
+        v.scroll("choices",ui.Box { h: .Fill, gap: 7.0 }) { v =>
+            section(mut v,"registration","ALIGNMENT")
+            choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
+            choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
+            choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
+            let hint = match s.align {
+                .Shift => "Match stars shifted between frames."
+                .Similarity => "Match stars in a rotating field."
+                .Off => "For aligned frames or star trails."
+            }
+            label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
+            rule(mut v,"line")
+            section(mut v,"combine","COMBINE PIXELS")
+            let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum"]
+            let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails."]
+            for i in 0..methods.len() {
+                choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
+            }
+            label(mut v,"guide",hints[s.mode],12.0,MUTED,ui.FACE_MEDIUM)
+        }
+        rule(mut v,"footer")
+        v.row("run",ui.Box { h: .Fixed(48.0), align: .Center, gap: 6.0 }) { v =>
+            if count < 2 { label(mut v,"need","Include at least 2 frames",13.0,MUTED,ui.FACE_MEDIUM) }
+            else if s.review.confirm {
+                button(mut v,"replace","Replace & stack",.Integrate,true)
+                button(mut v,"cancel","Cancel",.Review(.Cancel),false)
+            } else { button(mut v,"go","Stack $count frames",.Integrate,true) }
+        }
+    }
+}
+
+priv fn exposure_label(row: Exposure, limit: u64) -> str {
+    let name = std.path.file_name(row.path) ?? row.path.clone()
+    if std.text.lower(name).ends_with(".ser") { return "#${row.index+1}  ${shorten(name,limit-8)}" }
+    if name.len() <= limit { return name }
+    // Preserve capture numbers and file extensions for long, similar names.
+    let at = name.floor_char_boundary(name.len()-limit/2)
+    "${shorten(name,limit/2-2)}${name[at..name.len()].clone()}"
+}
+
+priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32) {
+    let n = r.rows.len()
+    let size = std.num.clamp(((h-210.0)/34.0).to_u64(),6,32)
+    let start = r.current/size*size
+    let end = std.num.min(start+size,n)
+    v.col("list",ui.Box { w: .Fixed(264.0), h: .Fill, gap: 9.0, style: fill(mut v,PANEL,12.0,14.0) }) { v =>
+        v.row("summary",ui.Box { align: .Center }) { v =>
+            label(mut v,"count","$count of $n included",13.0,INK,ui.FACE_SEMIBOLD)
+            v.space()
+            button(mut v,"add","Add…",.Stack,false)
+        }
+        v.row("bulk",ui.Box { gap: 6.0 }) { v =>
+            button(mut v,"all","All",.Review(.All(true)),false)
+            button(mut v,"none","None",.Review(.All(false)),false)
+            v.space()
+            button(mut v,"clear","Clear list",.Review(.Clear),false)
+        }
+        rule(mut v,"sep")
+        v.col("frames",ui.Box { gap: 2.0, h: .Fill }) { v =>
+            for i in start..end {
+                let row = r.rows[i]
+                let st = v.style(ui.Style {
+                    radius: 5.0, hover_bg: .Some(rgb(EDGE))
+                    bg: .Some(rgb(if i == r.current { 0x443031 } else { PANEL }))
+                })
+                v.row("$i",ui.Box { h: .Fixed(32.0), align: .Center, style: st }) { v =>
+                    v.row("include",ui.Box { w: .Fixed(31.0), h: .Fill, align: .Center, justify: .Center }) { v =>
+                        v.on_click(.Review(.Include(i)))
+                        v.describe_switch(row.included)
+                        tick(mut v,row.included,false)
+                    }
+                    v.row("preview",ui.Box { h: .Fill, align: .Center, gap: 5.0 }) { v =>
+                        v.on_click(.Review(.Select(i)))
+                        label(mut v,"name",exposure_label(row,22),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
+                        v.space()
+                        if i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
+                    }
+                }
+            }
+        }
+        if n > size {
+            v.row("pages",ui.Box { gap: 6.0, align: .Center }) { v =>
+                if start > 0 { button(mut v,"prev","‹",.Review(.Select(start-1)),false) }
+                v.space()
+                label(mut v,"range","${start+1} – $end of $n",11.0,MUTED,ui.FACE_MONO)
+                v.space()
+                if end < n { button(mut v,"next","›",.Review(.Select(end)),false) }
+            }
+        }
+        rule(mut v,"bottom")
+        v.row("manage",ui.Box { gap: 6.0 }) { v =>
+            button(mut v,"ref","Set reference",.Review(.Reference),false)
+            v.space()
+            button(mut v,"remove","Remove",.Review(.Remove),false)
+        }
+        label(mut v,"safety","Removing a frame keeps its file on disk.",11.0,MUTED,ui.FACE_MEDIUM)
+    }
+}
+
+priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
+    let r = s.review
+    let count = included_count(r)
+    v.row("stacking",ui.Box { h: .Fill }) { v =>
+        if r.rows.is_empty() {
+            v.col("empty",ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 14.0 }) { v =>
+                v.image("moon",ui.Size { w: 80.0, h: 80.0 },s.logo)
+                label(mut v,"title","Stack exposures",25.0,INK,ui.FACE_SEMIBOLD)
+                label(mut v,"intro","Combine shots of the same target to reduce noise.",14.0,MUTED,ui.FACE_MEDIUM)
+                label(mut v,"explain","Preview each frame and uncheck blurry shots.",13.0,MUTED,ui.FACE_MEDIUM)
+                v.row("start",ui.Box { gap: 8.0, justify: .Center }) { v =>
+                    button(mut v,"add","Add frames…",.Stack,true)
+                    if !s.path.is_empty() && !s.sample { button(mut v,"current","Use open file",.AddSource,false) }
+                }
+                label(mut v,"formats","FITS, TIFF, PNG, JPEG or a SER capture",12.0,MUTED,ui.FACE_MEDIUM)
+                label(mut v,"match","Use matching dimensions and color channels.",12.0,MUTED,ui.FACE_MEDIUM)
+            }
+        } else {
+            exposure_list(r,mut v,count,h)
+            let width = w-528.0
+            let current = r.rows[r.current]
+            v.col("viewer",ui.Box { h: .Fill, gap: 9.0, align: .Center, pad: ui.Insets.xy(8.0,16.0) }) { v =>
+                let status = if !current.included { "Excluded" } else if r.current == r.reference { "Reference" } else { "Included" }
+                label(mut v,"title","Frame ${r.current+1}   ·   $status",13.0,if current.included { CORAL } else { MUTED },ui.FACE_SEMIBOLD)
+                label(mut v,"file",exposure_label(current,((width-28.0)/8.0).to_u64()),12.0,INK,ui.FACE_MEDIUM)
+                if width > 350.0 {
+                    label(mut v,"keys","↑ ↓   Browse frames       Space   Include or exclude",11.0,MUTED,ui.FACE_MEDIUM)
+                }
+                v.col("preview",ui.Box { h: .Fill, align: .Center, justify: .Center }) { v =>
+                    if r.w > 0 && !r.preview.is_none() {
+                        let ratio = std.num.min((width-20.0)/r.w.to_f32(),(h-194.0)/r.h.to_f32())
+                        v.image("image",ui.Size { w: r.w.to_f32()*ratio, h: r.h.to_f32()*ratio },r.preview)
+                    } else { label(mut v,"failed","Preview unavailable",13.0,MUTED,ui.FACE_MEDIUM) }
+                }
+                if r.w > 0 {
+                    let color = if r.channels == 3 { "RGB" } else { "Mono" }
+                    label(mut v,"size","${r.w} × ${r.h}   $color",11.0,MUTED,ui.FACE_MONO)
+                }
+                v.row("nav",ui.Box { justify: .Center, align: .Center, gap: 6.0 }) { v =>
+                    if r.current > 0 { button(mut v,"prev","‹",.Review(.Select(r.current-1)),false) }
+                    button(mut v,"stretch","Screen stretch",.Review(.Stretch),r.stretch)
+                    if r.current+1 < r.rows.len() { button(mut v,"next","›",.Review(.Select(r.current+1)),false) }
+                }
+            }
+        }
+        stack_options(s,mut v,count)
+    }
+}

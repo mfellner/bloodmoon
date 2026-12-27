@@ -1,6 +1,6 @@
 # Working on Blood Moon
 
-Blood Moon is one Apple silicon macOS app with a GUI and a headless CLI. Keep application logic and tests in Blood. Use [the user guide](README.md) for workflows, [NOTES.md](NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
+Blood Moon is one Apple silicon macOS app with a GUI and a headless CLI. Keep application logic and tests in Blood. Use [the user guide](README.md) for workflows, [NOTES.md](tracking/NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
 
 ## Build and verify
 

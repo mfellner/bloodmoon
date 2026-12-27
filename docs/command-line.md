@@ -1,6 +1,6 @@
 # Blood Moon from Terminal
 
-[Back to the user guide](../README.md) · [Formats and limitations](../NOTES.md)
+[Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
 
@@ -15,15 +15,20 @@ bloodmoon photometry assets/orion.jpg 883 1043 6
 bloodmoon gui orion.fits
 ```
 
+To review and select exposures in the Stack workspace, run `bloodmoon gui lights/*.fits --panel=stack` or `bloodmoon gui capture.ser --panel=stack`. Put filenames before the panel flag.
+
 ## Develop and deliver
 
 ```sh
 bloodmoon gui orion.fits --panel=curves
+bloodmoon process orion.fits rotated.fits rotate=270
 bloodmoon process orion.fits print.tif auto ghs=2,1,0.15 curve=0.20,0.52,0.80 --depth=16
 bloodmoon process orion.fits master.tif --depth=32
 bloodmoon process orion.fits small.jpg auto bin=2 --quality=92
 bloodmoon process assets/orion.jpg orion-16.png --depth=16 --compact --profile=srgb
 ```
+
+Use `rotate` for a 90° clockwise turn or give an explicit angle with `rotate=90`, `rotate=180` or `rotate=270`. As with any CLI operation, explicit consecutive turns run in order. The editor updates its rotation in place.
 
 ## Apply one recipe to a folder
 
@@ -82,4 +87,4 @@ The SER range is a zero-based starting index and a frame count. The example uses
 | Detail | `median`, `blur`, `sharpen`, `wavelet=0.5,1.2`, `deconv=3` |
 | Tone | `background`, `auto`, `levels=100,4095`, `asinh=12`, `exposure=0.5`, `invert` |
 
-`header` prints retained nonstructural FITS cards. `info` reports dimensions and statistics. Pixel coordinates start at the upper left. See [NOTES.md](../NOTES.md) for metadata handling and the Blood ecosystem survey.
+`header` prints retained nonstructural FITS cards. `info` reports dimensions and statistics. Pixel coordinates start at the upper left. See [NOTES.md](../tracking/NOTES.md) for metadata handling and the Blood ecosystem survey.
