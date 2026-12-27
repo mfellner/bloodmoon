@@ -92,7 +92,7 @@ priv fn modify_step(mut s: Studio, i: u64, mode: u64) needs { std.sys.Fs } fails
 }
 
 priv fn preset(s: Studio) -> str {
-    let text = "# Blood Moon 0.3\n"
+    let text = "# Blood Moon $VERSION\n"
     for op in s.steps { text.push("$op\n") }
     text.push("${tune_token(s.tune)}\n")
     text
@@ -122,10 +122,38 @@ priv fn write_settings(path: str, text: str) needs { std.sys.Fs } fails { Proble
     std.sys.Fs.write_atomic(path,bytes.view_of()) ?? { fail .Write }
 }
 
+@derive(Copy, Eq)
+priv struct Preferences {
+    develop: bool = false
+    history: bool = false
+    stretch: bool = false
+    reveal: bool = false
+    remember_files: bool = true
+}
+
+priv fn preference_line(p: Preferences) -> str {
+    "prefs1 ${p.develop} ${p.history} ${p.stretch} ${p.reveal} ${p.remember_files}"
+}
+
+priv fn parse_preferences(line: str) -> Preferences {
+    let a = line.split(" ")
+    if a.len() != 6 || a[0] != "prefs1" { return Preferences {} }
+    Preferences {
+        develop: a[1] == "true", history: a[2] == "true", stretch: a[3] == "true",
+        reveal: a[4] == "true", remember_files: a[5] != "false"
+    }
+}
+
+priv fn fits_preview(path: str, prefs: Preferences) -> bool {
+    let ext = std.text.lower(std.path.extension(path) ?? "")
+    prefs.stretch && (ext == "fit" || ext == "fits" || ext == "fts")
+}
+
 priv fn store_preferences(s: Studio) needs { std.sys.Fs } fails { Problem } {
     if s.config.is_empty() { return }
     let o = s.output
-    write_settings(s.config,"${o.format}\n${o.quality}\n${o.directory}\n${std.text.join(s.recent,"\n")}")?
+    let files = if s.prefs.remember_files { std.text.join(s.recent,"\n") } else { "" }
+    write_settings(s.config,"${o.format}\n${o.quality}\n${o.directory}\n${preference_line(s.prefs)}\n$files")?
 }
 
 priv fn load_preferences(mut s: Studio) needs { std.sys.Fs } {
@@ -135,13 +163,19 @@ priv fn load_preferences(mut s: Studio) needs { std.sys.Fs } {
     s.output.format = std.num.min(6,positive(a[0]) ?? 0)
     s.output.quality = std.num.clamp(positive(a[1]) ?? 96,1,100)
     s.output.directory = a[2].clone()
-    for i in 3..std.num.min(11,a.len()) {
+    if a.len() > 3 { s.prefs = parse_preferences(a[3]) }
+    s.output.reveal = s.prefs.reveal
+    s.sidebar = s.prefs.history
+    s.recent.clear()
+    if !s.prefs.remember_files { return }
+    for i in 3..std.num.min(12,a.len()) {
+        if s.recent.len() >= 8 { break }
         if a[i].starts_with("/") { s.recent.push(a[i].clone()) }
     }
 }
 
 priv fn recent(mut s: Studio, path: str) needs { std.sys.Fs } {
-    if path.is_empty() || ((try path.find("\n")) is .Ok(_)) { return }
+    if !s.prefs.remember_files || path.is_empty() || ((try path.find("\n")) is .Ok(_)) { return }
     let files: Vec<str> = [path.clone()]
     for p in s.recent {
         if p != path && files.len() < 8 { files.push(p.clone()) }
@@ -229,4 +263,54 @@ priv fn thumbnails(mut s: Studio, mut sh: ui.Window) needs { std.sys.Fs, ui.Wind
     }
     s.thumbs = move ids
     s.thumbs_for = s.recent.clone()
+}
+
+priv fn preference_action(mut s: Studio, code: u64) needs { std.sys.Fs } {
+    match code {
+        11 => s.prefs.develop = !s.prefs.develop
+        12 => { s.prefs.history = !s.prefs.history
+            s.sidebar = s.prefs.history }
+        13 => { s.prefs.stretch = !s.prefs.stretch
+            if fits_preview(s.path,Preferences { stretch: true }) {
+                s.screen = s.prefs.stretch
+                s.dirty = true
+            }
+        }
+        14 => { s.prefs.reveal = !s.prefs.reveal
+            s.output.reveal = s.prefs.reveal }
+        15 => s.prefs.remember_files = !s.prefs.remember_files
+        16 => {}
+        _ => { return }
+    }
+    if code == 16 || !s.prefs.remember_files {
+        s.recent.clear()
+        s.film = false
+    }
+    s.status = if code == 16 { "Recent files cleared" } else { "Settings saved" }
+    if (try store_preferences(s)) is .Err(_) { s.status = "Could not save settings" }
+}
+
+test "settings migrate, persist and stop remembering files" {
+    provide { std.sys.MemFs } {
+        let f = blank(1,1,1)
+        let m = stats(f.data)
+        let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none(), config: "/prefs", path: "/shot.FITS" }
+        write_settings("/prefs","2\n94\n/tmp\n/first.fit\n/second.fit")?
+        load_preferences(mut s)
+        assert s.output.format == 2 && s.output.quality == 94 && s.recent.len() == 2
+        for code in 11..16 { preference_action(mut s,code) }
+        assert s.screen && s.sidebar && s.output.reveal && s.recent.is_empty()
+        recent(mut s,"/private.fit")
+        let p = s.prefs
+        s.prefs = Preferences {}
+        load_preferences(mut s)
+        assert s.prefs == p && s.prefs.develop && !s.prefs.remember_files && s.recent.is_empty()
+        assert !fits_preview("/photo.png",s.prefs)
+        preference_action(mut s,15)
+        recent(mut s,"/new.fit")
+        assert s.recent.len() == 1
+        preference_action(mut s,16)
+        load_preferences(mut s)
+        assert s.recent.is_empty() && s.prefs.remember_files
+    }
 }

@@ -6,7 +6,7 @@ Blood Moon is a native astrophotography editor and command-line processor for Ap
 
 [Orion Nebula image](https://esahubble.org/images/heic0601a/) by NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Status** · Version 0.3 implements a subset of [Siril](https://gitlab.com/free-astro/siril/). See [feature coverage, algorithms and limits](NOTES.md) before processing a session. Keep your original data. The [release tracker](tracking/README.md) records completed work, checks and open issues.
+**Status** · Version 0.3.1 implements a subset of [Siril](https://gitlab.com/free-astro/siril/). See [feature coverage, algorithms and limits](NOTES.md) before processing a session. Keep your original data. The [release tracker](tracking/README.md) records completed work, checks and open issues.
 
 ## Install on macOS
 
@@ -20,6 +20,14 @@ open "$HOME/Applications/Blood Moon.app"
 ```
 
 The build produces a locally signed app. It installs in your user Applications folder and links the CLI into `~/.local/bin`. Add that directory to PATH if needed. To run directly from the checkout, use `blood run` or `blood run -- info assets/orion.jpg`.
+
+## macOS menus
+
+**Blood Moon → About Blood Moon** shows the app icon, version, build and credits, with links to [mfellner](https://github.com/mfellner) and the [repository](https://github.com/mfellner/bloodmoon).
+
+**Blood Moon → Settings…** (⌘,) changes startup workspace, history visibility, automatic display stretch for FITS and Finder reveal after export. Changes save immediately. Turning off recent files clears the list and stops recording new paths. Clearing the list leaves your originals on disk.
+
+**File** opens images, stacks frames, loads and saves recipes and starts single or batch exports. **View** switches workspaces with ⌘1, ⌘2 and ⌘3. Use ⌘= and ⌘− to zoom, ⌘0 to fit and ⌘I to toggle the inspector.
 
 ## Desktop workflow
 

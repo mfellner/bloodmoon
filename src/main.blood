@@ -1,7 +1,9 @@
 namespace bloodmoon
 
+priv const VERSION: str = "0.3.1"
+
 priv const HELP: str = """
-Blood Moon 0.3  /  Astrophotography on macOS
+Blood Moon 0.3.1  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon info|stars|header IMAGE
@@ -202,7 +204,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
     let n = if force { a.len()-1 } else { a.len() }
     match a[0] {
         "--help" | "-h" | "help" => print_line(HELP)?
-        "--version" => print_line("Blood Moon 0.3.0")?
+        "--version" => print_line("Blood Moon $VERSION")?
         "frame" => {
             if n != 4 { fail .Arguments }
             let f = read_ser(a[1],sequence(a[1])?,positive(a[2])?)?
@@ -294,7 +296,7 @@ pub fn main() -> u8 {
             }
             let path = if a.len() > 1 && !a[1].starts_with("--") { a[1].clone() } else { "" }
             if !path.is_empty() && !path.starts_with("/") { path = std.sys.Fs.resolve(path) ?? path.clone() }
-            provide { ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(path,panel) }
+            provide { AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(path,panel) }
         }
         if (try cli(a)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))

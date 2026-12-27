@@ -7,6 +7,7 @@ The goal is to complete an observing session from camera files to a scientifical
 | 0.1 | Native Blood editor, processing CLI, FITS and basic stacking | Baseline |
 | [0.2](0.2-workspace.md) | A productive editing workspace and predictable exports | Included in 0.3.0, two host gestures open |
 | [0.3](0.3-develop.md) | Reversible development and astronomical stretches | Implemented and tested |
+| [0.3.1](0.3.1-macos.md) | Native macOS menus, About and Settings | Implemented and tested |
 | [0.4–1.0](roadmap.md) | Session management through validated Siril replacement | Planned |
 
 [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](../NOTES.md)

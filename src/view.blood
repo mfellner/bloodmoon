@@ -351,7 +351,7 @@ priv fn library(s: Studio, mut v: ui.View<Msg>, width: f32, height: f32) {
     let edge = std.num.min(520.0f32,std.num.min(height-196.0,width-405.0))
     v.row("library",ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 42.0 }) { v =>
         v.col("actions",ui.Box { w: .Fixed(295.0), gap: 15.0 }) { v =>
-            section(mut v,"eyebrow","BLOOD MOON     /     0.3")
+            section(mut v,"eyebrow","BLOOD MOON     /     $VERSION")
             label(mut v,"title","Library",34.0,INK,ui.FACE_USER)
             v.row("buttons",ui.Box { gap: 8.0 }) { v =>
                 button(mut v,"open","Open images…",.Open,true)

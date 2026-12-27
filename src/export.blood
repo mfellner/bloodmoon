@@ -72,7 +72,7 @@ priv fn prepare_output(move f: Frame, o: Output) -> Frame fails { Problem } {
     if !o.metadata { f.cards.clear() }
     else if o.bin == 1 && o.crop.trim().is_empty() { f.cards = move cards }
     if o.metadata {
-        let history = "HISTORY Blood Moon 0.3   source ${o.source}   bin ${o.bin}   channel ${o.channel}"
+        let history = "HISTORY Blood Moon $VERSION   source ${o.source}   bin ${o.bin}   channel ${o.channel}"
         history.push(std.text.repeat(" ",80-history.len()))
         f.cards.push(history)
     }

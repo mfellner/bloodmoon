@@ -35,6 +35,7 @@ pub struct Studio {
     digits: str = ""
     output: Output = Output {}
     to_open: str = ""
+    prefs: Preferences = Preferences {}
     config: str = ""
     path: str = ""
     demo: str = ""
@@ -275,9 +276,9 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
                 4 => s.output.metadata = !s.output.metadata
                 5 => s.output.reveal = !s.output.reveal
                 6 => s.output.name = "{object}_{date}_{filter}_v{version}"
-                7 => s.output = Output { format: 1, quality: 92, bin: 2 }
-                8 => s.output = Output { format: 2 }
-                9 => s.output = Output { format: 4, source: 2 }
+                7 => s.output = Output { reveal: s.prefs.reveal, format: 1, quality: 92, bin: 2 }
+                8 => s.output = Output { reveal: s.prefs.reveal, format: 2 }
+                9 => s.output = Output { reveal: s.prefs.reveal, format: 4, source: 2 }
                 10 => s.output.name = "{name}_v{version}"
                 12 => s.output.profile = i
                 14 => s.output.compact = !s.output.compact
@@ -341,6 +342,7 @@ priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fai
     replace_frame(mut s,move f,if demo { "M42 · Orion Nebula" } else { std.path.file_name(path) ?? "Image" })
     s.path = path.clone()
     s.sample = demo
+    s.screen = fits_preview(path,s.prefs)
     resume_edit(mut s)
     if !demo { recent(mut s,path) }
 }
@@ -531,7 +533,7 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     s.dirty = false
 }
 
-pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, ui.WindowHost, ui.desktop.Host } {
+pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
     {
         let home = std.sys.Env.var("HOME") ?? ""
         let demo = if std.sys.Fs.exists("assets/orion.jpg") ?? false { "assets/orion.jpg" } else { "$home/Applications/Blood Moon.app/Contents/Resources/orion.jpg" }
@@ -556,7 +558,8 @@ pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys
         s.path = target.clone()
         s.history.push(Revision { title: "Original", steps: [], tune: s.base })
         load_preferences(mut s)
-        if path.is_empty() { s.page = 0 }
+        s.screen = fits_preview(path,s.prefs)
+        if path.is_empty() { s.page = if s.prefs.develop { 2 } else { 0 } }
         else { recent(mut s,path) }
         s.original_tune = s.base
         resume_edit(mut s)
@@ -565,10 +568,14 @@ pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys
             s.tab = match panel { "process" => 1, "measure" => 2, "curves" => 3, "export" => 4, _ => 0 }
         }
         if sh.window_display() is .Some(display) { s.pixel_scale = display.scale }
+        let controller = provide { std.mem.Arena } { setup_menus(s.prefs) }
         let scene = ui.Scene.open<Msg>(1536,width,height)
         let ev = std.buf.filled<ui.engine.HostEvent>(32,ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
         let text = ui.OutlineText { advance: 8.5 }
         while true {
+            if controller is .Some(n) {
+                if native_event(n,mut s) { scene.invalidate() }
+            }
             if !(s.pending is .None) {
                 let job = std.mem.replace(mut s.pending,.None)
                 if (try action(mut s,job)) is .Err(e) { s.status = explain(e) }
@@ -598,6 +605,10 @@ pub fn gui(path: str, panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys
             if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }
             let into = std.buf.slice_mut<ui.engine.HostEvent>(mut ev,0,32)
             if !sh.poll_inputs_with(32,mut into,mut scene,mut s,text,draw,change) { break }
+        }
+        if controller is .Some(n) {
+            AppKit.release(n.window)
+            AppKit.release(n.target)
         }
         sh.close()
         0

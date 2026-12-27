@@ -1,0 +1,217 @@
+namespace bloodmoon
+
+// Main-thread AppKit objects. Menu items and views are borrowed from their
+// parents. The controller and settings window each have one explicit owner.
+@derive(Copy)
+@repr(transparent)
+priv struct Native { priv raw: u64 = 0 }
+
+priv extern service AppKit {
+    @objc_class("NSWindow") fn window() -> Native
+    @objc_class("NSButton") fn button() -> Native
+    @objc_class("NSTextField") fn label() -> Native
+    @objc_class("NSFont") fn font() -> Native
+    @objc_class("NSColor") fn color() -> Native
+    @objc("setStyleMask:") fn style(win: Native, mask: u64)
+    fn sel_register(name: std.ffi.CStr) -> Native = "sel_registerName"
+    @objc_class("NSValue") fn value() -> Native
+    @objc("valueWithBytes:objCType:") fn box(cls: Native, @ptr data: [f64], encoding: std.ffi.CStr) -> Native
+    @objc("setValue:forKey:") fn set(obj: Native, value: Native, key: Native)
+    @objc("setReleasedWhenClosed:") fn auto_release(win: Native, release: bool)
+    @objc("contentView") fn content(win: Native) -> Native
+    @objc("center") fn center(win: Native)
+    @objc("addSubview:") fn add(view: Native, subview: Native)
+    @objc("labelWithString:") fn label_text(cls: Native, text: Native) -> Native
+    @objc("boldSystemFontOfSize:") fn bold(cls: Native, size: f64) -> Native
+    @objc("systemFontOfSize:") fn regular(cls: Native, size: f64) -> Native
+    @objc("secondaryLabelColor") fn secondary(cls: Native) -> Native
+    @objc("setTextColor:") fn text_color(label: Native, color: Native)
+    @objc("setFont:") fn set_font(label: Native, font: Native)
+    @objc("checkboxWithTitle:target:action:") fn checkbox(cls: Native, title: Native, target: Native, action: Native) -> Native
+    @objc("buttonWithTitle:target:action:") fn push(cls: Native, title: Native, target: Native, action: Native) -> Native
+    @objc("setState:") fn state(control: Native, value: u64)
+    @objc("setEnabled:") fn enable(control: Native, value: bool)
+    @objc_class("NSApplication") fn application() -> Native
+    @objc_class("NSString") fn string() -> Native
+    @objc_class("NSMenuItem") fn menu_item() -> Native
+    @objc_class("NSMenu") fn menu() -> Native
+    @objc("sharedApplication") fn app(cls: Native) -> Native
+    @objc("mainMenu") fn bar(app: Native) -> Option<Native>
+    @objc("stringWithUTF8String:") fn text(cls: Native, s: std.ffi.CStr) -> Native
+    @objc("new") fn create(cls: Native) -> Native
+    @objc("release") fn release(obj: Native)
+    @objc("itemAtIndex:") fn item(menu: Native, index: u64) -> Native
+    @objc("numberOfItems") fn count(menu: Native) -> u64
+    @objc("submenu") fn submenu(item: Native) -> Native
+    @objc("setSubmenu:") fn set_menu(item: Native, sub: Native)
+    @objc("setTitle:") fn title(obj: Native, title: Native)
+    @objc("separatorItem") fn separator(cls: Native) -> Native
+    @objc("insertItem:atIndex:") fn insert(menu: Native, item: Native, index: u64)
+    @objc("insertItemWithTitle:action:keyEquivalent:atIndex:") fn entry(menu: Native, title: Native, action: Native, key: Native, index: u64) -> Native
+    @objc("setTarget:") fn target(item: Native, target: Native)
+    @objc("setTag:") fn set_tag(item: Native, tag: u64)
+    @objc("tag") fn tag(item: Native) -> u64
+    fn allocate(parent: Native, name: std.ffi.CStr, extra: u64) -> Option<Native> = "objc_allocateClassPair"
+    fn add_method(cls: Native, selector: Native, method: std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>) -> ()>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    fn register(cls: Native) = "objc_registerClassPair"
+    fn dispose(cls: Native) = "objc_disposeClassPair"
+    @c_symbol("bloodmoon_menu_action") fn callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>) -> ()>
+}
+
+// AppKit may dispatch inside a nested event loop. Just record the command
+// on the target, then let the next Blood event turn act on the document.
+@c_fn("bloodmoon_menu_action")
+pub fn mac_command(receiver: std.ffi.Ptr<u8>, selector: Native, sender: std.ffi.Ptr<u8>) {
+    provide { AppKit } {
+        AppKit.set_tag(Native { raw: receiver.raw() },AppKit.tag(Native { raw: sender.raw() }))
+    }
+}
+
+priv fn command_target(sel: Native) -> Native needs { AppKit } {
+    let cls = AppKit.allocate(AppKit.menu_item(),std.ffi.cstr_static("BloodMoonCommandTarget"),0) ?? { return Native {} }
+    if !AppKit.add_method(cls,sel,AppKit.callback(),std.ffi.cstr_static("v@:@")) {
+        AppKit.dispose(cls)
+        return Native {}
+    }
+    AppKit.register(cls)
+    AppKit.create(cls)
+}
+
+priv fn ns(s: str) -> Native needs { AppKit, std.mem.Arena } {
+    let c = std.ffi.CStr.from_str(s) ?? { return Native {} }
+    AppKit.text(AppKit.string(),c)
+}
+
+priv fn menu_command(menu: Native, target: Native, action: Native, title: str, key: str, tag: u64, index: u64) needs { AppKit, std.mem.Arena } {
+    let item = AppKit.entry(menu,ns(title),action,ns(key),index)
+    AppKit.target(item,target)
+    AppKit.set_tag(item,tag)
+}
+
+// Box geometry for AppKit's value setters. This avoids passing a
+// homogeneous floating-point aggregate across the arm64 message ABI.
+priv fn place(view: Native, x: f64, y: f64, w: f64, h: f64) needs { AppKit, std.mem.Arena } {
+    let rect = AppKit.box(AppKit.value(),[x,y,w,h],std.ffi.cstr_static("{CGRect={CGPoint=dd}{CGSize=dd}}"))
+    AppKit.set(view,rect,ns("frame"))
+}
+
+priv fn caption(view: Native, text: str, x: f64, y: f64, heading: bool) needs { AppKit, std.mem.Arena } {
+    let label = AppKit.label_text(AppKit.label(),ns(text))
+    let font = if heading { AppKit.bold(AppKit.font(),13.0) } else { AppKit.regular(AppKit.font(),11.5) }
+    AppKit.set_font(label,font)
+    if !heading { AppKit.text_color(label,AppKit.secondary(AppKit.color())) }
+    place(label,x,y,436.0,19.0)
+    AppKit.add(view,label)
+}
+
+priv fn option_row(view: Native, target: Native, action: Native, tag: u64, text: str, on: bool, y: f64) needs { AppKit, std.mem.Arena } {
+    let check = AppKit.checkbox(AppKit.button(),ns(text),target,action)
+    AppKit.set_tag(check,tag)
+    AppKit.state(check,if on { 1 } else { 0 })
+    place(check,26.0,y,420.0,22.0)
+    AppKit.add(view,check)
+}
+
+@derive(Copy)
+priv struct Integration {
+    target: Native
+    window: Native
+    clear: Native
+}
+
+priv fn settings_panel(target: Native, action: Native, p: Preferences) -> Integration needs { AppKit, std.mem.Arena } {
+    let win = AppKit.create(AppKit.window())
+    AppKit.auto_release(win,false)
+    AppKit.style(win,3)
+    AppKit.title(win,ns("Blood Moon Settings"))
+    let size = AppKit.box(AppKit.value(),[480.0f64,386.0],std.ffi.cstr_static("{CGSize=dd}"))
+    AppKit.set(win,size,ns("contentSize"))
+    let view = AppKit.content(win)
+    caption(view,"Workspace",24.0,345.0,true)
+    option_row(view,target,action,11,"Start in Develop with the Orion sample",p.develop,316.0)
+    option_row(view,target,action,12,"Show history when Blood Moon opens",p.history,289.0)
+    caption(view,"Preview",24.0,246.0,true)
+    option_row(view,target,action,13,"Automatically stretch FITS images on screen",p.stretch,217.0)
+    caption(view,"Brightens faint detail without changing the original pixels.",46.0,195.0,false)
+    caption(view,"Export",24.0,155.0,true)
+    option_row(view,target,action,14,"Show exported images in Finder by default",p.reveal,126.0)
+    caption(view,"Privacy",24.0,83.0,true)
+    option_row(view,target,action,15,"Remember recent files",p.remember_files,54.0)
+    caption(view,"Turning this off clears the list. Your files stay on disk.",46.0,30.0,false)
+    let clear = AppKit.push(AppKit.button(),ns("Clear Recent Files"),target,action)
+    AppKit.set_tag(clear,16)
+    AppKit.enable(clear,p.remember_files)
+    place(clear,296.0,46.0,162.0,34.0)
+    AppKit.add(view,clear)
+    AppKit.center(win)
+    Integration { target, window: win, clear }
+}
+
+priv fn setup_menus(p: Preferences) -> Option<Integration> needs { AppKit, std.mem.Arena } {
+    let app = AppKit.app(AppKit.application())
+    // The offscreen Metal host has no menu bar.
+    let bar = AppKit.bar(app) ?? { return .None }
+    if AppKit.count(bar) < 4 { return .None }
+    let menu = AppKit.submenu(AppKit.item(bar,0))
+    let view = AppKit.submenu(AppKit.item(bar,2))
+    let about = AppKit.sel_register(std.ffi.cstr_static("orderFrontStandardAboutPanel:"))
+    menu_command(menu,app,about,"About Blood Moon","",0,0)
+    AppKit.insert(menu,AppKit.separator(AppKit.menu_item()),1)
+    let command = AppKit.sel_register(std.ffi.cstr_static("bloodMoonCommand:"))
+    let target = command_target(command)
+    if target.raw == 0 { return .None }
+    let native = settings_panel(target,command,p)
+    let show = AppKit.sel_register(std.ffi.cstr_static("makeKeyAndOrderFront:"))
+    menu_command(menu,native.window,show,"Settings…",",",1,2)
+    AppKit.insert(menu,AppKit.separator(AppKit.menu_item()),3)
+    let file = AppKit.create(AppKit.menu())
+    let root = AppKit.create(AppKit.menu_item())
+    AppKit.title(root,ns("File"))
+    AppKit.title(file,ns("File"))
+    AppKit.insert(bar,root,1)
+    AppKit.set_menu(root,file)
+    menu_command(file,target,command,"Open…","o",2,0)
+    menu_command(file,target,command,"Stack Frames…","",4,1)
+    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),2)
+    menu_command(file,target,command,"Load Recipe…","",5,3)
+    menu_command(file,target,command,"Save Recipe…","",6,4)
+    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),5)
+    menu_command(file,target,command,"Export…","s",3,6)
+    menu_command(file,target,command,"Batch Export…","",7,7)
+    AppKit.release(file)
+    AppKit.release(root)
+    menu_command(view,target,command,"Library","1",21,0)
+    menu_command(view,target,command,"Stack","2",22,1)
+    menu_command(view,target,command,"Develop","3",23,2)
+    AppKit.insert(view,AppKit.separator(AppKit.menu_item()),3)
+    menu_command(view,target,command,"Zoom In","=",24,4)
+    menu_command(view,target,command,"Zoom Out","-",25,5)
+    menu_command(view,target,command,"Fit Image","0",26,6)
+    AppKit.insert(view,AppKit.separator(AppKit.menu_item()),7)
+    menu_command(view,target,command,"Toggle History","",27,8)
+    menu_command(view,target,command,"Toggle Inspector","i",28,9)
+    menu_command(view,target,command,"Night View","",29,10)
+    AppKit.insert(view,AppKit.separator(AppKit.menu_item()),11)
+    .Some(native)
+}
+
+priv fn native_event(n: Integration, mut s: Studio) -> bool needs { AppKit, std.sys.Fs } {
+    let code = AppKit.tag(n.target)
+    if code == 0 { return false }
+    AppKit.set_tag(n.target,0)
+    if code >= 11 && code <= 16 {
+        preference_action(mut s,code)
+        AppKit.enable(n.clear,s.prefs.remember_files)
+        return true
+    }
+    let msg: Msg = match code {
+        2 => .Open, 3 => .Export, 4 => .Stack, 5 => .LoadPreset, 6 => .SavePreset, 7 => .Batch,
+        21 => .Page(0), 22 => .Page(1), 23 => .Page(2), 24 => .Zoom(1.5), 25 => .Zoom(0.666667),
+        26 => .Actual(1.0), 27 => .Sidebar, 28 => .Inspector, 29 => .Night
+        _ => { return false }
+    }
+    if code != 29 && s.night { s.night = false
+        s.dirty = true }
+    let _ = change(mut s,move msg,ui.Cmds.new<Msg>())
+    true
+}
