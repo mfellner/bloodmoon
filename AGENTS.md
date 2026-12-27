@@ -1,0 +1,25 @@
+# Working on Blood Moon
+
+Blood Moon is one Apple silicon macOS app with a GUI and a headless CLI. Keep application logic and tests in Blood. Use [the user guide](README.md) for workflows, [NOTES.md](NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
+
+## Build and verify
+
+- Use the toolchain pinned in `package.blood` and the matching [Blood skill](https://github.com/anomalyco/blood/blob/v0.0.25/skills/blood/SKILL.md) when editing Blood. The official installer also puts it at `~/.blood/toolchains/v0.0.25/share/skill/SKILL.md`. Run `blood pkg fetch` on a fresh checkout. Keep `package.lock` intact unless changing dependencies.
+- From the repository root, run `blood test` while iterating. It only checks reachable code. Run `make test` for tests, checking and lint, and `make app` to compile the entry point, sign the bundle and check the version.
+- Test the built binary directly. `make install` replaces the user's app and CLI link. Use it when installation is part of the task. Keep build products, user images and preferences out of Git.
+
+```sh
+bin=build/BloodMoon.app/Contents/MacOS/bloodmoon
+out=$(mktemp -d)
+"$bin" process assets/orion.jpg "$out/sample.fits" mono
+"$bin" info "$out/sample.fits"
+"$bin" gui --panel=light --headless-render "$out/editor.png" --frames 3
+```
+
+## Invariants worth testing
+
+- `Frame.data` holds planar float32 samples. FITS may contain negatives and values above 1. Preserve physical units until an explicit tone or integer-output step. Test range and channel order with a small synthetic frame.
+- Keep GUI replay and CLI recipes on the shared `operation` and `develop` paths. For new operations, check undo, bypass, failed replay and agreement with CLI output. Screen stretch affects export only when the user selects Screen.
+- Test output collisions and cancellation with `std.sys.MemFs` and `ui.desktop.Host.Memory`. Never use `--force` on an original exposure.
+- AppKit owns the top 30 points. Preserve the transparent toolbar moon and the tiled app icon. Check the compact 760 × 590 layout as well as the default size. Native menus and dialogs require a live Mac check. Offscreen renders omit the menu bar.
+- For releases, keep `VERSION`, CLI help and `assets/Info.plist` aligned. Record verified behavior and open gaps in the matching tracker. Keep the GitHub author credit as `mfellner`.

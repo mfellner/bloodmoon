@@ -1,123 +1,106 @@
-# Blood Moon
+# ![Blood Moon](assets/banner.png)
 
-Blood Moon is a native astrophotography editor and command-line processor for Apple Silicon. Both interfaces share the same 32-bit floating-point engine written in [Blood](https://github.com/anomalyco/blood). Processing stays on your Mac.
+**Blood Moon is an astrophotography editor for Apple silicon Macs.** Combine exposures, bring out faint detail in a FITS image, and export a picture to share while keeping the original data intact. Work in a native Mac window or run the same processing steps from Terminal. Your images stay on your Mac.
 
-![Blood Moon editing the Orion Nebula on macOS](assets/studio.png)
+[Install](#install-on-macos) · [Try the Orion Nebula](#your-first-image) · [Stack exposures](#stack-exposures) · [Export](#choose-what-to-export) · [Command line](docs/command-line.md)
 
-[Orion Nebula image](https://esahubble.org/images/heic0601a/) by NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-**Status** · Version 0.3.1 implements a subset of [Siril](https://gitlab.com/free-astro/siril/). See [feature coverage, algorithms and limits](NOTES.md) before processing a session. Keep your original data. The [release tracker](tracking/README.md) records completed work, checks and open issues.
+![The Develop workspace with the Orion Nebula, edit history, RGB histogram and light controls](assets/studio.png)
 
 ## Install on macOS
 
-Use an Apple Silicon Mac with macOS 15 or later, Xcode Command Line Tools 16.3 or later and [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25) on PATH. The toolchain and dependency revisions are pinned. Run these commands from the checkout.
+**Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
+
+Blood Moon 0.3.1 installs from source. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+
+### 1. Prepare your Mac
+
+If you don't already have Apple's command line tools, open **Terminal**, run `xcode-select --install` and finish the installer before continuing. If macOS says the tools are installed, you can move on.
+
+### 2. Install Blood
+
+Blood is the language the app is written in. Skip this step if you already have [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25). Otherwise, run the [official installer](https://github.com/anomalyco/blood/blob/v0.0.25/tools/install/install.sh) for the version Blood Moon uses.
 
 ```sh
-make test
-make install
-open "$HOME/Applications/Blood Moon.app"
-"$HOME/.local/bin/bloodmoon" --help
+installer=$(mktemp)
+curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/install/install.sh -o "$installer" &&
+  sh "$installer" --version 0.0.25
 ```
 
-The build produces a locally signed app. It installs in your user Applications folder and links the CLI into `~/.local/bin`. Add that directory to PATH if needed. To run directly from the checkout, use `blood run` or `blood run -- info assets/orion.jpg`.
+### 3. Download and open Blood Moon
 
-## macOS menus
+[Download the source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/heads/main.zip) and double-click it to unpack it in **Downloads**. If prompted, sign in with a GitHub account that has access to this repository.
 
-**Blood Moon → About Blood Moon** shows the app icon, version, build and credits, with links to [mfellner](https://github.com/mfellner) and the [repository](https://github.com/mfellner/bloodmoon).
-
-**Blood Moon → Settings…** (⌘,) changes startup workspace, history visibility, automatic display stretch for FITS and Finder reveal after export. Changes save immediately. Turning off recent files clears the list and stops recording new paths. Clearing the list leaves your originals on disk.
-
-**File** opens images, stacks frames, loads and saves recipes and starts single or batch exports. **View** switches workspaces with ⌘1, ⌘2 and ⌘3. Use ⌘= and ⌘− to zoom, ⌘0 to fit and ⌘I to toggle the inspector.
-
-## Desktop workflow
-
-1. **Library** opens recent images, files copied in Finder or the bundled Orion sample. Use ⌘O to open one or more files. Multiple selections show a filmstrip. The eight most recent paths appear in the session, with up to six shown on the welcome screen.
-2. **Stack** lets you cycle alignment and integration methods before selecting files. Translation handles integer offsets. Rotation + scale estimates a similarity transform. Choose No alignment for registered images or calibration masters.
-3. **Develop → Process** adds ordered steps before the final tone controls. Use the buttons or type an operation such as `deconv=5`. Click a step to edit, ↑ to move it earlier, On to bypass or × to remove. Save a recipe before closing the app or switching away from an unsaved stack. A recipe references any external calibration files by path. Keep them available and only load trusted recipes.
-4. **Light** has linked levels, exposure in stops, midtones, asinh, saturation and warmth. Drag the white dots under the histogram to set black, midpoint and white. Click a value to enter a number. Double-click a slider or press Home to reset it. Shift + left/right arrows make fine adjustments. **Curves** offers three draggable points and a generalized hyperbolic stretch.
-5. **Inspect** with the wheel or trackpad scroll, drag to pan, and press ⌘0 to fit. Compare using B, Split or Pair. Screen stretch temporarily replaces tone adjustments with an automatic stretch. Clipping highlights all-black pixels in blue and any saturated channel in red. The moon button opens a red viewing mode. Click to return.
-6. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
-7. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
-8. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
-
-### Export choices
-
-| Source | Pixels written before output crop, channel and scaling |
-| --- | --- |
-| Edited | Enabled processing steps and final tone controls |
-| Original | Input samples before processing |
-| Pipeline | Enabled steps without final tone adjustments |
-| Screen | Automatic display stretch if active, otherwise Edited |
-
-Zoom, comparison, night view, aperture rings and clipping overlays never enter an export. For linear masters use Original or Pipeline with float FITS or TIFF. Integer formats clamp samples to 0–1. Scale settings average 2×2 or 4×4 blocks and omit partial edge blocks. Crop uses zero-based pixels in the selected source.
-
-A filename can include `{name}`, `{object}`, `{date}`, `{filter}` and `{version}`. Missing FITS values fall back to the file stem, undated and clear. The editor suggests the first available version in the initial destination. The native picker handles replacements after manual renaming or folder changes. Batch always chooses new names. Format, JPEG quality, destination and recent file paths are stored locally in `~/Library/Preferences/at.mfellner.bloodmoon.settings`.
-
-## Command line
-
-Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
+Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
-bloodmoon info assets/orion.jpg
-bloodmoon process assets/orion.jpg orion.fits mono
-bloodmoon process orion.fits detail.png crop=250,250,800,800 auto sharpen
-bloodmoon stars orion.fits > peaks.csv
-bloodmoon photometry assets/orion.jpg 883 1043 6
-bloodmoon gui orion.fits
+export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
+cd "$HOME/Downloads/bloodmoon-main" &&
+  blood pkg fetch &&
+  make install &&
+  open "$HOME/Applications/Blood Moon.app"
 ```
 
-### Develop and deliver
+The first build downloads dependencies, creates a locally signed app and opens **Library**. To launch it again, press **⇧⌘G** in Finder, enter `~/Applications` and double-click **Blood Moon**.
+
+<details>
+<summary>Updating, troubleshooting and removing the app</summary>
+
+- **To update**, save your work, quit Blood Moon and repeat step 3 with a fresh download. If you use Git, pull the changes in your checkout and run the same fetch and install commands there.
+- **If Terminal can't find Blood**, run the `export PATH` line again and check `blood --version`. It should report `0.0.25`.
+- **If a dependency is missing**, run `blood pkg fetch` from the directory containing `package.blood`, then retry `make install`.
+- **To uninstall**, quit the app and move `~/Applications/Blood Moon.app` and its shortcut `~/.local/bin/bloodmoon` to the Trash. To remove preferences and recent paths too, delete `~/Library/Preferences/at.mfellner.bloodmoon.settings`. Your images and saved recipes are separate.
+
+</details>
+
+## Your first image
+
+You can try the editor without a telescope or a folder of exposures.
+
+1. In **Library**, click **Explore sample** to open the Orion Nebula. To use your own image, press **⌘O**.
+2. In **Light**, click the number beside **Exposure**, enter `0.3` and click **Set**. Try a little more **Saturation**. Double-click a slider to reset it.
+3. Click **Split** and drag the dividing line across the nebula to compare the darker dust lanes. Press **⌘Z** to undo an edit.
+4. Press **⌘S** to open **Export**. Choose **Share**, type a name such as `Orion-first-light`, then click **Export as…** to pick a folder.
+
+**Does your FITS image look almost black?** Try **Screen stretch** to see faint stars without changing the saved data. When you want that look in the finished image, choose **Screen** as the export source. Use **Light → Auto** to start an editable stretch.
+
+## Stack exposures
+
+Open **Stack** with **⌘2**. Choose **Translation** for small shifts, **Rotation + scale** for a rotated field or **No alignment** for frames already registered. Choose a method such as **mean**, then click **Select frames and stack…** and select at least two matching exposures.
+
+The result opens in **Develop**. **Export the stack before opening another image.** Choose **Archive** to save a floating-point FITS master. To apply darks, flats or a Bayer pattern to each frame before stacking, follow the [calibration example](docs/command-line.md#calibrate-and-integrate-lights).
+
+## Choose what to export
+
+| What you want | Source | Format |
+| --- | --- | --- |
+| A finished image with your edits | Edited | JPEG for sharing or 16-bit PNG for a lossless copy |
+| A master with processing steps applied, before the final tone controls | Pipeline | 32-bit float FITS or TIFF |
+| The input samples before processing | Original | 32-bit float FITS or TIFF |
+| The temporary automatic stretch you're viewing | Screen | PNG or JPEG |
+
+For a full master, keep **All** channels, **Full size** and an empty crop. Integer formats clip values outside 0–1. Comparison views, clipping warnings and measurement rings never appear in the export.
+
+**To keep working later**, save a recipe with **File → Save Recipe…**. History lasts for the current session. A recipe stores the steps and settings, so keep the source image, any stacked master and referenced calibration files. Reopen the image and choose **File → Load Recipe…** to replay it.
+
+[Editing, measurements and export options](docs/editing.md) · [Supported formats and limits](NOTES.md)
+
+## Use Terminal
+
+The app includes `bloodmoon` in `~/.local/bin`. Run these commands from any folder to inspect the sample and save a half-size PNG to your home folder.
 
 ```sh
-bloodmoon gui orion.fits --panel=curves
-bloodmoon process orion.fits print.tif auto ghs=2,1,0.15 curve=0.20,0.52,0.80 --depth=16
-bloodmoon process orion.fits master.tif --depth=32
-bloodmoon process orion.fits small.jpg auto bin=2 --quality=92
-bloodmoon process assets/orion.jpg detail.png --depth=16 --compact --profile=srgb
-mkdir -p finished
-bloodmoon batch finished '{object}_{date}_{version}.png' @look.txt -- lights/*.fits
+export PATH="$HOME/.local/bin:$PATH"
+sample="$HOME/Applications/Blood Moon.app/Contents/Resources/orion.jpg"
+bloodmoon info "$sample"
+bloodmoon process "$sample" "$HOME/orion-preview.png" bin=2 saturation=1.15
 ```
 
-Save `look.txt` from Process to replay the same steps and final tone in the CLI. The generated `develop=` line applies all tone settings in a single pass. Separate CLI operations each materialize a new image. `ghs=D,B,SP` uses direct stretch strength, local shape and a normalized symmetry point. D = 0 leaves tones unchanged. B = 0 is exponential and B = −1 is logarithmic. `midtones=M` maps M to 0.5. `curve=Y25,Y50,Y75` sets output levels at 25%, 50% and 75% with linear interpolation. `warmth=N` adjusts red and blue in opposite directions from −1 to 1.
+The CLI protects existing outputs by default. Run `bloodmoon --help` or see the [command-line guide](docs/command-line.md) for batch exports, calibration, SER sequences and photometry.
 
-Use `--strip` to remove extra FITS headers. RGB PNG, JPEG and TIFF support assigning the Mac’s sRGB or Display P3 profile via `--profile=srgb` or `--profile=p3`. Assignment labels existing samples and does not convert color spaces.
+## About the project
 
-### Calibrate and integrate lights
+[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The editor and CLI share a 32-bit floating-point engine. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
 
-This example assumes matched dark frames that already include bias, a pre-calibrated flat and a camera with an RGGB mosaic. Adjust the recipe for your sensor. Subtract bias separately only when the dark has already had its bias removed.
+[Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
 
-```sh
-bloodmoon stack median master-dark.fits darks/*.fits
-printf '%s\n' dark=master-dark.fits flat=master-flat.fits debayer=RGGB > calibrate.txt
-bloodmoon stack sigma master.fits --similarity @calibrate.txt lights/*.fits
-bloodmoon process master.fits final.png auto wavelet=0.6,1.1,1.2 saturation=1.15
-```
-
-A recipe contains one operation per line. Blank lines and lines beginning with `#` are ignored. In `stack`, the recipe runs on each exposure before alignment. All frames must have matching dimensions and channel counts after processing. Modes are `mean`, `median`, `trim`, `sigma`, `sum`, `min` and `max`. Omit the alignment flag for an unregistered stack or use `--align` for integer shifts.
-
-### Work with sequences and channels
-
-```sh
-bloodmoon info capture.ser
-bloodmoon frame capture.ser 12 frame.fits
-bloodmoon stack mean group.fits --ser capture.ser 0 50
-bloodmoon rgb combined.fits red.fits green.fits blue.fits
-bloodmoon process combined.fits preview.png auto scnr
-```
-
-The SER range is a zero-based starting index and a frame count. A plain open reads frame zero. Stacking holds the selected frames in memory.
-
-### Pixel operations
-
-`process` executes left to right. Perform scientific operations before display adjustments, which clip to the unit interval. FITS preserves floating-point values. PNG, JPEG, WebP and PPM export 8-bit display images.
-
-| Purpose | Examples |
-| --- | --- |
-| Calibration | `bias=b.fit dark=d.fit flat=f.fit debayer=BGGR` |
-| Arithmetic | `add=a.fit sub=b.fit mul=c.fit div=d.fit min=e.fit max=f.fit` |
-| Geometry | `crop=0,0,500,300 rotate mirror flip bin=2` |
-| Color | `mono`, `red`, `green`, `blue`, `scnr`, `saturation=1.2` |
-| Detail | `median`, `blur`, `sharpen`, `wavelet=0.5,1.2`, `deconv=3` |
-| Tone | `background`, `auto`, `levels=100,4095`, `asinh=12`, `exposure=0.5`, `invert` |
-
-`header` prints retained nonstructural FITS cards. `info` reports dimensions and statistics. Pixel coordinates start at the upper left. See [NOTES.md](NOTES.md) for metadata handling and the Blood ecosystem survey.
+The bundled [Orion Nebula image](https://esahubble.org/images/heic0601a/) is credited to NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep the credit and identify your changes when sharing an edit of the sample.

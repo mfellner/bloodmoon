@@ -1,0 +1,85 @@
+# Blood Moon from Terminal
+
+[Back to the user guide](../README.md) · [Formats and limitations](../NOTES.md)
+
+Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
+
+Run the Orion examples from the source directory in order. The first `process` command creates `orion.fits` for the later commands. The `gui` lines open the editor. If you already have your own FITS image, use its path instead.
+
+```sh
+bloodmoon info assets/orion.jpg
+bloodmoon process assets/orion.jpg orion.fits mono
+bloodmoon process orion.fits detail.png crop=250,250,800,800 auto sharpen
+bloodmoon stars orion.fits > peaks.csv
+bloodmoon photometry assets/orion.jpg 883 1043 6
+bloodmoon gui orion.fits
+```
+
+## Develop and deliver
+
+```sh
+bloodmoon gui orion.fits --panel=curves
+bloodmoon process orion.fits print.tif auto ghs=2,1,0.15 curve=0.20,0.52,0.80 --depth=16
+bloodmoon process orion.fits master.tif --depth=32
+bloodmoon process orion.fits small.jpg auto bin=2 --quality=92
+bloodmoon process assets/orion.jpg orion-16.png --depth=16 --compact --profile=srgb
+```
+
+## Apply one recipe to a folder
+
+Choose **File → Save Recipe…** in the editor and save the file as `look.txt`. Run the following from the directory containing both the recipe and a `lights` folder of FITS images.
+
+```sh
+mkdir -p finished
+bloodmoon batch finished '{object}_{date}_{version}.png' @look.txt -- lights/*.fits
+```
+
+The `--` separator marks the start of the input paths. Batch writes new files, printing each path as it goes. It stops on the first failure and keeps the copies already written. Use a template ending in `.png`, `.jpg`, `.tif`, `.fits` or `.webp`.
+
+## Tune a stretch
+
+Use `bloodmoon process orion.fits result.png @look.txt` to apply the recipe to a single image. The generated `develop=` line applies all tone settings in a single pass. Separate CLI operations each materialize a new image. `ghs=D,B,SP` uses direct stretch strength, local shape and a normalized symmetry point. D = 0 leaves tones unchanged. B = 0 is exponential and B = −1 is logarithmic. `midtones=M` maps M to 0.5. `curve=Y25,Y50,Y75` sets output levels at 25%, 50% and 75% with linear interpolation. `warmth=N` adjusts red and blue in opposite directions from −1 to 1.
+
+Use `--strip` to remove extra FITS headers. RGB PNG, JPEG and TIFF support assigning the Mac’s sRGB or Display P3 profile via `--profile=srgb` or `--profile=p3`. Assignment labels existing samples and does not convert color spaces.
+
+## Calibrate and integrate lights
+
+Start in a directory with `darks/`, `lights/` and `master-flat.fits`. Stacking needs at least two matching images per group.
+
+This example assumes matched dark frames that already include bias, a pre-calibrated flat and a camera with an RGGB mosaic. Adjust the recipe for your sensor. Subtract bias separately only when the dark has already had its bias removed.
+
+```sh
+bloodmoon stack median master-dark.fits darks/*.fits
+printf '%s\n' dark=master-dark.fits flat=master-flat.fits debayer=RGGB > calibrate.txt
+bloodmoon stack sigma master.fits --similarity @calibrate.txt lights/*.fits
+bloodmoon process master.fits final.png auto wavelet=0.6,1.1,1.2 saturation=1.15
+```
+
+A recipe contains one operation per line. Blank lines and lines beginning with `#` are ignored. In `stack`, the recipe runs on each exposure before alignment. All frames must have matching dimensions and channel counts after processing. Modes are `mean`, `median`, `trim`, `sigma`, `sum`, `min` and `max`. Omit the alignment flag for an unregistered stack or use `--align` for integer shifts.
+
+## Work with sequences and channels
+
+```sh
+bloodmoon info capture.ser
+bloodmoon frame capture.ser 12 frame.fits
+bloodmoon stack mean group.fits --ser capture.ser 0 50
+bloodmoon rgb combined.fits red.fits green.fits blue.fits
+bloodmoon process combined.fits preview.png auto scnr
+```
+
+The SER range is a zero-based starting index and a frame count. The example uses frames 0 through 49. The `rgb` command takes three matching monochrome images. A plain open reads frame zero. Stacking holds the selected frames in memory.
+
+## Pixel operations
+
+`process` executes left to right. Perform scientific operations before display adjustments, which clip to the unit interval. FITS preserves floating-point values. TIFF defaults to unsigned 16-bit. Use `--depth=32` for float TIFF. PNG defaults to 16 bits and accepts `--depth=8` or `--compact` for higher compression at 16 bits. JPEG, WebP and PPM export 8-bit display images. JPEG quality ranges from 1 to 100.
+
+| Purpose | Examples |
+| --- | --- |
+| Calibration | `bias=b.fit dark=d.fit flat=f.fit debayer=BGGR` |
+| Arithmetic | `add=a.fit sub=b.fit mul=c.fit div=d.fit min=e.fit max=f.fit` |
+| Geometry | `crop=0,0,500,300 rotate mirror flip bin=2` |
+| Color | `mono`, `red`, `green`, `blue`, `scnr`, `saturation=1.2` |
+| Detail | `median`, `blur`, `sharpen`, `wavelet=0.5,1.2`, `deconv=3` |
+| Tone | `background`, `auto`, `levels=100,4095`, `asinh=12`, `exposure=0.5`, `invert` |
+
+`header` prints retained nonstructural FITS cards. `info` reports dimensions and statistics. Pixel coordinates start at the upper left. See [NOTES.md](../NOTES.md) for metadata handling and the Blood ecosystem survey.

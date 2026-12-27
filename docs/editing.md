@@ -1,0 +1,39 @@
+# Editing in Blood Moon
+
+[Back to the user guide](../README.md) · [Command-line guide](command-line.md)
+
+## Workspaces and shortcuts
+
+**Blood Moon → About Blood Moon** shows the app icon, version, build and credits, with links to [mfellner](https://github.com/mfellner) and the [repository](https://github.com/mfellner/bloodmoon).
+
+**Blood Moon → Settings…** (⌘,) changes startup workspace, history visibility, automatic display stretch for FITS and Finder reveal after export. Changes save immediately. Turning off recent files clears the list and stops recording new paths. Clearing the list leaves your originals on disk.
+
+**File** opens images, stacks frames, loads and saves recipes and starts single or batch exports. **View** switches workspaces with ⌘1, ⌘2 and ⌘3. Use ⌘= and ⌘− to zoom, ⌘0 to fit and ⌘I to toggle the inspector.
+
+## Working with an image
+
+1. **Library** opens recent images, files copied in Finder or the bundled Orion sample. Use ⌘O to open one or more files. Multiple selections show a filmstrip. The app remembers up to eight paths and shows up to six on the welcome screen.
+2. **Stack** lets you cycle alignment and integration methods before selecting files. Translation handles integer offsets. Rotation + scale estimates a similarity transform. Choose No alignment for registered images or calibration masters.
+3. **Develop → Process** adds ordered steps before the final tone controls. Use the buttons or type an operation such as `deconv=5`. Click a step to edit, ↑ to move it earlier, On to bypass or × to remove. Export an unsaved stack and save a recipe before switching files or closing the app. A recipe references any external calibration files by path. Keep them available and only load trusted recipes.
+4. **Light** has linked levels, exposure in stops, midtones, asinh, saturation and warmth. Drag the white dots under the histogram to set black, midpoint and white. Click a value to enter a number. Double-click a slider or press Home to reset it. Shift + left/right arrows make fine adjustments. **Curves** offers three draggable points and a generalized hyperbolic stretch.
+5. **Inspect** with the wheel or trackpad scroll, drag to pan, and press ⌘0 to fit. Compare using B, Split or Pair. Screen stretch temporarily replaces tone adjustments with an automatic stretch. Clipping highlights all-black pixels in blue and any saturated channel in red. The moon button opens a red viewing mode. Click to return.
+6. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
+7. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
+8. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
+
+## Export choices
+
+| Source | Pixels written before output crop, channel and scaling |
+| --- | --- |
+| Edited | Enabled processing steps and final tone controls |
+| Original | Input samples before processing |
+| Pipeline | Enabled steps without final tone adjustments |
+| Screen | Automatic display stretch if active, otherwise Edited |
+
+Zoom, comparison, night view, aperture rings and clipping overlays never enter an export. For linear masters use Original or Pipeline with float FITS or TIFF. Integer formats clamp samples to 0–1. Scale settings average 2×2 or 4×4 blocks and omit partial edge blocks. Crop uses zero-based pixels in the selected source.
+
+A filename can include `{name}`, `{object}`, `{date}`, `{filter}` and `{version}`. Missing FITS values fall back to the file stem, undated and clear. The editor suggests the first available version in the initial destination. The native picker handles replacements after manual renaming or folder changes. Batch always chooses new names. Format, JPEG quality, destination and recent file paths are stored locally in `~/Library/Preferences/at.mfellner.bloodmoon.settings`.
+
+**Share** selects a half-size JPEG at quality 92. **Print** selects a full-size 16-bit TIFF. **Archive** selects Pipeline with 32-bit FITS. Choose a preset first, then customize the other options.
+
+For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selected quality. The size estimate is for uncompressed pixels. Assigning an sRGB or Display P3 profile labels the existing RGB samples without converting them. See [the format notes](../NOTES.md) for metadata and precision limits.
