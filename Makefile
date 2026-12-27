@@ -32,3 +32,10 @@ install: app
 	mkdir -p "$(HOME)/Applications" "$(HOME)/.local/bin"
 	ditto $(APP) "$(DEST)"
 	ln -sfn "$(DEST)/Contents/MacOS/bloodmoon" "$(HOME)/.local/bin/bloodmoon"
+
+.PHONY: web web-test
+web:
+	sh web/build.sh
+
+web-test: web
+	node web/test.mjs

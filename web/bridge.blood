@@ -1,0 +1,94 @@
+namespace bloodmoon
+
+// One call owns one complete operation. JS gives us length-prefixed files,
+// a UTF-8 request and an output span with 1024 bytes reserved for metadata.
+priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
+    let frames: Vec<Frame> = []
+    let pos: u64 = 0
+    let pixels: u64 = 0
+    while pos < data.len() {
+        if pos+4 > data.len() || frames.len() >= 32 { fail .Size }
+        let size = std.bytes.load_u32_le(data,pos).to_u64()
+        pos += 4
+        if pos+size > data.len() { fail .Truncated }
+        let f = decode_frame(data[pos..pos+size],std.num.min(12000000,24000000-pixels))?
+        pixels += f.w*f.h
+        if pixels > 24000000 || f.w > 32768 || f.h > 32768 { fail .Size }
+        if !frames.is_empty() && !compatible(frames[0],f) { fail .Mismatch }
+        frames.push(move f)
+        pos += size
+    }
+    if frames.is_empty() { fail .Empty }
+    if frames.len() == 1 { return frames.pop() ?? { fail .Empty } }
+    let parts = options.split(",")
+    if parts.len() != 2 { fail .Arguments }
+    let align: Alignment = match parts[1] {
+        "shift" => .Shift, "similarity" => .Similarity, "off" => .Off, _ => { fail .Arguments }
+    }
+    stack(frames,align,parts[0])?
+}
+
+priv fn put(bytes: [u8], mut out: [u8], offset: u64) -> u32 fails { Problem } {
+    if bytes.len()+offset > out.len() { fail .Size }
+    for i in 0..bytes.len() { out[offset+i] = bytes[i] }
+    bytes.len().to_u32()
+}
+
+priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 fails { Problem } {
+    let lines = (std.text.from_utf8_slice(recipe) ?? { fail .Arguments }).lines()
+    if lines.is_empty() || lines.len() > 68 { fail .Arguments }
+    let f = inputs(data,lines[0])?
+    let tune: Option<Tune> = .None
+    for i in 1..lines.len() {
+        let op = lines[i].trim()
+        if op.is_empty() || op.starts_with("#") { continue }
+        if tune.is_some() { fail .Arguments }
+        if op.starts_with("develop=") {
+            tune = .Some(parse_tone("develop",op[8..op.len()].clone().split(","))?)
+        } else if op == "auto" && i+1 == lines.len() { tune = .Some(automatic(stats(f.data))) }
+        else { process_token(mut f,op)? }
+    }
+    let m = stats(f.data)
+    let base = if m.low >= 0.0 && m.high <= 1.0 { Tune {} }
+        else { Tune { black: m.low, white: if m.high > m.low { m.high } else { m.low+1.0 } } }
+    let auto = automatic(m)
+    let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"
+    if mode == 6 {
+        let p = lines[0].split(",")
+        if p.len() != 3 { fail .Arguments }
+        let a = measure(f,if f.planes == 3 { 1 } else { 0 },positive(p[0])?,positive(p[1])?,positive(p[2])?)?
+        info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude}]"
+    }
+    let _ = put(std.bytes.of_str(info),mut out,0)?
+    if mode == 0 || mode == 6 { return 1 }
+    if mode == 1 {
+        let im = raster(develop(f,tune ?? base))
+        return put(im.pixels,mut out,1024)?
+    }
+    if tune is .Some(t) { f = develop(f,t) }
+    let bytes = match mode {
+        2 => png16(f,false)
+        3 => image.jpeg_encode(raster(f),quality) ?? { fail .Format }
+        4 => encode_fits(f)?
+        5 => tagged_tiff(f,true,[])
+        _ => { fail .Arguments }
+    }
+    put(bytes,mut out,1024)?
+}
+
+@export("bm_run")
+fn bm_run(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 {
+    run_job(data,recipe,mode,quality,mut out) catch {
+        e => {
+            let message = match e {
+                .Size => "Check crop bounds or size. Limit 12 MP per file and 24 MP per stack."
+                .Arguments => "Check adjustment values and recipe operations."
+                _ => explain(e)
+            }
+            let _ = put(std.bytes.of_str(message),mut out,0) ?? 0
+            0
+        }
+    }
+}
+
+pub fn main() -> u8 { 0 }

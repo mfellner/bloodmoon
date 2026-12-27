@@ -60,7 +60,11 @@ priv fn tiff_number(b: [u8], at: u64, short: bool, le: bool) -> u64 fails { Prob
     std.bytes.load_u32_be(b,at).to_u64()
 }
 
-pub fn read_tiff(b: [u8]) -> Frame fails { Problem } {
+priv fn read_tiff(b: [u8]) -> Frame fails { Problem } {
+    tiff_limited(b,67000000)?
+}
+
+priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     if b.len() < 8 { fail .Format }
     let le = b[0] == 73
     if tiff_number(b,2,true,le)? != 42 { fail .Format }
@@ -93,7 +97,7 @@ pub fn read_tiff(b: [u8]) -> Frame fails { Problem } {
     let h = values[257]
     let planes = values[277]
     let depth = values[258]
-    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > 67000000 { fail .Size }
+    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > limit { fail .Size }
     if values[259] != 1 || values[274] != 1 || values[284] != 1 { fail .Format }
     if !((planes == 3 && values[262] == 2) || (planes == 1 && values[262] == 1)) { fail .Format }
     if !((depth == 32 && values[339] == 3) || ((depth == 16 || depth == 8) && values[339] == 1)) { fail .Format }
@@ -203,10 +207,14 @@ priv fn paeth(a: u64, b: u64, c: u64) -> u64 {
 // Read non-interlaced, high-depth PNG directly into the planar buffer.
 // The standard image decoder reduces samples to 8 bits for display.
 priv fn read_png16(b: [u8]) -> Frame fails { Problem } {
+    png_limited(b,67000000)?
+}
+
+priv fn png_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     if b.len() < 45 || std.bytes.load_u32_be(b,8) != 13 || std.bytes.load_u32_be(b,12) != 0x49484452 { fail .Format }
     let w = std.bytes.load_u32_be(b,16).to_u64()
     let h = std.bytes.load_u32_be(b,20).to_u64()
-    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > 67000000 { fail .Size }
+    if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > limit { fail .Size }
     if b[24] != 16 || b[26] != 0 || b[27] != 0 || b[28] != 0 { fail .Format }
     let planes: u64 = match b[25] { 0 | 4 => 1, 2 | 6 => 3, _ => { fail .Format } }
     let stride = 2*planes+(if b[25] >= 4 { 2u64 } else { 0u64 })

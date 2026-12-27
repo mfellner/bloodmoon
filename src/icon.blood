@@ -53,6 +53,7 @@ pub fn main() fails { std.sys.IoError, image.Error } {
     provide { std.sys.Host } {
         let im = artwork(.App)
         std.sys.Fs.write("build/icon.png",image.png_encode(im)?)?
+        std.sys.Fs.write("build/moon.png",image.png_encode(image.resize(artwork(.Toolbar),160,160)?)?)?
     }
 }
 

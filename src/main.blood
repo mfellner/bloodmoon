@@ -35,100 +35,17 @@ FITS preserves float samples. Raster output clips to 0..1. Use auto for ADU.
 Existing files are protected. Append --force to replace one.
 """
 
-pub fn explain(e: Problem) -> str {
-    match e {
-        .Read => "Could not read the input file."
-        .Write => "Could not write the output file."
-        .Header => "Malformed FITS header."
-        .Unsupported => "Expected a primary mono or RGB FITS image."
-        .Truncated => "The FITS pixel array is incomplete."
-        .NonFinite => "Image contains non-finite pixel values."
-        .Size => "Invalid dimensions or crop bounds."
-        .Format => "Unknown file format or codec error."
-        .Mismatch => "Check dimensions and number of channels."
-        .Negative => "Deconvolution requires non-negative samples."
-        .BadFlat => "Invalid divisor or non-positive flat sample."
-        .NoStars => "No reliable star signal. Check alignment or aperture."
-        .Arguments => "Invalid arguments. Run bloodmoon --help."
-        .Exists => "Output exists. Choose a new name or append --force."
-        .Empty => "Choose at least two frames."
-    }
-}
-
-priv fn scalar(s: str) -> f32 fails { Problem } {
-    let v = (std.num.parse_f64(s) ?? { fail .Arguments }).to_f32()
-    if !std.f32.is_finite(v) { fail .Arguments }
-    v
-}
-
-priv fn positive(s: str) -> u64 fails { Problem } {
-    std.num.parse_u64(s) ?? { fail .Arguments }
-}
-
 pub fn operation(mut f: Frame, token: str) needs { std.sys.Fs } fails { Problem } {
     let pos = token.find("=") ?? token.len()
     let op = token[0..pos].clone()
     let val = if pos == token.len() { "" } else { token[pos+1..token.len()].clone() }
-    let parts = val.split(",")
     match op {
-        "bias" | "dark" | "flat" | "add" | "sub" | "mul" | "div" | "max" | "min" => combine(mut f,load(val)?,op)?
-        "background" => background(mut f)?
-        "debayer" => f = debayer(f,val)?
-        "crop" => {
-            if parts.len() != 4 { fail .Arguments }
-            f = geometry(f,op,positive(parts[0])?,positive(parts[1])?,positive(parts[2])?,positive(parts[3])?)?
+        "bias" | "dark" | "flat" | "add" | "sub" | "mul" | "div" | "max" | "min" => {
+            combine(mut f,load(val)?,op)?
+            for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
         }
-        "rotate" => {
-            let turn = match val {
-                "" | "90" => "rotate", "180" | "270" => token.clone(), _ => { fail .Arguments }
-            }
-            f = geometry(f,turn,0,0,f.w,f.h)?
-        }
-        "flip" | "mirror" => f = geometry(f,op,0,0,f.w,f.h)?
-        "bin" => f = binning(f,positive(val)?)?
-        "median" | "blur" | "sharpen" => f = filter(f,op)
-        "wavelet" => {
-            let gains: Vec<f32> = []
-            for entry in parts { gains.push(scalar(entry)?) }
-            f = wavelet(f,gains)?
-        }
-        "deconv" => f = deconvolve(f,positive(val)?)?
-        "mono" | "red" | "green" | "blue" => {
-            let channel: u64 = match op { "red" => 1, "green" => 2, "blue" => 3, _ => 0 }
-            f = mono(f,channel)?
-        }
-        "scnr" => {
-            if f.planes != 3 { fail .Mismatch }
-            let n = f.w*f.h
-            for i in 0..n {
-                let ceiling = 0.5*(f.data[i]+f.data[2*n+i])
-                f.data[n+i] = std.num.min(f.data[n+i],ceiling)
-            }
-        }
-        "invert" => for x in mut f.data { x = 1.0-x }
-        "develop" | "ghs" | "midtones" | "curve" | "warmth" => f = develop(f,parse_tone(op,parts)?)
-        "auto" => f = develop(f,automatic(stats(f.data)))
-        "levels" => {
-            if parts.len() != 2 { fail .Arguments }
-            let black = scalar(parts[0])?
-            let white = scalar(parts[1])?
-            if black >= white { fail .Arguments }
-            f = develop(f,Tune { black, white })
-        }
-        "exposure" | "asinh" | "saturation" => {
-            let x = scalar(val)?
-            if x < -32.0 || x > 10000.0 || (op != "exposure" && x < 0.0) || (op == "exposure" && x > 32.0) { fail .Arguments }
-            if op == "asinh" && x < 0.00001 { return }
-            let t = match op {
-                "exposure" => Tune { exposure: x }
-                "asinh" => Tune { stretch: x }
-                _ => Tune { saturation: x }
-            }
-            f = develop(f,t)
-        }
-        _ => { fail .Arguments }
+        _ => process_token(mut f,token)?
     }
-    for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
 }
 
 pub fn read_many(paths: [str]) -> Vec<Frame> needs { std.sys.Fs } fails { Problem } {
