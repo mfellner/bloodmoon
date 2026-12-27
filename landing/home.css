@@ -47,6 +47,15 @@ figcaption{margin-top:13px;color:var(--dust);font-size:11px}
 h3{font-size:20px;letter-spacing:-.03em}
 .copy>a{display:inline-block;margin-top:12px}
 .copy>a:hover{color:var(--paper)}
+.colophon,.story a{display:inline-block;margin-top:20px;font:600 13px/1.6 var(--mono);letter-spacing:.025em}
+.colophon{color:var(--dust)}
+.colophon span,.story a,.story h2{color:var(--fire)}
+.colophon:hover span,.story a:hover{color:var(--paper)}
+.story{align-items:start}
+.story h2{font-size:clamp(48px,7vw,100px)}
+.story p{color:var(--dust);max-width:48ch;margin-top:6px}
+.story p+h3{margin-top:24px}
+.story>div:first-child p{font-size:clamp(18px,1.8vw,26px);max-width:35ch;margin-top:16px;color:var(--paper);text-wrap:pretty}
 footer{border-top:1px solid var(--rule);padding:36px 0;color:var(--dust)}
 footer a{color:var(--paper)}
 @media(max-width:850px){
@@ -65,6 +74,7 @@ footer a{color:var(--paper)}
   .lead{font-size:clamp(27px,7vw,34px);line-height:1.09}
   .deck{font-size:15px;margin-top:14px;max-width:39ch}
   .actions{gap:9px;margin-top:22px}
+  .colophon{font-size:12px;margin-top:14px}
   .actions a{padding:0 14px;gap:10px;font-size:12px;height:49px;flex:1;max-width:200px}
   .scope{grid-template-columns:1fr;gap:36px;padding:45px 0}
   footer{flex-direction:column;gap:18px;padding:28px 0}

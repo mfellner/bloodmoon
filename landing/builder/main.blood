@@ -65,6 +65,11 @@ priv fn hero(mut v: web.View<web.NoMsg>) {
                 v.span { v => v.text("↓") }
             }
         }
+        v.a("#blood") { v =>
+            v.class("colophon")
+            v.text("Image engine · ")
+            v.span { v => v.text("100% Blood ↓") }
+        }
     }
 }
 
@@ -116,12 +121,40 @@ priv fn showcase(mut v: web.View<web.NoMsg>) {
     }
 }
 
+priv fn blood_story(mut v: web.View<web.NoMsg>) {
+    v.section { v =>
+        v.id("blood")
+        v.class("scope story")
+        v.div { v =>
+            v.h2 { v => v.text("100% Blood") }
+            v.p { v => v.text("The Mac app, command line, image engine and homepage generator are all written in Blood.") }
+            v.a("https://blood-lang.org/") { v => v.text("Explore the language ↗") }
+        }
+        v.div { v =>
+            v.h3 { v => v.text("One recipe, from phone to Mac") }
+            v.p { v =>
+                v.text("Stretch a faint nebula on your phone. Save the recipe and apply it to a whole folder on your Mac. The same Blood code does the math in both places.")
+            }
+            v.h3 { v => v.text("Your pixels stay local") }
+            v.p { v =>
+                v.text("Blood compiles the engine to native code on Mac and WebAssembly in your browser. JavaScript connects the web editor to your files and controls. No upload is needed.")
+            }
+            v.h3 { v => v.text("No scripts on this page") }
+            v.p { v =>
+                v.text("Blood Web generates this homepage as static HTML. Even the Orion magnifier works with CSS alone. The engine loads only when you open the editor.")
+            }
+            v.a("$REPO/blob/main/landing/builder/main.blood") { v => v.text("Read this page’s source ↗") }
+        }
+    }
+}
+
 priv fn home(css: str) -> web.Document {
     let v = web.View.new<web.NoMsg>()
     header(mut v)
     v.main_el { v =>
         hero(mut v)
         showcase(mut v)
+        blood_story(mut v)
     }
     v.footer { v =>
         v.span { v =>
