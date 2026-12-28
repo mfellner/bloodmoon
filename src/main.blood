@@ -283,7 +283,7 @@ pub fn main() -> u8 {
                 if a[i].starts_with("--") { break }
                 paths.push(std.sys.Fs.resolve(a[i]) ?? a[i].clone())
             }
-            provide { AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(paths,panel) }
+            provide { AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(paths,panel,a.contains("--headless-render")) }
         }
         if (try cli(a)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))

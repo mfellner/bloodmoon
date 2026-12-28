@@ -30,6 +30,7 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     for i in 0..p.keys.len() {
         let j = std.num.parse_u64(p.keys[i]) ?? { return }
         let f = s.frames[j].clone()
+        f.filtered = false
         f.on = p.flags[i].starts_with("on")
         f.role = flag_role(p.flags[i])
         frames.push(move f)

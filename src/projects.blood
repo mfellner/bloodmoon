@@ -26,6 +26,7 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
     for i in 0..p.keys.len() {
         let j = positive(p.keys[i])?
         let row = s.review.rows[j].clone()
+        row.filtered = false
         row.included = p.flags[i].starts_with("on")
         row.role = flag_role(p.flags[i])
         rows.push(move row)

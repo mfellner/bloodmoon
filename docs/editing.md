@@ -44,6 +44,8 @@ Click **Add frames…** to select matching exposures. Add more files later with 
 
 Use **Scan** to measure stars and read FITS headers, then select a light. **Match** selects matching exposures and **Best ref** ranks the included lights. Verify roles before continuing. Use **Session → Save** to record frame order, roles and exclusions. To restore, add the same source files first.
 
+After **Scan**, choose the metric under Selected Frame, enter a minimum star count or a maximum for the other measurements and click **Apply**. The cut only affects included lights with valid measurements. **Undo** beside Apply restores lights removed by these filters. Recheck the reference before stacking.
+
 Click **Stack** once at least two lights are included. During processing choose **Pause** or **Resume** without closing the app. **Cancel** or Escape discards partial results. The window checks between frames and FITS tiles. Final calibration, registration or integration can still block it. The result opens in Develop. Export the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
 
 ## Edit a processing recipe

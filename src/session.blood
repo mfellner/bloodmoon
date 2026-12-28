@@ -220,3 +220,28 @@ test "quality bars distinguish missing stars from zero sky and negative sky" {
     assert plot_heights(q,1) == [1,4,19,34]
     assert plot_heights(q,2) == [1,1,34,19]
 }
+
+pub fn limit_label(k: u64) -> str {
+    match k { 0 => "Minimum stars", 1 => "Maximum sky", 2 => "Maximum FWHM · px", _ => "Maximum eccentricity" }
+}
+
+pub fn quality_limit(k: u64, text: str) -> Option<f64> {
+    let v = std.num.parse_f64(text.trim()) ?? { return .None }
+    if !std.f64.is_finite(v) || (k != 1 && v < 0.0) { return .None }
+    if k == 0 && (v > 67000000.0 || v.to_u64().to_f64() != v) { return .None }
+    if (k == 3 && v > 1.0) || (k == 2 && v == 0.0) { return .None }
+    .Some(v)
+}
+
+pub fn outside_quality(q: Vec<f64>, k: u64, limit: f64) -> bool {
+    if q.len() <= k || (k >= 2 && q[k] < 0.0) { return false }
+    if k == 0 { q[k] < limit } else { q[k] > limit }
+}
+
+test "quality cutoffs preserve unmeasured shapes, accept signed sky and include ties" {
+    let q: Vec<f64> = [2.0,-0.5,2.4,-1.0]
+    assert !outside_quality(q,3,0.2) && !outside_quality(q,2,2.4)
+    assert outside_quality(q,1,-1.0) && outside_quality(q,0,3.0)
+    assert quality_limit(0,"1.2").is_none() && quality_limit(3,"1.1").is_none()
+    assert quality_limit(1,"-2.5") == .Some(-2.5)
+}

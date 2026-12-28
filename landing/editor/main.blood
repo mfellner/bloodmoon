@@ -10,6 +10,7 @@ pub struct File {
     meta: Vec<f64> = []
     error: str = ""
     on: bool = true
+    filtered: bool = false
 }
 
 @derive(Eq)

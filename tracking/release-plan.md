@@ -19,6 +19,7 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Evidence for 0.4.0 and later milestones
 
+- Applying a 2.5 px FWHM ceiling to three synthetic FITS exposures in Chromium retained one and Undo filters restored all three. Native coverage includes unknown shapes, earlier manual exclusions, calibration roles and a displaced reference.
 - Mac filmstrip review shows five neighbors in wide windows. In Chromium, selecting the second FWHM bar changed the selected frame from 2.35 to 2.83 pixels. Negative sky and unavailable shape data have distinct tests.
 
 - The native stack job test pauses after 131,072 of 160,000 samples, ignores a selection change, cancels and verifies original pixels, then restarts and resumes. Jobs also check modification times after reading. Pause state is memory-only. Final in-memory reductions remain synchronous.

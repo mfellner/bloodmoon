@@ -272,6 +272,7 @@ pub fn Editor.integrate(mut s: Editor) {
 priv fn Editor.toggle(mut s: Editor, i: u64) {
     if i >= s.frames.len() { return }
     let id = s.frames[i].id.clone()
+    s.frames[i].filtered = false
     s.frames[i].on = !s.frames[i].on
     if !s.frames[i].on {
         s.undo_exclude = id.clone()
@@ -301,12 +302,14 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.cmd(["prevent",""])
     } else if kind == "change" {
         if id == "metric" {
+            s.value("cutoff","")
             s.metric = std.num.min(3,std.num.parse_u64(e[2]) ?? 0)
             s.plot()
         }
         else if id == "motion" { s.motion = e[2].trim(); s.recap() }
         else if key == "include" { s.toggle(row) }
         else if id == "role" && at < n {
+            s.frames[at].filtered = false
             s.frames[at].role = e[2].clone()
             if s.pin == s.selected { s.pin = "" }
             s.recap()
@@ -319,10 +322,33 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     else if action == "stack" && s.task.is_empty() { s.preview_frame() }
     else if action == "develop" { s.develop() }
     else if action == "integrate" { s.integrate() }
+    else if action == "applyLimit" {
+        let v = quality_limit(s.metric,field(e,4)) ?? { s.text("limitStatus","Check the cutoff and try again."); return true }
+        for f in s.frames {
+            if f.on && f.role == "L" && f.meta.len() < 14 { s.text("limitStatus","Wait for all light frames to load."); return true }
+        }
+        let skipped: u64 = 0
+        for f in mut s.frames {
+            if f.on && f.role == "L" && outside_quality(f.meta.slice(10,14),s.metric,v) {
+                f.filtered = true
+                f.on = false
+                skipped += 1
+                if f.id == s.pin { s.pin = "" }
+            }
+        }
+        s.undo_exclude = ""
+        s.text("limitStatus","Excluded $skipped lights · unmeasured shapes kept")
+        s.recap()
+    }
+    else if action == "undoLimit" {
+        for f in mut s.frames { if f.filtered { f.on = true; f.filtered = false } }
+        s.text("limitStatus","Restored filtered lights.")
+        s.recap()
+    }
     else if action == "groupOnly" && at < n {
         let group = s.frames[at].obs.clone()
         for f in s.frames { if f.obs.is_empty() { s.status("Wait for all files to be checked.",true); return true } }
-        for f in mut s.frames { f.on = matches_group(group,f.obs,f.role) }
+        for f in mut s.frames { f.filtered = false; f.on = matches_group(group,f.obs,f.role) }
         s.pin = ""
         s.undo_exclude = ""
         s.recap()
@@ -403,6 +429,9 @@ priv fn Editor.plot(mut s: Editor) {
     let bars = plot_heights(rows,s.metric)
     let k = s.metric
     let name = plot_title(k)
+    s.text("limitLabel",limit_label(k))
+    let undo = for f in s.frames { if f.filtered { break true } } else { false }
+    s.flag("undoLimit","disabled",!undo)
     let index: u64 = 0
     let note = ""
     for f in s.frames {

@@ -761,7 +761,7 @@ priv fn docs_page() -> web.Document {
         v.p { v => v.text("For a moving target, put equally spaced exposures in time order. Choose Moving target and enter the shift in pixels per included light. For example, 2,-1 means two pixels right and one up. Excluding an intermediate frame changes the interval.") }
         v.p { v => v.text("Match group replaces the checked selection using the chosen light’s FITS target, observation date, exposure, filter and camera settings. It also suggests compatible calibration frames when metadata permits. Verify matches, especially near midnight. Best reference pins an included light with many sharp, round stars.") }
         v.p { v => v.text("Subpixel translation refines shifts using matched star centers. Noise weighted adjusts sky medians and favors quieter exposures. Rejection map gives per-pixel counts of discarded samples. Drizzle 2× uses dithered translations up to 3 MP per input with a drop width of 0.8 pixels.") }
-        v.p { v => v.text("Choose a metric in Compare frames, then select a bar to inspect an exposure. Height shows the selected measurement. A tiny tick means unavailable. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
+        v.p { v => v.text("Choose a metric in Compare frames, then select a bar to inspect an exposure. Height shows the selected measurement. A tiny tick means unavailable. Filter included lights applies a minimum for stars or a maximum for the other measurements. Unavailable shapes, calibration frames and manual exclusions keep their current state. Undo filters restores the lights removed by these cutoffs. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
         v.p { v => v.text("Open Session & folder import to add a folder or save your stack choices as a .bmoon file. To restore, add the same exposures first, then select Restore. Names, file sizes and modification times must match. A session contains no pixels or edits. Save masters separately. For reversible edits choose Edit history → Save history and keep the .bmedits file. Reopen the same input pixels, choose Restore history and confirm to replace the current edits. History can hold 64 states and up to 256 KiB.") }
         v.el("p") { v =>
             v.text("Choose ")
@@ -944,6 +944,17 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
             }
             v.div { v => v.id("plot"); v.aria_label("Frame comparison") }
             v.p { v => v.id("metrics") }
+            v.el("details") { v =>
+                v.el("summary") { v => v.text("Filter included lights") }
+                v.el("label") { v => v.attr("for","cutoff"); v.id("limitLabel"); v.text("Minimum stars") }
+                v.el("input") { v => v.id("cutoff"); v.type_attr("number"); v.attr("step","any") }
+                v.div { v =>
+                    v.class("pair")
+                    v.button { v => v.id("applyLimit"); v.attr("data-read","cutoff"); v.text("Apply") }
+                    v.button { v => v.id("undoLimit"); v.text("Undo filters") }
+                }
+                v.p { v => v.id("limitStatus"); v.attr("role","status") }
+            }
             v.p { v => v.id("groupLabel") }
             v.div { v =>
                 v.class("pair")

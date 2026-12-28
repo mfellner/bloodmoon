@@ -33,6 +33,13 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)
                 }
                 rule(mut v,"roleRule")
+                v.row("qualityCut",ui.Box {gap:4.0}) { v =>
+                    button(mut v,"next","${plot_title(s.review.metric)} ›",.Review(.Metric),false)
+                    button(mut v,"filter","Apply",.Review(.Filter),false)
+                    button(mut v,"undo","Undo",.Review(.UndoFilter),false)
+                }
+                field(mut v,limit_label(s.review.metric),s.review.limit,5)
+                rule(mut v,"limitRule")
             }
             section(mut v,"registration","ALIGNMENT")
             choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)

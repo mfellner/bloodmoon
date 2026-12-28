@@ -12,7 +12,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Frame roles, master calibration and suggested references
 - [x] Native review strip and clickable quality comparisons in both editors
 - [x] Pause and cancel native stacks between inputs and tiles, cancel browser workers
-- [ ] 0.4.1 · Review quality thresholds across a full night's frames, verify accessibility and device layouts
+- [x] Apply quality limits across included lights and undo filtered exclusions
+- [ ] 0.4.1 · Verify a full night of exposures, accessibility and device layouts
 - [ ] 0.4.2 · Review multi-night calibration groups, per-master rejection, sensor defects and flat quality
 - [ ] 0.4.3 · Persist integration checkpoints and interrupt long in-memory reductions
 
