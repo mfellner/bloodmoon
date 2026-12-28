@@ -95,6 +95,8 @@ assert.ok(Math.abs(position.meta[6]-359.990833333)<1e-7 && Math.abs(position.met
 await assert.rejects(run([star],4,'solve=0,0,1,1,1,1,2,2,2,2,3,3',289))
 const inspection = await run([star],0,'',289,'inspect')
 assert.equal(inspection.meta[10],1)
+assert.equal(inspection.meta[16],0)
+assert.ok(inspection.meta[15]>0)
 assert.ok(inspection.meta[12]>0)
 const pair = (a,b)=>new Blob(['P6\n2 1\n255\n',new Uint8Array([a,a,a,b,b,b])])
 const lights = [pair(12,22),pair(14,24)]

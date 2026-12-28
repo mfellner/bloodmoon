@@ -9,6 +9,7 @@ bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
+bloodmoon flats IMAGE...
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean] INPUT...    L light, B bias, D dark, F flat
@@ -172,6 +173,14 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             print_line(REGISTRATION_HEADER)?
             print_line(registration_row(ref,ref,method,1)?)?
             for i in 3..n { print_line(registration_row(ref,load(a[i])?,method,i-1)?)? }
+        }
+        "flats" => {
+            if n < 2 { fail .Arguments }
+            print_line("frame,center,corner_ratio,nonpositive_samples")?
+            for i in 1..n {
+                let q = flat_metrics(load(a[i])?)
+                print_line("$i,${q[0]},${q[1]},${q[2].to_u64()}")?
+            }
         }
         "quality" => {
             if n < 2 { fail .Arguments }

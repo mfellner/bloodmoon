@@ -1,0 +1,46 @@
+namespace bloodmoon
+
+// Sample five equal windows on the mono or green plane. Limit patch storage
+// independently of the size of the exposure. Count nonpositive samples
+// exactly over all planes because each one can invalidate a flat divisor.
+priv fn patch_level(f: Frame, x: u64, y: u64, side: u64) -> f64 {
+    let base = if f.planes == 3 { f.w*f.h } else { 0 }
+    let samples: Vec<f64> = []
+    for j in y..y+side {
+        for i in x..x+side { samples.push(f.data[base+j*f.w+i].to_f64()) }
+    }
+    median(mut samples)
+}
+
+pub fn flat_metrics(f: Frame) -> Vec<f64> {
+    let side = std.num.max(1,std.num.min(64,std.num.min(f.w,f.h)/8))
+    let corners: Vec<f64> = []
+    for y in [0u64,f.h-side] {
+        for x in [0u64,f.w-side] { corners.push(patch_level(f,x,y,side)) }
+    }
+    let center = patch_level(f,(f.w-side)/2,(f.h-side)/2,side)
+    let ratio = if center > 0.0 { median(mut corners)/center } else { -1.0 }
+    let bad: u64 = 0
+    for v in f.data { if v <= 0.0 { bad += 1 } }
+    [center,ratio,bad.to_f64()]
+}
+
+test "flat metrics on uniform frame are flat and positive" {
+    let f = blank(32, 32, 1)
+    for i in 0..f.data.len() { f.data[i] = 2.0 }
+    let m = flat_metrics(f)
+    assert m == [2.0,1.0,0.0]
+}
+
+test "flat ratio resists isolated defects and counts all channels" {
+    let f = blank(32,32,3)
+    for i in 0..f.data.len() { f.data[i] = 5.0 }
+    for y in 14..18 {
+        for x in 14..18 { f.data[1024+32*y+x] = 10.0 }
+    }
+    f.data[1025] = 9000.0
+    f.data[1036] = 0.0
+    f.data[2700] = -1.0
+    assert flat_metrics(f) == [10.0,0.5,2.0]
+    assert flat_metrics(blank(1,1,1)) == [0.0,-1.0,1.0]
+}

@@ -33,13 +33,19 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         button(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
                     }
                 }
-                label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM)
+                if row.role == "F" && row.flat.len() == 3 {
+                    label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
+                    label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                } else { label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM) }
                 let tag = group_label(row.obs)
                 if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
                 v.row("scan",ui.Box { gap:4.0 }) { v =>
                     button(mut v,"go",if s.review.scanning { "Pause" } else { "Scan" },.Review(.Scan),false)
                     button(mut v,"best","Best ref",.Review(.Best),false)
                     button(mut v,"match","Match",.Review(.Match),false)
+                }
+                if row.role == "L" && across_nights(row.obs,row.obs,"L") {
+                    button(mut v,"nights","Match across nights",.Review(.Nights),false)
                 }
                 if row.metrics.len() >= 4 {
                     label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)

@@ -125,6 +125,14 @@ priv fn Editor.recap(mut s: Editor) {
     if index < amount { s.value("role",s.frames[index].role) }
     let group = if index < amount { group_label(s.frames[index].obs) } else { "" }
     s.text("groupLabel",group)
+    let nights = index < amount && s.frames[index].role == "L" && across_nights(s.frames[index].obs,s.frames[index].obs,"L")
+    s.flag("nights","hidden",!nights)
+    let flat = index < amount && s.frames[index].role == "F" && s.frames[index].meta.len() >= 17
+    s.flag("flatInfo","hidden",!flat)
+    if flat {
+        let q = s.frames[index].meta
+        s.text("flatInfo","${flat_label(q[14],q[15])} · ${q[16].to_u64()} nonpositive samples")
+    }
     s.flag("groupOnly","disabled",group.is_empty() || index >= amount || s.frames[index].role != "L")
     s.flag("motionBox","hidden",s.align != "track")
     s.flag("bestRef","disabled",s.align == "track" || s.align == "off" || n < 2)
@@ -392,10 +400,14 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.text("limitStatus","Restored filtered lights.")
         s.recap()
     }
-    else if action == "groupOnly" && at < n {
+    else if (action == "groupOnly" || action == "nights") && at < n {
         let group = s.frames[at].obs.clone()
         for f in s.frames { if f.obs.is_empty() { s.status("Wait for all files to be checked.",true); return true } }
-        for f in mut s.frames { f.filtered = false; f.on = matches_group(group,f.obs,f.role) }
+        if action == "nights" && !across_nights(group,group,"L") { return true }
+        for f in mut s.frames {
+            f.filtered = false
+            f.on = if action == "nights" { across_nights(group,f.obs,f.role) } else { matches_group(group,f.obs,f.role) }
+        }
         s.pin = ""
         s.undo_exclude = ""
         s.recap()

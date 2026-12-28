@@ -9,6 +9,7 @@ priv struct Exposure {
     filtered: bool = false
     role: str = "L"
     metrics: Vec<f64> = []
+    flat: Vec<f64> = []
     obs: Vec<str> = []
 }
 
@@ -96,7 +97,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
-    Align(Alignment), Master(u64,u64), Method(u64), Role(u64), Scan, Match, Best, Cancel, Metric, Filter, UndoFilter
+    Align(Alignment), Master(u64,u64), Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -113,7 +114,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
         r.notice = if r.scanning { "Reading exposure quality…" } else { "Scan paused · results retained" }
         return
     }
-    if (event is .Match) || (event is .All(_)) {
+    if (event is .All(_)) {
         for row in mut r.rows { row.filtered = false }
     }
     if event is .Include(i) { if i < r.rows.len() { r.rows[i].filtered = false } }
@@ -142,12 +143,18 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             if row.filtered { row.included = true; row.filtered = false }
         }
         .Scan => {}
-        .Match => if r.current < r.rows.len() {
+        .Match | .Nights => if r.current < r.rows.len() {
             let current = r.rows[r.current]
             if current.role != "L" || group_label(current.obs).is_empty() { r.notice = "Choose a light with FITS metadata."; return }
             for entry in r.rows { if entry.obs.is_empty() { r.notice = "Scan all frames first."; return } }
             let meta = current.obs.clone()
-            for row in mut r.rows { row.included = matches_group(meta,row.obs,row.role) }
+            if event is .Nights {
+                if !across_nights(meta,meta,"L") { r.notice = "Need target and date to match across nights."; return }
+            }
+            for row in mut r.rows {
+                row.filtered = false
+                row.included = if event is .Nights { across_nights(meta,row.obs,row.role) } else { matches_group(meta,row.obs,row.role) }
+            }
         }
         .Best => {
             let best: f64 = 0.0
@@ -201,6 +208,7 @@ priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs
     let m = stats(f.data)
     if r.rows[r.current].metrics.is_empty() { r.rows[r.current].metrics = frame_quality(f) }
     r.rows[r.current].obs = observation(f)
+    r.rows[r.current].flat = flat_metrics(f)
     let span = std.num.max(1800,std.num.max(f.w,f.h))
     let rw = std.num.max(1,f.w*1800/span)
     let rh = std.num.max(1,f.h*1800/span)

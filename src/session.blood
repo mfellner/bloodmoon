@@ -278,3 +278,28 @@ test "session retains master settings across relinking" {
     assert master_warning("LLDDD",q.masters) is .None
     assert master_methods("mean:unknown:median") is .None
 }
+
+pub fn across_nights(light: Vec<str>, other: Vec<str>, role: str) -> bool {
+    if light.len() < 8 || other.len() < 8 || light[0].is_empty() || light[1].is_empty() { return false }
+    if role != "L" { return matches_group(light,other,role) }
+    if other[1].is_empty() { return false }
+    for i in 0..8 { if i != 1 && light[i] != other[i] { return false } }
+    true
+}
+
+pub fn flat_label(center: f64, ratio: f64) -> str {
+    if center <= 0.0 { return "Nonpositive center · check flat" }
+    "Corners / center · ${std.text.fmt_f64_fixed(100.0*ratio,1)}%"
+}
+
+test "multi-night groups ignore only the date on identified light frames" {
+    let a: Vec<str> = ["M42","2026-01-02","R","12","cam","120","12x12","-10"]
+    let b = a.clone()
+    b[1] = "2026-01-03"
+    assert !matches_group(a,b,"L") && across_nights(a,b,"L")
+    b[2] = "G"
+    assert !across_nights(a,b,"L") && !across_nights(a,b,"F")
+    b[2] = "R"
+    b[1] = ""
+    assert !across_nights(a,b,"L")
+}
