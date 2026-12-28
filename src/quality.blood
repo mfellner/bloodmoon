@@ -163,3 +163,20 @@ test "quality reports median sky under a star field" {
     let q = frame_quality(f)
     assert q[0] == 1.0 && std.f64.abs(q[1]-5.0) < 0.01
 }
+
+priv fn observation(f: Frame) -> Vec<str> {
+    let fields: Vec<str> = []
+    for key in ["OBJECT","DATE-OBS","FILTER","EXPTIME","INSTRUME","GAIN","XBINNING","SET-TEMP"] {
+        let v = (wcs_card(f,key) ?? "").replace("'","").trim()
+        if key == "DATE-OBS" { v = v.split("T")[0].clone() }
+        if key == "EXPTIME" || key == "GAIN" || key == "SET-TEMP" {
+            if (try number(v)) is .Ok(z) { v = "$z" }
+        }
+        if key == "XBINNING" {
+            let bin = wcs_card(f,"YBINNING") ?? ""
+            v = "${f.w}x${f.h}x${f.planes}@$v,$bin"
+        }
+        fields.push(move v)
+    }
+    fields
+}

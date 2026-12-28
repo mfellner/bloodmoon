@@ -36,7 +36,7 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
     s.mode = match p.method { "mean" => 0,"median" => 1,"trim" => 2,"sigma" => 3,"weighted" => 5,"rejection" => 6,"drizzle" => 7,_ => 4 }
     s.align = match p.align { "off" => .Off,"shift" => .Shift,"subpixel" => .Subpixel,_ => .Similarity }
     update_review(mut s.review,true)
-    s.status = "Session restored"
+    s.review.notice = "Session restored"
 }
 
 priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
@@ -58,7 +58,7 @@ priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Ho
         let .Some(path) = result else { return }
         if source_path(s,path) { fail .Exists }
         write_settings(path,text)?
-        s.status = "Session saved · keep the source files"
+        s.review.notice = "Session saved · keep the source files"
     } else {
         let result = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Restore selection for these exposures") }) ?? { fail .Read }
         let .Some(paths) = result else { return }
@@ -66,6 +66,6 @@ priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Ho
         let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
         if stat.len > 4194304 { fail .Size }
         let text = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
-        if (try resume_session(mut s,text)) is .Err(_) { s.status = "Open the same exposures before restoring a session." }
+        if (try resume_session(mut s,text)) is .Err(_) { s.review.notice = "Open the same exposures before restoring a session." }
     }
 }

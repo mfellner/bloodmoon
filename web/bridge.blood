@@ -77,7 +77,8 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"
     if lines[0] == "inspect" {
         let q = frame_quality(f)
-        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]}]"
+        let obs = std.json.encode(observation(f))
+        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]}]\n$obs"
     }
     if mode == 6 {
         let p = lines[0].split(",")

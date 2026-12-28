@@ -98,3 +98,45 @@ test "session resolves shuffled files and rejects replaced and duplicate keys" {
     assert relink(text,["b","changed"]).is_none()
     assert relink("[]",["a"]).is_none()
 }
+
+// Target, observing date, filter, seconds, sensor, gain, geometry and temperature.
+pub fn group_label(meta: Vec<str>) -> str {
+    if meta.len() < 8 { return "" }
+    let parts: Vec<str> = []
+    for i in 0..4 {
+        if meta[i].is_empty() { continue }
+        parts.push(if i == 3 { "${meta[i]} s" } else { meta[i].clone() })
+    }
+    std.text.join(parts," · ")
+}
+
+pub fn matches_group(light: Vec<str>, other: Vec<str>, role: str) -> bool {
+    if light.len() < 8 || other.len() < 8 || group_label(light).is_empty() { return false }
+    if light[4] != other[4] || light[5] != other[5] || light[6] != other[6] { return false }
+    if role == "L" { return light == other }
+    if light[4].is_empty() || light[5].is_empty() { return false }
+    if role == "B" { return true }
+    if role == "D" {
+        return !light[3].is_empty() && light[3] == other[3] && !light[7].is_empty() && light[7] == other[7]
+    }
+    role == "F" && !light[2].is_empty() && light[2] == other[2]
+}
+
+pub fn reference_score(q: Vec<f64>) -> f64 {
+    if q.len() < 4 || q[0] < 2.0 || q[2] <= 0.0 || q[3] < 0.0 || q[3] >= 1.0 { return 0.0 }
+    std.f64.sqrt(q[0])*(1.0-q[3])/std.num.max(1.0,q[2])
+}
+
+test "metadata matching keeps lights together and rejects uncertain calibration" {
+    let light: Vec<str> = ["M42","2026-02-01","Ha","30","camera","120","32x32","-10"]
+    let other = light.clone()
+    other[1] = "2026-02-02"
+    assert !matches_group(light,other,"L")
+    assert matches_group(light,other,"D")
+    other[7] = ""
+    assert !matches_group(light,other,"D")
+    assert matches_group(light,other,"F")
+    other[2] = "OIII"
+    assert !matches_group(light,other,"F")
+    assert reference_score([10.0,0.0,2.0,0.1]) > reference_score([10.0,0.0,4.0,0.1])
+}

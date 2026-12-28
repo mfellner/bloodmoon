@@ -109,6 +109,10 @@ priv fn Editor.recap(mut s: Editor) {
     s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
     s.flag("role","disabled",index >= amount)
     if index < amount { s.value("role",s.frames[index].role) }
+    let group = if index < amount { group_label(s.frames[index].obs) } else { "" }
+    s.text("groupLabel",group)
+    s.flag("groupOnly","disabled",group.is_empty() || index >= amount || s.frames[index].role != "L")
+    s.flag("bestRef","disabled",s.align == "off" || n < 2)
     s.plot()
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
     s.flag("prev","disabled",index == 0 || index >= amount)
@@ -215,6 +219,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     let meta = std.json.decode<Vec<f64>>(field(header.lines(),0)) ?? []
     if meta.len() >= 10 && error.is_empty() {
         s.frames[i].meta = meta.clone()
+        s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
         s.frames[i].error = ""
         if key == "review" && s.frames[i].id == s.selected {
             s.shown = s.selected.clone()
@@ -305,6 +310,26 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     else if action == "stack" && s.task.is_empty() { s.preview_frame() }
     else if action == "develop" { s.develop() }
     else if action == "integrate" { s.integrate() }
+    else if action == "groupOnly" && at < n {
+        let group = s.frames[at].obs.clone()
+        for f in s.frames { if f.obs.is_empty() { s.status("Wait for all files to be checked.",true); return true } }
+        for f in mut s.frames { f.on = matches_group(group,f.obs,f.role) }
+        s.pin = ""
+        s.undo_exclude = ""
+        s.recap()
+    }
+    else if action == "bestRef" {
+        let best: f64 = 0.0
+        for f in s.frames {
+            if !f.on || f.role != "L" || f.meta.len() < 14 { continue }
+            let score = reference_score(f.meta.slice(10,14))
+            if score > best { best = score; s.pin = f.id.clone() }
+        }
+        if best == 0.0 { s.status("No light has enough measurable stars.",true); return true }
+        s.selected = s.pin.clone()
+        s.undo_exclude = ""
+        s.preview_frame()
+    }
     else if action == "includeCurrent" { s.toggle(at) }
     else if action == "undoChoice" {
         let j = s.position(s.undo_exclude)

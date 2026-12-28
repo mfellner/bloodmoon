@@ -733,6 +733,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
+        v.p { v => v.text("Match group replaces the checked selection using the chosen light’s FITS target, observation date, exposure, filter and camera settings. It also suggests compatible calibration frames when metadata permits. Verify matches, especially near midnight. Best reference pins an included light with many sharp, round stars.") }
         v.p { v => v.text("Subpixel translation refines shifts using matched star centers. Noise weighted adjusts sky medians and favors quieter exposures. Rejection map gives per-pixel counts of discarded samples. Drizzle 2× uses dithered translations up to 3 MP per input with a drop width of 0.8 pixels.") }
         v.p { v => v.text("Select a bar to inspect an exposure. Height shows detected star count. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
         v.p { v => v.text("Open Session & folder import to add a folder or save your stack choices as a .bmoon file. To restore, add the same exposures first, then select Restore. Names, file sizes and modification times must match. A session contains no pixels or edits. Save masters and recipes separately.") }
@@ -907,6 +908,12 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
             }
             v.div { v => v.id("plot"); v.aria_label("Detected stars per frame") }
             v.p { v => v.id("metrics") }
+            v.p { v => v.id("groupLabel") }
+            v.div { v =>
+                v.class("pair")
+                v.button { v => v.id("bestRef"); v.text("Best reference") }
+                v.button { v => v.id("groupOnly"); v.text("Match group") }
+            }
             v.el("label") { v =>
                 v.text("Selected frame")
                 v.el("select") { v =>

@@ -6,6 +6,7 @@ pub struct File {
     size: u64 = 0
     modified: str = ""
     role: str = "L"
+    obs: Vec<str> = []
     meta: Vec<f64> = []
     error: str = ""
     on: bool = true

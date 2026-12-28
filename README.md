@@ -95,6 +95,8 @@ Both editors can import [a limited set of Siril geometry commands](docs/command-
 
 ## Stack exposures
 
+For FITS sequences, **Scan** on Mac reads quality and headers one file at a time. The web app checks files as they load. Select a light and choose **Match** or **Match group** to replace the current inclusion list with exposures sharing its target, date, filter, exposure and camera settings. Review matches before stacking. **Best reference** favors sharp, round stars and more detections. You can override it.
+
 For long sequences, **Mean** decodes one light at a time. Registration also keeps a reference and coverage counts. Other methods and stacks with separate calibration files still load the set in memory. Browser limits continue to apply.
 
 For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** works with dithered translations up to 3 MP per input. It cannot correct rotation.

@@ -8,6 +8,7 @@ priv struct Exposure {
     included: bool = true
     role: str = "L"
     metrics: Vec<f64> = []
+    obs: Vec<str> = []
 }
 
 priv struct Review {
@@ -22,6 +23,8 @@ priv struct Review {
     stretch: bool = true
     notice: str = "Add two or more exposures of the same target."
     confirm: bool = false
+    scanning: bool = false
+    cursor: u64 = 0
 }
 
 priv fn exposure_frame(row: Exposure) -> Frame needs { std.sys.Fs } fails { Problem } {
@@ -57,6 +60,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
 }
 
 priv fn update_review(mut r: Review, refresh_preview: bool) {
+    r.scanning = false
     r.confirm = false
     if r.rows.is_empty() {
         r.current = 0
@@ -80,7 +84,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Clear,
-    Align(Alignment), Method(u64), Role(u64), Cancel
+    Align(Alignment), Method(u64), Role(u64), Scan, Match, Best, Cancel
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -90,8 +94,36 @@ priv fn review_action(mut s: Studio, event: ReviewAction) {
 }
 
 priv fn edit_selection(mut r: Review, event: ReviewAction) {
+    if event is .Scan {
+        r.scanning = !r.scanning
+        r.cursor = 0
+        r.confirm = false
+        r.notice = if r.scanning { "Reading exposure quality…" } else { "Scan paused · results retained" }
+        return
+    }
     let reload = false
     match event {
+        .Scan => {}
+        .Match => if r.current < r.rows.len() {
+            let current = r.rows[r.current]
+            if current.role != "L" || group_label(current.obs).is_empty() { r.notice = "Choose a light with FITS metadata."; return }
+            for entry in r.rows { if entry.obs.is_empty() { r.notice = "Scan all frames first."; return } }
+            let meta = current.obs.clone()
+            for row in mut r.rows { row.included = matches_group(meta,row.obs,row.role) }
+        }
+        .Best => {
+            let best: f64 = 0.0
+            for j in 0..r.rows.len() {
+                let f = r.rows[j]
+                if f.included && f.role == "L" && reference_score(f.metrics) > best {
+                    best = reference_score(f.metrics)
+                    r.reference = j
+                }
+            }
+            if best == 0.0 { r.notice = "Scan frames with measurable stars first."; return }
+            r.current = r.reference
+            reload = true
+        }
         .Select(i) => if i < r.rows.len() { r.current = i
             reload = true }
         .Include(i) => if i < r.rows.len() { r.rows[i].included = !r.rows[i].included }
@@ -123,6 +155,7 @@ priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.
         return }
     let m = stats(f.data)
     if r.rows[r.current].metrics.is_empty() { r.rows[r.current].metrics = frame_quality(f) }
+    r.rows[r.current].obs = observation(f)
     let span = std.num.max(1800,std.num.max(f.w,f.h))
     let rw = std.num.max(1,f.w*1800/span)
     let rh = std.num.max(1,f.h*1800/span)
@@ -133,7 +166,22 @@ priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.
     r.channels = f.planes
 }
 
+priv fn scan_next(mut r: Review) needs { std.sys.Fs } {
+    while r.cursor < r.rows.len() && !r.rows[r.cursor].metrics.is_empty() { r.cursor += 1 }
+    if r.cursor >= r.rows.len() { r.scanning = false; r.notice = "Scan complete · choose a group or set a reference."; return }
+    let f = exposure_frame(r.rows[r.cursor]) ?? {
+        r.scanning = false
+        r.notice = "Could not read frame ${r.cursor+1}."
+        return
+    }
+    r.rows[r.cursor].metrics = frame_quality(f)
+    r.rows[r.cursor].obs = observation(f)
+    r.cursor += 1
+    r.notice = "Checked ${r.cursor} of ${r.rows.len()} exposures"
+}
+
 priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem } {
+    s.review.scanning = false
     let n = included_count(s.review)
     if n < 2 { fail .Empty }
     if s.mode == 7 && (s.align is .Similarity) {

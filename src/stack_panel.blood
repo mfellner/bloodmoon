@@ -22,6 +22,13 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     }
                 }
                 label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM)
+                let tag = group_label(row.obs)
+                if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
+                v.row("scan",ui.Box { gap:4.0 }) { v =>
+                    button(mut v,"go",if s.review.scanning { "Pause" } else { "Scan" },.Review(.Scan),false)
+                    button(mut v,"best","Best ref",.Review(.Best),false)
+                    button(mut v,"match","Match",.Review(.Match),false)
+                }
                 if row.metrics.len() >= 4 {
                     label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)
                 }

@@ -1,5 +1,26 @@
 namespace bloodmoon
 
+test "scan and match FITS metadata then select the sharper reference" {
+    provide { std.sys.MemFs } {
+        let r = Review {}
+        for i in 0..3 {
+            let f = blank(32,32,1)
+            f.cards = [sky_card("OBJECT",if i < 2 { "'M42'" } else { "'M45'" })]
+            save("/light$i.fit",f,false)?
+        }
+        add_exposures(mut r,["/light0.fit","/light1.fit","/light2.fit"])?
+        edit_selection(mut r,.Scan)
+        for i in 0..4 { scan_next(mut r) }
+        assert !r.scanning
+        edit_selection(mut r,.Match)
+        assert included_count(r) == 2 && !r.rows[2].included
+        r.rows[0].metrics = [3.0,0.0,4.0,0.2]
+        r.rows[1].metrics = [3.0,0.0,2.0,0.1]
+        edit_selection(mut r,.Best)
+        assert r.current == 1 && r.reference == 1
+    }
+}
+
 priv fn review_fixture() -> Studio {
     let f = Frame { w: 3, h: 2, data: [1.0,2.0,3.0,4.0,5.0,6.0] }
     let m = stats(f.data)
