@@ -745,7 +745,7 @@ priv fn docs_page() -> web.Document {
                 v.el("strong") { v =>
                     v.text("Open")
                 }
-                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For an uncompressed Bayer DNG (10, 12, 14 or 16 bits, strips or tiles), open Process and choose Debayer, then Use file pattern. DNG lights convert to RGB after calibration when stacking. Compressed DNGs require external conversion. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
+                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For a Bayer DNG (10, 12, 14 or 16 bits, strips or tiles), open Process and choose Debayer, then Use file pattern. DNG lights convert to RGB after calibration when stacking. Uncompressed and some lossless JPEG DNGs work. Camera linearization tables are applied before calibration. Other RAW formats require external conversion. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
             }
             v.el("li") { v =>
                 v.text("FITS often looks black before stretching. ")

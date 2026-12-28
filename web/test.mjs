@@ -57,6 +57,15 @@ assert.equal(new DataView(rgbDng.bytes).getFloat32(2880),65535)
 assert.deepEqual((await run([mosaic,mosaic],4,'',4)).bytes,rgbDng.bytes)
 raw[54]=7
 await assert.rejects(run([new Blob([raw])],0))
+// One lossless two-component scan with +1 and -1 followed by two zero deltas.
+const sof3=Buffer.from('ffd8ffc3000e0c0002000102001100011100ffc4001500010100000000000000000000000000000001ffda000a0200000100010000b0ffd9','hex')
+const lossless=Buffer.concat([raw.subarray(0,158),sof3])
+lossless.writeUInt16LE(12,42)
+lossless.writeUInt32LE(sof3.length,114)
+const decodedRaw=new DataView((await run([new Blob([lossless])],4,'',4)).bytes)
+assert.deepEqual([0,1,2,3].map(i=>decodedRaw.getFloat32(2880+4*i)),[2049,2047,2049,2047])
+lossless[lossless.length-1]=0
+await assert.rejects(run([new Blob([lossless])],0))
 const original = await run([a], 1)
 assert.equal(original.bytes.byteLength, 24)
 const rot = await run([a], 1, 'rotate=270')

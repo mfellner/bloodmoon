@@ -1,0 +1,191 @@
+namespace bloodmoon
+
+// ITU T.81 Annex H. One interleaved lossless scan per DNG strip or tile.
+// No restart intervals, point transform or component subsampling.
+@derive(Copy)
+priv struct Entropy {
+    at: u64
+    bits: u64 = 0
+    buffer: u64 = 0
+}
+
+@inline(always)
+priv fn read_bits(mut e: Entropy, b: [u8], n: u64) -> u64 fails { Problem } {
+    while e.bits < n {
+        if e.at >= b.len() { fail .Format }
+        let value = b[e.at]
+        e.at+=1
+        if value == 255 {
+            if e.at >= b.len() || b[e.at] != 0 { fail .Format }
+            e.at+=1
+        }
+        e.buffer = e.buffer*256+value.to_u64()
+        e.bits+=8
+    }
+    e.bits-=n
+    let value = e.buffer >> e.bits
+    e.buffer = e.buffer & ((1u64 << e.bits)-1)
+    value
+}
+
+priv struct DcCodes {
+    limit: Vec<u64> = []
+    first: Vec<u64> = []
+    symbol: Vec<u64> = []
+}
+
+// At each bit length, codes occupy [first, limit) in canonical order.
+// Keep offsets into the original segment, never allocate by code value.
+priv fn read_codes(b: [u8], start: u64, end: u64, mut tables: Vec<DcCodes>) fails { Problem } {
+    let p = start
+    while p < end {
+        if end-p < 17 { fail .Format }
+        let id = b[p].to_u64()
+        if id > 3 || !tables[id].first.is_empty() { fail .Format }
+        let symbols = p+17
+        let code: u64 = 0
+        let table = DcCodes {}
+        for k in 0..16 {
+            let count = b[p+1+k].to_u64()
+            table.first.push(code)
+            table.symbol.push(symbols)
+            code+=count
+            symbols+=count
+            // Pentax fills the final code, including the all-ones value.
+            if code > (2u64 << k) || symbols > end { fail .Format }
+            table.limit.push(code)
+            code*=2
+        }
+        if symbols == p+17 || symbols > p+34 { fail .Format }
+        for i in p+17..symbols { if b[i] > 16 { fail .Format } }
+        tables[id] = move table
+        p = symbols
+    }
+}
+
+@inline(always)
+priv fn difference(mut e: Entropy, b: [u8], table: DcCodes) -> i64 fails { Problem } {
+    let code: u64 = 0
+    for k in 0..16 {
+        code = code*2+read_bits(mut e,b,1)?
+        if code >= table.limit[k] { continue }
+        let n = b[table.symbol[k]+code-table.first[k]].to_u64()
+        if n == 0 { return 0 }
+        if n == 16 { return -32768 }
+        let v = read_bits(mut e,b,n)?
+        if v < (1u64 << (n-1)) { return v.to_i64()+1-(1u64 << n).to_i64() }
+        return v.to_i64()
+    }
+    fail .Format
+}
+
+priv fn predict_raw(a: i64, b: i64, c: i64, method: u8) -> i64 {
+    match method {
+        1 => a, 2 => b, 3 => c, 4 => a+b-c,
+        5 => a+((b-c) >> 1), 6 => b+((a-c) >> 1),
+        _ => (a+b)/2
+    }
+}
+
+priv fn lossless_block(b: [u8], width: u64, height: u64, bits: u64, mut f: Frame, x: u64, y: u64) fails { Problem } {
+    if b.len() < 4 || b[0] != 255 || b[1] != 216 || width*height > 67000000 { fail .Format }
+    let ids: Vec<u8> = []
+    let tables: Vec<DcCodes> = [DcCodes {},DcCodes {},DcCodes {},DcCodes {}]
+    let selectors: Vec<u64> = []
+    let columns = width
+    let rows = height
+    let method: u8 = 0
+    let at: u64 = 2
+    while at+4 <= b.len() {
+        if b[at] != 255 { fail .Format }
+        let marker = b[at+1]
+        at+=2
+        let len = std.bytes.load_u16_be(b,at).to_u64()
+        let p = at+2
+        at+=len
+        if len < 2 || at > b.len() { fail .Format }
+        if marker == 195 {
+            if len < 8 || !ids.is_empty() || b[p].to_u64() != bits { fail .Format }
+            let n = b[p+5].to_u64()
+            if n == 0 || n > 4 || len != 8+3*n { fail .Format }
+            // Some cinema cameras concatenate pairs of sensor rows in
+            // each encoded row. Predict on the encoded grid, then reshape.
+            rows = std.bytes.load_u16_be(b,p+1).to_u64()
+            columns = std.bytes.load_u16_be(b,p+3).to_u64()*n
+            if rows*columns != width*height || (columns != width && columns != 2*width) { fail .Format }
+            for j in 0..n {
+                let item = p+6+3*j
+                if b[item+1] != 17 || b[item+2] != 0 || ids.contains(b[item]) { fail .Format }
+                ids.push(b[item])
+            }
+        } else if marker == 196 {
+            read_codes(b,p,at,mut tables)?
+        } else if marker == 218 {
+            if ids.is_empty() || len != 6+ids.len()*2 || b[p].to_u64() != ids.len() { fail .Format }
+            for j in 0..ids.len() {
+                let pair = b[p+2+j*2].to_u64()
+                let id = pair/16
+                if b[p+1+j*2] != ids[j] || pair%16 != 0 || id >= 4 || tables[id].first.is_empty() { fail .Format }
+                selectors.push(id)
+            }
+            method = b[at-3]
+            if method < 1 || method > 7 || b[at-2] != 0 || b[at-1] != 0 { fail .Format }
+            break
+        } else if !(marker >= 224 && marker <= 239) && marker != 254 { fail .Format }
+    }
+    let n = selectors.len()
+    if n == 0 { fail .Format }
+    let max = (1u64 << bits).to_i64()
+    let e = Entropy { at }
+    let prev = Vec.filled<i64>(columns,max/2)
+    let row = Vec.filled<i64>(columns,0)
+    for r in 0..rows {
+        for j in 0..columns {
+            let prediction = if j < n { prev[j] }
+                else if r == 0 { row[j-n] }
+                else { predict_raw(row[j-n],prev[j],prev[j-n],method) }
+            let delta = difference(mut e,b,tables[selectors[j%n]])?
+            let value = (prediction+delta) & 65535
+            if value >= max { fail .Format }
+            row[j] = value
+            let u = x+j%width
+            let v = y+r*(columns/width)+j/width
+            if v < f.h && u < f.w { f.data[v*f.w+u] = value.to_f32() }
+        }
+        let swap = std.mem.replace(mut prev,std.mem.replace(mut row,[]))
+        row = move swap
+    }
+    if e.at+2 != b.len() || b[e.at] != 255 || b[e.at+1] != 217 { fail .Format }
+}
+
+test "lossless DNG scan uses separate left predictors and rejects corrupt streams" {
+    let data: Vec<u8> = [255,216,255,195,0,14,12,0,2,0,1,2,0,17,0,1,17,0,
+        255,196,0,21,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+        255,218,0,10,2,0,0,1,0,1,0,0,0b10110000,255,217]
+    let f = blank(2,2,1)
+    lossless_block(data,2,2,12,mut f,0,0)?
+    assert f.data == [2049.0,2047.0,2049.0,2047.0]
+    assert (try lossless_block(data[0..data.len()-1],2,2,12,mut f,0,0)) is .Err(.Format)
+    assert (try lossless_block(data,4,2,12,mut f,0,0)) is .Err(.Format)
+    data[23] = 3
+    assert (try lossless_block(data,2,2,12,mut f,0,0)) is .Err(.Format)
+}
+
+test "lossless predictors use signed arithmetic and category 16 consumes no magnitude" {
+    let expected: Vec<i64> = [2,3,6,-1,0,1,2]
+    for k in 0..7 { assert predict_raw(2,3,6,(k+1).to_u8()) == expected[k] }
+    let table = DcCodes {limit:[2],first:[0],symbol:[2]}
+    let data: Vec<u8> = [255,0,0,16]
+    let e = Entropy { at:0 }
+    assert difference(mut e,data,table)? == -32768 && e.bits == 7 && e.at == 2
+    let bad: Vec<u8> = [255,217]
+    let broken = Entropy { at:0 }
+    assert (try read_bits(mut broken,bad,1)) is .Err(.Format)
+}
+
+test "DNG linearization clamps the index before calibration and tiled padding stays bounded" {
+    let b: Vec<u8> = [0,0,0,0,0,0,0,0,0,0,1,0,2,0,255,255]
+    let f = read_mosaic(b,true,2,2,16,"RGGB",1,[8],[8],2,2,false,[5,9,15])?
+    assert f.data == [5.0,9.0,15.0,15.0] && f.mosaic
+    assert (try read_mosaic(b,true,2,2,16,"RGGB",7,[8],[8],10000,10000,true,[])) is .Err(.Size)
+}

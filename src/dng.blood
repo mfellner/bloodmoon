@@ -57,7 +57,6 @@ priv fn dng_directory(b: [u8], at: u64, le: bool) -> (u64,str) fails { Problem }
                 }
                 50710 => if kind != 1 || amount != 3 || b[p+8] != 0 || b[p+9] != 1 || b[p+10] != 2 { fail .Format }
                 266 | 317 | 50711 => if kind != 3 || amount != 1 || tiff_number(b,p+8,true,le)? != 1 { fail .Format }
-                50712 => { fail .Format }
                 _ => {}
             }
         }
@@ -71,11 +70,13 @@ priv fn dng_directory(b: [u8], at: u64, le: bool) -> (u64,str) fails { Problem }
 // directory byte order. Each scan line starts on a new byte. Tiles include
 // padding outside the sensor rectangle, final strips do not.
 priv fn read_mosaic(b: [u8], le: bool, w: u64, h: u64, depth: u64, pattern: str, compression: u64,
-    offsets: Vec<u64>, lengths: Vec<u64>, tw: u64, th: u64, tiled: bool) -> Frame fails { Problem } {
+    offsets: Vec<u64>, lengths: Vec<u64>, tw: u64, th: u64, tiled: bool, linear: Vec<u64>) -> Frame fails { Problem } {
     if depth != 10 && depth != 12 && depth != 14 && depth != 16 { fail .Format }
-    if compression != 1 || tw == 0 || th == 0 || tw > 100000 || th > 100000 { fail .Format }
+    if linear.len() > (1u64 << depth) { fail .Format }
+    if (compression != 1 && compression != 7) || tw == 0 || th == 0 || tw > 100000 || th > 100000 { fail .Format }
     let across = (w+tw-1)/tw
     if offsets.len() != lengths.len() || offsets.len() != across*((h+th-1)/th) { fail .Format }
+    if tiled && offsets.len()*tw*th > std.num.max(1048576,4*w*h) { fail .Size }
     let stride = (tw*depth+7)/8
     let scale: Vec<u64> = [1,2,4,8,16,32,64,128]
     let f = blank(w,h,1)
@@ -88,7 +89,12 @@ priv fn read_mosaic(b: [u8], le: bool, w: u64, h: u64, depth: u64, pattern: str,
         let width = std.num.min(w-x,tw)
         let rows = std.num.min(h-y,th)
         let height = if tiled { th } else { rows }
-        if start < 8 || start+lengths[i] > b.len() || lengths[i] < stride*height { fail .Format }
+        if start < 8 || start+lengths[i] > b.len() { fail .Format }
+        if compression == 7 {
+            lossless_block(b[start..start+lengths[i]],tw,height,depth,mut f,x,y)?
+            continue
+        }
+        if lengths[i] < stride*height { fail .Format }
         for r in 0..rows {
             let at = start+r*stride
             let dst = (y+r)*w+x
@@ -109,6 +115,14 @@ priv fn read_mosaic(b: [u8], le: bool, w: u64, h: u64, depth: u64, pattern: str,
                 }
             }
         }
+    }
+    // DNG linearization expands nonlinearly encoded camera codes into
+    // sensor units before dark subtraction or any other calibration.
+    if !linear.is_empty() {
+        for sample in mut f.data {
+            sample = linear[std.num.min(sample.to_u64(),linear.len()-1)].to_f32()
+        }
+        f.cards.push(sky_card("BMLINEAR","T"))
     }
     f
 }

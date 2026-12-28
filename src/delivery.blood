@@ -72,6 +72,7 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     let raw = !pattern.is_empty()
     let n = tiff_number(b,at,true,le)?
     let values = Vec.filled<u64>(340,1)
+    let linear: Vec<u64> = []
     let tiled = false
     let seen = Vec.filled<bool>(340,false)
     let strips: Vec<u64> = []
@@ -81,6 +82,14 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
         let key = tiff_number(b,p,true,le)?
         match key {
             256 | 257 | 258 | 259 | 262 | 273 | 274 | 277 | 278 | 279 | 284 | 339 => {}
+            50712 => {
+                if !raw || !linear.is_empty() || tiff_number(b,p+2,true,le)? != 3 { fail .Format }
+                let count = tiff_number(b,p+4,false,le)?
+                if count == 0 || count > 65536 { fail .Format }
+                let ptr = if count <= 2 { p+8 } else { tiff_number(b,p+8,false,le)? }
+                for j in 0..count { linear.push(tiff_number(b,ptr+2*j,true,le)?) }
+                continue
+            }
             322 | 323 | 324 | 325 => { if !raw { fail .Format }; tiled = true }
             _ => { continue }
         }
@@ -109,7 +118,7 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
         if planes != 1 || values[262] != 32803 || values[339] != 1 { fail .Format }
         if tiled && (seen[273] || seen[279] || seen[278] || !seen[322] || !seen[323]) { fail .Format }
         if !seen[278] { values[278] = h }
-        return read_mosaic(b,le,w,h,depth,pattern,values[259],strips,lengths,if tiled { values[322] } else { w },if tiled { values[323] } else { std.num.min(h,values[278]) },tiled)?
+        return read_mosaic(b,le,w,h,depth,pattern,values[259],strips,lengths,if tiled { values[322] } else { w },if tiled { values[323] } else { std.num.min(h,values[278]) },tiled,linear)?
     }
     if values[259] != 1 { fail .Format }
     if !((planes == 3 && values[262] == 2) || (planes == 1 && values[262] == 1)) { fail .Format }
