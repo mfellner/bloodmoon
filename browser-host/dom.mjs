@@ -6,6 +6,7 @@ const encoder = new TextEncoder(), decoder = new TextDecoder()
 const files = new Map()
 let sequence = 0, worker, active, latest
 let send
+function warn(e) { e.preventDefault(); e.returnValue = true }
 function remember(file) {
   const key = String(++sequence)
   files.set(key, file)
@@ -48,6 +49,10 @@ function download(blob,name) {
 function perform([op,id,x,y,...p], bytes, event) {
   const el = by(id)
   switch(op) {
+    case 'guard':
+      if (x === 'on') window.addEventListener('beforeunload',warn)
+      else window.removeEventListener('beforeunload',warn)
+      break
     case 'text': el.textContent = x; break
     case 'html': el.innerHTML = x; break // trusted Blood Web output only
     case 'attr': el.setAttribute(x,y); break
@@ -106,6 +111,7 @@ function connect(w) {
     for (const c of commands) perform(c,bytes,event)
   }
   send = (...values)=>dispatch(null,...values)
+  document.addEventListener('cancel',e=>send('dismiss',e.target.id),true)
   for (const kind of ['input','change','click','dblclick','submit']) {
     document.addEventListener(kind, e=>{
       const el = kind==='click' ? e.target.closest('button') : e.target

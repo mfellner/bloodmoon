@@ -1,0 +1,123 @@
+namespace astro_editor
+
+pub fn Editor.dirty(s: Editor) -> bool {
+    s.unsaved_master || (!s.history.saved.is_empty() && (s.history.cursor > 0 || s.history.saved.len() > 1 || s.history.edit != s.history.saved[0]))
+}
+
+pub fn Editor.prompt(mut s: Editor, next: str) {
+    let reason = if s.unsaved_master { "The current stack exists only in this tab. Download its input samples to keep it." }
+        else { "Replacing it clears its edit history. Save a recipe to keep your adjustments." }
+    s.text("warning","Replace ${s.current.name} with $next? $reason")
+    s.cmd(["show","confirm"])
+    s.cmd(["focus","keep"])
+}
+
+pub fn Editor.offer(mut s: Editor, f: File, sample: bool) {
+    s.request += 1
+    if !s.dirty() { s.read_file(f,sample); return }
+    s.waiting = f.clone()
+    s.waiting_sample = sample
+    s.prompt(f.name)
+}
+
+pub fn Editor.resolve(mut s: Editor, accepted: bool) {
+    s.cmd(["close","confirm"])
+    if s.replace_stack {
+        if accepted {
+            let args = s.waiting_settings.clone()
+            let _ = s.stack_event(args)
+        }
+        s.replace_stack = false
+        s.waiting_settings.clear()
+    } else if !s.waiting.id.is_empty() {
+        let f = s.waiting.clone()
+        let sample = s.waiting_sample
+        s.waiting = File {}
+        if accepted { s.read_file(f,sample) }
+        else { s.cmd(["release",f.id.clone()]) }
+    }
+}
+
+priv fn Editor.summary(mut s: Editor) {
+    let jpeg = s.format == 3
+    s.flag("qualityBox","hidden",!jpeg)
+    s.flag("quality","disabled",!jpeg)
+    let formats: Vec<str> = ["Text recipe","","PNG · 16-bit","JPEG · 8-bit","FITS · float32","TIFF · float32"]
+    let summary = match s.purpose {
+        "original" => if s.current.id.starts_with("master-") { "Integrated frame before edits. No individual exposures." } else { "Input values only. No Process, Light or display stretch." }
+        "pipeline" => "Enabled Process steps only. Light and display stretch are off. Earlier processing may already have changed the samples."
+        "screen" => "Automatic stretch replaces Light. Values outside 0–1 clip."
+        "recipe" => "Process and Light settings only. Keep the matching image. No pixels, frames or undo history."
+        "toned" => "Processed picture with Light applied. Tone changes are baked into the floating-point values."
+        _ => "Process and Light included. Display stretch is off. Values outside 0–1 clip."
+    }
+    let format = formats[s.format].clone()
+    s.text("exportType",format)
+    s.text("exportHint",summary)
+    s.text("download",if s.format == 0 { "Download recipe" } else { "Download ${format.split(" ")[0]}" })
+}
+
+priv fn Editor.purpose_controls(mut s: Editor, purpose: str) {
+    s.purpose = purpose.clone()
+    let floating = purpose == "original" || purpose == "pipeline" || purpose == "toned"
+    let recipe = purpose == "recipe"
+    let v = web.View.new<web.NoMsg>()
+    if recipe {
+        v.el("option") { v => v.attr("value","0"); v.text("Text · .txt") }
+    } else if floating {
+        v.el("option") { v => v.attr("value","4"); v.text("FITS · 32-bit float") }
+        v.el("option") { v => v.attr("value","5"); v.text("TIFF · 32-bit float") }
+    } else {
+        v.el("option") { v => v.attr("value","2"); v.text("PNG · 16-bit") }
+        v.el("option") { v => v.attr("value","3"); v.text("JPEG · 8-bit") }
+    }
+    s.cmd(["html","format",v.render_html(.Static)])
+    s.format = if recipe { 0 } else if floating { 4 } else { 2 }
+    if !s.named {
+        let suffix = match purpose {
+            "pipeline" => "master", "original" => "input", "recipe" => "recipe", "toned" => "processed", _ => purpose.clone()
+        }
+        let name = stem(s.current.name)
+        s.value("filename","$name-$suffix")
+    }
+    s.summary()
+}
+
+pub fn Editor.output(mut s: Editor, e: Vec<str>) {
+    if e[0] == "click" && e[1] == "export" {
+        if !s.task.is_empty() { s.status("Wait for the current preview or cancel it before exporting.",true); return }
+        s.named = false
+        s.value("source","edited")
+        s.purpose_controls("edited")
+        s.cmd(["show","output"])
+    } else if e[0] == "input" && e[1] == "filename" { s.named = true }
+    else if e[0] == "change" && e[1] == "format" {
+        s.format = std.num.parse_u64(e[2]) ?? 2
+        if s.format > 5 { s.format = 2 }
+        s.summary()
+    } else if e[0] == "change" && e[1] == "source" { s.purpose_controls(e[2]) }
+    else if e[0] == "submit" && e[1] == "exportForm" {
+        if !s.task.is_empty() { return }
+        let mode = std.num.parse_u64(e[5]) ?? 99
+        if mode > 5 || mode == 1 || mode != s.format || e[6] != s.purpose { return }
+        let ext: Vec<str> = ["txt","","png","jpg","fits","tif"]
+        let mime: Vec<str> = ["text/plain","","image/png","image/jpeg","application/fits","image/tiff"]
+        let name = e[4].trim().replace("/","-").replace("\\","-")
+        let known: Vec<str> = ["txt","fit","fits","fts","tif","tiff","png","jpg","jpeg"]
+        if known.contains(std.text.lower(std.path.extension(name) ?? "")) { name = stem(name) }
+        if name.is_empty() { name = "bloodmoon" }
+        s.name = "$name.${ext[mode]}"
+        s.mime = mime[mode].clone()
+        s.cmd(["close","output"])
+        let recipe = s.recipe(e[6])
+        if mode == 0 {
+            let output = s.name.clone()
+            s.cmd(["download",output.clone(),"# Blood Moon web\n$recipe\n","text/plain"])
+            s.status("Download started · $output")
+            return
+        }
+        let file = s.current.clone()
+        let pixels = (s.base[0]*s.base[1]).to_u64()
+        s.job("export","Exporting…",[move file],mode,recipe,"mean,off",pixels,std.num.parse_u64(e[7]) ?? 93)
+    }
+}

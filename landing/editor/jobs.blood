@@ -28,6 +28,8 @@ priv fn Editor.modes(mut s: Editor) {
     let view = s.history.view.clone()
     s.press("before",view == "original")
     s.press("screen",view == "screen")
+    s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
+    s.text("auto",if view == "screen" { "Use stretch as edit" } else { "Auto" })
 }
 pub fn Editor.render(mut s: Editor) {
     s.viewport.point = false
@@ -134,6 +136,7 @@ priv fn Editor.begin(mut s: Editor) {
         s.cmd(["release",move old])
     }
     s.current = s.opening.clone()
+    s.unsaved_master = s.current.id.starts_with("master-")
     s.opening = File {}
     s.base = s.incoming.clone()
     let edit = defaults(s.base)
@@ -142,7 +145,7 @@ priv fn Editor.begin(mut s: Editor) {
     let name = s.current.name.clone()
     let sample = s.sample
     s.flag("credit","hidden",!sample)
-    s.text("title",if sample { "M42 · Orion Nebula" } else { name.clone() })
+    s.text("title",if sample { "Orion.jpg · M42 sample" } else { name.clone() })
     s.cmd(["attr","title","title",move name])
     s.viewport = Viewport {width:s.viewport.width,height:s.viewport.height,radius:s.viewport.radius}
     s.text("readings","")
@@ -178,12 +181,13 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let name = s.name.clone()
         let id = "master-${s.request}"
         s.cmd(["retain",id.clone(),name.clone()])
-        s.open_file(File {id,name})
+        s.read_file(File {id,name})
     } else if key == "export" {
         let name = s.name.clone()
         let mime = s.mime.clone()
         s.cmd(["binary",name.clone(),move mime])
-        s.status("Downloaded $name")
+        if s.purpose == "original" || (s.purpose == "pipeline" && s.history.edit.steps.is_empty()) { s.unsaved_master = false }
+        s.status("Download started · $name")
     } else {
         s.info = meta.clone()
         if key == "open" { s.begin() }

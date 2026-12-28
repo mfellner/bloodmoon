@@ -25,6 +25,7 @@ pub struct History {
     saved: Vec<Edit> = []
     cursor: u64 = 0
     view: str = "edited"
+    previous: str = "edited"
 }
 
 pub struct Editor {
@@ -47,7 +48,13 @@ pub struct Editor {
     name: str = ""
     mime: str = ""
     format: u64 = 2
-    explicit_source: bool = false
+    purpose: str = "edited"
+    named: bool = false
+    unsaved_master: bool = false
+    waiting: File = File {}
+    replace_stack: bool = false
+    waiting_sample: bool = false
+    waiting_settings: Vec<str> = []
     busy: bool = false
     viewport: Viewport = Viewport {}
     request: u64 = 0
@@ -84,6 +91,9 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     } else if kind == "drag" { s.flag("drop","hidden",id != "over") }
     else if kind == "files" || kind == "fetched" || kind == "error" || kind == "read" { s.files(e) }
     else if kind == "click" && id == "cancel" { s.cancel() }
+    else if id == "keep" || id == "replace" || (kind == "dismiss" && id == "confirm") {
+        s.resolve(id == "replace")
+    }
     else if s.busy { return }
     else if kind == "key" {
         let key = std.text.lower(val)
@@ -113,7 +123,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if !s.current.id.is_empty() {
         if kind == "change" && id == "radius" {
             if field(e,3) == "true" { s.viewport.radius = num(e,2).to_u64(); s.measure() }
-        } else if id == "format" || id == "exportForm" || id == "export" || id == "source" { s.output(e) }
+        } else if id == "format" || id == "exportForm" || id == "export" || id == "source" || id == "filename" { s.output(e) }
         else if kind == "click" && (id == "minus" || id == "plus" || id == "fit") {
             s.zoom(if id == "plus" { 1.5 } else if id == "minus" { 1.0/1.5 } else { 0.0 })
         } else { s.adjust(e) }
@@ -128,6 +138,7 @@ pub fn ui_event(handle: u64, input: [u8], mut out: [u8]) -> u32 {
     let .Some(s) = std.hot.try_box_take<Editor>(handle) else { return 0 }
     let event = std.json.decode<Vec<str>>(std.text.from_utf8_lossy(input)) ?? []
     dispatch(mut s,event)
+    if !s.current.id.is_empty() { s.cmd(["guard","",if s.dirty() { "on" } else { "off" }]) }
     let encoded = std.json.encode(s.commands)
     s.commands.clear()
     let _ = std.hot.try_box_put<Editor>(handle,move s)

@@ -22,7 +22,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         return
     }
     let sample = e[0] == "fetched"
-    let rejected = s.busy || (sample && e[1] != "${s.request}")
+    let rejected = s.busy || !s.waiting.id.is_empty() || s.replace_stack || e[1] == "output" || e[1] == "confirm" || (sample && e[1] != "${s.request}")
     let many = e[1] == "multi" || e[1] == "review" || e.len() > 6
     let i: u64 = 2
     while i+3 < e.len() {
@@ -39,7 +39,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             }
             if duplicate || s.frames.len() >= 32 { s.cmd(["release",f.id.clone()]) }
             else { s.frames.push(move f) }
-        } else { s.open_file(f,sample) }
+        } else { s.offer(f,sample) }
     }
     if many && !rejected {
         s.selected = 0
@@ -48,7 +48,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     }
 }
 
-pub fn Editor.open_file(mut s: Editor, f: File, sample: bool = false) {
+pub fn Editor.read_file(mut s: Editor, f: File, sample: bool = false) {
     if !s.task.is_empty() { s.cancel() }
     s.request += 1
     s.opening = f.clone()
@@ -116,6 +116,12 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         for f in s.frames { if f.on { chosen.push(f.clone()) } }
         if chosen.len() < 2 { return true }
         let count = chosen.len()
+        if s.dirty() && !s.replace_stack {
+            s.replace_stack = true
+            s.waiting_settings = e.clone()
+            s.prompt("the new stack")
+            return true
+        }
         s.name = "stack-$count.fits"
         s.cmd(["close","review"])
         s.job("stack","Stacking $count frames…",move chosen,4,"","${e[4]},${e[5]}")
@@ -128,46 +134,4 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     } else if parts[0] == "pickframe" && i < s.frames.len() { s.selected = i; s.review() }
     else { return false }
     true
-}
-
-priv fn Editor.suggest_source(mut s: Editor) {
-    let floating = s.format >= 4
-    if !s.explicit_source {
-        let screen = s.history.view == "screen"
-        s.value("source",if floating { "pipeline" } else if screen { "screen" } else { "edited" })
-    }
-    let jpeg = s.format == 3
-    s.flag("qualityBox","hidden",!jpeg)
-    s.flag("quality","disabled",!jpeg)
-    s.text("exportHint",if floating { "Pipeline skips light and color adjustments. Choose Original samples for an unchanged master." }
-        else { "Samples outside 0–1 are clipped. Use Edited image or Screen stretch for a display copy." })
-}
-
-pub fn Editor.output(mut s: Editor, e: Vec<str>) {
-    if e[0] == "click" && e[1] == "export" {
-        let name = stem(s.current.name)
-        s.value("filename","$name-developed")
-        s.explicit_source = false
-        s.suggest_source()
-        s.cmd(["show","output"])
-    } else if e[0] == "submit" && e[1] == "exportForm" {
-        let mode = std.num.parse_u64(e[5]) ?? 2
-        let ext: Vec<str> = ["","","png","jpg","fits","tif"]
-        let mime: Vec<str> = ["","","image/png","image/jpeg","application/fits","image/tiff"]
-        if mode < 2 || mode > 5 { return }
-        let name = e[4].trim().replace("/","-").replace("\\","-")
-        let known: Vec<str> = ["fit","fits","fts","tif","tiff","png","jpg","jpeg"]
-        if known.contains(std.text.lower(std.path.extension(name) ?? "")) { name = stem(name) }
-        if name.is_empty() { name = "bloodmoon" }
-        s.name = "$name.${ext[mode]}"
-        s.mime = mime[mode].clone()
-        s.cmd(["close","output"])
-        let recipe = s.recipe(e[6])
-        let file = s.current.clone()
-        let pixels = (s.base[0]*s.base[1]).to_u64()
-        s.job("export","Exporting…",[move file],mode,recipe,"mean,off",pixels,std.num.parse_u64(e[7]) ?? 93)
-    } else if e[0] == "change" && e[1] == "format" {
-        s.format = std.num.parse_u64(e[2]) ?? 2
-        s.suggest_source()
-    } else if e[0] == "change" && e[1] == "source" { s.explicit_source = true }
 }

@@ -30,7 +30,9 @@ priv fn app_page() -> web.Document {
         v.el("a") { v =>
             v.class("brand")
             v.attr("href","/")
-            v.attr("aria-label","Blood Moon Astro home")
+            v.attr("aria-label","Blood Moon Astro home in a new tab")
+            v.attr("target","_blank")
+            v.attr("rel","noopener")
             v.el("img") { v =>
                 v.attr("src","/moon.png")
                 v.attr("alt","")
@@ -154,6 +156,7 @@ priv fn app_page() -> web.Document {
             v.el("div") { v =>
                 v.class("caption")
                 v.el("div") { v =>
+                    v.span { v => v.id("displayMode") }
                     v.el("strong") { v =>
                         v.id("title")
                         v.text("M42 · Orion Nebula")
@@ -202,7 +205,7 @@ priv fn app_page() -> web.Document {
                     v.el("div") { v =>
                         v.class("heading")
                         v.el("h2") { v =>
-                            v.text("Histogram")
+                            v.text("Preview histogram")
                         }
                         v.el("small") { v =>
                             v.text("RGB · Preview")
@@ -233,7 +236,7 @@ priv fn app_page() -> web.Document {
                     v.el("div") { v =>
                         v.class("heading")
                         v.el("h3") { v =>
-                            v.text("Channel")
+                            v.text("Output · RGB or grayscale")
                         }
                         v.el("div") { v =>
                             v.id("channels")
@@ -348,7 +351,7 @@ priv fn app_page() -> web.Document {
                         v.id("readings")
                     }
                     v.el("h2") { v =>
-                        v.text("Image statistics")
+                        v.text("Statistics · before Light")
                     }
                     v.el("dl") { v =>
                         v.id("stats")
@@ -408,6 +411,17 @@ priv fn app_page() -> web.Document {
         }
     }
     v.el("dialog") { v =>
+        v.id("confirm")
+        v.aria_label("Replace image")
+        v.h2 { v => v.text("Keep your work?") }
+        v.p { v => v.id("warning") }
+        v.div { v =>
+            v.class("pair")
+            v.button { v => v.id("keep"); v.text("Keep current") }
+            v.button { v => v.id("replace"); v.text("Replace image") }
+        }
+    }
+    v.el("dialog") { v =>
         v.id("output")
         v.el("form") { v =>
             v.id("exportForm")
@@ -426,56 +440,29 @@ priv fn app_page() -> web.Document {
                 }
             }
             v.el("label") { v =>
-                v.text("File name")
-                v.el("input") { v =>
-                    v.id("filename")
-                    v.bool_attr("required",true)
-                    v.attr("maxlength","160")
-                    v.attr("autocomplete","off")
+                v.text("What do you want to save?")
+                v.el("select") { v =>
+                    v.id("source")
+                    v.el("option") { v => v.attr("value","edited"); v.text("Share picture · edited") }
+                    v.el("option") { v => v.attr("value","pipeline"); v.text("Save master · before Light") }
+                    v.el("option") { v => v.attr("value","original"); v.text("Save input samples") }
+                    v.el("option") { v => v.attr("value","screen"); v.text("Save screen stretch") }
+                    v.el("option") { v => v.attr("value","recipe"); v.text("Save recipe · settings only") }
+                    v.el("option") { v => v.attr("value","toned"); v.text("Processed picture · float with Light") }
                 }
             }
             v.el("label") { v =>
                 v.text("Format")
-                v.el("select") { v =>
-                    v.id("format")
-                    v.el("option") { v =>
-                        v.attr("value","2")
-                        v.text("PNG · 16-bit")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","3")
-                        v.text("JPEG · 8-bit")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","4")
-                        v.text("FITS · 32-bit float")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","5")
-                        v.text("TIFF · 32-bit float")
-                    }
-                }
+                v.el("select") { v => v.id("format") }
             }
             v.el("label") { v =>
-                v.text("Source")
-                v.el("select") { v =>
-                    v.id("source")
-                    v.el("option") { v =>
-                        v.attr("value","edited")
-                        v.text("Edited image")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","pipeline")
-                        v.text("Pipeline · before light and color")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","original")
-                        v.text("Original samples")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","screen")
-                        v.text("Screen stretch")
-                    }
+                v.text("File name")
+                v.el("input") { v =>
+                    v.id("filename")
+                    v.attr("data-live","")
+                    v.bool_attr("required",true)
+                    v.attr("maxlength","160")
+                    v.attr("autocomplete","off")
                 }
             }
             v.el("label") { v =>
@@ -490,13 +477,14 @@ priv fn app_page() -> web.Document {
                     v.attr("value","93")
                 }
             }
+            v.el("strong") { v => v.id("exportType") }
             v.el("p") { v =>
                 v.id("exportHint")
                 v.text("Samples outside 0–1 are clipped. Use Edited image or Screen stretch for a display copy.")
             }
             v.el("button") { v =>
                 v.class("primary")
-                icon(mut v,"download")
+                v.id("download")
                 v.text("Download")
             }
         }
@@ -746,7 +734,7 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Export")
             }
-            v.text(", enter a name and select a source. Edited includes tone adjustments. Original preserves the input samples. Screen stretch applies automatic display stretching. PNG and JPEG clip values to 0–1. FITS and TIFF default to Pipeline, which skips the final tone pass. Choosing a source overrides this default. Zoom and measurement overlays stay out of exports.")
+            v.text(", choose what to save, then pick the format and file name. Share picture applies Process and Light. Save master skips Light and Screen stretch. Save input samples preserves the original values, including those of a new stack. Select Save screen stretch explicitly for an automatic display copy. PNG and JPEG clip values outside 0–1. Save recipe downloads settings without pixels. Before, zoom and overlays stay out of exports.")
         }
         v.el("h2") { v =>
             v.text("Mac app and CLI")

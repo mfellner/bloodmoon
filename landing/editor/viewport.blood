@@ -36,7 +36,7 @@ pub fn Editor.layout(mut s: Editor) {
     s.cmd(["style","photo","height","${h}px"])
     s.cmd(["style","photo","transform","translate(${s.viewport.x}px,${s.viewport.y}px)"])
     let factor = s.viewport.zoom
-    s.text("fit",if factor == 1.0 { "Fit" } else { "${(factor*100.0+0.5).to_u64()}%" })
+    s.text("fit",if factor == 1.0 { "Fit" } else { "${std.text.fmt_f64_fixed(factor,1)}× fit" })
     s.cmd(["style","canvas","cursor",if s.tab == "measure" { "crosshair" } else if factor > 1.0 { "grab" } else { "zoom-in" }])
 }
 

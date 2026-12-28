@@ -152,7 +152,10 @@ pub fn Editor.adjust(mut s: Editor, e: Vec<str>) {
         s.render()
     } else if kind == "click" && (id == "before" || id == "screen") {
         let target = if id == "before" { "original" } else { "screen" }
-        s.history.view = if s.history.view == target { "edited" } else { target.clone() }
+        if id == "before" {
+            if s.history.view == "original" { s.history.view = s.history.previous.clone() }
+            else { s.history.previous = s.history.view.clone(); s.history.view = "original" }
+        } else { s.history.view = if s.history.view == target { "edited" } else { target.clone() } }
         s.render()
     } else if kind == "click" && (id == "auto" || id == "reset") {
         s.history.edit.tone = if id == "reset" { defaults(s.base).tone }

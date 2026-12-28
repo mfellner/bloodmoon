@@ -1,5 +1,9 @@
 # Path to replacing Siril
 
+## Web editor · before 0.4
+
+Follow the [UX delivery plan](web-ux.md) for tab-local work. Protect exports and unsaved images first. Then give frame review the main viewer and make measurements accessible. Keep project storage, large sequences and quality scoring in the later milestones below.
+
 ## 0.4 · Sessions
 
 - [ ] Persist projects, import directories, group by target, night, exposure and filter

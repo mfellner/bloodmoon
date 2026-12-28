@@ -16,7 +16,9 @@ The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The 
 
 1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch to zoom and scroll the controls below the photo. Choose **Open** for a local image, or drop multiple exposures to review a stack.
 2. Try **Auto** and adjust **Exposure**. Use **Before** to compare. For linear FITS, **Screen stretch** reveals faint signal without changing the underlying samples.
-3. Choose **Export** for PNG, JPEG, FITS or TIFF. FITS and TIFF default to **Pipeline** to skip the final tone adjustments unless you select another source. Save a recipe in **Process** to reuse your edits. Closing the tab ends the session.
+3. Choose **Export** and decide what to keep. **Share picture** uses Light. **Save master** keeps enabled Process steps and skips Light and Screen stretch. **Save input samples** keeps the original values. **Save screen stretch** makes the preview a picture. **Save recipe** preserves settings without pixels. Choose the file type and a name, then download.
+
+The web editor asks before replacing edits or a new stack. **Keep current** preserves your undo history. Save important files before leaving the tab.
 
 The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. For larger sets, SER capture review, calibration masters or batch exports, use the Mac app and CLI. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
 
