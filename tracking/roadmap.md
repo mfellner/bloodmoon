@@ -2,7 +2,7 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current preview is [v0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11), Mac build 41. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The current preview is [v0.4.12](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.12), Mac build 42. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
 
@@ -91,6 +91,7 @@ The current preview is [v0.4.11](https://github.com/mfellner/bloodmoon/releases/
 - [x] Batch recipes, [nine-command Siril import](../docs/command-line.md#siril-recipe-import) and reproducible Siril fixture runner
 - [x] [Camera-tested](release-plan.md#dng-input-check) uncompressed 10-, 12-, 14- and 16-bit Bayer DNG strips and tiles in a primary directory or one raw SubIFD
 - [x] Lossless JPEG Bayer DNG and camera linearization verified with Pentax and Blackmagic files
+- [x] [Compare full-resolution Canon CR2 mosaics with LibRaw and a calibrated M17 mean with NumPy and Siril](m17.md)
 - [ ] Add broader camera RAW and sequence interoperability and expand script coverage
 - [x] Publish [regression corpus v1 and benchmark settings](corpus-v1.md) with provenance
 

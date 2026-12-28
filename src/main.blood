@@ -1,9 +1,9 @@
 namespace bloodmoon
 
-priv const VERSION: str = "0.4.11"
+priv const VERSION: str = "0.4.12"
 
 priv const HELP: str = """
-Blood Moon 0.4.11  /  Astrophotography on macOS
+Blood Moon 0.4.12  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
@@ -49,7 +49,8 @@ Operations run left to right
   --profile=srgb|p3 (assign an ICC profile to RGB PNG, JPEG or TIFF)
   @recipe.txt  (one operation per line, # comments)
   @image.bmedits  (selected history revision on matching original pixels)
-Input    .fits.fz supports 16-bit Rice images with one compressed row per tile.
+Input    Selected Canon .cr2 and Bayer .dng files open as unscaled mosaics.
+         .fits.fz supports 16-bit Rice images with one compressed row per tile.
 Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 Bayer FITS uses BAYERPAT, offsets and ROWORDER. Match all sensor patterns.
 Alignment and drizzle convert calibrated lights to RGB before resampling.

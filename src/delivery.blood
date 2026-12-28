@@ -68,6 +68,7 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     if b.len() < 8 { fail .Format }
     let le = b[0] == 73
     if tiff_number(b,2,true,le)? != 42 { fail .Format }
+    if b.len() >= 10 && b[8] == 67 && b[9] == 82 { return cr2(b,limit)? }
     let (at,pattern) = dng_directory(b,tiff_number(b,4,false,le)?,le)?
     let raw = !pattern.is_empty()
     let n = tiff_number(b,at,true,le)?

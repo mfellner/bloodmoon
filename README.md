@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.11 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.12 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.12) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -38,7 +38,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.11 (build 41) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.12 (build 42) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -56,13 +56,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.11 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.11.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.12 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.12.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.11" &&
+cd "$HOME/Downloads/bloodmoon-0.4.12" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -129,7 +129,11 @@ To build a raw master dark or flat, combine matching FITS with **No alignment** 
 
 ## Open a digital negative
 
-Blood Moon reads a limited subset of DNG files. The sensor image must use 10-, 12-, 14- or 16-bit strips or tiles and a standard 2 × 2 Bayer pattern. Uncompressed and [some lossless JPEG camera files](tracking/release-plan.md#dng-input-check) work. A camera linearization table, when present, expands the stored codes to linear counts. Opening one image preserves the mosaic. Choose **Process → Debayer → Use file pattern** to see color. Stacking DNG lights converts each to RGB after calibration and before alignment. Use matching darks and flats. The reader skips the embedded preview and applies no camera color profile, white balance or black-level correction. For other RAW formats use an external converter.
+Open a full-resolution Canon CR2 v2.0 Bayer file to see the raw detector plane. A dark border is normal. Use `trimsec` on the CLI to keep the camera’s active rectangle. To calibrate a set, crop the lights and all matching calibration files the same way. Leave the mosaic intact through calibration. Select **Process → Debayer → Use file pattern** for color. The [M17 example](tracking/m17.md) compares 5D Mark II images with LibRaw, NumPy and Siril.
+
+Support covers the tested 12- and 14-bit lossless layouts. Small or medium RAW, CR3 and other Canon layouts need separate conversion. The camera’s local timestamp is kept as `DATE-LOC`. Supply a verified UTC clock before using Night matching. The 12 MP per-frame web limit includes the detector border. Open larger files on the Mac.
+
+Blood Moon reads a limited subset of DNG files. The sensor image must use 10-, 12-, 14- or 16-bit strips or tiles and a standard 2 × 2 Bayer pattern. Uncompressed and [some lossless JPEG camera files](tracking/release-plan.md#dng-input-check) work. A camera linearization table, when present, expands the stored codes to linear counts. Opening one image preserves the mosaic. Choose **Process → Debayer → Use file pattern** to see color. Aligning DNG lights converts each to RGB after calibration and before registration. Use matching darks and flats. The reader skips the embedded preview and applies no camera color profile, white balance or black-level correction. For other RAW formats use an external converter.
 
 ## Stack exposures
 

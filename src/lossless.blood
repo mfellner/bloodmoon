@@ -1,6 +1,6 @@
 namespace bloodmoon
 
-// ITU T.81 Annex H. One interleaved lossless scan per DNG strip or tile.
+// ITU T.81 Annex H. One interleaved lossless scan per DNG strip, tile or CR2 raw image.
 // No restart intervals, point transform or component subsampling.
 @derive(Copy)
 priv struct Entropy {
@@ -87,7 +87,7 @@ priv fn predict_raw(a: i64, b: i64, c: i64, method: u8) -> i64 {
     }
 }
 
-priv fn lossless_block(b: [u8], width: u64, height: u64, bits: u64, mut f: Frame, x: u64, y: u64) fails { Problem } {
+priv fn lossless_block(b: [u8], width: u64, height: u64, bits: u64, mut f: Frame, x: u64, y: u64, slices: u64 = 0, slice_width: u64 = 0) fails { Problem } {
     if b.len() < 4 || b[0] != 255 || b[1] != 216 || width*height > 67000000 { fail .Format }
     let ids: Vec<u8> = []
     let tables: Vec<DcCodes> = [DcCodes {},DcCodes {},DcCodes {},DcCodes {}]
@@ -139,6 +139,12 @@ priv fn lossless_block(b: [u8], width: u64, height: u64, bits: u64, mut f: Frame
     let e = Entropy { at }
     let prev = Vec.filled<i64>(columns,max/2)
     let row = Vec.filled<i64>(columns,0)
+    // CR2 concatenates complete vertical strips in the entropy stream.
+    // Keep prediction on the encoded grid and scatter only the final sample.
+    let left: u64 = 0
+    let col: u64 = 0
+    let line: u64 = 0
+    let span = slice_width
     for r in 0..rows {
         for j in 0..columns {
             let prediction = if j < n { prev[j] }
@@ -148,6 +154,20 @@ priv fn lossless_block(b: [u8], width: u64, height: u64, bits: u64, mut f: Frame
             let value = (prediction+delta) & 65535
             if value >= max { fail .Format }
             row[j] = value
+            if slices != 0 {
+                f.data[line*width+left+col] = value.to_f32()
+                col+=1
+                if col == span {
+                    col=0
+                    line+=1
+                    if line == height {
+                        line=0
+                        left+=span
+                        if left == slices*slice_width { span=width-left }
+                    }
+                }
+                continue
+            }
             let u = x+j%width
             let v = y+r*(columns/width)+j/width
             if v < f.h && u < f.w { f.data[v*f.w+u] = value.to_f32() }

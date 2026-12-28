@@ -147,6 +147,34 @@ const decodedRaw=new DataView((await run([new Blob([lossless])],4,'',4)).bytes)
 assert.deepEqual([0,1,2,3].map(i=>decodedRaw.getFloat32(2880+4*i)),[2049,2047,2049,2047])
 lossless[lossless.length-1]=0
 await assert.rejects(run([new Blob([lossless])],0))
+// Two vertical slices, two lossless JPEG predictors, no RGB preview.
+const camera = Buffer.alloc(106)
+camera.write('II')
+camera.writeUInt16LE(42,2)
+camera.writeUInt32LE(16,4)
+camera.write('CR',8)
+camera[10]=2
+camera.writeUInt32LE(22,12)
+camera.writeUInt16LE(6,22)
+const scan = Buffer.concat([sof3.subarray(0,-3),Buffer.from([178,165,95,255,217])])
+scan.writeUInt16BE(2,9)
+const tags=[[259,3,1,6],[273,4,1,106],[279,4,1,scan.length],[0xc5e0,4,1,3],[0xc640,3,3,100],[0xc6c5,4,1,1]]
+tags.forEach(([tag,type,n,value],i)=>{
+  const at=24+12*i
+  camera.writeUInt16LE(tag,at)
+  camera.writeUInt16LE(type,at+2)
+  camera.writeUInt32LE(n,at+4)
+  camera.writeUInt32LE(value,at+8)
+})
+camera.writeUInt16LE(1,100)
+camera.writeUInt16LE(2,102)
+camera.writeUInt16LE(2,104)
+const cr2=new Blob([camera,scan])
+const counts=new DataView((await run([cr2],4,'',8)).bytes)
+assert.deepEqual(Array.from({length:8},(_,i)=>counts.getFloat32(2880+4*i)),[2049,2047,2048,2048,2050,2047,2048,2049])
+assert.deepEqual((await run([cr2],4,'debayer=auto',8)).bytes,(await run([cr2,cr2],4,'',8)).bytes)
+camera[92]=4
+await assert.rejects(run([new Blob([camera,scan])],0))
 const original = await run([a], 1)
 assert.equal(original.bytes.byteLength, 24)
 const rot = await run([a], 1, 'rotate=270')

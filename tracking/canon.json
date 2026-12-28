@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1182,
+    "model": "EOS 5D Mark II RAW (3:2)",
+    "size": 29077314,
+    "sha256": "81c5ee6da45c4e22584c5344807ac32e2c9ba82ad274486ba64745ef8dd4f69c"
+  },
+  {
+    "id": 1353,
+    "model": "EOS 450D RAW (3:2)",
+    "size": 17582091,
+    "sha256": "e975f71429b939701dd618a7bac4709c1409f4bb6aa1c3607ceeaa86031c1c4a"
+  },
+  {
+    "id": 1616,
+    "model": "EOS 1000D RAW (3:2)",
+    "size": 10994015,
+    "sha256": "08b0843a7968315b68bd3c71a96c952ebf275d5b5eba4b6094ae8b103522584c"
+  },
+  {
+    "id": 1764,
+    "model": "EOS 400D RAW (3:2)",
+    "size": 10968989,
+    "sha256": "0e752ddaf81795885efc6443c78e5fee4d5f8f00c8d979ef20e235424f98d595"
+  },
+  {
+    "id": 2101,
+    "model": "EOS 40D RAW (3:2)",
+    "size": 10931826,
+    "sha256": "775c806358fedddec7622113a5e399a3330bd5a65e35e37ae1108d8bf58067be"
+  },
+  {
+    "id": 2102,
+    "model": "EOS 40D sRAW2 (sRAW) (3:2)",
+    "size": 5805950,
+    "sha256": "ba644e7dd2abe74eca260e67f0206ff113bf0f62e710f8130611e964d6be5bf1"
+  }
+]

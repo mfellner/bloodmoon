@@ -41,7 +41,7 @@ Confirm the peeled tag matches the live and installed source commit. Verify the 
 
 ## Stable 1.0.0
 
-Follow [stable setup](stable-setup.md) for certificate, notarization and test devices. Require complete [release evidence](../tracking/release-plan.md), a green build on both platforms, validated accessibility and physical phones, signed and notarized Mac distribution tested on a separate Mac, and a public compatibility matrix. Publish the verified binary and checksum with the stable GitHub Release. Omit the preview flag only after these checks pass.
+Follow [stable setup](stable-setup.md) for certificate, notarization and test devices. Require complete [release evidence](../tracking/release-plan.md), a green build on both platforms, validated accessibility and physical phones, signed and notarized Mac distribution tested in the clean environments on the available Mac, and a public compatibility matrix. Publish the verified binary and checksum with the stable GitHub Release. Omit the preview flag only after these checks pass.
 
 ## Compare the deployment with Pages
 
