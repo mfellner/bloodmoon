@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- The native stack job test pauses after 131,072 of 160,000 samples, ignores a selection change, cancels and verifies original pixels, then restarts and resumes. Jobs also check modification times after reading. Pause state is memory-only. Final in-memory reductions remain synchronous.
+
 - On Apple silicon, median integration of 12 copies of a float32 RGB FITS conversion of `assets/orion.jpg` fell from 261,554,176 to 53,116,928 bytes maximum resident memory (0.15 s to 0.12 s, one warm run with `/usr/bin/time -l`). Output was byte-identical. Native tests force 16-sample tiles across channel boundaries. Web tests compare eight FITS reducers against decoded PPM and reject truncated data. A Chromium sigma export on three 96 × 96 FITS files matched the CLI. This does not cover alignment, calibrated stacks or out-of-core output.
 
 - Portable `.bmedits` files retain up to 64 undo and redo states, independently of `.bmoon` stack selection. Native and browser tests restore a middle revision and reject mismatched inputs or file-based steps. The input check uses dimensions and a rolling checksum of float samples. It is not proof of authenticity. Explicitly enable Auto-save edits for one local recovery slot. A fresh editor test restored +1.25 EV and undid to zero in Chromium. A MemFs restart recovered a rotation, undid it and erased the slot. Neither saves pixels or resumes an interrupted integration.

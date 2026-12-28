@@ -91,6 +91,7 @@ test "review excludes outliers, skips duplicates and never deletes source files"
         review_action(mut s,.Align(.Off))
         review_action(mut s,.Include(2))
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.frame.data == [3.0] && s.review.rows.len() == 3 && s.page == 2
         let _ = change(mut s,.Page(1),ui.Cmds.new<Msg>())
         review_action(mut s,.All(false))
@@ -102,8 +103,10 @@ test "review excludes outliers, skips duplicates and never deletes source files"
         review_action(mut s,.Remove)
         assert s.review.reference == 1 && load("/4.fit")?.data == [4.0]
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.review.confirm && s.frame.data == [3.0]
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.frame.data == [50.5]
         review_action(mut s,.Include(1))
         assert s.review.reference == 0
@@ -128,6 +131,7 @@ test "selected alignment reference defines the output coordinates" {
         review_action(mut s,.Select(1))
         review_action(mut s,.Reference)
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.frame.data[26] == 7.0 && s.frame.data[45] == 0.0
         assert s.review.rows[0].path == "/a.fit"
     }
@@ -140,9 +144,11 @@ test "incompatible and missing frames leave current document intact" {
         save("/b.fit",blank(4,4,1),false)?
         add_exposures(mut s.review,["/a.fit","/b.fit","/missing"])?
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.review.notice.contains("Frame 2") && s.frame.h == 2
         review_action(mut s,.Include(1))
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.review.notice.contains("frame 3") && s.frame.h == 2
     }
 }
@@ -160,6 +166,7 @@ test "SER review includes individual exposures in one capture" {
         review_action(mut s,.Include(1))
         review_action(mut s,.Align(.Off))
         action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
         assert s.frame.data == [8.0] && s.review.rows.len() == 3
     }
 }
@@ -236,5 +243,30 @@ test "native selection restores reference, order, inclusion and settings atomica
         assert s.mode == 3 && !s.review.rows[2].included
         assert (try resume_session(mut s,"[]")) is .Err(.Mismatch)
         assert s.review.rows[1].path == "/4.fit"
+    }
+}
+
+test "a paused tile job ignores changes, cancels cleanly and can restart" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let original = s.frame.data.clone()
+        save("/a.fit",blank(400,400,1),false)?
+        save("/b.fit",blank(400,400,1),false)?
+        add_exposures(mut s.review,["/a.fit","/b.fit"])?
+        s.align = .Off
+        action(mut s,.Integrate)?
+        for i in 0..3 { tick_stack(mut s) }
+        assert s.job.disk.offset == 131072 && s.job.active
+        let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        let _ = change(mut s,.Review(.Clear),ui.Cmds.new<Msg>())
+        tick_stack(mut s)
+        assert s.job.paused && s.review.rows.len() == 2 && s.job.disk.offset == 131072
+        let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        assert s.frame.data == original && !s.job.active && s.job.disk.output.data.is_empty()
+        action(mut s,.Integrate)?
+        tick_stack(mut s)
+        for i in 0..2 { let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>()) }
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.w == 400 && s.frame.h == 400
     }
 }

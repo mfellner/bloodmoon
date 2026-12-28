@@ -41,7 +41,9 @@ Click **Add frames…** to select matching exposures. Add more files later with 
 - Choose **Translation** for whole-pixel shifts or **Rotation + scale** when the field rotates. Both need detectable stars. Use **No alignment** for registered frames, calibration masters or trails.
 - **Mean** averages samples. **Median** uses the middle value. **Trimmed mean** discards one high and one low sample when at least three are available. **Sigma clipping** rejects outliers around the median. **Maximum** preserves the brightest samples for star trails.
 
-Click **Stack** once at least two frames are included. The result opens in Develop. Export the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
+Use **Scan** to measure stars and read FITS headers, then select a light. **Match** selects matching exposures and **Best ref** ranks the included lights. Verify roles before continuing. Use **Session → Save** to record frame order, roles and exclusions. To restore, add the same source files first.
+
+Click **Stack** once at least two lights are included. During processing choose **Pause** or **Resume** without closing the app. **Cancel** or Escape discards partial results. The window checks between frames and FITS tiles. Final calibration, registration or integration can still block it. The result opens in Develop. Export the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
 
 ## Edit a processing recipe
 

@@ -181,7 +181,7 @@ priv fn scan_next(mut r: Review) needs { std.sys.Fs } {
     r.notice = "Checked ${r.cursor} of ${r.rows.len()} exposures"
 }
 
-priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem } {
+priv fn integrate_selection(mut s: Studio) fails { Problem } {
     s.review.scanning = false
     let n = included_count(s.review)
     if n < 2 { fail .Empty }
@@ -195,48 +195,20 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
         return
     }
     s.review.confirm = false
-    let frames: Vec<Frame> = []
     let align = if s.align is .Track(_,_) { motion(s.review.motion)? } else { s.align }
-    let stream = RunningMean { alignment:align }
-    let incremental = s.mode == 0
-    for row in s.review.rows { if row.included && row.role != "L" { incremental = false } }
-    let paths: Vec<str> = []
-    let tiled = (align is .Off) && tile_mode(stack_mode(s.mode))
-    for row in s.review.rows {
-        if row.included && (row.role != "L" || !fits_name(row.path)) { tiled = false; break }
-    }
-    let roles = ""
-    // Registration always uses element zero. Preserve the visible list order.
     let first = if align is .Track(_,_) { 0u64 } else { s.review.reference }
+    let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
+    job.tiled = (align is .Off) && tile_mode(job.mode)
     for j in 0..s.review.rows.len() {
         let i = if j == 0 { first } else if j <= first { j-1 } else { j }
         let row = s.review.rows[i]
         if !row.included { continue }
-        if tiled { paths.push(row.path.clone()); continue }
-        roles.push(row.role)
-        let f = exposure_frame(row) ?? {
-            s.review.notice = "Cannot read frame ${i+1}. Exclude it or remove it."
-            return
-        }
-        if !frames.is_empty() && !compatible(frames[0],f) {
-            s.review.notice = "Frame ${i+1} has different dimensions or channels."
-            return
-        }
-        if incremental {
-            if (try stream.add(move f)) is .Err(err) {
-                s.review.notice = "Frame ${i+1} · ${explain(err)}"
-                return
-            }
-        } else { frames.push(move f) }
+        job.order.push(i)
+        job.paths.push(row.path.clone())
+        job.roles.push(row.role)
+        if row.role != "L" || !fits_name(row.path) { job.tiled = false }
     }
-    let f = if tiled { disk_stack(paths,stack_mode(s.mode))? }
-        else if incremental { RunningMean.finish(move stream)? }
-        else if frames.len() == n { stack(frames,align,stack_mode(s.mode))? }
-        else { calibrated(frames,roles,align,stack_mode(s.mode))? }
-    replace_frame(mut s,move f,"Stack · $n frames")
-    for row in s.review.rows {
-        if row.included { let _ = s.stack_sources.insert(row.path.clone()) }
-    }
-    s.status = "Stacked $n frames · ${stack_mode(s.mode)}"
-    s.review.notice = "Change the selection to build another stack."
+    job.incremental = job.mode == "mean" && job.order.len() == n
+    s.job = move job
+    s.review.notice = "Preparing stack"
 }

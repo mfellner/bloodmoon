@@ -1,0 +1,96 @@
+namespace bloodmoon
+
+// One decoded frame or one integration tile per event-loop turn. The active
+// document is untouched until the last step succeeds and sources still match.
+priv struct StackJob {
+    active: bool = false
+    paused: bool = false
+    tiled: bool = false
+    incremental: bool = false
+    mode: str = ""
+    roles: str = ""
+    lights: u64 = 0
+    order: Vec<u64> = []
+    paths: Vec<str> = []
+    times: Vec<i64> = []
+    frames: Vec<Frame> = []
+    disk: DiskStack = DiskStack {}
+    stream: RunningMean = RunningMean {}
+}
+
+priv fn progress(j: StackJob) -> str {
+    if j.paused { return "Paused · keep this window open" }
+    if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
+    if j.tiled && !j.disk.output.data.is_empty() {
+        return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
+    }
+    "Combining ${j.lights} lights"
+}
+
+priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails { Problem } {
+    let k = j.times.len()
+    if k < j.paths.len() {
+        let stat = std.sys.Fs.stat(j.paths[k]) ?? { fail .Read }
+        if j.tiled {
+            let _ = disk_step(mut j.disk,j.paths,j.mode)?
+        } else {
+            let f = exposure_frame(r.rows[j.order[k]])?
+            if j.incremental { j.stream.add(move f)? }
+            else {
+                if !j.frames.is_empty() && !compatible(j.frames[0],f) { fail .Mismatch }
+                j.frames.push(move f)
+            }
+        }
+        j.times.push(stat.modified.ns)
+        return false
+    }
+    if j.tiled && !disk_step(mut j.disk,j.paths,j.mode)? { return false }
+    for i in 0..j.paths.len() {
+        let stat = std.sys.Fs.stat(j.paths[i]) ?? { fail .Read }
+        if stat.modified.ns != j.times[i] { fail .Mismatch }
+    }
+    true
+}
+
+priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
+    let n = j.lights
+    let align = j.stream.alignment
+    let f = if j.tiled { std.mem.replace(mut j.disk.output,blank(1,1,1)) }
+        else if j.incremental { RunningMean.finish(std.mem.replace(mut j.stream,RunningMean {}))? }
+        else if j.frames.len() == n { stack(j.frames,align,j.mode)? }
+        else { calibrated(j.frames,j.roles,align,j.mode)? }
+    replace_frame(mut s,move f,"Stack · $n frames")
+    for path in j.paths { let _ = s.stack_sources.insert(path.clone()) }
+    s.status = "Stacked $n frames · ${j.mode}"
+    s.review.notice = "Change the selection to build another stack."
+}
+
+priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
+    if !s.job.active || s.job.paused { return }
+    let k = s.job.times.len()
+    let state = try advance(mut s.job,s.review)
+    if state is .Err(err) {
+        let label = if k < s.job.order.len() {
+            let i = s.job.order[k]+1
+            if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
+        } else { "Integration" }
+        s.review.notice = "$label · ${explain(err)}"
+        s.job = StackJob {}
+    } else if state is .Ok(true) {
+        let job = std.mem.replace(mut s.job,StackJob {})
+        if (try finish_stack(mut s,move job)) is .Err(err) { s.review.notice = explain(err) }
+    }
+}
+
+priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
+    v.col("progress",ui.Box { h:.Fill, align:.Center, justify:.Center, gap:16.0, style:fill(mut v,WELL,12.0,12.0) }) { v =>
+        v.key(.Escape,ui.Mods {},.StopStack)
+        v.image("moon",ui.Size {w:64.0,h:64.0},s.logo)
+        label(mut v,"title",progress(s.job),20.0,INK,ui.FACE_SEMIBOLD)
+        label(mut v,"method","${s.job.mode}   /   ${s.job.paths.len()} exposures",13.0,MUTED,ui.FACE_MONO)
+        v.row("buttons",ui.Box {gap:9.0,justify:.Center}) { v =>
+            button(mut v,"pause",if s.job.paused { "Resume" } else { "Pause" },.PauseStack,true)
+            button(mut v,"cancel","Cancel",.StopStack,false)
+        }
+    }
+}

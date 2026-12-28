@@ -35,25 +35,34 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
     fits_samples(data,0,a,n)?
 }
 
-priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072) -> Frame needs { std.sys.Fs } fails { Problem } {
-    let layouts: Vec<FitsLayout> = []
-    for path in paths {
-        let item = disk_layout(path)?
+priv struct DiskStack {
+    layouts: Vec<FitsLayout> = []
+    output: Frame = Frame {w:0,h:0,data:[]}
+    offset: u64 = 0
+}
+
+priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 131072) -> bool needs { std.sys.Fs } fails { Problem } {
+    if d.layouts.len() < paths.len() {
+        let item = disk_layout(paths[d.layouts.len()])?
         item.cards = []
-        layouts.push(move item)
+        d.layouts.push(move item)
+        return false
     }
-    let output = tiled_output(layouts)?
-    let offset: u64 = 0
+    if d.offset == 0 { d.output = tiled_output(d.layouts)? }
     let size = std.num.min(budget,tile_limit(paths.len()))
     if size == 0 || !tile_mode(mode) { fail .Arguments }
-    while offset < output.data.len() {
-        let n = std.num.min(size,output.data.len()-offset)
-        let samples: Vec<Vec<f32>> = []
-        for i in 0..paths.len() { samples.push(disk_piece(paths[i],layouts[i],offset,n)?) }
-        reduce_tile(mut output,offset,samples,mode)
-        offset += n
-    }
-    output
+    let n = std.num.min(size,d.output.data.len()-d.offset)
+    let samples: Vec<Vec<f32>> = []
+    for i in 0..paths.len() { samples.push(disk_piece(paths[i],d.layouts[i],d.offset,n)?) }
+    reduce_tile(mut d.output,d.offset,samples,mode)
+    d.offset += n
+    d.offset == d.output.data.len()
+}
+
+priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072) -> Frame needs { std.sys.Fs } fails { Problem } {
+    let d = DiskStack {}
+    while !disk_step(mut d,paths,mode,budget)? {}
+    std.mem.replace(mut d.output,blank(1,1,1))
 }
 
 test "disk tiles agree with in-memory reducers across RGB planes and a short tail" {

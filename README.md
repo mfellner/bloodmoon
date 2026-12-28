@@ -103,7 +103,9 @@ For a comet or asteroid with known drift, select **Moving target** and enter mot
 
 For FITS sequences, **Scan** on Mac reads quality and headers one file at a time. The web app checks files as they load. Select a light and choose **Match** or **Match group** to replace the current inclusion list with exposures sharing its target, date, filter, exposure and camera settings. Review matches before stacking. **Best reference** favors sharp, round stars and more detections. You can override it.
 
-For long sequences, **Mean** decodes one light at a time. Registration also keeps a reference and coverage counts. Other methods and stacks with separate calibration files still load the set in memory. Browser limits continue to apply.
+For long sequences, **Mean** can read one light at a time. Unaligned FITS stacks with no calibration also use small tiles for median, trim, sigma, maximum and rejection. Aligned stacks with other methods and calibrated stacks can load the entire set in memory. Browser limits still apply.
+
+On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps the partial stack in memory until you quit. Cancellation takes effect between frames or tiles. The final combination can take time on large images.
 
 For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** works with dithered translations up to 3 MP per input. It cannot correct rotation.
 
@@ -149,7 +151,7 @@ The CLI protects existing outputs by default. Run `bloodmoon --help` or see the 
 
 ## About the project
 
-[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The [web editor](landing/editor/) runs the controls and edit history in one Blood WebAssembly module and processes images in a separate worker. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
+[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The [web editor](landing/editor/) runs the controls and edit history in one Blood WebAssembly module and processes images in a separate worker. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). Keep your current tools for camera RAW, automatic plate solving, distortion correction, rotated drizzle and general Siril scripts. See the [validation plan and measured limits](tracking/release-plan.md).
 
 [Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
 

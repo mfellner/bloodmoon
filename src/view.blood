@@ -479,6 +479,7 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
 }
 
 pub fn draw(s: Studio, mut v: ui.View<Msg>) {
+    if s.job.active { progress_view(s,mut v); return }
     let vw = v.width()
     let vh = v.height()
     let compact = vw < 900.0
