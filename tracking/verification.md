@@ -274,3 +274,7 @@ At 0504a2d45a92274685272b60b2bf504d4046304a the local Mac, CLI, web, geometry, r
 ## Pause during high-resolution registration · local 64
 
 The second 61 MP registration held input beyond 500 ms. Move stack ownership off the Mac event loop and stop inside compressed and uncompressed FITS decoding. Reject a late result on cancel, recheck a changed sequence index after pause, handle a missing worker and require exact output on immediate retry. [Timing protocol and six retries](lco-night.md#cancel-during-registration). On a second [cross-midnight observation](tenerife.md#ls-her-v-results), all 1,632 roster decisions and every dark-corrected mean sample matched independent calculations. Keep the missing V flat, spoken access and physical input gates open. Next exercise the real background path with a 420-file session, interrupted tiles, restored selection and CLI replay.
+
+## Explain a resumed stack · local 65
+
+At ac0d5648c25708125b702a4c366999d78ae83d74 the integrated local suites passed with 228 tests, Mac bundle, CLI, web, geometry, M51, HST, registration, frame reader and full session checks. The old receipt did not distinguish restored samples. Require exact replay counts, a clean reset and full-night keyboard p95 within 100 ms. Require both Escape and worker idle within 500 ms and exact CLI replay. [Two 420-file trials using the interactive worker](holomon.md#see-what-the-mac-restored) passed. Next remove the synchronous alignment report and protect sidecars on late collisions.

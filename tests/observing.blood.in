@@ -7,7 +7,8 @@ priv fn night_time(label:str,t:std.time.Timer) needs { std.sys.Stdio,std.sys.Clo
     print_line("$label,$n")?
 }
 
-priv fn night_trial(paths:[str], width:f32, height:f32, input:std.sync.Channel<FrameRequest>, output:std.sync.Channel<FrameDelivery>, interrupt:std.sync.Atomic<bool>) needs { FilePublication, std.tasks.Tasks,ui.WindowHost,std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
+priv fn night_trial(paths:[str], width:f32, height:f32, input:std.sync.Channel<FrameRequest>, output:std.sync.Channel<FrameDelivery>, interrupt:std.sync.Atomic<bool>,
+    work:std.sync.Channel<StackWork>, results:std.sync.Channel<StackWork>, cancel:std.sync.Atomic<bool>) needs { FilePublication, std.tasks.Tasks,ui.WindowHost,std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
     let sh=ui.Window.open(width,height,"Observing",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
     if !sh.is_open() { fail .Read }
     let scene=ui.Scene.open<Msg>(1536,width,height)
@@ -118,40 +119,61 @@ priv fn night_trial(paths:[str], width:f32, height:f32, input:std.sync.Channel<F
     if s.job.active || s.frame.data!=old { fail .Mismatch }
     let _=s.review.masters.pop() ?? { fail .Mismatch }
     s.review.checkpoint="night.bmresume"
+    let computing=false
+    let cancelled=0u64
     for attempt in 0..2 {
         integrate_selection(mut s)?
         if !s.job.active || !s.job.tiled || s.job.paths.len()!=368 { fail .Mismatch }
         let paused=false
-        let restored=false
         while s.job.active {
+            if start.elapsed_ns()>300000000000 { fail .Mismatch }
             let turn=std.time.Timer.start()
-            stack_turn(mut s)
-            night_time("Stack",turn)?
-            if s.job.disk.cp.restored>0 { restored=true }
-            if s.job.active && s.job.disk.offset>0 && !paused {
+            let changed=background_stack(mut s,mut computing,work,results,cancel)
+            if cancelled>0 && !computing {
+                print_line("Quiescent,${start.elapsed_ns()-cancelled}")?
+                cancelled=0
+            }
+            if changed {
+                if s.dirty { refresh(mut s,mut sh) }
                 scene.invalidate()
-                let _=scene.step_host_with(s,mut sh,draw)
+                let kind=scene.step_host_with(s,mut sh,draw)
+                if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+                night_time("Stack",turn)?
+            }
+            let title=progress(s.job)
+            let combining=title.starts_with("Combining pixels") || title.starts_with("Restoring tiles")
+            if computing && combining && phase_fraction(s.job)>0.0 && !paused {
                 let t=std.time.Timer.start()
                 scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
-                let at=s.job.disk.offset
-                stack_turn(mut s)
-                if !s.job.paused || s.job.disk.offset!=at || s.frame.data!=old { fail .Mismatch }
+                let at=phase_fraction(s.job)
+                if background_stack(mut s,mut computing,work,results,cancel) { fail .Mismatch }
+                if !s.job.paused || phase_fraction(s.job)!=at || s.frame.data!=old { fail .Mismatch }
                 paused=true
                 scene.invalidate()
                 let kind=scene.step_host_with(s,mut sh,draw)
                 if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+                night_time("Pause",t)?
                 if attempt==0 {
+                    let escape=std.time.Timer.start()
                     scene.input_with(mut s,.Key {key:.Escape},draw,change)
-                    night_time("Cancel",t)?
+                    cancelled=start.elapsed_ns()
+                    scene.invalidate()
+                    let stop=scene.step_host_with(s,mut sh,draw)
+                    if !(stop is .Idle) { let _=sh.present(mut scene,stop,scene.wants_frame()) }
+                    night_time("Cancel",escape)?
                     if s.job.active || s.frame.data!=old || s.review.reference!=pin || verified_text(s,[])?!=saved { fail .Mismatch }
                     break
                 }
                 scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
                 if s.job.paused { fail .Mismatch }
             }
+            if computing && (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
         }
-        if !paused || (attempt==1 && !restored) { fail .Mismatch }
+        if !paused { fail .Mismatch }
     }
+    if computing || cancelled!=0 || !s.status.ends_with("from checkpoint") { fail .Mismatch }
+    if !s.review.notice.ends_with("of 2174144 samples restored") { fail .Mismatch }
+    print_line("Restored,${s.review.notice.split(" ")[0]}")?
     if s.frame.data.len()!=2174144 || s.review.reference!=pin || verified_text(s,[])?!=saved { fail .Mismatch }
     let master=export_image(s,true)
     save("reopened.fits",master,false)?
@@ -169,16 +191,26 @@ pub fn main() -> u8 {
         let input=std.sync.Channel.new<FrameRequest>(1)
         let output=std.sync.Channel.new<FrameDelivery>(1)
         let interrupt=std.sync.Atomic.new(false)
+        let work=std.sync.Channel.new<StackWork>(1)
+        let results=std.sync.Channel.new<StackWork>(1)
+        let cancel=std.sync.Atomic.new(false)
         let code:u8=0
         scope {
             let reader=fork { frame_reader(input,output,interrupt) }
-            let result=try night_trial(args[0..420],if compact {760.0} else {1170.0},if compact {590.0} else {800.0},input,output,interrupt)
+            let worker=fork { stack_worker(work,results,cancel) }
+            let result=try night_trial(args[0..420],if compact {760.0} else {1170.0},if compact {590.0} else {800.0},input,output,interrupt,work,results,cancel)
+            cancel.store(true,.Release)
+            std.sync.Channel.close(work)
+            std.sync.Channel.close(results)
             interrupt.store(true,.Release)
             std.sync.Channel.close(input)
             std.sync.Channel.close(output)
             std.tasks.Task.join_ok(move reader)
+            std.tasks.Task.join_ok(move worker)
             if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
         }
+        std.sync.Channel.release(move work)
+        std.sync.Channel.release(move results)
         std.sync.Channel.release(move input)
         std.sync.Channel.release(move output)
         code

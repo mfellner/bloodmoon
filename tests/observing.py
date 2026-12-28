@@ -43,13 +43,17 @@ def trial(tool, paths, reference, flag, cli):
         for line in p.stdout.splitlines():
             if re.fullmatch('[A-Za-z]+,[0-9]+',line):
                 k,v=line.split(',')
-                metrics.setdefault(k,[]).append(int(v)/1e6)
+                metrics.setdefault(k,[]).append(int(v) if k=='Restored' else int(v)/1e6)
+        count, = metrics.pop('Restored')
+        print('Restored samples',count)
+        assert 0<count<2174144
         for k,values in metrics.items():
             p95=sorted(values)[math.ceil(len(values)*.95)-1]
             print(k,len(values),'p95',round(p95,3),'max',round(max(values),3),'ms')
         assert len(metrics['Key'])==419 and len(metrics['Photo'])==420
         assert len(metrics['Cancel'])==len(metrics['Total'])==1
-        assert max(metrics['Cancel'])<=500
+        assert len(metrics['Pause'])==2 and len(metrics['Quiescent'])==1
+        assert max(metrics['Cancel']+metrics['Pause']+metrics['Quiescent'])<=500
         for k in ('Key','Stack','Verify'):
             assert sorted(metrics[k])[math.ceil(len(metrics[k])*.95)-1]<=100
         peak=re.search(r'(\d+)\s+maximum resident set size',p.stderr)

@@ -183,6 +183,14 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
     s.receipt = "$n lights · $method"
     s.status = "Stacked $n frames · $method"
     s.review.notice = "Change the selection to build another stack."
+    let restored=j.disk.cp.restored
+    if restored>0 {
+        let total=s.frame.data.len()
+        let percent=100*restored/total
+        let amount=if percent==0 { "<1%" } else { "$percent%" }
+        s.status="Stacked $n · $amount from checkpoint"
+        s.review.notice="$restored of $total samples restored"
+    }
 }
 
 priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {

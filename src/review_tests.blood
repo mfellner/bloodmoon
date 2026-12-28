@@ -324,6 +324,18 @@ test "cancel and reopen a native stack with a completed tile" {
         assert s.frame.w == old_width && s.job.active
         tick_stack(mut s)
         assert s.frame.w == 400 && s.frame.h == 400 && !s.job.active
+        assert s.status=="Stacked 2 · 81% from checkpoint"
+        assert s.review.notice=="131072 of 160000 samples restored"
+        s.review.confirm=true
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.status=="Stacked 2 · 100% from checkpoint"
+        assert s.review.notice=="160000 of 160000 samples restored"
+        s.review.confirm=true
+        s.review.checkpoint=""
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.status=="Stacked 2 frames · mean" && !s.review.notice.contains("restored")
     }
 }
 
