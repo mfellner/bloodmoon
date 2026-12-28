@@ -29,3 +29,11 @@ bloodmoon info result.fit
 ```
 
 The 32-input calibrated correlation run took 13.53 seconds with peak RSS of 760,152,064 bytes on Apple M4 Pro in a single run, excluding the batch trim. The 4095 × 4096 mono output reopened with mean 157.5596 and estimated noise 6.1393. Repeating the checkpoint command with a fresh output name produced an identical file. This single-night CCD dataset has two science exposures and cannot stand in for a complete DSLR, narrowband or multi-night assessment.
+
+## Check automatic stellar width
+
+The original estimator discarded profiles wider than 6 px. It reported 5.8365 px on the 32-input calibrated correlation master, while a separate fit of 97 isolated central peaks gave a median of 7.34 px. This bias affects the automatic deconvolution kernel. Build 25 fits the background, amplitude, center and circular Gaussian width together. It rejects poor fits and keeps profiles with FWHM of 1–12 px.
+
+Use `bloodmoon psf master.fit --csv` to select the same peaks for an independent calculation. For each of the 91 reported integer centers use a 21 × 21 patch, reduced to 17 × 17 if the larger patch would cross an edge. Fit a two-dimensional circular Gaussian plus constant by ordinary least squares with SciPy `least_squares`. Initialize (dx, dy, sigma, amplitude, sky) at (0, 0, 2.4, peak minus patch median, patch median). Bound each displacement at ±1 px, sigma at 0.3–7 px and amplitude above zero. Scale sigma by 2.354820045. The independent median was 7.245803 px and Blood Moon reported 7.2458 px. The maximum difference per accepted star was 0.000011 px. The middle half of the widths spanned 6.76–7.78 px. A single kernel cannot represent all field positions equally well.
+
+On `crop=1500,1500,1024,1024` from that master, the narrower field gave 8.0902 px. Chromium applied `deconv=3,auto`, undid, redid and exported a processed FITS master. All 1,048,576 float samples matched the CLI. This comparison checks the model fit and processing agreement. It does not measure a true atmospheric seeing profile, photometric flux preservation or performance on diffuse nebulosity.

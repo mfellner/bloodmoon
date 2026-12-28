@@ -11,7 +11,7 @@ bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
 bloodmoon noise IMAGE...
 bloodmoon flats [--bias=MASTER.fit] IMAGE...
-bloodmoon psf IMAGE
+bloodmoon psf IMAGE [--csv]
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
@@ -194,9 +194,11 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             }
         }
         "psf" => {
-            if n != 2 { fail .Arguments }
-            let width = estimate_psf(load(a[1])?)?
-            print_line("Gaussian FWHM · ${std.text.fmt_f64_fixed(width,4)} px")?
+            let report = n == 3 && a[2] == "--csv"
+            if n != 2 && !report { fail .Arguments }
+            let (width,rows) = psf_profiles(load(a[1])?,report)?
+            if report { print_line(rows.trim())? }
+            else { print_line("Gaussian FWHM · ${std.text.fmt_f64_fixed(width,4)} px")? }
         }
         "flats" => {
             if n < 2 { fail .Arguments }

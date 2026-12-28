@@ -69,7 +69,7 @@ An independent Astropy TAN fixture at RA 359.999°, Dec 23.5° with CD rows (-0.
 
 ## Estimating the point-spread function
 
-The circular profile estimator measured 2.9786 px on the eight-star Astropy fixture with Gaussian variance 1.6 px² (expected 2.97864). It returned 2.1419 on the Orion JPEG, where the processing history is unknown. All five M13 frames and their field-correlated mean failed the isolated-star check. Do not rely on automatic PSF fitting on crowded or noisy data. The Mac and browser pipelines support an explicit width for these cases. No quantitative transfer claim follows from the JPEG check.
+The circular profile estimator measured 2.9786 px on the eight-star Astropy fixture with Gaussian variance 1.6 px² (expected 2.97864). The initial implementation returned 2.1419 on the Orion JPEG, where the processing history is unknown. All five M13 frames and their field-correlated mean failed the isolated-star check. Do not rely on automatic PSF fitting on crowded or noisy data. The Mac and browser pipelines support an explicit width for these cases. Build 25 fits the background jointly and reported 2.2478 on the same JPEG. The [Feder star comparison](feder.md#check-automatic-stellar-width) documents independent on-sky fits and selection bias.
 
 ## DNG input check
 
@@ -125,4 +125,4 @@ Ignoring distortion displaced the predicted positions by up to 1.4032 pixels. Th
 
 ## Apple silicon build verification
 
-Run `make mac-test` from the checkout. The [Mac workflow](../.github/workflows/mac.yml) uses the [macOS 15 arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and checks the pinned toolchain archive and dependency lock. [Bundle smoke tests](../tests/mac.sh) move a copy to a temporary path with a space, check its ad-hoc signature, architecture, resources and version, stack copies of the Orion sample and compare the FITS payload, try to overwrite the master, export PNG and render both workspaces. This does not install over an existing app. Release signing, notarization, a clean Gatekeeper launch and manual testing with VoiceOver and physical touch devices remain separate checks.
+Run `make mac-test` from the checkout. The [Mac workflow](../.github/workflows/mac.yml) uses the [macOS 26 arm64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and checks the pinned toolchain archive and dependency lock. [Bundle smoke tests](../tests/mac.sh) move a copy to a temporary path with a space, check its ad-hoc signature, architecture, resources and version, stack copies of the Orion sample and compare the FITS payload, try to overwrite the master, export PNG and render both workspaces. This does not install over an existing app. Release signing, notarization, a clean Gatekeeper launch and manual testing with VoiceOver and physical touch devices remain separate checks.

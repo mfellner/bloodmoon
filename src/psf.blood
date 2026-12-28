@@ -1,45 +1,99 @@
 namespace bloodmoon
 
-// For a circular Gaussian, the product of two opposite samples divided
-// by the squared peak is exp(-r²/σ²). The fractional centroid cancels.
-// Reject asymmetric, crowded and undersampled profiles.
+// Solve the five normal equations for a normalized stellar profile. Pivot
+// the augmented matrix and discard ill-conditioned or non-finite updates.
+priv fn psf_step(mut a: Vec<f64>) -> bool {
+    for k in 0..5 {
+        let pivot = k
+        for i in k+1..5 {
+            if std.f64.abs(a[6*i+k]) > std.f64.abs(a[6*pivot+k]) { pivot = i }
+        }
+        let d = a[6*pivot+k]
+        if !std.f64.is_finite(d) || std.f64.abs(d) < 1.0e-9 { return false }
+        for j in k..6 {
+            let swap = a[6*k+j]
+            a[6*k+j] = a[6*pivot+j]/d
+            if pivot != k { a[6*pivot+j] = swap }
+        }
+        for i in 0..5 {
+            if i == k { continue }
+            let factor = a[6*i+k]
+            for j in k..6 { a[6*i+j] -= factor*a[6*k+j] }
+        }
+    }
+    true
+}
+
+// Fit a circular Gaussian and a constant sky jointly. The sky at the edge
+// initializes the fit but need not be free of signal from a broad profile.
 priv fn stellar_width(f: Frame, c: u64, p: Star) -> Option<f64> {
     let x = p.x.to_u64()
     let y = p.y.to_u64()
     if x < 8 || y < 8 || x+8 >= f.w || y+8 >= f.h { return .None }
-    let base = c*f.w*f.h
-    let at = base+y*f.w+x
+    let radius: u64 = if x >= 10 && y >= 10 && x+10 < f.w && y+10 < f.h { 10 } else { 8 }
+    let side = 2*radius+1
+    let at = (c*f.h+y-radius)*f.w+x-radius
     let edge: Vec<f64> = []
-    for i in 0..16 {
-        edge.push(f.data[base+(y-8)*f.w+x-8+i].to_f64())
-        edge.push(f.data[base+(y+8)*f.w+x+8-i].to_f64())
-        edge.push(f.data[base+(y+8-i)*f.w+x-8].to_f64())
-        edge.push(f.data[base+(y-8+i)*f.w+x+8].to_f64())
+    let patch: Vec<f64> = []
+    for i in 0..side {
+        for j in 0..side {
+            let v = f.data[at+i*f.w+j].to_f64()
+            if i == 0 || j == 0 || i+1 == side || j+1 == side { edge.push(v) }
+            patch.push(v)
+        }
     }
     let sky = median(mut edge)
     for v in mut edge { v = std.f64.abs(v-sky) }
     let noise = median(mut edge)*1.4826
     let center = p.peak.to_f64()-sky
     if center <= 10.0*noise { return .None }
-    let widths: Vec<f64> = []
-    let steps: Vec<u64> = [1,f.w,f.w+1,f.w-1]
-    for i in 0..4 {
-        for r in 1..5 {
-            let a = (f.data[at+r*steps[i]].to_f64()-sky)/center
-            let b = (f.data[at-r*steps[i]].to_f64()-sky)/center
-            if a >= 1.0 || b >= 1.0 { return .None }
-            if std.num.min(a,b) < std.num.max(0.08,3.0*noise/center) { break }
-            let d2 = (r*r).to_f64()*(if i < 2 { 1.0 } else { 2.0 })
-            widths.push(2.354820045*std.f64.sqrt(-d2/std.f64.ln(a*b)))
+    for v in mut patch { v = (v-sky)/center }
+    let model: Vec<f64> = [0.0,0.0,2.0,1.0,0.0]
+    let jac = Vec.filled<f64>(6,1.0)
+    for _ in 0..16 {
+        let a = Vec.filled<f64>(30,0.0)
+        let sigma = model[2]
+        let inv = 1.0/(sigma*sigma)
+        let error: f64 = 0.0
+        for i in 0..side {
+            let dy = i.to_f64()-radius.to_f64()-model[1]
+            for j in 0..side {
+                let dx = j.to_f64()-radius.to_f64()-model[0]
+                let r2 = (dx*dx+dy*dy)*inv
+                let g = std.f64.exp(-0.5*r2)
+                let v = model[3]*g
+                jac[0] = v*dx*inv
+                jac[1] = v*dy*inv
+                jac[2] = v*r2/sigma
+                jac[3] = g
+                jac[5] = patch[i*side+j]-v-model[4]
+                error+=jac[5]*jac[5]
+                for m in 0..5 {
+                    for n in 0..6 { a[6*m+n]+=jac[m]*jac[n] }
+                }
+            }
+        }
+        if !psf_step(mut a) { return .None }
+        let update: f64 = 0.0
+        for i in 0..5 {
+            let change = a[6*i+5]
+            if !std.f64.is_finite(change) { return .None }
+            model[i]+=change
+            update+=change*change
+        }
+        if model[2] < 0.3 || model[2] > 7.0 || model[3] <= 0.0 { return .None }
+        if update < 1.0e-10 {
+            let width = model[2]*2.354820045
+            if width < 1.0 || width > 12.0 || std.f64.abs(model[0]) > 1.0 || std.f64.abs(model[1]) > 1.0 { return .None }
+            if std.f64.sqrt(error/patch.len().to_f64()) > model[3]*0.05 { return .None }
+            return .Some(width)
         }
     }
-    if widths.len() < 3 { return .None }
-    let width = median(mut widths)
-    if width < 1.0 || width > 6.0 || widths[widths.len()*3/4]-widths[widths.len()/4] > 0.25*width { return .None }
-    .Some(width)
+    .None
 }
 
-pub fn estimate_psf(f: Frame) -> f64 fails { Problem } {
+priv fn psf_profiles(f: Frame, report: bool) -> (f64,str) fails { Problem } {
+    let csv = "x,y,peak,fwhm_px\n"
     let peaks = stars(f)
     let widths: Vec<f64> = []
     let c: u64 = if f.planes == 3 { 1 } else { 0 }
@@ -52,10 +106,18 @@ pub fn estimate_psf(f: Frame) -> f64 fails { Problem } {
             if d > 0 && d <= 64 { break true }
         } else { false }
         if blended { continue }
-        if stellar_width(f,c,p) is .Some(width) { widths.push(width) }
+        if stellar_width(f,c,p) is .Some(width) {
+            widths.push(width)
+            if report { csv.push("${p.x},${p.y},${p.peak},$width\n") }
+        }
     }
     if widths.len() < 3 { fail .NoStars }
-    median(mut widths)
+    (median(mut widths),csv)
+}
+
+pub fn estimate_psf(f: Frame) -> f64 fails { Problem } {
+    let (width,_) = psf_profiles(f,false)?
+    width
 }
 
 test "PSF from fractional stars ignores an isolated pixel and an elongated source" {
@@ -76,4 +138,17 @@ test "PSF from fractional stars ignores an isolated pixel and an elongated sourc
     f.data[n+4000] = 900.0
     assert std.f64.abs(estimate_psf(f)?-2.354820045*1.3) < 0.001
     assert (try estimate_psf(blank(32,32,1))) is .Err(.NoStars)
+}
+
+test "automatic PSF retains wide stars and fits their sky independently" {
+    let f = blank(120,120,1)
+    for y in 0..120 {
+        for x in 0..120 {
+            let dx = (x%40).to_f64()-20.35
+            let dy = (y%40).to_f64()-19.85
+            let sigma: f64 = if y < 40 { 1.8 } else { 3.25 }
+            f.data[y*120+x] = (111.0+350.0*std.f64.exp(-(dx*dx+dy*dy)/(2.0*sigma*sigma))).to_f32()
+        }
+    }
+    assert std.f64.abs(estimate_psf(f)?-2.354820045*3.25) < 0.001
 }
