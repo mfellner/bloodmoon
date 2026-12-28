@@ -21,16 +21,17 @@ priv fn tiled_output(layouts: Vec<FitsLayout>) -> Frame fails { Problem } {
 }
 
 priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str) {
-    // The aligned mean has its own coverage-aware stream. Every sample
-    // of an unaligned tile has already passed a finiteness check.
+    // Missing neighbours carry NaN. The reference always contributes.
     if mode == "mean" {
         let n = samples[0].len()
         let sums = Vec.filled<f64>(n,0.0)
+        let count = Vec.filled<u64>(n,0)
         for row in samples {
-            for i in 0..n { sums[i]+=row[i].to_f64() }
+            for i in 0..n {
+                if std.f32.is_finite(row[i]) { sums[i]+=row[i].to_f64(); count[i]+=1 }
+            }
         }
-        let count = samples.len().to_f64()
-        for i in 0..n { f.data[offset+i]=(sums[i]/count).to_f32() }
+        for i in 0..n { f.data[offset+i]=(sums[i]/count[i].to_f64()).to_f32() }
         return
     }
     let values = Vec.with_capacity<f32>(samples.len())
@@ -41,22 +42,37 @@ priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str
     }
 }
 
-// A translated tile is a run within one output plane. Read only the
+// A registered tile is a run within one output plane. Read only the
 // overlapping source rows, including the bottom bilinear neighbour.
 priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64) {
     let y = (offset/a.w)%a.h
     let end = ((offset+n-1)/a.w)%a.h
-    let lo = std.num.clamp(y.to_f64()+t.dy,0.0,(a.h-1).to_f64()).to_u64()
-    let last = std.num.clamp(end.to_f64()+t.dy,0.0,(a.h-1).to_f64()).to_u64()
+    // Source y = bx + ay + dy. Opposite extrema may be on either
+    // diagonal depending on the sign of the rotation.
+    let span = t.b*(a.w-1).to_f64()
+    let top = t.a*y.to_f64()
+    let bottom = t.a*end.to_f64()
+    let low = std.num.min(span,0.0)+std.num.min(top,bottom)+t.dy
+    let high = std.num.max(span,0.0)+std.num.max(top,bottom)+t.dy
+    let lo = std.num.clamp(low,0.0,(a.h-1).to_f64()).to_u64()
+    let last = std.num.clamp(high,0.0,(a.h-1).to_f64()).to_u64()
     (lo,std.num.min(a.h,last+2)-lo)
 }
 
-priv fn translated_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset: u64, n: u64, t: Transform) -> Vec<f32> {
+priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset: u64, n: u64, t: Transform) -> Vec<f32> {
     let f = Frame {w:a.w,h:piece.len()/a.w,data:move piece}
     let samples = Vec.with_capacity<f32>(n)
     let x = offset%a.w
     let y = offset/a.w%a.h
     let missing = std.f32.from_bits(0x7fc00000)
+    if t.b != 0.0 || t.a != 1.0 {
+        for i in 0..n {
+            let p = project(t,Point {x:((offset+i)%a.w).to_f64(),y:((offset+i)/a.w%a.h).to_f64()})
+            p.y-=first.to_f64()
+            samples.push(sample_at(f,0,p) ?? missing)
+        }
+        return samples
+    }
     let right = (a.w-1).to_f64()
     let bottom = (f.h-1).to_f64()
     while samples.len() < n {
@@ -85,11 +101,6 @@ priv fn translated_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset:
         y+=1
     }
     samples
-}
-
-priv fn translation_tiles(align: Alignment, mode: str) -> bool {
-    if !tile_mode(mode) || (align is .Similarity) { return false }
-    (align is .Off) || mode != "mean"
 }
 
 priv fn tile_transform(ref: Frame, f: Frame, align: Alignment, k: u64) -> Transform fails { Problem } {

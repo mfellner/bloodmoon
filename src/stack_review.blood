@@ -295,7 +295,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     let align = if s.align is .Track(_,_) { motion(track_settings(s.review.motion,s.review.anchor))? } else { s.align }
     let first = if (align is .Track(_,_)) || (align is .Follow(_,_,_,_)) { 0u64 } else { s.review.reference }
     let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
-    job.tiled = translation_tiles(align,job.mode)
+    job.tiled = tile_mode(job.mode)
     job.disk.align = align
     for j in 0..s.review.rows.len() {
         let i = if j == 0 { first } else if j <= first { j-1 } else { j }

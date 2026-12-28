@@ -65,7 +65,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
                 let (first,rows) = row_window(a,offset,n,t)
                 let start = (offset/plane)*plane+first*a.w
                 let piece = fits_samples(data,a.at+start*a.stride,a,rows*a.w)?
-                samples.push(translated_tile(move piece,a,first,offset,n,t))
+                samples.push(registered_tile(move piece,a,first,offset,n,t))
             }
         }
         let corrected = correct_tile(mut plan,move samples,plane,offset,n)?
@@ -89,7 +89,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     } else { match parts[1] {
         "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
     } }
-    if multiple && (parts.len() == 2 || (align is .Off)) && translation_tiles(align,parts[0]) {
+    if multiple && (parts.len() == 2 || (align is .Off)) && tile_mode(parts[0]) {
         let plan = MasterTiles {}
         if parts.len() > 2 {
             if parts[2].is_empty() { fail .Arguments }

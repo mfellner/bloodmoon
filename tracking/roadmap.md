@@ -56,7 +56,8 @@ The current source version is 0.4.0. Several later features are available for ea
 ## 0.8 · Scale
 
 - [x] Stream plain mean stacks and tile unregistered and translation-aligned FITS reductions from disk
-- [ ] Extend bounded working sets to rotation and scale, simultaneous alignment and calibration, and output
+- [x] [Rotation, scale and coverage-aware mean](m13.md#rotated-m13) in tiles with checkpoint support
+- [ ] Extend bounded working sets to simultaneous alignment and calibration, and output
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

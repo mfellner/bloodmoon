@@ -110,7 +110,7 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
                 let (first,rows) = row_window(a,d.offset,n,t)
                 let start = (d.offset/plane)*plane+first*a.w
                 let piece = disk_piece(paths[i],a,start,rows*a.w)?
-                samples.push(translated_tile(move piece,a,first,d.offset,n,t))
+                samples.push(registered_tile(move piece,a,first,d.offset,n,t))
             }
         }
         let corrected = correct_tile(mut d.plan,move samples,plane,d.offset,n)?
@@ -175,7 +175,7 @@ test "translated disk reductions cover RGB boundaries, missing borders and fract
             frames.push(move f)
         }
         for align in [Alignment.Shift,Alignment.Subpixel,Alignment.Track(-1.25,1.37),Alignment.Track(0.75,-1.7)] {
-            for mode in ["median","sum","min","max","trim","rejection","sigma"] {
+            for mode in ["mean","median","sum","min","max","trim","rejection","sigma"] {
                 let result = disk_stack(paths,mode,71,align)?
                 assert result.data == stack(frames,align,mode)?.data
             }
@@ -207,5 +207,56 @@ test "calibrated RGB tiles normalize each full plane and refuse changed masters"
         let d = DiskStack {plan:MasterTiles {roles:roles.clone()},cp:Checkpoint {path:"/mean.bmresume"}}
         for i in 0..paths.len() { assert !disk_step(mut d,paths,"mean",16)? }
         assert (try disk_step(mut d,paths,"mean",16)) is .Err(.Mismatch)
+    }
+}
+
+test "rotated lights restore tiles and preserve partial coverage" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/r0.fit","/r1.fit","/r2.fit","/r3.fit"]
+        let frames: Vec<Frame> = []
+        let f = blank(50,50,1)
+        for i in [159u64,505,671,1781,2042] { f.data[i] = i.to_f32() }
+        for k in 0..paths.len() {
+            if k > 0 { f = geometry(f,"rotate",0,0,50,50)? }
+            f.data[159]+=0.01
+            save(paths[k],f,false)?
+            frames.push(f.clone())
+        }
+        for mode in ["mean","sigma"] {
+            let expected = stack(frames,.Similarity,mode)?
+            let cp = "/sim-$mode.bmresume"
+            let first = DiskStack {align:.Similarity,cp:Checkpoint {path:cp.clone()}}
+            for i in 0..paths.len()+2 { assert !disk_step(mut first,paths,mode,97)? }
+            assert first.offset == 194
+            let next = DiskStack {align:.Similarity,cp:Checkpoint {path:cp.clone()}}
+            while !disk_step(mut next,paths,mode,97)? {}
+            assert next.cp.restored == 194 && next.output.data == expected.data
+        }
+    }
+}
+
+test "partial RGB tiles sample both diagonals at subpixel scale" {
+    provide { std.sys.MemFs } {
+        let f = blank(42,94,3)
+        for i in 0..f.data.len() { f.data[i]=(i%173).to_f32() }
+        save("/t.fit",f,false)?
+        let a = disk_layout("/t.fit")?
+        let plane = f.w*f.h
+        for t in [Transform {a:0.97,b:-0.17,dy:2.33},Transform {a:-0.87,b:0.41,dx:45.1,dy:72.4}] {
+            let start = 2*plane
+            while start < 3*plane {
+                let n = std.num.min(81,3*plane-start)
+                let (first,rows) = row_window(a,start,n,t)
+                let piece = disk_piece("/t.fit",a,2*plane+first*a.w,rows*a.w)?
+                let got = registered_tile(move piece,a,first,start,n,t)
+                for j in 0..n {
+                    let i = start+j-2*plane
+                    let value = interpolate(f,2,i%f.w,i/f.w,t)
+                    if value is .Some(v) { assert got[j] == v }
+                    else { assert !std.f32.is_finite(got[j]) }
+                }
+                start+=n
+            }
+        }
     }
 }
