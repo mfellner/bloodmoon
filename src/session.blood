@@ -303,3 +303,29 @@ test "multi-night groups ignore only the date on identified light frames" {
     b[1] = ""
     assert !across_nights(a,b,"L")
 }
+
+pub fn light_duration(obs: Vec<str>) -> f64 {
+    if obs.len() < 4 { return -1.0 }
+    let t = std.num.parse_f64(obs[3]) ?? -1.0
+    if !std.f64.is_finite(t) || t <= 0.0 || t > 8640000.0 { return -1.0 }
+    t
+}
+
+pub fn duration_label(total: f64) -> str {
+    if total <= 0.0 { return "" }
+    if total < 60.0 { return "${std.text.fmt_f64_fixed(total,2)} s" }
+    let seconds = (total+0.5).to_u64()
+    let h = seconds/3600
+    let m = (seconds/60)%60
+    let s = seconds%60
+    let label = if h > 0 { "${h}h ${m}m" } else { "${m}m" }
+    if s > 0 { label.push(" ${s}s") }
+    label
+}
+
+test "missing exposure time stays unknown and duration carries minutes" {
+    assert light_duration(["A","B","C","NaN"]) < 0.0
+    assert duration_label(0.0).is_empty()
+    assert duration_label(3599.8) == "1h 0m"
+    assert duration_label(120.0) == "2m"
+}

@@ -103,6 +103,8 @@ With a solved FITS image open, **Measure → Catalog photometry** on the web or 
 
 ## Stack exposures
 
+Use **Frames** to choose lights and calibration frames. **Quality** compares exposures and filters the list. **Setup** controls alignment, residuals and integration. You can move between them without leaving the selected frame. If every included light has a valid EXPTIME, the footer totals the exposure time. Calibration and excluded frames never contribute.
+
 For a comet or asteroid with known drift, select **Moving target** and enter motion in pixels per included light, such as `2,-1`. The first light fixes the position. X increases right and Y increases down. Use equal time intervals and check the file order before running.
 
 For FITS sequences, **Scan** on Mac reads quality and headers one file at a time. The web app checks files as they load. Select a light and choose **Match** or **Match group** to replace the current inclusion list with exposures sharing its target, date, filter, exposure and camera settings. Review matches before stacking. **Best reference** favors sharp, round stars and more detections. You can override it.
@@ -169,7 +171,7 @@ The CLI protects existing outputs by default. Run `bloodmoon --help` or see the 
 
 ## About the project
 
-[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The [web editor](landing/editor/) runs the controls and edit history in one Blood WebAssembly module and processes images in a separate worker. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). Keep your current tools for camera RAW, automatic plate solving, distortion correction and general Siril scripts. See the [validation plan and measured limits](tracking/release-plan.md).
+[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The [web editor](landing/editor/) runs the controls and edit history in one Blood WebAssembly module and processes images in a separate worker. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). Keep your current tools for camera RAW, blind plate solving, automated distortion estimation and general Siril scripts. See the [validation plan and measured limits](tracking/release-plan.md).
 
 [Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
 

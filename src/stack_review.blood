@@ -24,6 +24,7 @@ priv struct Review {
     strip: Vec<ui.ImageId> = []
     strip_keys: Vec<str> = []
     strip_start: u64 = 0
+    pane: u64 = 0
     metric: u64 = 0
     masters: Vec<str> = ["median","median","median"]
     limit: str = ""
@@ -96,7 +97,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -121,6 +122,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     if event is .Role(_) { if r.current < r.rows.len() { r.rows[r.current].filtered = false } }
     let reload = false
     match event {
+        .Pane(i) => { if i < 3 { r.pane = i }; return }
         .Metric => { r.metric = (r.metric+1)%4; r.limit = ""; return }
         .Filter => {
             let value = quality_limit(r.metric,r.limit) ?? { r.notice = "Enter a valid cutoff for ${plot_title(r.metric)}."; return }

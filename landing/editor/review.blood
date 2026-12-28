@@ -119,7 +119,22 @@ priv fn Editor.recap(mut s: Editor) {
         s.value("master$i",s.masters[i])
     }
     s.text("stackError",message)
-    s.text("stackCount","$n of $amount included · ${std.text.fmt_f64_fixed(run.pixels.to_f64()/1000000.0,1)} MP")
+    let total: f64 = 0.0
+    for f in run.files {
+        if f.role != "L" { continue }
+        let duration = light_duration(f.obs)
+        if duration < 0.0 { total = -1.0; break }
+        total += duration
+    }
+    let mp = if run.pixels < 100000 { "<0.1" } else { std.text.fmt_f64_fixed(run.pixels.to_f64()/1000000.0,1) }
+    let suffix = if total > 0.0 { " · ${duration_label(total)}" } else { "" }
+    s.text("stackCount",if amount == 0 { "Add at least two matching exposures." } else { "$n of $amount included$suffix · $mp MP" })
+    s.flag("stackSummary","hidden",amount == 0)
+    let alignment = match s.align {
+        "track" => "Moving target", "subpixel" => "Subpixel", "shift" => "Translation", "correlation" => "Field correlation",
+        "similarity" => "Rotation + scale", _ => "No alignment"
+    }
+    s.text("stackSummary","$alignment · ${s.method}  ›")
     s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
     s.flag("role","disabled",index >= amount)
     if index < amount { s.value("role",s.frames[index].role) }
@@ -324,6 +339,16 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     let n = s.frames.len()
     if s.replace_stack { return true }
     let action = id.clone()
+    if kind == "click" && (key == "workspace" || id == "stackSummary") {
+        let pane = if id == "stackSummary" { 2u64 } else { std.num.parse_u64(field(parts,1)) ?? 0 }
+        if pane > 2 { return true }
+        for i in 0..3 {
+            s.flag("workspacePane$i","hidden",i != pane)
+            s.press("workspace-$i",i == pane)
+        }
+        s.cmd(["prop","reviewBody","scrollTop","0"])
+        return true
+    }
     if kind == "key" && key == "pickframe" {
         action = match e[2] {
             "ArrowLeft" | "ArrowUp" => "prev"
@@ -510,6 +535,7 @@ priv fn Editor.plot(mut s: Editor) {
             v.attr("aria-pressed","${s.selected == f.id}")
             v.attr("data-on","${f.on}")
             v.el("span") { v => v.attr("style","height:${height}px") }
+            v.el("small") { v => v.text("$index") }
         }
     }
     s.cmd(["html","plot",v.render_html(.Static)])

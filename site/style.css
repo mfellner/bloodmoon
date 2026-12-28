@@ -22,7 +22,7 @@ header{height:68px;flex:none;border-bottom:1px solid var(--line);padding:0 24px;
 .brand img{width:40px;height:40px}
 nav{margin-left:auto;gap:24px;color:var(--soft);font-size:13px}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(332px,26vw,390px)}
-.stage{display:grid;grid-template-rows:55px minmax(0,1fr) 70px;min-height:0}
+.stage{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:55px minmax(0,1fr) 70px;min-height:0}
 .toolbar,.caption{padding:0 22px}
 .toolbar{gap:4px}
 .toolbar button,.close,.footlinks button,footer button{background:transparent;color:var(--soft);padding:5px 9px}
@@ -41,7 +41,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(
 .caption strong{font-size:15px;letter-spacing:.1px}
 .caption a{font-size:11px;color:var(--soft);margin-top:3px}
 #dimensions,small{font:11px var(--mono);color:var(--soft);white-space:nowrap}
-aside{min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+aside{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
 #tabs,.segments{display:flex;padding:4px;gap:3px;background:#101218;border-radius:9px}
 #tabs{margin:17px 18px 0}
 #tabs button,.segments button{flex:1;background:transparent;color:var(--soft);padding:6px 5px}
@@ -102,7 +102,7 @@ dialog .primary{width:100%;padding:11px}
 @media(max-width:730px){
   header{height:54px;padding:0 10px;gap:7px}header button{padding:7px 9px;font-size:12px}.brand{font-size:17px;gap:4px}.brand img{width:29px;height:29px}
   .files{gap:5px;margin-left:auto}#export{margin-left:0}header button svg{display:none}
-  main{grid-template-columns:1fr;grid-template-rows:48% 52%}
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:48% 52%}
   .stage{grid-template-rows:39px minmax(0,1fr) 31px}
   .toolbar button{font-size:11px;gap:4px}.toolbar .divider,.toolbar #screen svg,.caption a{display:none}
   .caption{padding:0 12px}.caption strong{font-size:12px}#dimensions{font-size:10px}
@@ -127,9 +127,17 @@ dialog .primary{width:100%;padding:11px}
   .scroll{overscroll-behavior:contain}
 }
 @media(max-width:730px) and (orientation:landscape){
-  main{grid-template-columns:1fr 48%;grid-template-rows:100%}
+  main{grid-template-columns:minmax(0,1fr) 48%;grid-template-rows:100%}
   .toolbar #screen svg,#tabs svg,.toolbar #before svg{display:none}
   .toolbar button{padding:4px}
+}
+@media(max-width:375px){
+  #bar .brand{display:none}
+  #tabs button svg{display:none}
+  #reviewNav button{font-size:10px}
+  #tabs button{font-size:12px}
+  #dimensions{display:none}
+  .toolbar button{font-size:10px}
 }
 @media(max-width:355px){
   #tabs button{padding:5px 3px}#tabs svg{display:none}
@@ -139,7 +147,7 @@ dialog .primary{width:100%;padding:11px}
   .pair{gap:5px}
 }
 
-#displayMode{display:block;color:#ffab98;font:11px/1.35 var(--mono);letter-spacing:.015em}
+#displayMode{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffab98;font:11px/1.35 var(--mono);letter-spacing:.015em}
 .caption{gap:8px}.caption strong{font-size:14px}
 #exportType{display:block;color:#ffab98;font:12px var(--mono);margin-top:20px}
 #exportHint{min-height:44px;margin:6px 0 16px}
@@ -282,3 +290,67 @@ dialog .primary{width:100%;padding:11px}
 #residuals span{position:absolute;height:2px;transform-origin:0 50%;background:#ff8061;box-shadow:0 0 3px #000}
 #residuals span::before{content:"";position:absolute;left:-7px;top:-6px;width:12px;height:12px;border:1px solid #4df2dd;border-radius:50%;box-shadow:0 0 2px #000}
 #residualHint:empty{display:none}
+
+/* Keep the reference and the intended integration visible across workspaces. */
+#reviewTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-bottom:1px solid var(--line);margin:0 0 9px}
+#reviewTabs button{background:transparent;color:var(--soft);border:0;border-radius:0;padding:8px 4px;min-height:38px;border-bottom:2px solid transparent}
+#reviewTabs button[aria-pressed=true]{color:var(--coral);border-color:currentColor}
+#reviewTabs button:hover{color:var(--ink)}
+#reviewBody{overscroll-behavior:contain}
+#workspacePane0>label{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:12px}
+#workspacePane0>label select{width:48%}
+#flatInfo{color:#ffb5a5;font:12px/1.6 var(--mono)}
+#runStack{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;flex:none}
+#runStack>*{grid-column:1/-1;min-width:0;margin:0}
+#runStack #reference{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+#runStack #stackCount{font-size:11px}
+#stackSummary{font-size:12px;padding:4px 0;justify-content:start;background:transparent;color:var(--ink)}
+#stackSummary:hover{color:var(--coral)}
+#plot button{height:74px;min-width:34px;background:var(--sky);flex-direction:column;align-items:center;justify-content:end;gap:6px;border-radius:5px}
+#plot span{max-width:18px;border-radius:2px 2px 0 0}
+#plot button small{color:var(--soft);font:11px var(--mono)}
+#plot button[aria-pressed=true]{border-color:#ff806d99;background:#302226}
+#plot button[aria-pressed=true] small{color:var(--coral)}
+#workspacePane1 #nights{width:100%;margin-bottom:8px}
+#masterBox{padding-top:10px;border-top:1px solid var(--line);margin-top:12px}
+#masterBox label{display:grid;align-items:center;grid-template-columns:1fr 54%;margin-bottom:6px;font-size:12px}
+#workspacePane2 .pair label{flex:1;min-width:0}
+@media(max-width:730px),(pointer:coarse){
+ #reviewBody select{font-size:16px;min-height:44px}
+ #reviewTabs{margin-bottom:4px}
+ #reviewTabs button{min-height:40px;padding:4px}
+ #runStack{gap:3px}
+ #reviewBody #rows button{min-height:44px}
+ #reviewBody #rows input{min-width:21px}
+ #reviewBody .pair button{min-height:40px}
+ #plot button{min-width:40px}
+}
+@media(max-height:520px),(max-width:730px) and (orientation:portrait){
+ #review .heading{margin:4px 0}
+ #runStack #stackCount{grid-column:1;line-height:1.35}
+ #runStack #stackSummary{grid-column:2;white-space:normal;text-align:right;font-size:11px;max-width:140px;padding:3px 0;justify-content:end}
+ #runStack #reference{line-height:1.25}
+ #reviewTabs button{min-height:35px}
+}
+@media(max-width:730px) and (orientation:portrait){
+ #main.stacking[data-sheet="1"]{grid-template-rows:minmax(0,1fr) min(39%,225px)}
+}
+
+@media(max-width:730px) and (orientation:portrait){
+ #main.stacking:not([data-sheet="1"]):not([data-sheet="2"]){grid-template-rows:38% 62%}
+ #review:has(#workspacePane0[hidden]) .heading{display:none}
+ #reviewBody #workspacePane1>label{display:inline-block;width:46%}
+ #reviewBody #metric{width:53%}
+ #reviewBody #workspacePane2>.pair{align-items:stretch}
+ #reviewBody #workspacePane2>.pair select{width:100%}
+ #reviewTabs button{min-height:40px}
+ #runStack #reference{overflow-wrap:normal}
+}
+@media(max-height:440px){
+ #review .heading{margin:2px 0}
+ #review:has(#workspacePane0[hidden]) .heading{display:none}
+ #runStack #reference{display:none}
+ #runStack{padding:3px 0}
+ #reviewTabs{margin-bottom:2px}
+}
+#reviewTabs button[aria-pressed=true]:hover{color:var(--coral)}

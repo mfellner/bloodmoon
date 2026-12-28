@@ -222,6 +222,10 @@ const excluding = event('change','include-4','false')
 assert.ok(excluding.some(c=>c[1]==='reference' && c[2].includes('<a>.ppm')))
 event('click','undoChoice')
 event('change','include-3','false')
+for (const [id,pane] of [['workspace-1','1'],['stackSummary','2'],['workspace-0','0']]) {
+  const change = event('click',id)
+  assert.ok(change.some(c=>c[0]==='bool' && c[1]==='workspacePane'+pane && c[2]==='hidden' && c[3]==='false'))
+}
 const stack = event('click','integrate','','true','mean','off')
 assert.ok(stack.some(c=>c[0]==='show' && c[1]==='confirm'))
 event('click','keep')

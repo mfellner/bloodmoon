@@ -14,6 +14,8 @@ Chromium downloaded a 4 × 2 FITS master while Before was active after a +0.5 EV
 
 ## 2 · Review a sequence
 
+[Stack workspace](stack-workspace.md) documents the Frames, Quality and Setup controls. WebKit emulation verified the page width before and after stacking at 320 × 568, 375 × 667, 393 × 852, 667 × 375, 844 × 390 and 1170 × 800. Returning to Develop with a long stack title previously widened a 393 px page to 492 px. The image and controls now stay within the viewport.
+
 - [x] Give Stack the full image area. Keep Develop and review independent, including zoom, pan, list position and history. Check desktop, narrow and phone layouts.
 - [x] Validate files sequentially. Show the selected exposure, inclusion, reference, settings, counts and blockers. Pin by file ID. Reorder the worker payload only. Test exclusion, mismatch, reference movement, failure, retry and keyboard review.
 - [x] Match display stretch between frames, give results a summary and keep a way back to review.

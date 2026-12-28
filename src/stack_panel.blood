@@ -2,115 +2,150 @@ namespace bloodmoon
 
 priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
     v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
-        v.scroll("choices",ui.Box { h: .Fill, gap: 7.0 }) { v =>
-            section(mut v,"session","SESSION")
-            v.row("files",ui.Box { gap:5.0 }) { v =>
-                button(mut v,"folder","Folder…",.Session(0),false)
-                if !s.review.rows.is_empty() {
-                    button(mut v,"save","Save…",.Session(1),false)
-                    button(mut v,"load","Restore…",.Session(2),false)
-                }
-            }
-            if !s.review.checkpoint.is_empty() {
-                let name = std.path.file_name(s.review.checkpoint) ?? ""
-                label(mut v,"checkpointName",shorten(name,27),11.0,CORAL,ui.FACE_MONO)
-                button(mut v,"detach","Disconnect checkpoint",.CheckpointFile(0),false)
-            } else if checkpoint_eligible(s) {
-                section(mut v,"checkpoint","RESTARTABLE STACK")
-                v.row("restart",ui.Box {gap:5.0}) { v =>
-                    button(mut v,"new","New…",.CheckpointFile(1),false)
-                    button(mut v,"resume","Resume…",.CheckpointFile(2),false)
-                }
-                label(mut v,"cpHint","Saves each finished tile beside the file.",11.0,MUTED,ui.FACE_MEDIUM)
-            }
-            rule(mut v,"sessionRule")
-            if !s.review.rows.is_empty() {
-                let row = s.review.rows[s.review.current]
-                section(mut v,"role","SELECTED FRAME")
-                v.row("roles",ui.Box { gap:3.0 }) { v =>
-                    let roles: Vec<str> = ["L","B","D","F"]
-                    for j in 0..4 {
-                        button(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
-                    }
-                }
-                if row.role == "F" && row.flat.len() == 3 {
-                    label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
-                    label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
-                } else { label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM) }
-                let tag = group_label(row.obs)
-                if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
-                v.row("scan",ui.Box { gap:4.0 }) { v =>
-                    button(mut v,"go",if s.review.scanning { "Pause" } else { "Scan" },.Review(.Scan),false)
-                    button(mut v,"best","Best ref",.Review(.Best),false)
-                    button(mut v,"match","Match",.Review(.Match),false)
-                }
-                if row.role == "L" && across_nights(row.obs,row.obs,"L") {
-                    button(mut v,"nights","Match across nights",.Review(.Nights),false)
-                }
-                if row.metrics.len() >= 4 {
-                    label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)
-                }
-                rule(mut v,"roleRule")
-                v.row("qualityCut",ui.Box {gap:4.0}) { v =>
-                    button(mut v,"next","${plot_title(s.review.metric)} ›",.Review(.Metric),false)
-                    button(mut v,"filter","Apply",.Review(.Filter),false)
-                    button(mut v,"undo","Undo",.Review(.UndoFilter),false)
-                }
-                field(mut v,limit_label(s.review.metric),s.review.limit,5)
-                rule(mut v,"limitRule")
-            }
-            let names: Vec<str> = ["BIAS","DARK","FLAT"]
-            let codes: Vec<str> = ["B","D","F"]
-            let modes: Vec<str> = ["median","mean","mad"]
-            let labels: Vec<str> = ["Median","Mean","MAD"]
+        v.row("workspaces",ui.Box {gap:4.0}) { v =>
+            let names: Vec<str> = ["Frames","Quality","Setup"]
             for i in 0..3 {
-                let total: u64 = 0
-                for row in s.review.rows { if row.included && row.role == codes[i] { total += 1 } }
-                if total == 0 { continue }
-                section(mut v,"master$i","${names[i]} MASTER · $total")
-                v.row("choices$i",ui.Box {gap:4.0}) { v =>
-                    for j in 0..3 {
-                        button(mut v,modes[j],labels[j],.Review(.Master(i,j)),s.review.masters[i] == modes[j])
+                button(mut v,"pane$i",names[i],.Review(.Pane(i)),s.review.pane == i)
+            }
+        }
+        let pane = s.review.pane
+        v.scroll("choices$pane",ui.Box { h: .Fill, gap: 7.0 }) { v =>
+            if pane == 0 {
+                section(mut v,"session","SESSION")
+                v.row("files",ui.Box { gap:5.0 }) { v =>
+                    button(mut v,"folder","Folder…",.Session(0),false)
+                    if !s.review.rows.is_empty() {
+                        button(mut v,"save","Save…",.Session(1),false)
+                        button(mut v,"load","Restore…",.Session(2),false)
                     }
                 }
-                if s.review.masters[i] == "mad" {
-                    label(mut v,"clip$i",if total < 3 { "MAD needs at least 3 frames." } else { "Average within 3 robust σ." },11.0,if total < 3 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                rule(mut v,"sessionRule")
+                if !s.review.rows.is_empty() {
+                    let row = s.review.rows[s.review.current]
+                    section(mut v,"role","SELECTED FRAME")
+                    v.row("roles",ui.Box { gap:3.0 }) { v =>
+                        let roles: Vec<str> = ["L","B","D","F"]
+                        for j in 0..4 {
+                            button(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
+                        }
+                    }
+                    if row.role == "F" && row.flat.len() == 3 {
+                        label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
+                        label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                    } else { label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM) }
+                    let tag = group_label(row.obs)
+                    if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
                 }
-                rule(mut v,"masterRule$i")
-            }
-            section(mut v,"registration","ALIGNMENT")
-            choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
-            choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true)
-            choice_row(mut v,"correlation","Field correlation",.Review(.Align(.Correlation)),s.align is .Correlation,true)
-            choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
-            choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
-            choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true)
-            if s.align is .Track(_,_) { field(mut v,"Motion X,Y",s.review.motion,4) }
-            let hint = match s.align {
-                .Track(_,_) => "X,Y pixels per light · first light fixed."
-                .Subpixel => "Refine shifts with star centroids."
-                .Shift => "Match stars shifted between frames."
-                .Correlation => "Faint fields · shifts up to 64 px."
-                .Similarity => "Match stars in a rotating field."
-                .Off => "For aligned frames or star trails."
-            }
-            label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
-            if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
-                button(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { "Show residuals" },.Review(.Vectors),s.review.vectors)
-                if s.review.vectors {
-                    label(mut v,"legend","Mint rings · matched stars",11.0,MUTED,ui.FACE_MEDIUM)
-                    label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
+                let names: Vec<str> = ["BIAS","DARK","FLAT"]
+                let codes: Vec<str> = ["B","D","F"]
+                let modes: Vec<str> = ["median","mean","mad"]
+                let labels: Vec<str> = ["Median","Mean","MAD"]
+                for i in 0..3 {
+                    let total: u64 = 0
+                    for row in s.review.rows { if row.included && row.role == codes[i] { total += 1 } }
+                    if total == 0 { continue }
+                    section(mut v,"master$i","${names[i]} MASTER · $total")
+                    v.row("choices$i",ui.Box {gap:4.0}) { v =>
+                        for j in 0..3 {
+                            button(mut v,modes[j],labels[j],.Review(.Master(i,j)),s.review.masters[i] == modes[j])
+                        }
+                    }
+                    if s.review.masters[i] == "mad" {
+                        label(mut v,"clip$i",if total < 3 { "MAD needs at least 3 frames." } else { "Average within 3 robust σ." },11.0,if total < 3 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                    }
+                    rule(mut v,"masterRule$i")
                 }
-                button(mut v,"report","Alignment report…",.Report,false)
+            } else if pane == 1 {
+                section(mut v,"quality","COMPARE LIGHTS")
+                if s.review.rows.is_empty() {
+                    label(mut v,"empty","Add frames before comparing quality.",11.0,MUTED,ui.FACE_MEDIUM)
+                } else {
+                    let row = s.review.rows[s.review.current]
+                    label(mut v,"metrics",quality_label(row.metrics),11.0,INK,ui.FACE_MEDIUM)
+                    let tag = group_label(row.obs)
+                    if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
+                    v.row("scan",ui.Box { gap:4.0 }) { v =>
+                        button(mut v,"go",if s.review.scanning { "Pause" } else { "Scan" },.Review(.Scan),false)
+                        button(mut v,"best","Best ref",.Review(.Best),false)
+                        button(mut v,"match","Match",.Review(.Match),false)
+                    }
+                    if row.role == "L" && across_nights(row.obs,row.obs,"L") {
+                        button(mut v,"nights","Match across nights",.Review(.Nights),false)
+                    }
+                    if row.metrics.len() >= 4 {
+                        label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)
+                    }
+                    rule(mut v,"roleRule")
+                    v.row("qualityCut",ui.Box {gap:4.0}) { v =>
+                        button(mut v,"next","${plot_title(s.review.metric)} ›",.Review(.Metric),false)
+                        button(mut v,"filter","Apply",.Review(.Filter),false)
+                        button(mut v,"undo","Undo",.Review(.UndoFilter),false)
+                    }
+                    field(mut v,limit_label(s.review.metric),s.review.limit,5)
+                    rule(mut v,"limitRule")
+                }
+            } else {
+                section(mut v,"registration","ALIGNMENT")
+                choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
+                choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true)
+                choice_row(mut v,"correlation","Field correlation",.Review(.Align(.Correlation)),s.align is .Correlation,true)
+                choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
+                choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
+                choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true)
+                if s.align is .Track(_,_) { field(mut v,"Motion X,Y",s.review.motion,4) }
+                let hint = match s.align {
+                    .Track(_,_) => "X,Y pixels per light · first light fixed."
+                    .Subpixel => "Refine shifts with star centroids."
+                    .Shift => "Match stars shifted between frames."
+                    .Correlation => "Faint fields · shifts up to 64 px."
+                    .Similarity => "Match stars in a rotating field."
+                    .Off => "For aligned frames or star trails."
+                }
+                label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
+                if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
+                    button(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { "Show residuals" },.Review(.Vectors),s.review.vectors)
+                    if s.review.vectors {
+                        label(mut v,"legend","Mint rings · matched stars",11.0,MUTED,ui.FACE_MEDIUM)
+                        label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
+                    }
+                    button(mut v,"report","Alignment report…",.Report,false)
+                }
+                rule(mut v,"line")
+                section(mut v,"combine","COMBINE PIXELS")
+                let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×"]
+                let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Double resolution · 3 MP input limit."]
+                for i in 0..methods.len() {
+                    choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
+                }
+                label(mut v,"guide",hints[s.mode],12.0,MUTED,ui.FACE_MEDIUM)
+                if !s.review.checkpoint.is_empty() {
+                    let name = std.path.file_name(s.review.checkpoint) ?? ""
+                    label(mut v,"checkpointName",shorten(name,27),11.0,CORAL,ui.FACE_MONO)
+                    button(mut v,"detach","Disconnect checkpoint",.CheckpointFile(0),false)
+                } else if checkpoint_eligible(s) {
+                    section(mut v,"checkpoint","RESTARTABLE STACK")
+                    v.row("restart",ui.Box {gap:5.0}) { v =>
+                        button(mut v,"new","New…",.CheckpointFile(1),false)
+                        button(mut v,"resume","Resume…",.CheckpointFile(2),false)
+                    }
+                    label(mut v,"cpHint","Saves each finished tile beside the file.",11.0,MUTED,ui.FACE_MEDIUM)
+                }
             }
-            rule(mut v,"line")
-            section(mut v,"combine","COMBINE PIXELS")
-            let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×"]
-            let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Double resolution · 3 MP input limit."]
-            for i in 0..methods.len() {
-                choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
-            }
-            label(mut v,"guide",hints[s.mode],12.0,MUTED,ui.FACE_MEDIUM)
+        }
+        let total: f64 = 0.0
+        for row in s.review.rows {
+            if !row.included || row.role != "L" { continue }
+            let t = light_duration(row.obs)
+            if t < 0.0 { total = -1.0; break }
+            total += t
+        }
+        let method = match s.align {
+            .Off => "Unaligned", .Shift => "Translation", .Subpixel => "Subpixel",
+            .Correlation => "Correlation", .Similarity => "Rotation", .Track(_,_) => "Moving"
+        }
+        if count > 0 {
+            label(mut v,"summary","$method · ${stack_mode(s.mode)}",12.0,INK,ui.FACE_MEDIUM)
+            if total > 0.0 { label(mut v,"duration","Exposure · ${duration_label(total)}",11.0,MUTED,ui.FACE_MONO) }
         }
         rule(mut v,"footer")
         v.row("run",ui.Box { h: .Fixed(48.0), align: .Center, gap: 6.0 }) { v =>
