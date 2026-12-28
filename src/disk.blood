@@ -229,7 +229,7 @@ test "disk tiles agree with in-memory reducers across RGB planes and a short tai
 priv fn alignment_key(align: Alignment) -> str {
     match align {
         .Off => "off",.Shift => "shift",.Subpixel => "subpixel",.Correlation => "correlation",
-        .Similarity => "similarity",.Track(x,y) => "track:$x:$y"
+        .Similarity => "similarity",.Field => "field",.Track(x,y) => "track:$x:$y"
         .Follow(dx,dy,x,y) => "follow:$dx:$dy:$x:$y"
     }
 }

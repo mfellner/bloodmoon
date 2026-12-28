@@ -71,7 +71,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] Per-light alignment residual overlays on Mac and web
 - [x] [Keep reference sky coordinates in registered FITS and 2× drizzle](sky-geometry.md#registered-masters)
 - [x] Two-position [moving target tracking](moving-target.md) with local centroid refinement and recovery
-- [ ] Joint field distortion estimation
+- [x] [Estimate relative field distortion on solved images and compare disjoint check stars](omega-centauri.md#relative-field-registration)
+- [ ] Joint field distortion estimation across the full sequence, including unsolved inputs
 - [ ] Compare residuals and SNR on dithered and rotated real fields
 
 ## 0.6 · Astronomy

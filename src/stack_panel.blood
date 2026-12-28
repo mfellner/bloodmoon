@@ -119,6 +119,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true)
                 choice_row(mut v,"correlation","Field correlation",.Review(.Align(.Correlation)),s.align is .Correlation,true)
                 choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
+                choice_row(mut v,"field","Solved field",.Review(.Align(.Field)),s.align is .Field,true)
                 choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
                 choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true)
                 if s.align is .Track(_,_) {
@@ -134,13 +135,14 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     .Shift => "Match stars shifted between frames."
                     .Correlation => "Faint fields · shifts up to 64 px."
                     .Similarity => "Match stars in a rotating field."
+                    .Field => "Use TAN or SIP · 32+ star pairs."
                     .Off => "For aligned frames or star trails."
                 }
                 label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
                 if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
                     button(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { "Show residuals" },.Review(.Vectors),s.review.vectors)
                     if s.review.vectors {
-                        label(mut v,"legend","Mint rings · matched stars",11.0,MUTED,ui.FACE_MEDIUM)
+                        label(mut v,"legend",if s.align is .Field { "Mint rings · check stars" } else { "Mint rings · matched stars" },11.0,MUTED,ui.FACE_MEDIUM)
                         label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
                     }
                     button(mut v,"report","Alignment report…",.Report,false)
@@ -183,7 +185,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
         }
         let method = match s.align {
             .Off => "Unaligned", .Shift => "Translation", .Subpixel => "Subpixel",
-            .Correlation => "Correlation", .Similarity => "Rotation", .Track(_,_) | .Follow(_,_,_,_) => "Moving"
+            .Correlation => "Correlation", .Similarity => "Rotation", .Field => "Solved field", .Track(_,_) | .Follow(_,_,_,_) => "Moving"
         }
         if count > 0 {
             label(mut v,"summary","$method · ${stack_mode(s.mode)}",12.0,INK,ui.FACE_MEDIUM)

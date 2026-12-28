@@ -191,7 +191,12 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             s.status("Could not measure residuals.",true)
             return
         }
-        if s.reviewing { s.text("stackError",error) }
+        if s.reviewing {
+            let message=if s.align=="field" && (key=="report" || key=="stack") {
+                "$error Check TAN or TAN-SIP on each light and 32 common stars, or choose another alignment."
+            } else { error.clone() }
+            s.text("stackError",message)
+        }
         if key == "measure" { s.text("measureHint","No reliable signal. Try a brighter star or adjust the radius.") }
         s.status(if key == "catalog" { "Check TAN coordinates, CSV format, reference magnitudes and aperture edges." } else { error.clone() },true)
         return
@@ -220,7 +225,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.residuals = true
         s.text("showResiduals","Hide residuals")
         s.cmd(["html","residuals",v.render_html(.Static)])
-        s.text("residualHint","${points.len()} matches · $rms px RMS. Mint rings mark stars. Coral shows the error at 16 screen pixels per image pixel.")
+        let kind=if s.align=="field" { "check stars shown" } else { "matches" }
+        s.text("residualHint","${points.len()} $kind · $rms px RMS. Mint rings mark stars. Coral shows the error at 16 screen pixels per image pixel.")
         return
     }
     if key == "report" {

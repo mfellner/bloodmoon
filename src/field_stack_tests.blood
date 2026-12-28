@@ -1,0 +1,26 @@
+namespace bloodmoon
+
+test "field tiles include an interior row extremum and the bilinear neighbor" {
+    let a=FitsLayout {w:101,h:101,planes:1,at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
+    // v reaches a maximum at the middle of the row.
+    let m=FieldMap {ux:1.0,vy:1.0,vx:0.2,vxx:-0.002,v0:0.375}
+    let t=Transform {field:.Some(move m)}
+    let (first,count)=row_window(a,1010,202,t)
+    assert first<=10 && first+count>=18 && first+count<24
+    let f=blank(101,101,1)
+    for i in 0..f.data.len() { f.data[i]=i.to_f32()-500.25 }
+    let piece:Vec<f32>=[]
+    for v in f.data[first*101..(first+count)*101] { piece.push(v) }
+    let values=registered_tile(move piece,a,first,1010,202,t)
+    for i in 0..202 {
+        let v=interpolate(f,0,i%101,10+i/101,t) ?? -999999.0
+        assert values[i]==v
+    }
+}
+
+test "field stacking refuses an incomplete plate and unsupported drizzle before sampling" {
+    let a=blank(80,80,1)
+    let frames:Vec<Frame>=[a.clone(),a]
+    assert (try stack(frames,.Field,"mean")) is .Err(.Header)
+    assert (try stack(frames,.Field,"drizzle")) is .Err(.Unsupported)
+}

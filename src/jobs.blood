@@ -197,7 +197,9 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
             let i = s.job.order[k]+1
             if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
         } else { "Integration" }
-        s.review.notice = if !s.job.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint mismatch · check originals and settings or start a new checkpoint." } else { "$label · ${explain(err)}" }
+        s.review.notice = if !s.job.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint mismatch · check originals and settings or start a new checkpoint." } else if (s.job.stream.alignment is .Field) && (err==.Header || err==.NoStars || err==.Unsupported) {
+            "Check sky coordinates and 32 common stars, or change alignment."
+        } else { "$label · ${explain(err)}" }
         s.job = StackJob {}
     } else if state is .Ok(true) {
         let job = std.mem.replace(mut s.job,StackJob {})
@@ -297,7 +299,7 @@ priv fn alignment_dialog(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fa
     if source_path(s,path) { fail .Exists }
     let ref = exposure_frame(s.review.rows[s.review.reference])?
     prepare_light(mut ref)?
-    let text = "$REGISTRATION_HEADER\n${registration_row(ref,ref,s.align,1)?}\n"
+    let text = "${registration_header(s.align)}\n${registration_row(ref,ref,s.align,1)?}\n"
     let k: u64 = 1
     for i in 0..s.review.rows.len() {
         let row = s.review.rows[i]

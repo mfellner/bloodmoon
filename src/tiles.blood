@@ -18,6 +18,9 @@ priv fn retain_phase(mut a: FitsLayout, index:u64, roles:str, align:Alignment, m
     a.pattern = sensor_pattern(f)?
     a.grid = camera_geometry(f)
     if !a.grid.is_empty() { a.cards = footprint(f) }
+    if (align is .Field) && (roles.is_empty() || (index<roles.len() && roles.byte(index)==76)) {
+        for card in reorient_sky(f,"crop",0,0,f.w,f.h)? { a.cards.push(card.clone()) }
+    }
     if !a.pattern.is_empty() && (a.w < 2 || a.h < 2) { fail .Mismatch }
 }
 
@@ -43,7 +46,7 @@ priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: 
 }
 
 priv fn registration_frame(a: FitsLayout, move pixels: Vec<f32>) -> Frame fails { Problem } {
-    let f = Frame {w:a.w,h:a.h,planes:a.planes,data:move pixels}
+    let f = Frame {w:a.w,h:a.h,planes:a.planes,data:move pixels,cards:a.cards.clone()}
     if a.pattern.is_empty() { return move f }
     debayer(f,a.pattern)?
 }
@@ -101,6 +104,19 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64
     let bottom = t.a*end.to_f64()
     let low = std.num.min(span,0.0)+std.num.min(top,bottom)+t.dy
     let high = std.num.max(span,0.0)+std.num.max(top,bottom)+t.dy
+    if t.field is .Some(m) {
+        // Center the polynomial on the output band. Bound the linear,
+        // squared and cross terms independently, including interior extrema.
+        let rx=0.5*(a.w-1).to_f64()
+        let ry=0.5*(end-y).to_f64()
+        let cy=y.to_f64()+ry
+        let v=field_at(m,Point {x:rx,y:cy}).y
+        let u=std.f64.abs(m.vx+2.0*m.vxx*rx+m.vxy*cy)*rx
+        let r=std.f64.abs(m.vy+2.0*m.vyy*cy+m.vxy*rx)*ry
+        let d=u+r+std.f64.abs(m.vxx)*rx*rx+std.f64.abs(m.vxy)*rx*ry+std.f64.abs(m.vyy)*ry*ry+1.0e-6
+        low=v-d
+        high=v+d
+    }
     let lo = std.num.clamp(low,0.0,(a.h-1).to_f64()).to_u64()
     let last = std.num.clamp(high,0.0,(a.h-1).to_f64()).to_u64()
     (lo,std.num.min(a.h,last+2)-lo)
@@ -112,7 +128,7 @@ priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset:
     let x = offset%a.w
     let y = offset/a.w%a.h
     let missing = std.f32.from_bits(0x7fc00000)
-    if t.b != 0.0 || t.a != 1.0 {
+    if t.field.is_some() || t.b != 0.0 || t.a != 1.0 {
         for i in 0..n {
             let p = project(t,Point {x:((offset+i)%a.w).to_f64(),y:((offset+i)/a.w%a.h).to_f64()})
             p.y-=first.to_f64()

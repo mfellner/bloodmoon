@@ -99,6 +99,11 @@ def main(cli):
         session.write_text(json.dumps([['Blood Moon 3', 'off', 'mean', '0', '2'],
             [f'190:{stamp}:{i}:clip.ser' for i in [2, 0, 1]], ['on', 'off', 'on'], item[3], [digest]*3]))
         assert b'3 exposures' in run('verify', name, ser)
+        # The sequence flag is a source argument when no alignment was supplied.
+        command=[cli,'stack','mean','direct.fit','--ser',ser,'0','3']
+        direct=subprocess.run(command,cwd=root,capture_output=True,timeout=30)
+        assert direct.returncode==0,direct.stderr
+        assert struct.unpack_from('>4f',(root/'direct.fit').read_bytes(),2880)==(4,5,6,7)
         run('stack', name, 'sequence.fit', ser)
         assert struct.unpack_from('>4f', (root/'sequence.fit').read_bytes(), 2880) == (6, 7, 8, 9)
         run('stack', name, 'unsafe.fit', checkpoint, ser, expected=1)

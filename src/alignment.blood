@@ -5,10 +5,10 @@ pub struct Point { x: f64, y: f64 }
 
 // The linear part is a complex product, which gives one rotation and uniform
 // scale without introducing shear. Map output pixel centers to input centers.
-@derive(Copy)
-pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0, score: f64 = 0.0 }
+pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0, score: f64 = 0.0, field: Option<FieldMap> = .None }
 
 priv fn project(t: Transform, p: Point) -> Point {
+    if t.field is .Some(m) { return field_at(m,p) }
     Point { x: t.a*p.x-t.b*p.y+t.dx, y: t.b*p.x+t.a*p.y+t.dy }
 }
 
@@ -81,10 +81,10 @@ priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> 
         cross += p.x*q.y-p.y*q.x
         norm += p.x*p.x+p.y*p.y
     }
-    if n < 3 { return (n,error,t) }
+    if n < 3 { return (n,error,t.clone()) }
     let count = n.to_f64()
     let variance = norm-(x*x+y*y)/count
-    if variance <= 0.0 { return (0,error,t) }
+    if variance <= 0.0 { return (0,error,t.clone()) }
     let a = (dot-(x*u+y*v)/count)/variance
     let b = (cross-(x*v-y*u)/count)/variance
     (n,error,Transform { a, b, dx: (u-a*x+b*y)/count, dy: (v-b*x-a*y)/count })

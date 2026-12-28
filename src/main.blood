@@ -15,10 +15,10 @@ bloodmoon psf IMAGE [--csv]
 bloodmoon session verify LIST.bmoon INPUT...
 bloodmoon session stack LIST.bmoon OUTPUT.fit [--checkpoint=PATH.bmresume] INPUT...
     Use all originals with a version 3 list, in any order. Session outputs never overwrite.
-bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] FITS FITS...
+bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity|field|pairs REFERENCE LIGHT...
     Field and pairs use solved images. Report the mapping or measured correspondences.
-bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
+bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
@@ -28,8 +28,8 @@ bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
 bloodmoon migrate RECIPE.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] [@recipe.txt] --ser FILE FIRST COUNT
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] [@recipe.txt] --ser FILE FIRST COUNT
 bloodmoon frame FILE.ser INDEX OUTPUT
 bloodmoon rgb OUTPUT RED GREEN BLUE
 
@@ -94,7 +94,7 @@ priv fn recipe(path: str) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
 
 priv fn alignment_option(value: str) -> Alignment fails { Problem } {
     match value {
-        "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--similarity" => .Similarity
+        "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--similarity" => .Similarity, "--field" => .Field
         _ => if value.starts_with("--track=") { motion(value[8..value.len()].clone())? }
             else if value.starts_with("--") { fail .Arguments } else { .Off }
     }
@@ -427,7 +427,7 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
         }
         "stack" => {
             if n < 5 { fail .Arguments }
-            let align: Alignment = if a[3].starts_with("--track=") { motion(a[3][8..a[3].len()].clone())? } else { match a[3] { "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--align" => .Shift, "--similarity" => .Similarity, _ => .Off } }
+            let align: Alignment = if a[3]=="--ser" { .Off } else { alignment_option(a[3])? }
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
             let result = prepare(a,start,n,align,a[1],if replace { a[2].clone() } else { "" })?

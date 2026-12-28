@@ -1,36 +1,13 @@
 namespace bloodmoon
 
-priv fn field_table(ref:Frame,f:Frame,index:u64,details:bool) -> str fails {Problem} {
-    let pairs=field_pairs(ref,f)?
-    let solution=fit_pairs(pairs,f.w,f.h)?
-    let m=solution.map
-    let n=pairs.len()
-    if details {
-        let out=""
-        for i in 0..n {
-            let a=pairs[i].a
-            let b=pairs[i].b
-            let p=field_at(m,a)
-            let group=if i%4==3 { "check" } else { "fit" }
-            out.push("$index,$group,${a.x},${a.y},${b.x},${b.y},${b.x-p.x},${b.y-p.y}\n")
-        }
-        return out.trim().clone()
-    }
-    let kind=if solution.curved { "quadratic" } else { "affine" }
-    let columns="$index,matched,$kind,$n,${n/4},${solution.rms},${solution.check},${solution.linear}"
-    let u="${m.u0},${m.ux},${m.uy},${m.uxx},${m.uxy},${m.uyy}"
-    let v="${m.v0},${m.vx},${m.vy},${m.vxx},${m.vxy},${m.vyy}"
-    "$columns,$u,$v"
-}
-
 priv fn cli_field(paths:[str],details:bool) needs { std.sys.Fs,std.sys.Stdio } fails { Problem } {
     let ref=load(paths[0])?
     prepare_light(mut ref)?
     if details {
         print_line("light,role,x,y,u,v,du,dv")?
     } else {
-        print_line("light,status,model,matched,checks,fit_rms_px,check_rms_px,linear_check_px,u0,ux,uy,uxx,uxy,uyy,v0,vx,vy,vxx,vxy,vyy")?
-        print_line("1,reference,identity,0,0,,,,0,1,0,0,0,0,0,0,1,0,0,0")?
+        print_line(FIELD_HEADER)?
+        print_line(FIELD_REFERENCE)?
     }
     for i in 1..paths.len() {
         let f=load(paths[i])?

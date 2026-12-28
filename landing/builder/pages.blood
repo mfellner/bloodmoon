@@ -1093,6 +1093,10 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                                 v.text("Rotation + scale")
                             }
                             v.el("option") { v =>
+                                v.attr("value","field")
+                                v.text("Solved field")
+                            }
+                            v.el("option") { v =>
                                 v.attr("value","off")
                                 v.text("No alignment")
                             }

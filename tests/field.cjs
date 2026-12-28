@@ -1,0 +1,106 @@
+// Use only the development SCI arrays prepared by tests/field.py.
+const assert=require('node:assert/strict')
+const {execFileSync}=require('node:child_process')
+const {createHash}=require('node:crypto')
+const fs=require('node:fs/promises')
+const os=require('node:os')
+const path=require('node:path')
+const {chromium,webkit}=require('playwright')
+const withSite=require('./site.cjs')
+const hash=data=>createHash('sha256').update(data).digest('hex')
+
+async function test(page,base,mobile,files,expected,cli,dir) {
+  const by=id=>page.locator('#'+id)
+  const press=el=>mobile ? el.tap() : el.click()
+  const click=id=>press(by(id))
+  const row=key=>page.locator('[id^="'+key+'-"]')
+  const download=async key=>{
+    const [item]=await Promise.all([page.waitForEvent('download'),click(key)])
+    return fs.readFile(await item.path())
+  }
+  const ready=async()=>{
+    await by('cancel').waitFor({state:'hidden'})
+    assert.equal(await by('stackError').textContent(),'')
+  }
+  page.setDefaultTimeout(18000)
+  await page.goto(base+'/app/')
+  await click('stack')
+  await by('multi').setInputFiles(files)
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[id^=desc-]'))
+    .filter(x=>x.textContent.includes('1014')).length===2)
+  await ready()
+  await click('workspace-2')
+  await by('align').selectOption('field')
+  await by('method').selectOption('mean')
+  await ready()
+  await click('workspace-0')
+  await press(row('pin').first())
+  await press(row('pickframe').nth(1))
+  await page.waitForFunction(()=>document.getElementById('frameName').textContent==='source.fit')
+  await ready()
+  await press(page.locator('summary').filter({hasText:'Session'}))
+  const session=await download('saveList')
+  const parsed=JSON.parse(session)
+  assert.equal(parsed[0][1],'field')
+  const list=path.join(dir,'check.bmoon')
+  const out=path.join(dir,'list.fit')
+  await fs.writeFile(list,session,{flag:'wx'})
+  execFileSync(cli,['session','stack',list,out,...files.toReversed()],{cwd:dir})
+  assert.equal(hash(await fs.readFile(out)),expected)
+  await click('workspace-2')
+  await click('showResiduals')
+  await page.waitForFunction(()=>document.getElementById('residualHint').textContent.includes('check stars shown'))
+  assert.equal(await by('residuals').locator('span').count(),60)
+  console.log(page.viewportSize().width,await by('residualHint').textContent())
+  const report=String(await download('alignmentReport')).trim().split('\n')
+  const native=String(execFileSync(cli,['registration','field',...files])).trim().split('\n')
+  assert.deepEqual(report.slice(0,2),native.slice(0,2))
+  const actual=report[2].split(','),target=native[2].split(',')
+  assert.deepEqual(actual.slice(0,5),target.slice(0,5))
+  assert.equal(actual.length,20)
+  for(let i=5;i<20;i++) assert.ok(Math.abs(+actual[i]-target[i])<1e-8)
+  await by('method').selectOption('drizzle')
+  assert.match(await by('stackError').textContent(),/solved fields/)
+  await by('method').selectOption('mean')
+  await ready()
+  await click('integrate')
+  await click('saveMaster')
+  await by('filename').fill('field-map')
+  const master=await download('download')
+  assert.equal(hash(master),expected)
+  await page.reload()
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),click('open')])
+  await picker.setFiles({name:'reopen.fits',mimeType:'application/fits',buffer:master})
+  await page.waitForFunction(()=>document.getElementById('title').textContent==='reopen.fits')
+  await by('cancel').waitFor({state:'hidden'})
+  await click('export')
+  await by('source').selectOption('original')
+  assert.equal(hash(await download('download')),expected)
+  console.log(page.viewportSize().width,'report, session, mean and reopen matched CLI')
+}
+
+withSite(async base=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'field-stack-'))
+  const cli=path.resolve(process.argv[3])
+  try {
+    const files=[]
+    for(const [id,name] of [['ibcj01ttq','ref.fit'],['ibcj04jdq','source.fit']]) {
+      const file=path.join(dir,name)
+      await fs.copyFile(path.join(process.argv[2],'development',id,'input.fit'),file)
+      files.push(file)
+    }
+    const result=path.join(dir,'mean.fit')
+    execFileSync(cli,['stack','mean',result,'--field',...files])
+    const expected=hash(await fs.readFile(result))
+    for(const mobile of [false,true]) {
+      const tmp=path.join(dir,mobile?'phone':'desktop')
+      await fs.mkdir(tmp)
+      const browser=mobile ? await webkit.launch() : await chromium.launch({channel:'chrome'})
+      try {
+        const viewport=mobile?{width:390,height:844}:{width:1440,height:900}
+        const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile})
+        await test(page,base,mobile,files,expected,cli,tmp)
+      } finally { await browser.close() }
+    }
+  } finally { await fs.rm(dir,{recursive:true,force:true}) }
+}).catch(e=>{console.error(e);process.exitCode=1})

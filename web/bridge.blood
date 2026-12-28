@@ -114,7 +114,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let align: Alignment = if parts[1].starts_with("track:") {
         motion(parts[1][6..parts[1].len()].clone().replace(":",","))?
     } else { match parts[1] {
-        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
+        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "field" => .Field, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
     } }
     if multiple && tile_mode(parts[0]) {
         let plan = MasterTiles {}
@@ -126,9 +126,9 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         let tiled = tiled_inputs(data,parts[0],align,move plan)?
         if tiled is .Some(f) { return f }
     }
-    let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity" || options == "mean,correlation")
+    let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity" || options == "mean,field" || options == "mean,correlation")
     stream.alignment = match options {
-        "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,correlation" => .Correlation,"mean,similarity" => .Similarity,_ => .Off
+        "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,correlation" => .Correlation,"mean,similarity" => .Similarity,"mean,field" => .Field,_ => .Off
     }
     while pos < data.len() {
         if pos+4 > data.len() || frames.len()+stream.count >= 32 { fail .Size }
@@ -176,7 +176,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         let n: u64 = 0
         let pixels: u64 = 0
         let ref = blank(1,1,1)
-        let text = "$REGISTRATION_HEADER\n"
+        let text = "${registration_header(align)}\n"
         while pos < data.len() {
             if pos+4 > data.len() || n >= 32 { fail .Size }
             let size = std.bytes.load_u32_le(data,pos).to_u64()

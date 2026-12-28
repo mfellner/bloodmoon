@@ -2,8 +2,16 @@ namespace bloodmoon
 
 priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_px,field_score"
 
+priv fn registration_header(mode:Alignment) -> str {
+    if mode is .Field { FIELD_HEADER } else { REGISTRATION_HEADER }
+}
+
 priv fn star_model(ref: Frame, f: Frame, mode: Alignment) -> Transform fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
+    if mode is .Field {
+        let fit=fit_pairs(field_pairs(ref,f)?,ref.w,ref.h)?
+        return Transform {field:.Some(move fit.map)}
+    }
     if mode is .Correlation { return correlate(ref,f)? }
     if mode is .Similarity { return similarity(ref,f)? }
     if !(mode is .Shift) && !(mode is .Subpixel) { fail .Arguments }
@@ -14,6 +22,14 @@ priv fn star_model(ref: Frame, f: Frame, mode: Alignment) -> Transform fails { P
 
 priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> str fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
+    if mode is .Field {
+        if index==1 { return FIELD_REFERENCE }
+        match try field_table(ref,f,index,false) {
+            .Ok(text)=>{ return text.clone() }
+            .Err(.NoStars)=>{ return "$index,unmatched,,0,0,,,,,,,,,,,,,,," }
+            .Err(e)=>{ fail e }
+        }
+    }
     let t = if index == 1 { Transform {} } else {
         let model = try star_model(ref,f,mode)
         if model is .Err(.NoStars) { return "$index,unmatched,0,,,,,," }
@@ -33,6 +49,7 @@ priv fn report_method(name: str) -> Alignment fails { Problem } {
         "correlation" => .Correlation
         "subpixel" => .Subpixel
         "similarity" => .Similarity
+        "field" => .Field
         _ => { fail .Arguments }
     }
 }
@@ -59,6 +76,21 @@ pub fn residual_vectors(ref: Frame, f: Frame, mode: Alignment) -> Vec<Vec<f64>> 
         prepare_light(mut a)?
         prepare_light(mut b)?
         return residual_vectors(a,b,mode)?
+    }
+    if mode is .Field {
+        let pairs=field_pairs(ref,f)?
+        let fit=fit_pairs(pairs,ref.w,ref.h)?
+        // Display a spatially distributed sample of the check stars only.
+        // Leave the full list and all coefficients available in the CSV.
+        let n=pairs.len()/4
+        let count=std.num.min(n,60)
+        let points:Vec<Vec<f64>>=[]
+        for i in 0..count {
+            let pair=pairs[4*(i*n/count)+3]
+            let predicted=field_at(fit.map,pair.a)
+            points.push([pair.b.x,pair.b.y,pair.b.x-predicted.x,pair.b.y-predicted.y])
+        }
+        return points
     }
     let model = star_model(ref,f,mode)?
     let src = centroids(f)

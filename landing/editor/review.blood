@@ -72,6 +72,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         if band_warning(s.method,bands) is .Some(message) { run.message=message.clone(); return run }
     }
     if s.method == "drizzle" && !run.files.is_empty() {
+        if s.align == "field" { run.message = "For solved fields choose a method other than Drizzle."; return run }
         let m = run.files[0].meta
         if m[0]*m[1] > 3000000.0 { run.message = "Drizzle supports inputs up to 3 MP."; return run }
     }
@@ -150,7 +151,7 @@ pub fn Editor.recap(mut s: Editor) {
     s.flag("stackSummary","hidden",amount == 0)
     let alignment = match s.align {
         "track" => "Moving target", "subpixel" => "Subpixel", "shift" => "Translation", "correlation" => "Field correlation",
-        "similarity" => "Rotation + scale", _ => "No alignment"
+        "similarity" => "Rotation + scale", "field" => "Solved field", _ => "No alignment"
     }
     s.text("stackSummary","$alignment · ${s.method}  ›")
     s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
@@ -234,6 +235,7 @@ pub fn Editor.recap(mut s: Editor) {
         "shift" => "Translation corrects small shifts between shots."
         "correlation" => "Match field brightness for shifts up to 64 pixels. Check the alignment report."
         "similarity" => "Rotation + scale matches a rotating star field."
+        "field" => "Correct distortion using 32 or more star pairs. Each light needs accurate TAN or TAN-SIP coordinates."
         _ => "Use matching pixel positions for aligned shots or trails."
     }
     if palette(s.method) { hint.push(" Set each filter in Frames. Matching exposures are averaged in each channel.") }
