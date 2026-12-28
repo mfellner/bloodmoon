@@ -37,6 +37,7 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
         f.band = flag_band(p.flags[i])
         frames.push(move f)
     }
+    s.undo_match = MatchUndo {}
     s.frames = move frames
     s.align = p.align.clone()
     s.masters = p.masters.clone()

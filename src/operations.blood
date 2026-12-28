@@ -229,7 +229,7 @@ priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
     if (f.mosaic || wcs_card(f,"BAYERPAT").is_some()) && (left%2 != 0 || top%2 != 0) { fail .Mismatch }
     let out = geometry(f,"crop",left,top,w,h)?
     out.mosaic=f.mosaic
-    let keep: Vec<str> = ["OBJECT","DATE-OBS","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","BUNIT","BAYERPAT","GAIN","EGAIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
+    let keep: Vec<str> = ["OBJECT","DATE-OBS","TIME-OBS","TIMESYS","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","BUNIT","BAYERPAT","GAIN","EGAIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
     for card in f.cards {
         if card.len() == 80 && keep.contains(card[0..8].clone().trim()) { out.cards.push(card.clone()) }
     }

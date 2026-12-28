@@ -32,6 +32,7 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
         row.band = flag_band(p.flags[i])
         rows.push(move row)
     }
+    s.review.undo_match = MatchUndo {}
     s.review.rows = move rows
     s.review.locked = .None
     s.review.detail = false

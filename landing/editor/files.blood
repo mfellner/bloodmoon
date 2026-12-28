@@ -104,6 +104,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             if duplicate || s.frames.len() >= 32 { skipped += 1; s.cmd(["release",f.id.clone()]) }
             else {
                 if first.is_empty() { first = f.id.clone() }
+                s.undo_match = MatchUndo {}
                 s.frames.push(move f)
             }
         } else { s.offer(f,sample) }

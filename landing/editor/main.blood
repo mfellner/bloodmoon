@@ -71,6 +71,7 @@ pub struct Editor {
     method: str = "mean"
     masters: Vec<str> = ["median","median","median"]
     locked_tone: str = ""
+    undo_match: MatchUndo = MatchUndo {}
     undo_exclude: str = ""
     old_pin: str = ""
     review_view: Viewport = Viewport {}

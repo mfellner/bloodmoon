@@ -165,6 +165,7 @@ pub fn Editor.recap(mut s: Editor) {
     let group = if index < amount { review_group(s.frames[index].obs,s.masters) } else { "" }
     s.text("groupLabel",group)
     let nights = index < amount && s.frames[index].role == "L" && across_nights(s.frames[index].obs,s.frames[index].obs,"L")
+    s.flag("undoMatch","hidden",s.undo_match.included.is_empty())
     s.flag("nights","hidden",!nights)
     let flat = index < amount && s.frames[index].role == "F" && s.frames[index].meta.len() >= 17
     s.flag("flatInfo","hidden",!flat)
@@ -371,6 +372,7 @@ pub fn Editor.integrate(mut s: Editor) {
 priv fn Editor.toggle(mut s: Editor, i: u64) {
     if i >= s.frames.len() { return }
     let id = s.frames[i].id.clone()
+    s.undo_match = MatchUndo {}
     s.frames[i].filtered = false
     s.frames[i].on = !s.frames[i].on
     if !s.frames[i].on {
@@ -420,6 +422,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         else if key == "include" { s.toggle(row) }
         else if id == "band" && at < n { s.frames[at].band = e[2].clone(); s.recap() }
         else if id == "role" && at < n {
+            s.undo_match = MatchUndo {}
             s.frames[at].filtered = false
             s.frames[at].role = e[2].clone()
             s.frames[at].assigned = true
@@ -467,6 +470,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         for f in s.frames {
             if f.on && f.role == "L" && f.meta.len() < 14 { s.text("limitStatus","Wait for all light frames to load."); return true }
         }
+        s.undo_match = MatchUndo {}
         let skipped: u64 = 0
         for f in mut s.frames {
             if f.on && f.role == "L" && outside_quality(f.meta.slice(10,14),s.metric,v) {
@@ -481,6 +485,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.recap()
     }
     else if action == "undoLimit" {
+        s.undo_match = MatchUndo {}
         for f in mut s.frames { if f.filtered { f.on = true; f.filtered = false } }
         s.text("limitStatus","Restored filtered lights.")
         s.recap()
@@ -488,16 +493,30 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     else if (action == "groupOnly" || action == "nights") && at < n {
         let group = s.frames[at].obs.clone()
         for f in s.frames { if f.obs.is_empty() { s.status("Wait for all files to be checked.",true); return true } }
-        if action == "groupOnly" && by_night(s.masters) && master_day(group,s.masters).is_empty() {
-            s.status("Need DATE-OBS with a UTC time.",true)
+        if s.frames[at].role != "L" { return true }
+        if match_warning(group,s.masters,action == "nights") is .Some(message) {
+            s.status(message,true)
             return true
         }
-        if action == "nights" && !across_nights(group,group,"L") { return true }
+        s.undo_match = MatchUndo {reference:s.position(s.pin)}
         for f in mut s.frames {
+            s.undo_match.included.push(f.on)
+            s.undo_match.filtered.push(f.filtered)
             f.filtered = false
             f.on = if action == "nights" { across_nights(group,f.obs,f.role) } else { selected_group(group,f.obs,f.role,s.masters) }
+            if !f.on && f.id == s.pin { s.pin = "" }
         }
-        s.pin = ""
+        s.undo_exclude = ""
+        s.recap()
+    }
+    else if action == "undoMatch" && n > 0 && s.undo_match.included.len() == n {
+        for i in 0..n {
+            s.frames[i].on = s.undo_match.included[i]
+            s.frames[i].filtered = s.undo_match.filtered[i]
+        }
+        let ref = s.undo_match.reference
+        s.pin = if ref < n { s.frames[ref].id.clone() } else { "" }
+        s.undo_match = MatchUndo {}
         s.undo_exclude = ""
         s.recap()
     }
@@ -509,6 +528,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             if score > best { best = score; s.pin = f.id.clone() }
         }
         if best == 0.0 { s.status("No light has enough measurable stars.",true); return true }
+        s.undo_match = MatchUndo {}
         s.selected = s.pin.clone()
         s.undo_exclude = ""
         s.preview_frame()
@@ -529,6 +549,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         } else { s.locked_tone = "" }
         s.preview_frame()
     } else if action == "clear" {
+        s.undo_match = MatchUndo {}
         while !s.frames.is_empty() {
             let f = s.frames.pop() ?? { break }
             s.cmd(["release",f.id.clone()])
@@ -540,6 +561,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.review()
         s.cmd(["focus","choose"])
     } else if key == "discard" && row < n {
+        s.undo_match = MatchUndo {}
         let f = s.frames.remove(row) ?? { return true }
         s.cmd(["release",f.id.clone()])
         if f.id == s.pin { s.pin = "" }
@@ -551,6 +573,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         let next = if n > 1 { "pickframe-${s.selected}" } else { "choose" }
         s.cmd(["focus",move next])
     } else if key == "pin" && row < n && s.frames[row].on {
+        s.undo_match = MatchUndo {}
         s.pin = if s.pin == s.frames[row].id { "" } else { s.frames[row].id.clone() }
         s.undo_exclude = ""
         s.recap()

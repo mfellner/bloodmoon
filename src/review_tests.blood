@@ -510,3 +510,44 @@ test "Mac pause and cancel keep an unfinished in-memory drizzle separate from th
         assert s.frame.w == 512 && s.frame.data[0] == 9.0
     }
 }
+
+test "incomplete night metadata cannot replace the checked lights" {
+    let a: Vec<str> = ["","2026-03-01","Ha","30","camera","120","32x32","-10","2026-02-28"]
+    let r = Review { reference:1,rows:[
+        Exposure {path:"a",obs:a.clone(),included:false,filtered:true},
+        Exposure {path:"b",obs:a.clone()}
+    ]}
+    edit_selection(mut r,.Grouping(2))
+    edit_selection(mut r,.Match)
+    assert r.rows[1].included && r.reference == 1 && r.rows[0].filtered
+    assert r.notice.contains("target")
+}
+
+test "night matching preserves compatible references and restores culling across midnight" {
+    let a: Vec<str> = ["M42","2026-02-28","Ha","30","camera","120","32x32","-10","2026-02-28"]
+    let b = a.clone()
+    b[1] = "2026-03-01"
+    let c = b.clone()
+    c[8] = "2026-03-01"
+    let r = Review {reference:1,rows:[
+        Exposure {path:"evening",obs:a.clone(),included:false,filtered:true},
+        Exposure {path:"morning",obs:b.clone()},
+        Exposure {path:"dark",obs:b.clone(),role:"D",included:false},
+        Exposure {path:"next",obs:c.clone()}
+    ]}
+    edit_selection(mut r,.Grouping(2))
+    edit_selection(mut r,.Match)
+    assert r.reference == 1 && r.rows[0].included && r.rows[2].included && !r.rows[3].included
+    edit_selection(mut r,.Select(3))
+    edit_selection(mut r,.UndoMatch)
+    assert r.current == 3 && r.reference == 1 && !r.rows[0].included && r.rows[0].filtered
+    assert !r.rows[2].included && r.rows[3].included
+    edit_selection(mut r,.Match)
+    assert r.reference == 3
+    edit_selection(mut r,.UndoMatch)
+    assert r.reference == 1
+    edit_selection(mut r,.Nights)
+    edit_selection(mut r,.Include(1))
+    edit_selection(mut r,.UndoMatch)
+    assert !r.rows[1].included
+}

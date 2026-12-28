@@ -34,3 +34,7 @@ Chromium and WebKit placed a synthetic star at (8.25, 8.00) and rejected an aper
 ## Later validation and engine work
 
 Linked quality plots select the corresponding frame. Verify them on full-night sequences with exclusions and a pinned reference. Show progress percentages only when the worker reports completed work. Prototype bounded region previews before making expensive operations interactive. Exercise physical touch devices, screen readers and first-time photographer tasks from section 6 of the brief. Track those separately from browser emulation.
+
+## Build 32 · Match and recover
+
+Choose Night on a set spanning leap midnight. Pin the second light. A light without OBJECT must leave the checks and reference intact on Match group. Pick the first light, match, undo and match again. Save the list, reload, add files in reverse order and restore. Verify the pin and compare the named master with the CLI. This passed on local Chrome desktop and emulated WebKit phone layouts in the [ledger](verification.md). CI also checks stale undo after a manual exclusion.

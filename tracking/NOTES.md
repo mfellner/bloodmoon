@@ -45,3 +45,5 @@ The [awesome-blood directory](https://github.com/hashgraph-online/awesome-blood)
 ## Sample image
 
 [Hubble’s sharpest view of the Orion Nebula](https://esahubble.org/images/heic0601a/) by NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team. The [screen JPEG](https://cdn.esahubble.org/archives/images/screen/heic0601a.jpg) is bundled unchanged under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [ESA/Hubble usage terms](https://esahubble.org/copyright/). Edited exports may change framing, color and brightness. Retain the credit and identify changes when sharing them.
+
+Night uses the complete UTC DATE-OBS when supplied. For a valid bare date only, it reads TIME-OBS as the clock with the same fractional-second and optional Z rules. Missing TIMESYS defaults to UTC. Explicit non-UTC times remain ineligible. TRIMSEC retains all three cards. This convention determines grouping only and does not change exposure durations.

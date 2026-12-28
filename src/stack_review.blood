@@ -15,6 +15,7 @@ priv struct Exposure {
 }
 
 priv struct Review {
+    undo_match: MatchUndo = MatchUndo {}
     rows: Vec<Exposure> = []
     current: u64 = 0
     reference: u64 = 0
@@ -85,6 +86,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
     }
     if additions.is_empty() { r.notice = "These frames are already in the list."
         return }
+    r.undo_match = MatchUndo {}
     r.current = r.rows.len()
     for row in additions { r.rows.push(row.clone()) }
     update_review(mut r,true)
@@ -118,7 +120,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
-    Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
+    Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Match, UndoMatch, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -134,6 +136,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
         r.confirm = false
         r.notice = if r.scanning { "Reading exposure quality…" } else { "Scan paused · results retained" }
         return
+    }
+    match event {
+        .All(_) | .Include(_) | .Role(_) | .Reference | .Remove | .Clear | .UndoFilter => r.undo_match = MatchUndo {}
+        _ => {}
     }
     if (event is .All(_)) {
         for row in mut r.rows { row.filtered = false }
@@ -188,6 +194,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             for row in r.rows {
                 if row.included && row.role == "L" && row.metrics.len() < 4 { r.notice = "Scan all lights first."; return }
             }
+            r.undo_match = MatchUndo {}
             let n: u64 = 0
             for row in mut r.rows {
                 if row.included && row.role == "L" && outside_quality(row.metrics,r.metric,value) {
@@ -209,17 +216,23 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             if current.role != "L" || group_label(current.obs).is_empty() { r.notice = "Choose a light with FITS metadata."; return }
             for entry in r.rows { if entry.obs.is_empty() { r.notice = "Scan all frames first."; return } }
             let meta = current.obs.clone()
-            if event is .Nights {
-                if !across_nights(meta,meta,"L") { r.notice = "Need target and date to match across nights."; return }
-            }
-            if event is .Match && by_night(r.masters) && master_day(meta,r.masters).is_empty() {
-                r.notice = "Need DATE-OBS with a UTC time."
-                return
-            }
+            if match_warning(meta,r.masters,event is .Nights) is .Some(message) { r.notice = message.clone(); return }
+            r.undo_match = MatchUndo {reference:r.reference}
             for row in mut r.rows {
+                r.undo_match.included.push(row.included)
+                r.undo_match.filtered.push(row.filtered)
                 row.filtered = false
                 row.included = if event is .Nights { across_nights(meta,row.obs,row.role) } else { selected_group(meta,row.obs,row.role,r.masters) }
             }
+        }
+        .UndoMatch => {
+            if r.undo_match.included.is_empty() || r.undo_match.included.len() != r.rows.len() { return }
+            for i in 0..r.rows.len() {
+                r.rows[i].included = r.undo_match.included[i]
+                r.rows[i].filtered = r.undo_match.filtered[i]
+            }
+            r.reference = r.undo_match.reference
+            r.undo_match = MatchUndo {}
         }
         .Best => {
             let best: f64 = 0.0
@@ -231,6 +244,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
                 }
             }
             if best == 0.0 { r.notice = "Scan frames with measurable stars first."; return }
+            r.undo_match = MatchUndo {}
             r.current = r.reference
             reload = true
         }

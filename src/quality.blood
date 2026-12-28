@@ -181,6 +181,12 @@ priv fn observation(f: Frame) -> Vec<str> {
     }
     let system = (wcs_card(f,"TIMESYS") ?? "UTC").replace("'","").trim()
     let stamp = (wcs_card(f,"DATE-OBS") ?? "").replace("'","").trim()
+    // Some cameras split the UTC start across two cards. Never repair a
+    // partial timestamp or replace a complete DATE-OBS with a second clock.
+    if valid_date(stamp) {
+        let clock = (wcs_card(f,"TIME-OBS") ?? "").replace("'","").trim()
+        stamp.push("T$clock")
+    }
     fields.push(if std.text.lower(system) == "utc" { observing_date(stamp,12) } else { "" })
     fields
 }

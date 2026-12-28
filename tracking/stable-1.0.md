@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.1 build 31
+## Current preview · 0.4.2 build 32
+
+See [verification and next steps](verification.md), [cross-midnight field check](holomon.md), [compatibility](../docs/compatibility.md) and [stable setup](../docs/stable-setup.md). The real CCD exposures have separate date and time cards. Master frames belong to another night. Strict same-night validation remains open.
+
+## Prior preview · 0.4.1 build 31
 
 The [release checklist](../docs/releasing.md) covers the GitHub tag, source release, installed bundle, CLI and live revision link. Treat the numbered cycles above as acceptance targets. A preview tag does not close an outstanding check. Build 31 adds visible version and revision links on all three routes. It retains the image engine from build 30.
 

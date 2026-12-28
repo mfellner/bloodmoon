@@ -90,3 +90,28 @@ test "observing date accepts fractional seconds and optional Z" {
     assert observing_date("2026-02-01T11:59:59.999999Z",12) == "2026-01-31"
     assert observing_date("2026-02-01T12:00:00Z",12) == "2026-02-01"
 }
+
+test "split UTC cards keep both sides of Holomon midnight together" {
+    let f = blank(2,1,1)
+    f.cards = [sky_card("DATE-OBS","'2017-10-12'"),sky_card("TIME-OBS","'18:29:21'")]
+    assert observation(f)[8] == "2017-10-12"
+    f.cards[0] = sky_card("DATE-OBS","'2017-10-13'")
+    f.cards[1] = sky_card("TIME-OBS","'02:49:21.123Z'")
+    assert observation(f)[8] == "2017-10-12" && observation(f)[1] == "2017-10-13"
+    for bad in ["","12:00","24:00:00","01:15:00+02:00"] {
+        f.cards[1] = sky_card("TIME-OBS","'$bad'")
+        assert observation(f)[8].is_empty()
+    }
+    f.cards[1] = sky_card("TIME-OBS","'12:00:00'")
+    assert observation(f)[8] == "2017-10-13"
+    f.cards.push(sky_card("TRIMSEC","'[1:2,1:1]'"))
+    assert observation(trim_sensor(f,"0,0,1,0")?)[8] == "2017-10-13"
+    f.cards[0] = sky_card("DATE-OBS","'2017-10-13T01:00:00'")
+    assert observation(f)[8] == "2017-10-12"
+    f.cards[0] = sky_card("DATE-OBS","'2017-10-13T01'")
+    assert observation(f)[8].is_empty()
+    f.cards[0] = sky_card("DATE-OBS","'2017-10-13'")
+    f.cards.push(sky_card("TIMESYS","'TAI'"))
+    assert observation(trim_sensor(f,"0,0,1,0")?)[8].is_empty()
+    assert observation(f)[8].is_empty()
+}

@@ -148,3 +148,7 @@ Build 29 adds a noon UTC boundary alongside shared masters and calendar dates. R
 | Dark | 2024-03-01T11:59:59Z | 2 | Feb 29 |
 
 In Chromium, select Night, translation and mean. Pin the third light and exclude the first. Save the session and reload. Add the originals in reverse order and restore the list. Selection, night label, pin, exclusion, two-minute duration and settings matched. In a separate WebKit phone layout run include all five and turn alignment off. MAD must warn about too few darks. Select mean darks. All 1,024 samples of the exported FITS matched the CLI with `--masters=median:mean:median:night`, yielding (8 + 14 + 10) / 3. This uses synthetic times. Full-night field validation remains open.
+
+### Build 32 · Reversible matching and split UTC cards
+
+[Real CCD run](holomon.md) · [Acceptance ledger](verification.md). The new test reproduces missing-target selection loss. The second fixture uses the two separate observation cards and refuses non-UTC clocks even after sensor trim. Calibration with next-night masters is a shared-mode arithmetic check only. No full-night interactive or strict calibration gate is closed.
