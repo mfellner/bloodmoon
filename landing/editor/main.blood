@@ -38,6 +38,7 @@ pub struct History {
 }
 
 pub struct Editor {
+    zoom_open: bool = false
     commands: Vec<Vec<str>> = []
     large_reply: str = ""
     current: File = File {}
@@ -121,6 +122,21 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     let kind = field(e,0)
     let id = field(e,1)
     let val = field(e,2)
+    let escape = kind == "key" && val == "Escape"
+    if s.zoom_open && (escape || (kind == "click" && id != "minus" && id != "plus" && id != "actual" && id != "fit") || (kind == "resize" && id == "main")) {
+        s.zoom_open = false
+        s.cmd(["attr","zoomMenu","aria-expanded","false"])
+        if escape || id == "zoomDone" || id == "zoomMenu" {
+            s.cmd(["focus","zoomMenu"])
+            return
+        }
+    }
+    if kind == "click" && id == "zoomMenu" {
+        s.zoom_open = true
+        s.cmd(["attr","zoomMenu","aria-expanded","true"])
+        s.cmd(["focus","fit"])
+        return
+    }
     if kind == "init" {
         for button in ["open","develop","stack"] { s.flag(button,"disabled",false) }
         s.flag("main","inert",false)
@@ -180,7 +196,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.split = ""
         s.cmd(["style","main","--split",""])
         s.sheet = (s.sheet+1)%3
-        let next: Vec<str> = ["More image","More tools","Split view"]
+        let next: Vec<str> = ["Expand photo","Expand tools","Restore layout"]
         let label = next[s.sheet].clone()
         let size = s.sheet
         s.text("sheet",label)

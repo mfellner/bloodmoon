@@ -45,24 +45,38 @@ priv fn app_page() -> web.Document {
                 v.id("open")
                 v.bool_attr("disabled",true)
                 icon(mut v,"folder")
-                v.text("Open")
+                v.attr("title","Open an image")
+                v.text("Open…")
             }
-            v.el("button") { v =>
-                v.id("develop")
-                v.bool_attr("disabled",true)
-                v.attr("aria-pressed","true")
-                v.text("Develop")
-            }
-            v.el("button") { v =>
-                v.id("stack")
-                v.bool_attr("disabled",true)
-                v.attr("aria-pressed","false")
-                icon(mut v,"layers")
-                v.text("Stack")
+            v.div { v =>
+                v.class("workspaces")
+                v.attr("role","group")
+                v.attr("aria-label","Workspace")
+                v.button { v =>
+                    v.id("develop")
+                    v.bool_attr("disabled",true)
+                    v.attr("aria-pressed","true")
+                    v.text("Develop")
+                }
+                v.button { v =>
+                    v.id("stack")
+                    v.bool_attr("disabled",true)
+                    v.attr("aria-pressed","false")
+                    v.text("Stack")
+                }
             }
         }
+        v.button { v =>
+            v.id("help")
+            v.attr("popovertarget","helpLinks")
+            v.text("Help")
+        }
         v.el("nav") { v =>
+            v.id("helpLinks")
+            v.attr("popover","auto")
+            v.attr("aria-label","Help")
             v.el("a") { v =>
+                v.bool_attr("autofocus",true)
                 v.attr("href","/docs/")
                 v.attr("target","_blank")
                 v.attr("rel","noopener")
@@ -80,7 +94,7 @@ priv fn app_page() -> web.Document {
             v.id("export")
             v.bool_attr("disabled",true)
             icon(mut v,"download")
-            v.text("Export")
+            v.text("Export…")
         }
     }
     v.el("main") { v =>
@@ -123,39 +137,51 @@ priv fn app_page() -> web.Document {
                 v.el("button") { v =>
                     v.id("before")
                     v.attr("aria-pressed","false")
-                    v.attr("title","Show the original image (B)")
-                    icon(mut v,"compare")
-                    v.text("Before")
+                    v.attr("title","Show the original image or return to the previous view (B)")
+                    v.text("Original")
                 }
                 v.el("button") { v =>
                     v.id("screen")
                     v.attr("aria-pressed","false")
-                    v.attr("title","Automatic stretch for display only")
-                    icon(mut v,"spark")
-                    v.text("Screen stretch")
+                    v.attr("aria-label","Preview stretch")
+                    v.attr("title","Reveals faint detail for viewing. Your edits stay unchanged.")
+                    v.span { v => v.class("fullLabel"); v.text("Preview stretch") }
+                    v.span { v => v.class("shortLabel"); v.text("Stretch") }
                 }
-                v.el("div") { v =>
-                    v.class("spacer")
-                }
-                v.el("button") { v =>
-                    v.id("minus")
-                    v.attr("aria-label","Zoom out")
-                    v.text("−")
-                }
-                v.el("button") { v =>
-                    v.id("fit")
-                    v.attr("title","Fit image")
-                    v.text("Fit")
-                }
-                v.el("button") { v =>
-                    v.id("plus")
-                    v.attr("aria-label","Zoom in")
-                    v.text("+")
-                }
+                v.div { v => v.class("spacer") }
                 v.button { v =>
-                    v.id("actual")
-                    v.attr("title","One image pixel per CSS pixel")
-                    v.text("1:1")
+                    v.id("zoomMenu")
+                    v.attr("aria-expanded","false")
+                    v.attr("aria-controls","zoomTools")
+                    v.span { v => v.text("Zoom ›") }
+                    v.span { v => v.id("zoomSummary") }
+                }
+                v.div { v =>
+                    v.id("zoomTools")
+                    v.attr("role","group")
+                    v.attr("aria-label","Zoom")
+                    v.button { v =>
+                        v.id("fit")
+                        v.attr("title","Fit image")
+                        v.text("Fit")
+                    }
+                    v.button { v =>
+                        v.id("minus")
+                        v.attr("aria-label","Zoom out")
+                        v.text("−")
+                    }
+                    v.span { v => v.id("zoomValue") }
+                    v.button { v =>
+                        v.id("plus")
+                        v.attr("aria-label","Zoom in")
+                        v.text("+")
+                    }
+                    v.button { v =>
+                        v.id("actual")
+                        v.attr("title","One image pixel per CSS pixel")
+                        v.text("1:1")
+                    }
+                    v.button { v => v.id("zoomDone"); v.text("Done") }
                 }
             }
             v.el("div") { v =>
@@ -219,6 +245,7 @@ priv fn app_page() -> web.Document {
                 }
                 v.el("div") { v =>
                     v.span { v => v.id("displayMode") }
+                    v.span { v => v.id("displayShort") }
                     v.el("strong") { v =>
                         v.id("title")
                         v.text("M42 · Orion Nebula")
@@ -234,6 +261,7 @@ priv fn app_page() -> web.Document {
                 v.el("span") { v =>
                     v.id("dimensions")
                 }
+                v.span { v => v.id("zoomRail") }
             }
         }
         v.el("aside") { v =>
@@ -282,16 +310,15 @@ priv fn app_page() -> web.Document {
                     v.el("div") { v =>
                         v.class("heading")
                         v.el("h2") { v =>
-                            v.text("Light & color")
+                            v.text("Tone")
                         }
                         v.el("button") { v =>
                             v.id("auto")
-                            icon(mut v,"spark")
-                            v.text("Auto")
+                            v.text("Auto tone")
                         }
                         v.el("button") { v =>
                             v.id("reset")
-                            v.text("Reset")
+                            v.text("Reset tone")
                         }
                     }
                     v.el("div") { v =>
@@ -568,7 +595,7 @@ priv fn app_page() -> web.Document {
         review_panel(mut v)
     }
     v.el("footer") { v =>
-        v.button { v => v.id("sheet"); v.attr("aria-label","Change workspace height"); v.text("More image") }
+        v.button { v => v.id("sheet"); v.attr("title","Change workspace height"); v.text("Expand photo") }
         v.el("span") { v =>
             v.class("live")
         }
@@ -752,7 +779,7 @@ priv fn docs_page() -> web.Document {
             v.el("li") { v =>
                 v.text("FITS often looks black before stretching. ")
                 v.el("strong") { v =>
-                    v.text("Screen stretch")
+                    v.text("Preview stretch")
                 }
                 v.text(" changes only the preview. Click ")
                 v.el("strong") { v =>
@@ -761,14 +788,14 @@ priv fn docs_page() -> web.Document {
                 v.text(" for an editable starting point. If you already have Light edits, choose Return to my edits to keep them. Changing an adjustment leaves the preview.")
             }
             v.el("li") { v =>
-                v.text("Adjust exposure, black and white points, midtones, asinh stretch and color. Type a value or double-click a slider to restore its starting value. Open Curves for finer control.")
+                v.text("Choose Auto tone or adjust exposure, black and white points, midtones, asinh stretch and color. Reset tone restores the initial Light settings. Type a value or double-click a slider to restore its starting value. Open Curves for finer control.")
             }
             v.el("li") { v =>
                 v.text("Tap a detail to zoom toward it or pinch with two fingers around a star. Drag to pan. In portrait, scroll below the photo for tools. On a short landscape screen, scroll the panel on the right. When reviewing frames, look for the frame type and Undo exclusion in the top bar. Look below the photo for the selected exposure, its inclusion state and the reference number. ")
                 v.el("strong") { v =>
-                    v.text("Before")
+                    v.text("Original")
                 }
-                v.text(" or B shows the input. Press again to restore your previous display. Fit scales relative to the available space. 1:1 keeps one image pixel per CSS pixel as you rotate. The same point stays centered when the edges allow it. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo, or expand Edit history below the inspector. On a portrait phone, drag the handle under the image or use More image, More tools and Split view in the footer to change the workspace height.")
+                v.text(" or B shows the input. Press again to restore your previous display. Open Zoom on a narrow screen. Fit shows the full field. The multiplier reports the scale relative to Fit. 1:1 keeps one image pixel per CSS pixel as you rotate. The same point stays centered when the edges allow it. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo, or expand Edit history below the inspector. On a portrait phone, drag the handle under the image or use Expand photo, Expand tools and Restore layout in the footer to change the workspace height.")
             }
         }
         v.el("h2") { v =>
@@ -838,7 +865,7 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Export")
             }
-            v.text(", choose what to save, then pick the format and file name. Share picture applies Process and Light. Save processed master skips Light and Screen stretch. Save input samples preserves the original values, including those of a new stack. Select Save screen stretch explicitly for an automatic display copy. PNG and JPEG clip values outside 0–1. Save recipe downloads settings without pixels. Before, zoom and overlays stay out of exports.")
+            v.text(", choose what to save, then pick the format and file name. Share picture applies Process and Light. Save processed master skips Light and Preview stretch. Save input samples preserves the original values, including those of a new stack. Select Save screen stretch explicitly for an automatic display copy. PNG and JPEG clip values outside 0–1. Save recipe downloads settings without pixels. Original comparison, zoom and overlays stay out of exports.")
         }
         v.el("h2") { v =>
             v.text("Mac app and CLI")

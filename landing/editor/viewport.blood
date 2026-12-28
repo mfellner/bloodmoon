@@ -70,7 +70,8 @@ pub fn Editor.layout(mut s: Editor) {
     s.cmd(["style","photo","transform","translate(${s.viewport.x}px,${s.viewport.y}px)"])
     let factor = s.viewport.zoom
     let digits: u64 = if factor < 0.1 { 3 } else { 1 }
-    s.text("fit",if factor == 1.0 { "Fit" } else { "${std.text.fmt_f64_fixed(factor,digits)}× fit" })
+    let scale = "${std.text.fmt_f64_fixed(factor,digits)}× fit"
+    for id in ["zoomValue","zoomSummary","zoomRail"] { s.text(id,scale) }
     s.cmd(["style","canvas","cursor",if s.tab == "measure" { "crosshair" } else if factor > 1.0 { "grab" } else { "zoom-in" }])
 }
 
@@ -312,7 +313,7 @@ pub fn Editor.drag_divider(mut s: Editor, e: Vec<str>) {
         s.divider = ""
         s.split = "$pct%"
         s.sheet = 0
-        s.text("sheet","More image")
+        s.text("sheet","Expand photo")
         s.cmd(["attr","main","data-sheet","0"])
     }
     s.cmd(["style","main","--split","$pct%"])

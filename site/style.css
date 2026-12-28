@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{color-scheme:dark;--sky:#0c0e13;--panel:#191c23;--line:#30343e;--soft:#a6abba;--ink:#f3f4fa;--coral:#ff806d;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--sky)}
+:root{color-scheme:dark;--sky:#0e0f12;--panel:#1c1d21;--line:#303136;--soft:#9ea0aa;--ink:#f3f3f5;--coral:#ff796b;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--sky)}
 body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
 [hidden]{display:none!important}
 a{color:inherit;text-decoration:none}
@@ -12,7 +12,7 @@ button:hover:not(:disabled){background:#393e4b}
 button:disabled{opacity:.42;cursor:default}
 button.primary{color:#230f10;background:var(--coral);font-weight:680}
 button.primary:hover:not(:disabled){background:#ff9c89}
-button[aria-pressed=true],#auto{color:#ffa392;background:#442c30}
+button[aria-pressed=true]{color:#ffa392;background:#442c30}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--coral);outline-offset:3px}
 svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 header,footer,.toolbar,.caption,.heading,.pair,.files,nav,.brand,.footlinks{display:flex;align-items:center;gap:10px}
@@ -42,11 +42,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(
 .caption a{font-size:11px;color:var(--soft);margin-top:3px}
 #dimensions,small{font:11px var(--mono);color:var(--soft);white-space:nowrap}
 aside{min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
-#tabs,.segments{display:flex;padding:4px;gap:3px;background:#101218;border-radius:9px}
 #tabs{margin:17px 18px 0}
 #tabs button,.segments button{flex:1;background:transparent;color:var(--soft);padding:6px 5px}
-#tabs button[aria-pressed=true],.segments button[aria-pressed=true]{color:var(--ink);background:#333845;box-shadow:0 1px 5px #0004}
-#tabs button[aria-pressed=true] svg{color:var(--coral)}
 .scroll{padding:0 22px 18px;overflow:auto;scrollbar-width:thin}
 .heading{justify-content:space-between;margin:19px 0 13px;gap:7px}
 h2,h3{font-size:16px;font-weight:620;letter-spacing:-.2px;margin:20px 0 12px}
@@ -508,21 +505,11 @@ dialog .primary{width:100%;padding:11px}
  .toolbar{gap:0;padding:0 4px}
  .toolbar .divider{display:none}
  .toolbar button,.toolbar #fit,#reviewNav button{padding:3px}
- .toolbar #screen{white-space:normal;line-height:1.15;max-width:76px}
  #reviewNav{gap:0}
 }
 @media(max-width:730px) and (min-height:461px){
  .stage{grid-template-rows:44px minmax(0,1fr) 44px}
  #review .heading button{padding:4px 6px}
-}
-@media(max-width:389px) and (min-height:461px){
- .toolbar{padding:0}
- .toolbar #screen{width:44px;font-size:10px;padding:2px}
-}
-@media(max-width:351px) and (min-height:461px){
- .stage{position:relative}
- .toolbar #actual{position:absolute;right:0;bottom:0;z-index:2}
- .caption{padding:0 48px 0 6px}
 }
 /* A long source name may shrink the text next to an action, never
    the action itself. Preserve the full label while loading or pinned. */
@@ -539,4 +526,94 @@ footer:has(#cancel:not([hidden])) .spacer{display:none}
 @media(max-width:850px),(pointer:coarse){
  footer:has(#cancel:not([hidden])){min-height:calc(46px + env(safe-area-inset-bottom))}
  footer #cancel{min-height:44px}
+}
+
+/* Workspace destinations share a well. The short mark also survives a
+   monochrome display. Only commands that write a result get a solid accent. */
+#bar .workspaces,#tabs,.segments{
+ display:flex;align-items:stretch;gap:2px;background:var(--sky);border-radius:8px;padding:2px
+}
+.workspaces button,#tabs button,.segments button{position:relative;background:transparent;color:#c3c5ce;border-radius:6px}
+.workspaces button[aria-pressed=true],#tabs button[aria-pressed=true],.segments button[aria-pressed=true]{
+ color:var(--ink);background:var(--line)
+}
+:is(.workspaces,#tabs,.segments) button[aria-pressed=true]::after{
+ content:"";position:absolute;bottom:1px;left:calc(50% - 8px);width:16px;height:2px;background:var(--coral)
+}
+#bar button,#tabs button,.toolbar button{font-size:13px;min-height:32px;padding:5px 10px}
+#bar #help{margin-left:auto;background:transparent;color:var(--ink)}
+#bar #help::after{content:"";border-top:5px solid currentColor;border-inline:4px solid transparent}
+#bar #helpLinks{position:fixed;inset:58px 112px auto auto;margin:0;padding:5px;background:var(--panel);
+ border:1px solid #737680;border-radius:9px;color:var(--ink);box-shadow:0 6px 24px #0007}
+#bar #helpLinks:not(:popover-open){display:none}
+#bar #helpLinks:popover-open{display:grid;gap:2px}
+#helpLinks a{display:flex;align-items:center;min-height:44px;padding-inline:16px;border-radius:5px}
+#helpLinks a:hover,#bar #help:hover,#bar button:not(.primary,[aria-pressed=true],:disabled):hover,
+#tabs button:hover,.segments button:hover{background:#41434b}
+button:enabled:active{background:#53565f}
+#bar #export{margin-left:0}
+#bar button:focus-visible,#tabs button:focus-visible,.toolbar button:focus-visible,#helpLinks a:focus-visible{
+ outline:2px solid #fff;outline-offset:-2px
+}
+#bar button.primary:focus-visible{outline-color:var(--sky);outline-offset:-4px}
+#bar button[aria-pressed=true]{color:var(--ink);background:var(--line)}
+#displayMode,#displayShort{color:var(--soft);font:500 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:normal}
+.stage:has(#screen[aria-pressed=true]) :is(#displayMode,#displayShort){color:#ffaba1}
+#zoomTools{display:contents}
+#zoomMenu,#zoomDone,#zoomRail,#displayShort,#screen .shortLabel{display:none}
+#zoomValue,#zoomRail,#zoomSummary{font:12px/1.2 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+#zoomValue{text-align:center;min-width:61px}
+.toolbar button{color:#d6d7dc;font-variant-numeric:tabular-nums}
+.toolbar #fit,.toolbar #actual{font:550 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-width:38px}
+.toolbar #minus,.toolbar #plus{font-size:20px}
+.toolbar :is(#before,#screen){background:var(--panel)}
+.toolbar :is(#before,#screen)[aria-pressed=true]{background:#492c30;color:#ffaba1;box-shadow:inset 0 -2px var(--coral)}
+@media(max-width:850px),(pointer:coarse){
+ #bar button,#tabs button,.toolbar button,.toolbar #fit,.toolbar #actual{min-height:44px;min-width:44px;padding:2px 6px}
+ #bar #helpLinks{inset:49px 65px auto auto}
+ #bar .files{gap:4px;margin:0}
+ #bar #help{gap:4px}
+ .toolbar .divider{display:none}
+ #tabs button{padding:2px;font-size:12px}
+ #tabs svg{display:none}
+}
+@media(max-width:420px){
+ #bar{gap:4px;padding-inline:6px}
+ #bar button{font-size:12px;padding:2px 5px}
+ #bar #help::after{display:none}
+ #bar #open{margin:0}
+ #bar #export svg,#bar #open svg{display:none}
+}
+@media(max-width:366px){
+ #bar .files{gap:2px}
+ #bar button{padding:2px}
+ #bar #help{padding:0}
+}
+@media(min-height:461px),(orientation:portrait){
+ .toolbar{container:tools / inline-size;gap:4px}
+ @container tools (max-width:570px){
+   .toolbar :is(#before,#screen,#zoomMenu,#zoomDone,#actual,#minus,#plus,#fit){padding:2px 5px;max-width:none;white-space:nowrap}
+   .toolbar #screen .shortLabel{display:inline}
+   .toolbar #screen .fullLabel,.toolbar .divider{display:none}
+ }
+ @container tools (max-width:487px){
+   #zoomMenu{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:70px}
+   #zoomMenu[aria-expanded=false] + #zoomTools{display:none}
+   #zoomMenu[aria-expanded=true],.toolbar:has(#zoomMenu[aria-expanded=true]) > :is(#before,#screen,#undo,#redo,#reviewNav,.spacer){display:none}
+   #zoomDone{display:inline-flex;margin-left:auto}
+   #zoomValue{flex:1}
+   .toolbar #before,.toolbar #screen{width:auto;min-width:62px;font-size:13px}
+ }
+ @container tools (max-width:325px){
+   #zoomMenu{min-width:62px}
+   .toolbar #before,.toolbar #screen{min-width:60px;font-size:12px}
+ }
+}
+@media(max-height:460px) and (orientation:landscape){
+ .toolbar button,.toolbar #fit,.toolbar #actual{min-height:44px;min-width:44px;font-size:12px;line-height:1.15;padding:2px;white-space:normal}
+ .toolbar #minus,.toolbar #plus{font-size:20px}
+ .toolbar #zoomValue,.caption #dimensions,.caption #displayMode{display:none}
+ .caption #displayShort,.caption #zoomRail{display:block}
+ #bar button{min-height:44px;padding:2px 6px;font-size:12px}
+ #bar #helpLinks{inset:45px 54px auto auto}
 }

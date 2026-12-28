@@ -36,7 +36,7 @@ async function check(p,base) {
       }).map(el=>el.id || el.className)
       if (innerWidth>=568 && innerHeight<=460 && innerWidth>innerHeight) {
         const bottom=document.querySelector('footer').getBoundingClientRect().top
-        for(const id of ['frameName','frameState','displayMode','title']) {
+        for(const id of ['frameName','frameState','displayMode','displayShort','title']) {
           const el=document.getElementById(id)
           if(!el?.offsetHeight) continue
           const a=el.getBoundingClientRect()
@@ -70,7 +70,9 @@ async function check(p,base) {
   await resize(390,844)
   assert.equal((await control('photo').boundingBox()).width,1280)
   assert.equal(await control('tab-measure').getAttribute('aria-pressed'),'true')
+  if(await control('zoomMenu').isVisible()) await tap('zoomMenu')
   await tap('fit')
+  if(await control('zoomDone').isVisible()) await tap('zoomDone')
   await tap('stack')
   const sample = await fs.readFile(path.join(root,'orion.jpg'))
   const files = [1,2,3].map(i=>({name:'long-observing-night-'.repeat(6)+i+'.jpg',
@@ -103,7 +105,8 @@ async function check(p,base) {
     await observe('Stack')
   }
   await resize(320,568)
-  for (const label of ['Split view','More image','More tools']) {
+  for (const label of ['Expand photo','Expand tools','Restore layout']) {
+    assert.equal(await control('sheet').innerText(),label)
     await observe(label)
     const area = await control('reviewBody').boundingBox()
     assert.ok(area.height>=60, label + ' needs space for a frame row, measured ' + area.height)

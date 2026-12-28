@@ -1,11 +1,13 @@
 namespace bloodmoon
 
+pub enum Chooser { Closed, Compare, View }
+
 pub enum Msg {
     None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
     Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, CalibratedReport, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, FitSip, FieldColor, History(bool), Recovery(bool),
-    Page(u64), Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
+    Page(u64), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
     Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof
 }
 
@@ -47,6 +49,7 @@ pub struct Studio {
     sample: bool = false
     pending: Msg = .None
     dirty: bool = true
+    chooser: Chooser = .Closed
     before: bool = false
     screen: bool = false
     clipping: bool = false
@@ -211,7 +214,23 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
         else if msg is .Quit { cmds.quit() }
         return cmds
     }
+    let modes = ui.key("root").child("workspace").child("stage").child("modes")
+    if !(s.chooser is .Closed) && !(msg is .None) {
+        if msg is .Choose(_) || msg is .Compare || msg is .Split || msg is .Pair || msg is .Film || msg is .Full {
+            cmds.focus(modes.child(if s.chooser is .Compare { "compare" } else { "view" }))
+        }
+        s.chooser = .Closed
+    }
     match msg {
+        .Choose(choice) => {
+            if choice is .Compare { cmds.focus(modes.child("before").child("input")) }
+            if choice is .View { cmds.focus(modes.child("night")) }
+            s.chooser = move choice
+        }
+        .ShowHistory => {
+            s.sidebar = true
+            s.inspector = false
+        }
         .PauseStack | .StopStack | .None => {}
         .Quit => cmds.quit()
         .Full => cmds.fullscreen()
@@ -364,7 +383,7 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
         .Channel(c) => { s.tune.channel = c
             remember(mut s,"Channel") }
         .Auto => { s.tune = automatic(s.measurements)
-            remember(mut s,"Auto stretch") }
+            remember(mut s,"Auto tone") }
         .Reset => { s.tune = s.base
             remember(mut s,"Reset tone") }
         _ => s.pending = move msg
@@ -554,7 +573,10 @@ priv fn display_size(w:u64,h:u64,limit:u64) -> (u64,u64) {
     (std.num.max(1,w*limit/span),std.num.max(1,h*limit/span))
 }
 
-priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
+// Keep display preparation independent of the window so tests can compare
+// both sides, the proof and viewing aids against the actual output bytes.
+priv fn preview_rasters(mut s: Studio) -> (image.Image,Option<image.Image>) {
+    let other: Option<image.Image> = .None
     let tune = if s.screen { automatic(s.measurements) } else { s.tune }
     let (left,top,pw,ph) = viewport(s.frame,s.zoom,s.pan_x,s.pan_y)
     let limit: u64 = if s.fast || s.pinch.is_some() { 640 } else { 2800 }
@@ -582,7 +604,7 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
         let t = s.original_tune
         let prior = if s.original.is_empty() { proxy(s.frame,s.zoom,s.pan_x,s.pan_y,rw,rh,t) }
             else { proxy(s.original[0],s.zoom,s.pan_x,s.pan_y,rw,rh,t) }
-        if s.pair { s.other = sh.replace_image(s.other,prior.pixels,rw,rh) }
+        if s.pair { other = .Some(move prior) }
         else if s.before { im = move prior }
         else {
             let boundary = (s.divider*rw.to_f32()).to_u64()
@@ -635,6 +657,14 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
             }
         }
     }
+    (move im,move other)
+}
+
+priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
+    let (im,other) = preview_rasters(mut s)
+    let rw=im.w.to_u64()
+    let rh=im.h.to_u64()
+    if other is .Some(prior) { s.other=sh.replace_image(s.other,prior.pixels,rw,rh) }
     s.tex = sh.replace_image(s.tex,im.pixels,rw,rh)
     if s.tex.is_none() { s.status = "Preview unavailable" }
     s.dirty = false

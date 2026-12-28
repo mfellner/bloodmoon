@@ -62,17 +62,6 @@ priv fn describe_choice(mut v: ui.View<Msg>, selected: bool) {
     v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE },"")
 }
 
-priv fn icon_button(mut v: ui.View<Msg>, key: str, title: str, symbol: str, msg: Msg, active: bool) {
-    let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)), pressed_bg: .Some(rgb(WELL)), color: .Some(rgb(if active { CORAL } else { INK })) })
-    v.stack(key,ui.Box { w: .Fixed(30.0), h: .Fixed(28.0), style: st }) { v =>
-        hit_target(mut v,title,msg)
-        v.row("art",ui.Box { h:.Fill, align:.Center, justify:.Center }) { v =>
-            v.icon_styled("symbol",symbol,ui.Size { w: 17.0, h: 17.0 },ui.IconSpec {},st)
-        }
-        v.decorative()
-    }
-}
-
 priv fn section(mut v: ui.View<Msg>, key: str, text: str) {
     label(mut v,key,text,11.0,MUTED,ui.FACE_SEMIBOLD)
 }
@@ -195,10 +184,10 @@ priv fn slider(s: Studio, mut v: ui.View<Msg>, k: u64) {
 
 priv fn adjust(s: Studio, mut v: ui.View<Msg>) {
     v.row("levels",ui.Box { align: .Center, gap: 6.0 }) { v =>
-        section(mut v,"title","LIGHT & COLOR")
+        section(mut v,"title","Tone")
         v.space()
-        button(mut v,"auto","Auto",.Auto,false)
-        button(mut v,"reset","Reset",.Reset,false)
+        command(mut v,"auto","Auto tone",.Auto,86.0)
+        command(mut v,"reset","Reset tone",.Reset,94.0)
     }
     for k in 0..5 { slider(s,mut v,k) }
     if s.frame.planes == 3 {
@@ -208,7 +197,7 @@ priv fn adjust(s: Studio, mut v: ui.View<Msg>) {
             v.space()
             for i in 0..4 {
                 let names = ["RGB","R","G","B"]
-                button(mut v,names[i],names[i],.Channel(i),s.tune.channel == i)
+                segment(mut v,names[i],names[i],.Channel(i),s.tune.channel == i,if i == 0 { 48.0 } else { 32.0 })
             }
         }
     }
@@ -434,17 +423,17 @@ priv fn inspector(s: Studio, mut v: ui.View<Msg>) {
         return
     }
     v.scroll("inspector",ui.Box { w: .Fixed(318.0), h: .Fill, gap: 10.0, style: fill(mut v,PANEL,20.0,16.0) }) { v =>
-        v.row("tabs",ui.Box { gap: 4.0 }) { v =>
-            button(mut v,"adjust","Light",.Tab(0),s.tab == 0)
-            button(mut v,"curve","Curves",.Tab(3),s.tab == 3)
-            button(mut v,"process","Process",.Tab(1),s.tab == 1)
-            button(mut v,"measure","Measure",.Tab(2),s.tab == 2)
+        v.row("tabs",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+            segment(mut v,"adjust","Light",.Tab(0),s.tab == 0,54.0)
+            segment(mut v,"curve","Curves",.Tab(3),s.tab == 3,62.0)
+            segment(mut v,"process","Process",.Tab(1),s.tab == 1,72.0)
+            segment(mut v,"measure","Measure",.Tab(2),s.tab == 2,80.0)
         }
         rule(mut v,"tabline")
         if s.tab == 0 || s.tab == 3 {
             v.row("histTitle",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
                 section(mut v,"title",if s.tab == 3 { "POINT CURVE" } else { "RGB HISTOGRAM" })
-                button(mut v,"clip","Clipping",.Clip,s.clipping)
+                toggle(mut v,"clip","Clipping",.Clip,s.clipping,90.0)
             }
             histogram(s,mut v)
         }
@@ -471,16 +460,7 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
     let split = s.split
     let pick = s.tab == 2
     v.col("stage",ui.Box { w: .Fill, h: .Fill }) { v =>
-        v.row("modes",ui.Box { h: .Fixed(44.0), align: .Center, gap: 5.0, pad: ui.Insets.xy(12.0,0.0) }) { v =>
-            icon_button(mut v,"history","Toggle history","sidebar.left",.Sidebar,s.sidebar)
-            if w > 530.0 { button(mut v,"before","Before",.Compare,s.before) }
-            button(mut v,"split","Split",.Split,s.split)
-            button(mut v,"pair","Pair",.Pair,s.pair)
-            v.space()
-            button(mut v,"auto","Screen stretch",.Screen,s.screen)
-            if w > 480.0 { icon_button(mut v,"night","Toggle night mode","moon.stars",.Night,s.night) }
-            icon_button(mut v,"panel","Toggle inspector","sidebar.right",.Inspector,s.inspector)
-        }
+        view_controls(s,mut v,w)
         v.row("lightbox",ui.Box { h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { v =>
             if s.pair { v.image("reference",size,s.other) }
             v.image("frame",size,s.tex)
@@ -505,14 +485,17 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
         v.row("caption",ui.Box { h: .Fixed(51.0), align: .Center, gap: 6.0, pad: ui.Insets.xy(13.0,0.0) }) { v =>
             if !s.recent.is_empty() && w > 480.0 { icon_button(mut v,"film","Toggle recent images","film",.Film,film) }
             v.col("subject",ui.Box { w: .Fill, gap: 3.0 }) { v =>
-                label(mut v,"name",shorten(s.name,if w < 520.0 { 14 } else { 29 }),13.0,INK,ui.FACE_SEMIBOLD)
-                label(mut v,"pixels","${s.frame.w} × ${s.frame.h}    ${if s.frame.planes == 3 { "RGB" } else { "MONO" }}",10.0,MUTED,ui.FACE_MONO)
+                label(mut v,"name",shorten(s.name,if w < 520.0 { 20 } else { 29 }),13.0,INK,ui.FACE_SEMIBOLD)
+                label(mut v,"state",display_label(s,w < 540.0),12.0,if s.before || s.screen || s.proof { 0xffaba1 } else { MUTED },ui.FACE_MEDIUM)
             }
-            button(mut v,"fit","Fit",.Actual(1.0),s.zoom == 1.0 && !s.native_pixels)
-            button(mut v,"minus","−",.Zoom(0.666667),false)
-            label(mut v,"zoom","${std.text.fmt_f32_fixed(s.zoom*ratio*s.pixel_scale*100.0,0)}%",11.0,INK,ui.FACE_MONO)
-            button(mut v,"plus","+",.Zoom(1.5),false)
-            button(mut v,"actual","100%",.Actual(1.0/(fit*s.pixel_scale)),std.f32.abs(ratio*s.pixel_scale*s.zoom-1.0) < 0.001)
+            if w > 620.0 {
+                label(mut v,"pixels","${s.frame.w} × ${s.frame.h}  ${if s.frame.planes == 3 { "RGB" } else { "Mono" }}",12.0,MUTED,ui.FACE_MONO)
+            }
+            command(mut v,"fit","Fit",.Actual(1.0),42.0)
+            command(mut v,"minus","−",.Zoom(0.666667),30.0)
+            label(mut v,"zoom","${std.text.fmt_f32_fixed(s.zoom*ratio*s.pixel_scale*100.0,0)}%",12.0,INK,ui.FACE_MONO)
+            command(mut v,"plus","+",.Zoom(1.5),30.0)
+            command(mut v,"actual","1:1",.Actual(1.0/(fit*s.pixel_scale)),40.0)
         }
         if film {
             v.row("filmstrip",ui.Box { h: .Fixed(70.0), gap: 7.0, align: .Center, pad: ui.Insets.xy(14.0,0.0) }) { v =>
@@ -578,6 +561,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             v.key(.Char { ch: 'z' },ui.Mods { cmd: true, shift: true },.Redo)
             v.key(.Char { ch: '0' },ui.Mods { cmd: true },.Actual(1.0))
             v.key(.Char { ch: 'b' },ui.Mods {},.Compare)
+            if !(s.chooser is .Closed) { v.key(.Escape,ui.Mods {},.Choose(.Closed)) }
         }
         v.key(.Char { ch: 'f' },ui.Mods { cmd: true, shift: true },.Full)
         v.row("top",ui.Box {
@@ -588,19 +572,20 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             v.image("sign",ui.Size { w: 37.0, h: 37.0 },s.logo)
             v.decorative()
             label(mut v,"brand","Blood Moon",if compact { 16.0 } else { 19.0 },INK,ui.FACE_USER)
-            button(mut v,"open",if s.page == 1 { "Add frames…" } else { "Open…" },.Open,false)
+            command(mut v,"open",if s.page == 1 { "Add frames…" } else { "Open…" },.Open,if s.page == 1 { 112.0 } else { 78.0 })
             v.space()
-            button(mut v,"library","Library",.Page(0),s.page == 0)
-            button(mut v,"stack","Stack",.Page(1),s.page == 1)
-            button(mut v,"develop","Develop",.Page(2),s.page == 2)
+            v.row("spaces",ui.Box { w: .Fixed(238.0), h: .Fixed(34.0), align: .Center, gap: 2.0, style: well(mut v) }) { v =>
+                segment(mut v,"library","Library",.Page(0),s.page == 0)
+                segment(mut v,"stack","Stack",.Page(1),s.page == 1)
+                segment(mut v,"develop","Develop",.Page(2),s.page == 2)
+            }
             v.space()
             if s.page == 1 {
                 label(mut v,"review","Frame review",12.0,MUTED,ui.FACE_MEDIUM)
             } else {
-                icon_button(mut v,"undo","Undo","arrow.uturn.backward",.Undo,false)
-                icon_button(mut v,"redo","Redo","arrow.uturn.forward",.Redo,false)
-                if !compact { icon_button(mut v,"full","Toggle full screen","arrow.up.left.and.arrow.down.right",.Full,false) }
-                button(mut v,"export","Export…",.Export,true)
+                icon_button(mut v,"undo","Undo","arrow.uturn.backward",.Undo,false,s.at > 0 && s.at < s.history.len(),false)
+                icon_button(mut v,"redo","Redo","arrow.uturn.forward",.Redo,false,s.at+1 < s.history.len(),false)
+                command(mut v,"export","Export…",.Export,82.0,true)
             }
         }
         rule(mut v,"topline")
@@ -625,7 +610,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         }
         rule(mut v,"baseline")
         v.row("bottom",ui.Box { h: .Fixed(31.0), align: .Center, gap: 12.0, style: fill(mut v,PANEL,18.0,0.0) }) { v =>
-            let mode = if s.page == 1 { "" } else if s.before { "Original" } else if s.proof { "JPEG proof" } else if s.screen { "Auto stretch · display only" } else if s.split { "Drag to compare" } else if s.fast || s.pinch.is_some() { "Preview" } else { "" }
+            let mode = if s.page != 2 { "" } else if s.split { "Split view · Drag the divider" } else if s.pair { "Side by side" } else if s.tab == 2 { "Pick a star" } else if s.fast || s.pinch.is_some() { "Preview" } else { "" }
             label(mut v,"status",if s.page == 1 { shorten(s.review.notice,68) } else { shorten(s.status,42) },12.0,INK,ui.FACE_MEDIUM)
             if !mode.is_empty() { label(mut v,"mode",mode,11.0,CORAL,ui.FACE_SEMIBOLD) }
             v.space()
@@ -650,7 +635,7 @@ test "toolbar clears window controls and keeps every action visible" {
         let _ = scene.step_with(s,mut sh,ui.OutlineText { advance: 8.5 },draw)
         let top = ui.key("root").child("top")
         let edge: f32 = 0.0
-        for key in ["sign","brand","open","stack","undo","redo","export"] {
+        for key in ["sign","brand","open","spaces","undo","redo","export"] {
             let .Some(box) = scene.rect_of(top.child(key)) else {
                 assert false
                 return

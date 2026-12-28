@@ -270,3 +270,146 @@ test "64 full-precision field ties survive processing, bypass and saved edit his
         assert sip_recipe("${csv}4,4,0.1,50\n").is_none()
     }
 }
+
+test "Develop declares its workspace and the real availability of history" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        for w in [760.0f32,1170.0] {
+            let s=review_fixture()
+            s.page=2
+            s.hist=Vec.filled<u64>(240,0)
+            s.history.push(Revision {title:"Original",steps:[],tune:s.tune})
+            let scene=ui.Scene.open<Msg>(1536,w,590.0)
+            let sh=ui.FakeShell {}
+            let text=ui.OutlineText {advance:7.0}
+            let top=ui.key("root").child("top")
+            let workspaces=top.child("spaces")
+            let undo=top.child("undo").child("input")
+            let redo=top.child("redo").child("input")
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert scene.a11y.speak(workspaces.child("develop").child("input")).contains("Develop, button, selected")
+            assert !scene.a11y.speak(workspaces.child("stack").child("input")).contains("selected")
+            assert scene.a11y.speak(undo).contains("dimmed") && scene.a11y.speak(redo).contains("dimmed")
+            let auto=ui.key("root").child("workspace").child("inspector").child("levels").child("auto")
+            scene.input_with(mut s,.Activate {id:auto},draw,change)
+            assert s.at==1
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert scene.a11y.speak(undo)=="Undo, button" && scene.a11y.speak(redo).contains("dimmed")
+            action(mut s,.Undo)?
+            scene.invalidate()
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert scene.a11y.speak(undo).contains("dimmed") && scene.a11y.speak(redo)=="Redo, button"
+            action(mut s,.Redo)?
+            assert s.at==1
+        }
+    }
+}
+
+test "Comparison labels and pixels agree without changing the saved edits" {
+    let f = blank(96,48,1)
+    for i in 0..f.data.len() { f.data[i] = (i%92).to_f32()/1000.0 }
+    for i in 0..64 { f.data[i*72] = 1.0 }
+    let m = stats(f.data)
+    let original = raster(develop(f,Tune {}))
+    let screen = raster(develop(f,automatic(m)))
+    let edited = raster(develop(f,Tune {exposure:-1.0}))
+    let s = Studio {frame:move f,name:"Sky",measurements:m,tex:ui.ImageId.none()}
+    let _=change(mut s,.Adjust(0,-1.0,true),ui.Cmds.new<Msg>())
+    assert display_label(s,false)=="Edited"
+    assert preview_rasters(mut s).0.pixels == edited.pixels
+    let _=change(mut s,.Screen,ui.Cmds.new<Msg>())
+    assert display_label(s,false)=="Preview stretch · Preview only"
+    assert preview_rasters(mut s).0.pixels == screen.pixels
+    assert screen.pixels != edited.pixels && screen.pixels != original.pixels
+    let _=change(mut s,.Compare,ui.Cmds.new<Msg>())
+    assert display_label(s,true)=="Original"
+    assert preview_rasters(mut s).0.pixels == original.pixels
+    let _=change(mut s,.Compare,ui.Cmds.new<Msg>())
+    let _=change(mut s,.Split,ui.Cmds.new<Msg>())
+    let _=change(mut s,.Divider(0.25),ui.Cmds.new<Msg>())
+    let (split,alone)=preview_rasters(mut s)
+    assert alone.is_none() && display_label(s,false)=="Original | Preview stretch · Preview only"
+    for y in 0..48 {
+        for x in 0..96 {
+            let i = (y*96+x)*4
+            assert split.pixels[i] == if x<24 { original.pixels[i] } else if x<26 { 255 } else { screen.pixels[i] }
+        }
+    }
+    let _=change(mut s,.Pair,ui.Cmds.new<Msg>())
+    let (right,left)=preview_rasters(mut s)
+    let .Some(prior)=left else { assert false
+        return }
+    assert prior.pixels==original.pixels && right.pixels==screen.pixels
+    assert display_label(s,true)=="Original | Preview stretch"
+    let _=change(mut s,.Proof,ui.Cmds.new<Msg>())
+    assert display_label(s,false)=="JPEG proof"
+    assert !s.pair && !s.split
+    let proof=image.decode(image.jpeg_encode(edited,s.output.quality.to_u32())?,image.Caps.default())?
+    assert preview_rasters(mut s).0.pixels==proof.pixels
+    let _=change(mut s,.Proof,ui.Cmds.new<Msg>())
+    assert preview_rasters(mut s).0.pixels==screen.pixels
+    let _=change(mut s,.Screen,ui.Cmds.new<Msg>())
+    let _=change(mut s,.Night,ui.Cmds.new<Msg>())
+    let red=preview_rasters(mut s).0
+    for i in 0..96*48 {
+        assert red.pixels[i*4]==edited.pixels[i*4]
+        assert red.pixels[i*4+1]==0 && red.pixels[i*4+2]==0
+    }
+    let _=change(mut s,.Night,ui.Cmds.new<Msg>())
+    assert preview_rasters(mut s).0.pixels==edited.pixels
+    assert s.history.len()==2 && s.at==1 && s.tune.exposure== -1.0
+}
+
+test "Develop choices remain reachable and return focus at compact and wide widths" {
+    let text=ui.OutlineText {advance:7.0}
+    let stage=ui.key("root").child("workspace").child("stage")
+    let modes=stage.child("modes")
+    for w in [760.0f32,910.0,1170.0] {
+        let s=review_fixture()
+        s.hist=Vec.filled<u64>(192,0)
+        s.sidebar=w==910.0
+        let scene=ui.Scene.open<Msg>(1536,w,590.0)
+        let sh=ui.FakeShell {}
+        let _=scene.step_with(s,mut sh,text,draw)
+        for group in ["compare","view"] {
+            let trigger=modes.child(group)
+            scene.input_with(mut s,.Activate {id:trigger},draw,change)
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert !(s.chooser is .Closed) && !s.before && !s.night
+            let first = if group=="compare" { modes.child("before").child("input") } else { modes.child("night") }
+            assert scene.eph.focus==first
+            let .Some(end)=scene.rect_of(modes.child("done")) else { assert false
+                return }
+            let .Some(box)=scene.rect_of(stage) else { assert false
+                return }
+            assert end.x+end.w <= box.x+box.w
+            scene.input_with(mut s,.Key {key:.Escape},draw,change)
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert s.chooser is .Closed && scene.eph.focus==trigger
+        }
+        let compare=modes.child("compare")
+        scene.input_with(mut s,.Activate {id:compare},draw,change)
+        let _=scene.step_with(s,mut sh,text,draw)
+        scene.input_with(mut s,.Activate {id:modes.child("split").child("input")},draw,change)
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert s.split && !s.before && scene.eph.focus==compare
+        let .Some(im)=scene.rect_of(stage.child("lightbox").child("frame")) else { assert false
+            return }
+        let x=im.x+im.w*0.5
+        let y=im.y+im.h*0.5
+        scene.input_with(mut s,.Down {x,y},draw,change)
+        scene.input_with(mut s,.Move {x:x+im.w*0.25,y},draw,change)
+        scene.input_with(mut s,.Up {x:x+im.w*0.25,y},draw,change)
+        assert std.f32.abs(s.divider-0.75)<0.001
+        scene.input_with(mut s,.Key {key:.Char {ch:'b'}},draw,change)
+        assert s.before && !s.split
+        scene.input_with(mut s,.Key {key:.Char {ch:'b'}},draw,change)
+        assert !s.before && s.history.is_empty()
+        if w==760.0 {
+            scene.input_with(mut s,.Activate {id:modes.child("history").child("input")},draw,change)
+            assert s.sidebar && !s.inspector
+            let _=scene.step_with(s,mut sh,text,draw)
+            scene.input_with(mut s,.Activate {id:modes.child("panel").child("input")},draw,change)
+            assert s.inspector
+        }
+    }
+}

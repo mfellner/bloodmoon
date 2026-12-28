@@ -287,3 +287,7 @@ Run `python tests/registered_nights.py FIELD RAW NEW.fit CLI` for each field. In
 Initially seven Holomon samples differed. At zero-based (647, 214), light 287 projected 5.86 × 10⁻⁷ px outside the detector. Clamping it incorrectly counted 346 samples instead of 345. This changed the mean by 0.004339218, or 4,550 ULP. A failing four-edge regression also covered the translated and rotated tile paths. Strict bilinear coverage changed exactly that pixel, to 13.486174. The other six differences remained within the one-ULP gate. The updated Holomon master has SHA-256 `994b500ae5104555231fb6a9cf7211e55939548bb6b3e2e38b1b95234332872b`. Preserve the earlier hash above only as historical evidence.
 
 The range engine matched both CSVs and all master bytes on the three fields. Chrome and emulated mobile WebKit cancelled the Holomon report after registration began in 46.85 and 38.86 ms. They downloaded the exact calibrated CSV on retry, cancelled integration in 36.47 and 35.39 ms, then exported and reopened the same corrected FITS. This checks processing given the transforms. Independent stellar validation remains a separate requirement.
+
+### Develop toolbar · 29 December 2026
+
+See [the matched local comparison](editor-controls.md#develop--local-checkpoint-1). The photo keeps its dimensions. The compact Zoom chooser groups 1:1 with Fit and the separate relative scale. The short landscape layout keeps its rails. Help retains the guide and Mac installation links. Recheck Stack, in particular header overlap in the shortest landscape layout, before integration.

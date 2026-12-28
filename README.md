@@ -17,16 +17,16 @@ The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The 
 Once **Open** and **Stack** become available you can start immediately, even while Orion is loading. Choosing a local file or entering Stack stops the initial sample. A load you started yourself still has a **Cancel** button. If the engine or worker fails to start, retry **Open** or **Stack** without reloading the tab. No photo is sent to the server.
 
 1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch around a star to zoom. Scroll the tools below the photo in portrait or beside it in landscape. Choose **Open** for a local image, or drop multiple exposures to review a stack.
-2. Try **Auto** and adjust **Exposure**. Use **Before** to compare. For linear FITS, **Screen stretch** reveals faint signal without changing the underlying samples.
+2. Try **Auto tone** and adjust **Exposure**. Use **Original** or **B** to compare. Press again to return to the previous view. For linear FITS, **Preview stretch** reveals faint signal without changing your edits. Look for **Preview only** in the caption.
 3. Choose **Export** and decide what to keep. **Share picture** uses Light. **Save processed master** keeps enabled Process steps and skips Light and Screen stretch. **Save input samples** keeps the original values. **Save screen stretch** makes the preview a picture. **Save recipe** preserves settings without pixels. Choose the file type and a name, then download.
 
 During processing, use **Cancel** in the footer to stop and return to the last result. The web editor asks before replacing edits or a new stack. **Keep current** preserves your undo history. Save important files before leaving the tab.
 
 Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. **Save history** stores up to 64 undo and redo states in a portable `.bmedits` file. Reopen the original pixels and choose **Restore history** on Mac or web. Save the original master separately. History files exclude external-file operations and have a 256 KiB limit. For crash recovery, enable **Auto-save edits** in History for the open image. Reopen the same pixels in a fresh editor and choose **Recover last**. There is one local slot per Mac account or browser profile. Editing another image with auto-save enabled can replace it. Keep separate history files for projects you want to revisit.
 
-Tap a detail at **Fit** to zoom toward it. Drag to pan. **1:1** keeps one image pixel per CSS pixel through rotation. The viewer keeps the same point centered until it reaches the edge. In a short landscape window, look under the image for the selected exposure, its inclusion state and the reference number. **Add frames** and **Clear** move to the top on the shortest screens. The frame type and **Undo exclusion** can also appear there.
+Tap a detail at **Fit** to zoom toward it. Drag to pan. On a narrow screen, open **Zoom** for the scale controls and choose **Done** to return. The multiplier is relative to Fit. **1:1** keeps one image pixel per CSS pixel through rotation. The viewer keeps the same point centered until it reaches the edge. In a short landscape window, look under the image for the selected exposure, its inclusion state and the reference number. **Add frames** and **Clear** move to the top on the shortest screens. The frame type and **Undo exclusion** can also appear there.
 
-On a portrait phone, drag the divider below the image or tap **More image** or **More tools** in the footer to change how much space each gets.
+On a portrait phone, drag the divider below the image or tap **Expand photo**, **Expand tools** and **Restore layout** in the footer to cycle through sizes. Open **Help** for the guide and Mac installation instructions.
 
 To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Use the magnifier and arrows to center the star without changing your zoom. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them.
 
@@ -88,12 +88,12 @@ You can try the editor without a telescope or a folder of exposures.
 
 1. In **Library**, click **Explore sample** to open the Orion Nebula. To use your own image, press **⌘O**.
 2. In **Light**, click the number beside **Exposure**, enter `0.3` and click **Set**. Try a little more **Saturation**. Double-click a slider to reset it.
-3. Click **Split** and drag the dividing line across the nebula to compare the darker dust lanes. Press **⌘Z** to undo an edit.
+3. Choose **Compare → Split view** and drag the dividing line across the nebula to compare the darker dust lanes. Try **Side by side** or press **B** for **Original**. The original uses its opening tone. Press **⌘Z** to undo an edit.
 4. Press **⌘S** to open **Export**. Choose **Share**, type a name such as `Orion-first-light`, then click **Export as…** to pick a folder.
 
-In **Develop**, point at a star and scroll to zoom around it. The Mac preview also supports a trackpad pinch over the photo. Drag to pan, click **100%** for actual pixels or **Fit** for the whole field. A pinch uses a quick preview until you lift your fingers. Zoom leaves edits and exported pixels unchanged.
+In **Develop**, point at a star and scroll to zoom around it. The Mac preview also supports a trackpad pinch over the photo. Drag to pan, click **1:1** for one image pixel per backing pixel or **Fit** for the whole field. Choose **View** for night view, full screen and the filmstrip when recent images are available. A pinch uses a quick preview until you lift your fingers. Zoom leaves edits and exported pixels unchanged.
 
-**Does your FITS image look almost black?** Try **Screen stretch** to see faint stars without changing the saved data. When you want that look in the finished image, choose **Screen** as the export source. Use **Light → Auto** to start an editable stretch.
+**Does your FITS image look almost black?** Try **Preview stretch** to see faint stars without changing the saved data. When you want that look in the finished image, choose **Screen** as the export source. Use **Light → Auto tone** to start an editable stretch.
 
 In **Develop → Process**, select a rotation angle or flip an axis. Expand a tool group to try an adjustment. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
 
@@ -121,7 +121,7 @@ With a solved FITS image open, **Measure → Catalog photometry** on the web or 
 
 ## Open a compressed observatory image
 
-Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads single 16-bit images with lossless Rice compression and one row per tile. **Screen stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
+Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads single 16-bit images with lossless Rice compression and one row per tile. **Preview stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
 
 Use the Mac app or CLI for images above the web limit of 12 megapixels. The [NGC 1365 night](tracking/lco-night.md) includes H-alpha lights and calibrations from opposite sides of UTC midnight. Inspect each detector border before trimming. Never apply the example crop blindly to a different camera.
 
