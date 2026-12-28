@@ -35,6 +35,7 @@ These instructions cover the Mac app. For touch controls and browser downloads, 
 
 Click **Add frames…** to select matching exposures. Add more files later with **Add…** or ⌘O. **Use open file** starts the list with the current source, without its Develop edits. Selecting a SER capture adds individual frames, numbered from 1 in the gallery. The CLI uses zero-based frame indices. A single stacked image cannot be separated into its original exposures.
 
+- In a wide window, click a thumbnail to select a nearby exposure. Cycle through **Stars**, **Sky**, **FWHM** and **Eccentricity** with the button beside the strip. The scale changes with the five visible frames. Tiny ticks mark unavailable estimates.
 - Click a filename or use ↑ and ↓ to review frames. **Screen stretch** helps reveal faint detail and only affects the preview.
 - Toggle the checkbox or press Space to include or exclude the previewed shot. **All** and **None** change the whole list. **Remove** drops the highlighted row and **Clear list** empties the list. Both leave the files on disk.
 - **Set reference** includes the selected frame and uses its coordinates for alignment. Excluding the reference promotes the first remaining included frame.

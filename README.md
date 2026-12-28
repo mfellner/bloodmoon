@@ -34,7 +34,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.3.2 installs from source. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.0 installs from source. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -109,7 +109,7 @@ On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps th
 
 For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** works with dithered translations up to 3 MP per input. It cannot correct rotation.
 
-Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. A dash means insufficient signal. In the web editor each bar shows the detected star count. Select a bar to inspect its image.
+Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. A dash means insufficient signal. On Mac, click **Stars ›** beside the filmstrip to cycle through measurements for five neighboring frames. In the web editor, use **Compare frames** and select a bar to inspect its image.
 
 Check each role before stacking. Filenames with separate **dark**, **flat** or **bias** tokens get suggested roles. Combine matching raw darks with your lights. A dark already includes bias. When no dark is included, the bias is subtracted from the lights instead. Flats are bias-corrected if possible and normalized per channel. Leave already calibrated exposures as lights and omit calibration files.
 

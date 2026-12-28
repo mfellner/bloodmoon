@@ -1,0 +1,53 @@
+namespace bloodmoon
+
+// Cache just the visible five exposures. Populate one thumbnail per turn.
+priv fn update_strip(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost } {
+    let start = r.current/5*5
+    let keys: Vec<str> = []
+    for i in start..std.num.min(start+5,r.rows.len()) {
+        keys.push("${r.rows[i].index}:${r.rows[i].path}")
+    }
+    r.strip_start = start
+    if r.strip_keys == keys { return }
+    for id in r.strip { if !id.is_none() { sh.release_image(id) } }
+    r.strip.clear()
+    r.strip_keys = move keys
+}
+
+priv fn strip_next(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost, std.sys.Fs } {
+    let i = r.strip_start+r.strip.len()
+    if i >= r.rows.len() || r.strip.len() >= r.strip_keys.len() { return }
+    let f = exposure_frame(r.rows[i]) ?? { r.strip.push(ui.ImageId.none()); return }
+    let im = proxy(f,1.0,0.5,0.5,88,88,automatic(stats(f.data)))
+    r.strip.push(sh.upload_image(im.pixels,88,88))
+    r.rows[i].metrics = frame_quality(f)
+    r.rows[i].obs = observation(f)
+}
+
+priv fn draw_strip(r: Review, mut v: ui.View<Msg>) {
+    let start = r.strip_start
+    if start >= r.rows.len() { return }
+    let end = std.num.min(start+5,r.rows.len())
+    let rows: Vec<Vec<f64>> = []
+    for i in start..end { rows.push(r.rows[i].metrics.clone()) }
+    let bars = plot_heights(rows,r.metric)
+    v.row("quality",ui.Box {h:.Fixed(70.0),gap:5.0,align:.Center,justify:.Center}) { v =>
+        button(mut v,"metric","${plot_title(r.metric)} ›",.Review(.Metric),false)
+        for i in start..end {
+            let k = i-start
+            let active = i == r.current
+            let color = if !r.rows[i].included { EDGE } else if active { CORAL } else { MUTED }
+            v.row_ix(i,ui.Box {w:.Fixed(63.0),h:.Fixed(54.0),gap:4.0,align:.Center,pad:ui.Insets.all(5.0),
+                style:v.style(ui.Style { radius:5.0,bg:.Some(rgb(if active { 0x443031 } else { PANEL })),hover_bg:.Some(rgb(EDGE)) }) }) { v =>
+                v.on_click(.Review(.Select(i)))
+                if k < r.strip.len() && !r.strip[k].is_none() {
+                    v.image("thumb",ui.Size {w:42.0,h:42.0},r.strip[k])
+                } else { label(mut v,"index","#${i+1}",11.0,MUTED,ui.FACE_MONO) }
+                v.col("track",ui.Box {w:.Fixed(6.0),h:.Fixed(34.0)}) { v =>
+                    v.space()
+                    v.col("bar",ui.Box {w:.Fill,h:.Fixed(bars[k].to_f32()),style:fill(mut v,color,0.0,0.0)}) { _ => }
+                }
+            }
+        }
+    }
+}

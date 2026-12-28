@@ -642,6 +642,9 @@ pub fn gui(paths: [str], panel: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.
             } else if s.page == 1 && s.review.dirty {
                 review_preview(mut s.review,mut sh)
                 scene.invalidate()
+            } else if s.page == 1 && !s.job.active && s.review.strip.len() < s.review.strip_keys.len() {
+                strip_next(mut s.review,mut sh)
+                scene.invalidate()
             } else if s.page == 1 && s.review.scanning {
                 scan_next(mut s.review)
                 scene.invalidate()

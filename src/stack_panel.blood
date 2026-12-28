@@ -160,6 +160,7 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
             exposure_list(r,mut v,count,h,s.align is .Track(_,_))
             let width = w-528.0
             let current = r.rows[r.current]
+            let strip = width >= 480.0 && h >= 580.0
             v.col("viewer",ui.Box { h: .Fill, gap: 9.0, align: .Center, pad: ui.Insets.xy(8.0,16.0) }) { v =>
                 let status = if !current.included { "Excluded" } else if r.current == r.reference && !(s.align is .Track(_,_)) { "Reference" } else { "Included" }
                 label(mut v,"title","Frame ${r.current+1}   ·   $status",13.0,if current.included { CORAL } else { MUTED },ui.FACE_SEMIBOLD)
@@ -169,7 +170,7 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                 }
                 v.col("preview",ui.Box { h: .Fill, align: .Center, justify: .Center }) { v =>
                     if r.w > 0 && !r.preview.is_none() {
-                        let ratio = std.num.min((width-20.0)/r.w.to_f32(),(h-194.0)/r.h.to_f32())
+                        let ratio = std.num.min((width-20.0)/r.w.to_f32(),(h-(if strip { 274.0 } else { 194.0 }))/r.h.to_f32())
                         v.image("image",ui.Size { w: r.w.to_f32()*ratio, h: r.h.to_f32()*ratio },r.preview)
                     } else { label(mut v,"failed","Preview unavailable",13.0,MUTED,ui.FACE_MEDIUM) }
                 }
@@ -177,6 +178,7 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                     let color = if r.channels == 3 { "RGB" } else { "Mono" }
                     label(mut v,"size","${r.w} × ${r.h}   $color",11.0,MUTED,ui.FACE_MONO)
                 }
+                if strip { draw_strip(r,mut v) }
                 v.row("nav",ui.Box { justify: .Center, align: .Center, gap: 6.0 }) { v =>
                     if r.current > 0 { button(mut v,"prev","‹",.Review(.Select(r.current-1)),false) }
                     button(mut v,"stretch","Screen stretch",.Review(.Stretch),r.stretch)

@@ -118,7 +118,7 @@ bloodmoon stack sigma master.fits --similarity @calibrate.txt lights/*.fits
 bloodmoon process master.fits final.png auto wavelet=0.6,1.1,1.2 saturation=1.15
 ```
 
-A recipe contains one operation per line. Blank lines and lines beginning with `#` are ignored. In `stack`, the recipe runs on each exposure before alignment. All frames must have matching dimensions and channel counts after processing. Modes are `mean`, `median`, `trim`, `sigma`, `sum`, `min` and `max`. Omit the alignment flag for an unregistered stack or use `--align` for integer shifts.
+A recipe contains one operation per line. Blank lines and lines beginning with `#` are ignored. In `stack`, the recipe runs on each exposure before alignment. All frames must have matching dimensions and channel counts after processing. Modes are `mean`, `median`, `trim`, `sigma`, `sum`, `min`, `max`, `weighted`, `rejection` and `drizzle`. Omit the alignment flag for an unregistered stack or use `--align` for integer shifts.
 
 ## Work with sequences and channels
 

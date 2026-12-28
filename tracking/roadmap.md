@@ -1,47 +1,56 @@
 # Path to replacing Siril
 
-See the [delivery plan and acceptance criteria](release-plan.md) for native, CLI and browser work through 1.0.0.
+[Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-## Web editor · before 0.4
+The current source version is 0.4.0. Several later features are available for early use. Each open item still needs implementation or validation. A version number records a release, not a claim of Siril compatibility.
 
-Follow the [UX delivery plan](web-ux.md) for tab-local work. Protect exports and unsaved images first. Then give frame review the main viewer and make measurements accessible. Keep project storage, large sequences and quality scoring in the later milestones below.
+## 0.4 · Sessions and quality
 
-## 0.4 · Sessions
-
-- [ ] Persist projects, import directories, group by target, night, exposure and filter
-- [ ] Classify lights, darks, flats and biases, match calibration masters
-- [ ] Filmstrip and quality plots for FWHM, sky, eccentricity and star counts
-- [ ] Guided calibration with rejection review, warnings and resumable jobs
+- [x] Folder import and portable stack lists with explicit relinking and source checks
+- [x] Portable undo history and opt-in edit recovery in both editors
+- [x] Match groups by FITS target, UTC date, exposure, filter and camera settings
+- [x] Frame roles, master calibration and suggested references
+- [x] Native review strip and clickable quality comparisons in both editors
+- [x] Pause and cancel native stacks between inputs and tiles, cancel browser workers
+- [ ] 0.4.1 · Review quality thresholds across a full night's frames, verify accessibility and device layouts
+- [ ] 0.4.2 · Review multi-night calibration groups, per-master rejection, sensor defects and flat quality
+- [ ] 0.4.3 · Persist integration checkpoints and interrupt long in-memory reductions
 
 ## 0.5 · Registration and integration
 
-- [ ] Robust multi-star alignment, subpixel transforms and distortion correction
-- [ ] Weighted integration, normalization, rejection maps and drizzle
-- [ ] Compare residuals and signal to noise on dithered and rotated data
+- [x] Subpixel translations, rotation and uniform scale, constant target drift
+- [x] Noise weighting, sky normalization, rejection maps and translation drizzle
+- [ ] Distortion model, rotated drizzle and residual overlays
+- [ ] Compare residuals and SNR on dithered and rotated real fields
 
 ## 0.6 · Astronomy
 
-- [ ] Plate solving, WCS round trips, annotations and catalogs
-- [ ] Photometric color calibration, aperture photometry and accuracy reports
+- [x] Manual tangent-plane fitting and WCS readout
+- [x] Reference-star color balance and catalog aperture reports with zero point and residuals
+- [ ] Automatic plate identification, distorted sky coordinates and catalog-assisted color calibration
+- [ ] Validate against independent photometric standards and real moving objects
 
 ## 0.7 · Detail
 
-- [ ] Range and star masks, star separation and recombination
-- [ ] Noise models, multiscale denoising and PSF deconvolution
+- [x] Range and star masks, approximate additive star separation and recombination
+- [x] Multiscale denoising and configurable Gaussian deconvolution
+- [ ] Validate noise models, PSF estimation, nebula contamination and star flux on real data
 
 ## 0.8 · Scale
 
-- [ ] Tiled out-of-core processing and disk-backed sequences
-- [ ] Profile native and GPU paths, cap memory and validate numerical agreement
+- [x] Stream plain mean stacks and tile unregistered FITS reductions from disk
+- [ ] Extend bounded working sets to aligned stacks, calibrated sequences and output
+- [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility
 
-- [ ] Batch automation, script migration, file interoperability and regression corpus
-- [ ] Publish repeatable benchmarks with exact inputs, settings and software versions
+- [x] Batch recipes, five-command geometry migration and reproducible Siril fixture runner
+- [ ] Add camera RAW and sequence interoperability and expand script coverage
+- [ ] Publish a versioned regression corpus and benchmark settings with provenance
 
-## 1.0 · Validation
+## 1.0.0 · Validation
 
 - [ ] Run DSLR color, mono narrowband and moving-object workflows side by side with Siril
 - [ ] Compare SNR, FWHM, registration residuals, sky uniformity, color and photometric error
 - [ ] Record wall time, peak memory, storage, crash recovery and manual interventions
-- [ ] Publish supported workflows and remaining gaps with evidence before claiming parity
+- [ ] Document supported workflows and gaps, validate distribution signing, physical phones and accessibility

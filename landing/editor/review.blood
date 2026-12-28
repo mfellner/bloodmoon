@@ -300,7 +300,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         }
         s.cmd(["prevent",""])
     } else if kind == "change" {
-        if id == "motion" { s.motion = e[2].trim(); s.recap() }
+        if id == "metric" {
+            s.metric = std.num.min(3,std.num.parse_u64(e[2]) ?? 0)
+            s.plot()
+        }
+        else if id == "motion" { s.motion = e[2].trim(); s.recap() }
         else if key == "include" { s.toggle(row) }
         else if id == "role" && at < n {
             s.frames[at].role = e[2].clone()
@@ -394,13 +398,19 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
 
 priv fn Editor.plot(mut s: Editor) {
     let v = web.View.new<web.NoMsg>()
-    let high: f64 = 1.0
-    for f in s.frames { if f.meta.len() >= 14 { high = std.num.max(high,f.meta[10]) } }
+    let rows: Vec<Vec<f64>> = []
+    for f in s.frames { rows.push(if f.meta.len() >= 14 { f.meta.slice(10,14) } else { [] }) }
+    let bars = plot_heights(rows,s.metric)
+    let k = s.metric
+    let name = plot_title(k)
+    let index: u64 = 0
     let note = ""
     for f in s.frames {
         let known = f.meta.len() >= 14
-        let count = if known { "${f.meta[10].to_u64()} stars" } else { "Pending" }
-        let height = if known { (4.0+30.0*f.meta[10]/high).to_u64() } else { 1u64 }
+        let height = bars[index]
+        index += 1
+        let count = if !known { "Pending" } else if height == 1 { "$name unavailable" }
+            else if k == 0 { "${f.meta[10].to_u64()} stars" } else { "$name ${std.text.fmt_f64_fixed(f.meta[10+k],4)}" }
         if f.id == s.selected && known {
             note = quality_label(f.meta.slice(10,14))
             note.push(" · Sky ${std.text.fmt_f64_fixed(f.meta[11],4)}")

@@ -17,7 +17,9 @@ Follow the [roadmap](roadmap.md) and [editor scenarios](web-ux.md). Each increme
 
 Only mark a milestone complete when the evidence covers the whole row. A synthetic fixture can test a change without qualifying the release. Track real-device and accessibility checks separately from emulation.
 
-## Initial evidence
+## Evidence for 0.4.0 and later milestones
+
+- Mac filmstrip review shows five neighbors in wide windows. In Chromium, selecting the second FWHM bar changed the selected frame from 2.35 to 2.83 pixels. Negative sky and unavailable shape data have distinct tests.
 
 - The native stack job test pauses after 131,072 of 160,000 samples, ignores a selection change, cancels and verifies original pixels, then restarts and resumes. Jobs also check modification times after reading. Pause state is memory-only. Final in-memory reductions remain synchronous.
 

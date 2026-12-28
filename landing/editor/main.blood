@@ -48,6 +48,7 @@ pub struct Editor {
     tab: str = "light"
     editing: u64 = 99
     frames: Vec<File> = []
+    metric: u64 = 0
     manifest_id: str = ""
     script_id: str = ""
     catalog_id: str = ""

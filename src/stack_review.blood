@@ -16,6 +16,10 @@ priv struct Review {
     current: u64 = 0
     reference: u64 = 0
     preview: ui.ImageId = ui.ImageId.none()
+    strip: Vec<ui.ImageId> = []
+    strip_keys: Vec<str> = []
+    strip_start: u64 = 0
+    metric: u64 = 0
     w: u64 = 0
     h: u64 = 0
     channels: u64 = 0
@@ -66,6 +70,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
     if r.rows.is_empty() {
         r.current = 0
         r.reference = 0
+        r.dirty = true
         r.notice = "Add two or more exposures of the same target."
         return
     }
@@ -85,7 +90,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Clear,
-    Align(Alignment), Method(u64), Role(u64), Scan, Match, Best, Cancel
+    Align(Alignment), Method(u64), Role(u64), Scan, Match, Best, Cancel, Metric
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -104,6 +109,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     }
     let reload = false
     match event {
+        .Metric => { r.metric = (r.metric+1)%4; return }
         .Scan => {}
         .Match => if r.current < r.rows.len() {
             let current = r.rows[r.current]
@@ -151,6 +157,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
 
 priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
     r.dirty = false
+    update_strip(mut r,mut sh)
     if r.current >= r.rows.len() { return }
     let f = exposure_frame(r.rows[r.current]) ?? { r.notice = "Cannot read frame ${r.current+1}. Exclude it or remove it."
         return }
