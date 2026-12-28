@@ -33,8 +33,8 @@ priv fn progress(j: StackJob) -> str {
             let action = if j.disk.cp.manifest.is_empty() { "Checking" } else { "Rechecking" }
             return "$action source ${j.disk.cp.scan.index+1} of ${j.paths.len()}"
         }
-        if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
-        if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
+        if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/detector_samples(j.disk.layouts[0])}%" }
+        if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/detector_samples(j.disk.layouts[0])}%" }
         if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
         if j.disk.output.data.is_empty() { return "Preparing output" }
         if j.disk.cp.restored > 0 && j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
@@ -62,7 +62,7 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
             let _ = disk_step(mut j.disk,j.paths,j.mode)?
         } else {
             let f = exposure_frame(r.rows[j.order[k]])?
-            if j.lights == j.paths.len() { prepare_light(mut f)? }
+            if j.lights == j.paths.len() { prepare_light(mut f,moves_samples(j.stream.alignment,j.mode))? }
             if j.incremental { j.stream.add(move f)? }
             else {
                 if !j.frames.is_empty() && !compatible(j.frames[0],f) { fail .Mismatch }
@@ -90,7 +90,7 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
                 j.prepared+=1
                 if j.roles.byte(index) != 76 { continue }
                 let light = std.mem.replace(mut j.frames[index],blank(1,1,1))
-                prepare_light(mut light)?
+                prepare_light(mut light,moves_samples(j.stream.alignment,j.mode))?
                 if j.mode == "mean" { j.stream.add(move light)? }
                 else { j.calibrated_lights.push(move light) }
                 return false
@@ -144,7 +144,7 @@ priv fn phase_fraction(j: StackJob) -> f32 {
         if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
             return j.disk.cp.scan.index.to_f32()/j.paths.len().to_f32()
         }
-        if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/j.disk.output.data.len().to_f32() }
+        if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/detector_samples(j.disk.layouts[0]).to_f32() }
         if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return j.disk.models.len().to_f32()/j.lights.to_f32() }
         if j.disk.output.data.is_empty() { return 0.0 }
         return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32()

@@ -10,7 +10,7 @@ pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: s
     for i in 0..frames.len() {
         if roles.byte(i) != 76 { continue }
         let g = std.mem.replace(mut frames[i],blank(1,1,1))
-        prepare_light(mut g)?
+        prepare_light(mut g,moves_samples(align,mode))?
         if mode == "mean" { stream.add(move g)? } else { out.push(move g) }
     }
     if mode == "mean" { return RunningMean.finish(move stream)? }
@@ -24,10 +24,11 @@ priv fn calibration_groups(frames: Vec<Frame>, roles: str, methods: Vec<str>) ->
     let obs: Vec<Vec<str>> = []
     let dates: Vec<str> = []
     let groups: Vec<str> = []
+    let pattern = sensor_pattern(frames[0])?
     let lights: u64 = 0
     for i in 0..frames.len() {
         let f = frames[i]
-        if f.mosaic && frames[0].mosaic && wcs_ctype(f,"BAYERPAT")? != wcs_ctype(frames[0],"BAYERPAT")? { fail .Mismatch }
+        if sensor_pattern(f)? != pattern { fail .Mismatch }
         if !compatible(frames[0],f) { fail .Mismatch }
         if roles.byte(i) == 76 { lights+=1 }
         else if !"BDF".contains(roles[i..i+1].clone()) { fail .Arguments }
@@ -184,4 +185,24 @@ test "noon calibration uses the correct dark across leap midnight and refuses un
     assert (try calibrated(frames.clone(),"LLLDD",.Off,"mean",m)) is .Err(.Mismatch)
     frames[1].cards[1] = sky_card("DATE-OBS","'2024-03-01'")
     assert master_day(observation(frames[1]),m).is_empty()
+}
+
+test "drizzle converts calibrated Bayer lights to color before changing the grid" {
+    let light = blank(4,4,1)
+    light.cards = [sky_card("BAYERPAT","'RGGB'")]
+    let dark = light.clone()
+    for i in 0..16 {
+        light.data[i] = if (i/4)%2 == 0 && i%2 == 0 { 14.0 } else { 6.0 }
+        dark.data[i] = 4.0
+    }
+    let raw: Vec<Frame> = [light.clone(),light.clone(),dark]
+    let out = calibrated(move raw,"LLD",.Off,"drizzle")?
+    assert out.w == 8 && out.h == 8 && out.planes == 3
+    assert wcs_card(out,"BAYERPAT").is_none()
+    for i in 0..64 {
+        assert out.data[i] == 10.0 && out.data[i+64] == 2.0 && out.data[i+128] == 2.0
+    }
+    let other = light.clone()
+    other.cards = [sky_card("BAYERPAT","'BGGR'")]
+    assert (try stack([light,other],.Off,"rejection")) is .Err(.Mismatch)
 }

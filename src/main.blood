@@ -1,9 +1,9 @@
 namespace bloodmoon
 
-priv const VERSION: str = "0.4.6"
+priv const VERSION: str = "0.4.7"
 
 priv const HELP: str = """
-Blood Moon 0.4.6  /  Astrophotography on macOS
+Blood Moon 0.4.7  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
@@ -50,6 +50,8 @@ Operations run left to right
   @recipe.txt  (one operation per line, # comments)
   @image.bmedits  (selected history revision on matching original pixels)
 Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
+Bayer FITS uses BAYERPAT, offsets and ROWORDER. Match all sensor patterns.
+Alignment and drizzle convert calibrated lights to RGB before resampling.
 FITS preserves float samples. Raster output clips to 0..1. Use auto for ADU.
 Existing files are protected. Append --force to replace one.
 """
@@ -120,13 +122,14 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) 
         for i in at..at+count {
             let f = read_ser(a[first+1],seq,i)?
             for op in ops { operation(mut f,op)? }
+            prepare_light(mut f,moves_samples(align,mode))?
             if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
         }
     } else {
         for i in first..end {
             let f = load(a[i])?
             for op in ops { operation(mut f,op)? }
-            prepare_light(mut f)?
+            prepare_light(mut f,moves_samples(align,mode))?
             if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
         }
     }

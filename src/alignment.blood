@@ -136,6 +136,13 @@ pub fn interpolate(f: Frame, c: u64, x: u64, y: u64, t: Transform) -> Option<f32
     sample_at(f,c,p)
 }
 
+// Keep both row interpolations in double precision until the output sample.
+priv fn bilinear(a: f32, b: f32, c: f32, d: f32, u: f64, v: f64) -> f32 {
+    let above = (1.0-u)*a.to_f64()+u*b.to_f64()
+    let below = (1.0-u)*c.to_f64()+u*d.to_f64()
+    ((1.0-v)*above+v*below).to_f32()
+}
+
 priv fn sample_at(f: Frame, c: u64, p: Point) -> Option<f32> {
     let right = (f.w-1).to_f64()
     let bottom = (f.h-1).to_f64()
@@ -146,13 +153,11 @@ priv fn sample_at(f: Frame, c: u64, p: Point) -> Option<f32> {
     let y0 = sy.to_u64()
     let x1 = std.num.min(f.w-1,x0+1)
     let y1 = std.num.min(f.h-1,y0+1)
-    let u = (sx-x0.to_f64()).to_f32()
-    let v = (sy-y0.to_f64()).to_f32()
+    let u = sx-x0.to_f64()
+    let v = sy-y0.to_f64()
     let top = (c*f.h+y0)*f.w
     let bot = (c*f.h+y1)*f.w
-    let a = (1.0-u)*f.data[top+x0]+u*f.data[top+x1]
-    let b = (1.0-u)*f.data[bot+x0]+u*f.data[bot+x1]
-    .Some((1.0-v)*a+v*b)
+    .Some(bilinear(f.data[top+x0],f.data[top+x1],f.data[bot+x0],f.data[bot+x1],u,v))
 }
 
 test "rotated star field, missing border and fractional interpolation" {
@@ -165,4 +170,9 @@ test "rotated star field, missing border and fractional interpolation" {
     assert (interpolate(g,0,9,3,t) ?? 0.0) == 159.0
     assert (interpolate(f,0,9,3,Transform { dx: 0.5 }) ?? 0.0) == 79.5
     assert interpolate(f,0,49,10,Transform { dx: 0.5 }) is .None
+}
+
+test "bilinear samples round only after combining both rows" {
+    let f = Frame {w:2,h:2,data:[16777216.0,1.0,-16777216.0,1.0]}
+    assert (sample_at(f,0,Point {x:0.5,y:0.5}) ?? 0.0) == 0.5
 }

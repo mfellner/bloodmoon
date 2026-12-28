@@ -33,14 +33,14 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
         if a.at+a.w*a.h*a.planes*a.stride > size { fail .Truncated }
         if plan.methods.len() == 4 { obs.push(header_obs(a)) }
         a.at += pos
-        a.cards = []
+        retain_phase(mut a)?
         layouts.push(move a)
         pos += size
     }
     let models: Vec<Transform> = []
     let aligned = !(align is .Off)
-    let output = tiled_output(layouts)?
-    plan_tiles(mut plan,obs,layouts.len(),output.planes,aligned)?
+    let output = tiled_output(layouts,aligned,mode)?
+    plan_tiles(mut plan,obs,layouts.len(),layouts[0].planes,aligned)?
     let plane = output.w*output.h
     let size = tile_limit(layouts.len())
     while plan.measuring || plan.building {
@@ -53,7 +53,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
             else { raw.push([]) }
         }
         let _ = correct_tile(mut plan,move raw,plane,start,n)?
-        finish_preparation(mut plan,n,output.data.len())
+        finish_preparation(mut plan,n,detector_samples(layouts[0]))
     }
     let mapped = !plan.maps.is_empty()
     let count = if mapped { plan.lights.len() } else { layouts.len() }
@@ -62,8 +62,9 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
         for k in 0..count {
             let i = if mapped { plan.lights[k] } else { k }
             let a = layouts[i]
-            let f = Frame {w:a.w,h:a.h,planes:a.planes,data:fits_samples(data,a.at,a,a.w*a.h*a.planes)?}
-            apply_map(plan,i,0,mut f.data)?
+            let pixels = fits_samples(data,a.at,a,detector_samples(a))?
+            apply_map(plan,i,0,mut pixels)?
+            let f = registration_frame(a,move pixels)?
             if k == 0 { ref = move f; models.push(Transform {}) }
             else { models.push(tile_transform(ref,f,align,k)?) }
         }
@@ -76,17 +77,18 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
         for k in 0..count {
             let i = if mapped { plan.lights[k] } else { k }
             let a = layouts[i]
-            if !aligned || k == 0 {
+            if !aligned || (k == 0 && a.pattern.is_empty()) {
                 let piece = fits_samples(data,a.at+offset*a.stride,a,n)?
                 apply_map(plan,i,offset,mut piece)?
                 samples.push(move piece)
             } else {
                 let t = models[k]
                 let (first,rows) = row_window(a,offset,n,t)
-                let start = (offset/plane)*plane+first*a.w
-                let piece = fits_samples(data,a.at+start*a.stride,a,rows*a.w)?
+                let (start,length) = sensor_window(a,first,rows,offset)
+                let piece = fits_samples(data,a.at+start*a.stride,a,length)?
                 apply_map(plan,i,start,mut piece)?
-                samples.push(registered_tile(move piece,a,first,offset,n,t))
+                let channel = sensor_plane(move piece,a,start,first,rows,offset)
+                samples.push(registered_tile(move channel,a,first,offset,n,t))
             }
         }
         let corrected = if mapped { move samples } else { correct_tile(mut plan,move samples,plane,offset,n)? }
@@ -131,7 +133,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         let f = decode_frame(data[pos..pos+size],std.num.min(12000000,24000000-pixels))?
         pixels += f.w*f.h
         if pixels > 24000000 || f.w > 32768 || f.h > 32768 { fail .Size }
-        if multiple && options.split(",").len() == 2 { prepare_light(mut f)? }
+        if multiple && options.split(",").len() == 2 { prepare_light(mut f,moves_samples(align,parts[0]))? }
         if !frames.is_empty() && !compatible(frames[0],f) { fail .Mismatch }
         if incremental { stream.add(move f)? } else { frames.push(move f) }
         pos += size

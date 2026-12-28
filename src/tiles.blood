@@ -11,13 +11,49 @@ priv fn tile_limit(files: u64) -> u64 {
     std.num.max(1,std.num.min(131072,2097152/files))
 }
 
-priv fn tiled_output(layouts: Vec<FitsLayout>) -> Frame fails { Problem } {
+priv fn retain_phase(mut a: FitsLayout) fails { Problem } {
+    let cards = std.mem.replace(mut a.cards,[])
+    a.pattern = sensor_pattern(Frame { w:a.w,h:a.h,planes:a.planes,data:[],cards:move cards })?
+    if !a.pattern.is_empty() && (a.w < 2 || a.h < 2) { fail .Mismatch }
+}
+
+priv fn detector_samples(a: FitsLayout) -> u64 { a.w*a.h*a.planes }
+
+priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str) -> Frame fails { Problem } {
     if layouts.len() < 2 { fail .Empty }
     let a = layouts[0]
     for b in layouts {
-        if a.w != b.w || a.h != b.h || a.planes != b.planes { fail .Mismatch }
+        if a.w != b.w || a.h != b.h || a.planes != b.planes || a.pattern != b.pattern { fail .Mismatch }
     }
-    blank(a.w,a.h,a.planes)
+    let rgb = aligned && !a.pattern.is_empty()
+    let out = blank(a.w,a.h,if rgb { 3 } else { a.planes })
+    if !aligned && mode != "rejection" { tag_sensor(mut out,a.pattern) }
+    out
+}
+
+priv fn registration_frame(a: FitsLayout, move pixels: Vec<f32>) -> Frame fails { Problem } {
+    let f = Frame {w:a.w,h:a.h,planes:a.planes,data:move pixels}
+    if a.pattern.is_empty() { return move f }
+    debayer(f,a.pattern)?
+}
+
+// A registered RGB plane needs one extra detector row on each side before
+// interpolation. Apply darks and flats to those rows in raw coordinates.
+priv fn sensor_window(a: FitsLayout, first: u64, rows: u64, offset: u64) -> (u64,u64) {
+    if a.pattern.is_empty() { return ((offset/(a.w*a.h))*a.w*a.h+first*a.w,rows*a.w) }
+    let lo = std.num.max(1,first)-1
+    (lo*a.w,(std.num.min(a.h,first+rows+1)-lo)*a.w)
+}
+
+priv fn sensor_plane(move pixels: Vec<f32>, a: FitsLayout, start: u64, first: u64, rows: u64, offset: u64) -> Vec<f32> {
+    if a.pattern.is_empty() { return move pixels }
+    let f = Frame {w:a.w,h:pixels.len()/a.w,data:move pixels}
+    let color = "RGB".byte(offset/(a.w*a.h))
+    let out = Vec.with_capacity<f32>(a.w*rows)
+    for y in first..first+rows {
+        for x in 0..a.w { out.push(bayer_value(f,a.pattern,start/a.w,x,y-start/a.w,color)) }
+    }
+    out
 }
 
 priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str) {
@@ -84,17 +120,15 @@ priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset:
             let sy = std.num.clamp(py,0.0,bottom)
             let top = sy.to_u64()*a.w
             let bot = std.num.min(top+a.w,f.data.len()-a.w)
-            let v = (sy-sy.to_u64().to_f64()).to_f32()
+            let v = sy-sy.to_u64().to_f64()
             for j in x..end {
                 let px = j.to_f64()+t.dx
                 if px < -0.000001 || px > right+0.000001 { samples.push(missing); continue }
                 let sx = std.num.clamp(px,0.0,right)
                 let l = sx.to_u64()
                 let r = std.num.min(l+1,a.w-1)
-                let u = (sx-l.to_f64()).to_f32()
-                let above = (1.0-u)*f.data[top+l]+u*f.data[top+r]
-                let below = (1.0-u)*f.data[bot+l]+u*f.data[bot+r]
-                samples.push((1.0-v)*above+v*below)
+                let u = sx-l.to_f64()
+                samples.push(bilinear(f.data[top+l],f.data[top+r],f.data[bot+l],f.data[bot+r],u,v))
             }
         }
         x=0

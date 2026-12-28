@@ -10,8 +10,9 @@ pub fn explain(e: Problem) -> str {
         .NonFinite => "Image contains non-finite pixel values."
         .Size => "Invalid dimensions or crop bounds."
         .Format => "Unknown file format or codec error."
-        .Mismatch => "Check dimensions, channels and matching source pixels."
+        .Mismatch => "Check dimensions, channels, Bayer patterns and matching source pixels."
         .Negative => "Deconvolution requires non-negative samples."
+        .Bayer => "No usable Bayer pattern. Choose the pattern at the first stored pixel or check the file header."
         .BadFlat => "Invalid divisor or non-positive flat sample."
         .NoStars => "No reliable star signal. Check alignment or aperture."
         .Distortion => "Distortion fit rejected. Check star coverage and positions or use a linear fit."
@@ -118,7 +119,8 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
         }
         "background" => background(mut f)?
         "debayer" => {
-            let pattern = if val == "auto" { wcs_ctype(f,"BAYERPAT") ?? { fail .Arguments } } else { val.clone() }
+            let pattern = if val == "auto" { sensor_pattern(f) ?? { fail .Bayer } } else { val.clone() }
+            if pattern.is_empty() { fail .Bayer }
             f = debayer(f,pattern)?
         }
         "trimsec" => {
@@ -226,13 +228,7 @@ priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
         w-=x+right
         h-=y+bottom
     }
-    if (f.mosaic || wcs_card(f,"BAYERPAT").is_some()) && (left%2 != 0 || top%2 != 0) { fail .Mismatch }
     let out = geometry(f,"crop",left,top,w,h)?
-    out.mosaic=f.mosaic
-    let keep: Vec<str> = ["OBJECT","DATE-OBS","TIME-OBS","TIMESYS","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","BUNIT","BAYERPAT","GAIN","EGAIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
-    for card in f.cards {
-        if card.len() == 80 && keep.contains(card[0..8].clone().trim()) { out.cards.push(card.clone()) }
-    }
     let note="HISTORY Blood Moon trim $left,$top $w x $h"
     note.push(std.text.repeat(" ",80-note.len()))
     out.cards.push(move note)
@@ -249,11 +245,29 @@ test "trimsec retains camera identity and removes stale sections and sky coordin
     assert trim_sensor(f,"1,0,0,0")?.data == [7.0,11.0]
     assert (try trim_sensor(f,"0,1,0,1")) is .Err(.Size)
     f.cards.push(sky_card("BAYERPAT","'RGGB'"))
-    assert (try trim_sensor(f)) is .Err(.Mismatch)
+    let shifted = trim_sensor(f)?
+    assert shifted.data == g.data && sensor_pattern(shifted)? == "BGGR"
+    let malformed = f.clone()
+    malformed.cards.push(sky_card("YBAYROFF","1.5"))
+    assert (try trim_sensor(malformed)) is .Err(.Header)
     f.cards[0]=sky_card("TRIMSEC","'[1:3, :]'")
     assert trim_sensor(f)?.data == [1.0,2.0,3.0,5.0,6.0,7.0,9.0,10.0,11.0]
     for v in ["[1:5,:]","[0:2,1:3]","[3:1,:]","[1:3:2,:]","[,3]"] {
         f.cards[0]=sky_card("TRIMSEC","'$v'")
         assert (try trim_sensor(f)) is .Err(_)
     }
+}
+
+test "trimsec resolves both odd offsets and rejects mismatched calibration phase" {
+    let a = blank(5,5,1)
+    a.cards = [sky_card("TRIMSEC","'[1:5,1:5]'"),sky_card("BAYERPAT","'RGGB'"),
+               sky_card("YBAYROFF","1"),sky_card("ROWORDER","'BOTTOM-UP'")]
+    let g = trim_sensor(a,"1,1,0,0")?
+    assert sensor_pattern(g)? == "GRBG"
+    assert wcs_card(g,"YBAYROFF").is_none()
+    assert wcs_ctype(g,"ROWORDER")? == "TOP-DOWN"
+    let dark = trim_sensor(a,"0,1,1,0")?
+    assert sensor_pattern(dark)? == "RGGB"
+    let stack: Vec<Frame> = [g.clone(),g,dark]
+    assert (try calibration_groups(stack,"LLD",["median","median","median"])) is .Err(.Mismatch)
 }

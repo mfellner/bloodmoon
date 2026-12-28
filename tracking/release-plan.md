@@ -175,3 +175,7 @@ Use the [whole-night experiment](holomon.md#whole-night-quality-and-review). Req
 ### Worker startup
 
 Use the [cold launch and retry procedure](web-ux.md#worker-startup-and-recovery) after a change to the engine or browser adapter. Keep the 30-start gate, count hidden restarts as failures, record the runtime and distinguish live deployments from loopback checks. Preserve CLI and native regression checks even for changes confined to the browser.
+
+## Bayer FITS through registration
+
+Use the [Whirlpool comparison](bayer.md). Refuse mixed sensor phases and duplicate metadata, preserve raw masters and verify direct color conversion leaves the WCS intact. Require exact native and Wasm fixture agreement, field error at most one float32 rounding step and identical bytes after checkpoint replay. Repeat on a different camera with dark, bias and flat controls before making a field-color claim.

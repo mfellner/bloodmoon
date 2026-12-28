@@ -2,9 +2,11 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current preview is [v0.4.6](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.6), Mac build 36. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The current preview is [v0.4.7](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.7), Mac build 37. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
+
+- [x] [Keep calibrated Bayer FITS in sensor coordinates until registration](bayer.md)
 
 - [x] [Retry a failed worker or engine load and cancel during compilation](web-ux.md#worker-startup-and-recovery)
 

@@ -747,7 +747,7 @@ priv fn docs_page() -> web.Document {
                 v.el("strong") { v =>
                     v.text("Open")
                 }
-                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For a Bayer DNG (10, 12, 14 or 16 bits, strips or tiles), open Process and choose Debayer, then Use file pattern. DNG lights convert to RGB after calibration when stacking. Uncompressed and some lossless JPEG DNGs work. Camera linearization tables are applied before calibration. Other RAW formats require external conversion. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
+                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For a Bayer FITS or a supported DNG, open Process → Debayer → Use file pattern. On FITS files this accounts for the pattern offsets and row direction. Cropping, mirroring, flipping and quarter turns keep track of the color at each site. Only choose a manual pattern if you know the order at the first stored pixel. DNG lights convert to RGB after calibration when stacking. DNG support covers uncompressed and some lossless JPEG files with 10, 12, 14 or 16-bit strips or tiles. Camera linearization tables are applied before calibration. Other RAW formats require external conversion. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
             }
             v.el("li") { v =>
                 v.text("FITS often looks black before stretching. ")
@@ -824,7 +824,7 @@ priv fn docs_page() -> web.Document {
             v.text("The first included frame with a valid preview is the automatic alignment reference. Pin another frame to use it instead. Excluding a pinned frame chooses a replacement. Undo exclusion restores it. Exclude mismatched frames before starting. Return to Develop to see the current image without losing your list.")
         }
         v.el("p") { v =>
-            v.text("Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master opens a 32-bit FITS download of the integrated samples before edits. Develop result returns to Light. Review frames reopens the selection to refine it.")
+            v.text("A mean or median of matching Bayer FITS with no alignment keeps the raw pattern for later Debayer. Alignment and drizzle convert each light to RGB after calibration and before moving any pixels. All calibration frames must match the sensor pattern. Use a fresh checkpoint on Mac for aligned stacks from older versions. Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master opens a 32-bit FITS download of the integrated samples before edits. Develop result returns to Light. Review frames reopens the selection to refine it.")
         }
         v.el("p") { v =>
             v.text("Use up to 32 files, under 160 MiB combined and 24 million pixels total. Smaller stacks work best on mobile. If the browser runs short of memory, try fewer frames or use the Mac app.")

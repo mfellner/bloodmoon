@@ -42,3 +42,14 @@ Confirm the peeled tag matches the live and installed source commit. Verify the 
 ## Stable 1.0.0
 
 Follow [stable setup](stable-setup.md) for certificate, notarization and test devices. Require complete [release evidence](../tracking/release-plan.md), a green build on both platforms, validated accessibility and physical phones, signed and notarized Mac distribution tested on a separate Mac, and a public compatibility matrix. Publish the verified binary and checksum with the stable GitHub Release. Omit the preview flag only after these checks pass.
+
+## Compare the deployment with Pages
+
+The Linux and macOS toolchains can emit different Wasm binaries from the same commit. Check the deployment against the Pages artifact while that artifact is available. Use a clean release worktree after `make web-test` with GitHub CLI access, curl and Python 3.10 or later. Set `PAGES_RUN` to the successful Publish Blood Moon run ID. Use a fresh `build/published` directory for each comparison.
+
+```sh
+python3 tests/pages.py "$PAGES_RUN" --save build/published
+node web/test.mjs --published
+```
+
+The first command verifies the run SHA, archive digest and every public file, including the versioned module URLs used by the browser. The second runs the same engine and editor tests with the downloaded Wasm modules. Keep the browser checks, including Safari, separate.

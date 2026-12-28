@@ -14,7 +14,7 @@ pub struct Frame {
 @derive(Show, Eq, Copy)
 pub enum Problem {
     Read, Write, Header, Unsupported, Truncated, NonFinite, Size, Format,
-    Mismatch, Negative, BadFlat, NoStars, Distortion, Arguments, Exists, Empty
+    Mismatch, Negative, BadFlat, NoStars, Distortion, Arguments, Exists, Empty, Bayer
 }
 
 pub fn blank(w: u64, h: u64, planes: u64) -> Frame {
@@ -36,6 +36,7 @@ priv fn fits(bytes: [u8]) -> Frame fails { Problem } {
 }
 
 priv struct FitsLayout {
+    pattern: str = ""
     w: u64, h: u64, planes: u64, at: u64, bits: i64, stride: u64
     scale: f64, zero: f64, cards: Vec<str>
     header_digest: str = ""

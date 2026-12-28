@@ -29,7 +29,7 @@ priv fn tools() -> Vec<Tool> {
         Tool {key:"badpixels",label:"Bad pixel map",hint:"X,Y pairs from top left · append ,cfa for raw Bayer"},
         Tool {key:"trimsec",label:"Trim sensor · FITS TRIMSEC",hint:"Extra margins · left,top,right,bottom",initial:"0,0,0,0"},
         Tool {key:"lens",label:"Lens distortion",hint:"Calibrated k1,k2 · 0,0 leaves pixels intact",initial:"0,0"},
-        Tool {key:"debayer",label:"Debayer",hint:"Pattern · RGGB, GRBG, GBRG or BGGR",initial:"RGGB"},
+        Tool {key:"debayer",label:"Debayer",hint:"Pattern · RGGB, GRBG, GBRG or BGGR",initial:"auto"},
         Tool {key:"crop",label:"Crop",hint:"Left, top, width, height",initial:"0,0,512,512"},
         Tool {key:"cropbottom",label:"Crop from bottom",hint:"Left, bottom, width, height",initial:"0,0,512,512"},
         Tool {key:"bin",label:"Bin pixels",hint:"Factor",initial:"2"},
@@ -83,7 +83,7 @@ pub fn Editor.params(mut s: Editor, key: str, value: str = "") {
     s.flag("psfControls","hidden",key != "deconv")
     s.flag("bayerLabel","hidden",key != "debayer")
     s.flag("paramLabel","hidden",t.hint.is_empty() || key == "crop" || key == "debayer")
-    if key == "debayer" { s.value("bayer",if value.is_empty() && std.text.lower(s.current.name).ends_with(".dng") { "auto" } else if value.is_empty() { "RGGB" } else { value.clone() }) }
+    if key == "debayer" { s.value("bayer",if value.is_empty() { "auto" } else { value.clone() }) }
     if key == "crop" {
         let fields: Vec<str> = if value.is_empty() {
             let w = std.num.min(512,s.info[0].to_u64())

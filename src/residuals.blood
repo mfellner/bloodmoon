@@ -53,7 +53,7 @@ test "registration residual measures mismatch and reports blank frames" {
 // One-to-one inliers in the selected light's coordinate system.
 // Each row holds the measured center and its signed error against the model.
 pub fn residual_vectors(ref: Frame, f: Frame, mode: Alignment) -> Vec<Vec<f64>> fails { Problem } {
-    if ref.mosaic || f.mosaic {
+    if ref.mosaic || f.mosaic || !sensor_pattern(ref)?.is_empty() || !sensor_pattern(f)?.is_empty() {
         let a = ref.clone()
         let b = f.clone()
         prepare_light(mut a)?

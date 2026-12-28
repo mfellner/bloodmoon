@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.6 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.6) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.7 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.7) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -36,7 +36,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.6 (build 36) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.7 (build 37) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -54,13 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.6 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.6.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.7 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.7.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.6" &&
+cd "$HOME/Downloads/bloodmoon-0.4.7" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -112,6 +112,12 @@ Both editors can import [nine Siril geometry and pixel math commands](docs/comma
 For an isolated star, **Measure** shows the local sky variation, estimated flux error from the sky and a sky-only signal-to-noise ratio. These estimates omit source shot noise. Use [the CLI](docs/command-line.md#background-noise-and-apertures) for per-plane measurements.
 
 With a solved FITS image open, **Measure → Catalog photometry** on the web or **Measure catalog CSV** on Mac reads a [local list of reference and target stars](docs/command-line.md#catalog-photometry) and saves a calibrated CSV report. The web viewer also annotates the first 24 sources. Labels stay out of exported pixels.
+
+## Keep Bayer color through calibration
+
+For a single Bayer FITS, choose **Process → Debayer → Use file pattern**. Blood Moon reads the sensor pattern, offsets and row direction. A manual choice describes the first two rows as stored. Crop, Mirror, Flip and quarter turns update the pattern for you. If two cards disagree, check the camera settings before choosing a pattern.
+
+To build a raw master dark or flat, combine matching FITS with **No alignment** and choose Mean or Median. **Save master** keeps the pattern so the file reopens as a mosaic. Alignment and drizzle convert each calibrated light to RGB before shifting or resizing it. Start a **fresh checkpoint** for aligned jobs from earlier builds. The [Whirlpool example](tracking/bayer.md) explains how to check the output.
 
 ## Open a digital negative
 

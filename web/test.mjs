@@ -17,7 +17,8 @@ assert.match(html,/href="\/docs\/"/)
 for (const path of ['app/index.html','docs/index.html','cover-mobile.jpg','banner.png','moon.png','editor.wasm','host/dom.mjs','host/task.mjs','style.css','guide.css']) {
   assert.ok((await readFile('build/site/'+path)).length > 0)
 }
-const engine = process.argv.includes('--unlinked') ? 'build/web/engine.wasm' : 'build/site/engine.wasm'
+const modules = process.argv.includes('--published') ? 'build/published/' : 'build/site/'
+const engine = process.argv.includes('--unlinked') ? 'build/web/engine.wasm' : modules+'engine.wasm'
 const wasm = await WebAssembly.compile(await readFile(engine))
 assert.deepEqual(WebAssembly.Module.imports(wasm), [])
 // Only the reusable browser host ships script modules.
@@ -65,6 +66,38 @@ const mosaic=new Blob([raw])
 const rgbDng=await run([mosaic],4,'debayer=auto',4)
 assert.equal(new DataView(rgbDng.bytes).getFloat32(2880),65535)
 assert.deepEqual((await run([mosaic,mosaic],4,'',4)).bytes,rgbDng.bytes)
+const fitsMosaic = Buffer.from((await run([mosaic],4,'',4)).bytes)
+assert.match(fitsMosaic.toString('ascii',0,2880),/BAYERPAT.*BGGR/)
+const rawFits = new Blob([fitsMosaic])
+await assert.rejects(run([a],1,'debayer=auto',6),/Bayer pattern/)
+const rawMaster = await run([rawFits,rawFits],4,'',4)
+assert.match(Buffer.from(rawMaster.bytes).toString('ascii',0,2880),/BAYERPAT.*BGGR/)
+// Only the new explicit stored row direction differs from a plain DNG.
+// Verify the entire header, padding and data against the expected FITS.
+const explicitRows = Buffer.from(new Uint8Array(rgbDng.bytes))
+const rowAt = explicitRows.indexOf('END')
+assert.equal(rowAt,6*80)
+explicitRows.write("ROWORDER= 'TOP-DOWN'".padEnd(80)+'END',rowAt)
+const reopened = await run([new Blob([rawMaster.bytes])],4,'debayer=auto',4)
+assert.deepEqual(Buffer.from(reopened.bytes),explicitRows)
+const turnedMosaic = await run([rawFits],4,'rotate=90',4)
+assert.match(Buffer.from(turnedMosaic.bytes).toString('ascii',0,2880),/BAYERPAT.*GBRG/)
+const turnedMosaicRgb = await run([new Blob([turnedMosaic.bytes])],4,'debayer=auto',4)
+assert.deepEqual(Buffer.from(turnedMosaicRgb.bytes),explicitRows)
+const namedMosaic = Buffer.from(fitsMosaic)
+namedMosaic.write("OBJECT  = 'Whirlpool'".padEnd(80)+'END',namedMosaic.indexOf('END'))
+const namedRgb = await run([new Blob([namedMosaic])],4,'debayer=auto',4)
+const namedHeader = Buffer.from(namedRgb.bytes).toString('ascii',0,2880)
+assert.match(namedHeader,/OBJECT  = 'Whirlpool'/)
+assert.doesNotMatch(namedHeader,/BAYERPAT|XBAYROFF|YBAYROFF/)
+const phase = Buffer.from(fitsMosaic)
+phase.write('RGGB',phase.indexOf('BGGR'))
+await assert.rejects(run([rawFits,new Blob([phase])],4,'',4),/dimensions|Bayer/)
+const rgbFits = new Blob([rgbDng.bytes])
+const drift = 'mean,track:0.5:0'
+assert.deepEqual((await run([rawFits,rawFits],4,'',4,drift)).bytes,(await run([rgbFits,rgbFits],4,'',4,drift)).bytes)
+const rejected = await run([rawFits,rawFits,rawFits],4,'',4,'rejection,off')
+assert.doesNotMatch(Buffer.from(rejected.bytes).toString('ascii',0,2880),/BAYERPAT/)
 raw[54]=7
 await assert.rejects(run([new Blob([raw])],0))
 // One lossless two-component scan with +1 and -1 followed by two zero deltas.
@@ -198,7 +231,7 @@ await assert.rejects(run([truncated],0),/incomplete/)
 console.log('Web engine smoke tests passed')
 
 // Drive the compiled UI through the same command/event ABI as the browser.
-const ui = await WebAssembly.compile(await readFile('build/site/editor.wasm'))
+const ui = await WebAssembly.compile(await readFile(modules+'editor.wasm'))
 assert.deepEqual(WebAssembly.Module.imports(ui), [])
 const {exports:w} = await WebAssembly.instantiate(ui)
 let handle = w.ui_open()
@@ -416,6 +449,8 @@ assert.ok(cleared(cropped.ops))
 assert.ok(cropped.ops.some(c=>c[1]==='inspection' && c[2]==='hidden' && c[3]==='true'))
 const restored = await complete(event('click','revision-1'))
 assert.equal(restored.bytes.byteLength,17*17*4)
+const chooseBayer = event('change','tool','debayer')
+assert.ok(chooseBayer.some(c=>c[0]==='prop' && c[1]==='bayer' && c[3]==='auto'))
 assert.match(job(event('click','add','','true','debayer','','BGGR'))[5],/debayer=BGGR/)
 event('click','cancel')
 event('files','recipe','50','bad.ssf','25','0')

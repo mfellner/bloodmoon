@@ -7,6 +7,7 @@ pub struct RunningMean {
     reference: Vec<Frame> = []
     sums: Vec<f64> = []
     coverage: Vec<u64> = []
+    pattern: str = ""
     count: u64 = 0
     w: u64 = 0
     h: u64 = 0
@@ -15,6 +16,11 @@ pub struct RunningMean {
 
 pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
     let n = f.w*f.h
+    if s.alignment is .Off {
+        let pattern = sensor_pattern(f)?
+        if s.count == 0 { s.pattern = move pattern }
+        else if s.pattern != pattern { fail .Mismatch }
+    }
     if s.count == 0 {
         s.w = f.w
         s.h = f.h
@@ -51,6 +57,7 @@ pub fn RunningMean.finish(move s: RunningMean) -> Frame fails { Problem } {
     if s.count < 2 { fail .Empty }
     s.reference.clear()
     let frame = blank(s.w,s.h,s.channels)
+    tag_sensor(mut frame,s.pattern)
     for i in 0..frame.data.len() {
         let n = if s.coverage.is_empty() { s.count } else { s.coverage[i%s.coverage.len()] }
         frame.data[i] = (s.sums[i]/n.to_f64()).to_f32()

@@ -205,6 +205,13 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
                 r.noise = move noise
             }
             r.output = blank(w,h,planes)
+            if align is .Off {
+                let pattern = sensor_pattern(frames[0])?
+                for frame in frames {
+                    if sensor_pattern(frame)? != pattern { fail .Mismatch }
+                }
+                if mode != "rejection" { tag_sensor(mut r.output,pattern) }
+            }
         }
         return false
     }

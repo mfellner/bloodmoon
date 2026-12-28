@@ -119,21 +119,53 @@ pub fn combine(mut f: Frame, b: Frame, op: str) fails { Problem } {
     }
 }
 
+priv fn oriented_index(op: str, x: u64, y: u64, w: u64, h: u64) -> u64 {
+    match op {
+        "rotate" => x*h+h-1-y
+        "rotate=180" => w*h-1-y*w-x
+        "rotate=270" => (w-1-x)*h+y
+        "mirror" => y*w+w-1-x
+        "flip" => (h-1-y)*w+x
+        _ => y*w+x
+    }
+}
+
+// The same rotation and reflection apply to a detector's repeating cell.
+// Use the smallest rectangle with both parities and the actual edge phase.
+priv fn oriented_sensor(mut out: Frame, f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) fails { Problem } {
+    out.mosaic = f.mosaic
+    let pattern = sensor_pattern(f)?
+    if f.mosaic && pattern.is_empty() { fail .Bayer }
+    if !pattern.is_empty() {
+        let width = 2+w%2
+        let height = 2+h%2
+        let stride = 2+out.w%2
+        let cell = [0u64,0,0,0]
+        for y in 0..2 {
+            for x in 0..2 {
+                let i = oriented_index(op,x,y,width,height)
+                cell[(i/stride)%2*2+(i%stride)%2] = (top+y)%2*2+(left+x)%2
+            }
+        }
+        let stored = ""
+        for j in cell { stored.push(pattern[j..j+1].clone()) }
+        tag_sensor(mut out,stored)
+    }
+    let keep: Vec<str> = ["OBJECT","DATE-OBS","TIME-OBS","TIMESYS","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","BUNIT","BMLINEAR","GAIN","EGAIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
+    for card in f.cards {
+        if card.len() == 80 && keep.contains(card[0..8].clone().trim()) { out.cards.push(card.clone()) }
+    }
+}
+
 pub fn geometry(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame fails { Problem } {
     if w == 0 || h == 0 || w > f.w || h > f.h || left > f.w-w || top > f.h-h { fail .Size }
     let turn = op == "rotate" || op == "rotate=270"
     let out = blank(if turn { h } else { w }, if turn { w } else { h }, f.planes)
+    oriented_sensor(mut out,f,op,left,top,w,h)?
     for c in 0..f.planes {
         for y in 0..h {
             for x in 0..w {
-                let dst = match op {
-                    "rotate" => x*h+h-1-y
-                    "rotate=180" => w*h-1-y*w-x
-                    "rotate=270" => (w-1-x)*h+y
-                    "mirror" => y*w+w-1-x
-                    "flip" => (h-1-y)*w+x
-                    _ => y*w+x
-                }
+                let dst = oriented_index(op,x,y,w,h)
                 out.data[c*w*h+dst] = f.data[c*f.w*f.h+(top+y)*f.w+left+x]
             }
         }

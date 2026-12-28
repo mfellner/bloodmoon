@@ -163,8 +163,14 @@ test "DNG keeps unsigned counts and CFA phase through FITS" {
 
 // DNG sensor counts remain intact through calibration. Interpolate each
 // light only after subtracting and dividing its calibration masters.
-pub fn prepare_light(mut f: Frame) fails { Problem } {
-    if f.mosaic { f = debayer(f,wcs_ctype(f,"BAYERPAT")?)? }
+priv fn moves_samples(align: Alignment, mode: str) -> bool {
+    !(align is .Off) || mode == "drizzle"
+}
+
+pub fn prepare_light(mut f: Frame, resample: bool = true) fails { Problem } {
+    if f.mosaic || (resample && f.planes == 1 && wcs_card(f,"BAYERPAT").is_some()) {
+        f = debayer(f,sensor_pattern(f)?)?
+    }
 }
 
 test "DNG lights subtract the mosaic dark before demosaicing" {
