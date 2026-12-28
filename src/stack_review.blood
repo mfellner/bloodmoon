@@ -304,7 +304,7 @@ priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs
     let f = exposure_frame(r.rows[r.current]) ?? { r.notice = "Cannot read frame ${r.current+1}. Exclude it or remove it."
         return }
     let m = stats(f.data)
-    if r.rows[r.current].metrics.is_empty() { r.rows[r.current].metrics = frame_quality(f) }
+    if r.rows[r.current].metrics.is_empty() { r.rows[r.current].metrics = measure_quality(f,.Some(m)) }
     r.rows[r.current].obs = observation(f)
     r.rows[r.current].flat = flat_metrics(f)
     let span = std.num.max(1800,std.num.max(f.w,f.h))

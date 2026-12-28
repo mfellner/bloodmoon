@@ -187,6 +187,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     }
     let f = inputs(data,lines[0])?
     let tune: Option<Tune> = .None
+    let auto_requested = false
     let start: u64 = if mode == 7 { 2 } else { 1 }
     if lines.len() < start { fail .Arguments }
     for i in start..lines.len() {
@@ -195,7 +196,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         if tune.is_some() { fail .Arguments }
         if op.starts_with("develop=") {
             tune = .Some(parse_tone("develop",op[8..op.len()].clone().split(","))?)
-        } else if op == "auto" && i+1 == lines.len() { tune = .Some(automatic(stats(f.data))) }
+        } else if op == "auto" && i+1 == lines.len() { auto_requested = true }
         else { process_token(mut f,op)? }
     }
     if mode == 7 {
@@ -216,6 +217,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     let base = if m.low >= 0.0 && m.high <= 1.0 { Tune {} }
         else { Tune { black: m.low, white: if m.high > m.low { m.high } else { m.low+1.0 } } }
     let auto = automatic(m)
+    if auto_requested { tune = .Some(auto) }
     let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"
     if mode == 1 {
         let fit_report = false
@@ -242,7 +244,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     }
     if mode == 0 && lines[0] != "inspect" { info = "${info[0..info.len()-1].clone()},${pixel_id(f)}]" }
     if lines[0] == "inspect" {
-        let q = frame_quality(f)
+        let q = measure_quality(f,.Some(m))
         let flat = flat_metrics(f)
         let obs = std.json.encode(observation(f))
         info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(f)}"

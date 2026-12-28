@@ -151,6 +151,19 @@ assert.equal(inspection.meta[10],1)
 assert.equal(inspection.meta[16],0)
 assert.ok(inspection.meta[15]>0)
 assert.ok(inspection.meta[12]>0)
+const extreme = field.slice()
+for (let i=0;i<extreme.length;i+=3) {
+  extreme[i] = i%2===0 ? 255 : 0
+  extreme[i+2] = 255
+}
+const colorQuality = await run([new Blob(['P6\n17 17\n255\n',extreme])],0,'',289,'inspect')
+assert.deepEqual(colorQuality.meta.slice(10,14),inspection.meta.slice(10,14))
+const monoStar = new Blob([(await run([star],4,'mono',289)).bytes])
+const monoQuality = await run([monoStar],0,'',289,'inspect')
+const monoPreview = await run([monoStar],1,'auto',289)
+assert.deepEqual(monoQuality.meta.slice(10,14),inspection.meta.slice(10,14))
+assert.deepEqual([0,8*17+8,8*17+9].map(n=>new Uint8Array(monoPreview.bytes)[4*n]),[0,255,200])
+assert.deepEqual((await run([monoStar],4,'',289)).bytes,await monoStar.arrayBuffer())
 const pair = (a,b)=>new Blob(['P6\n2 1\n255\n',new Uint8Array([a,a,a,b,b,b])])
 const lights = [pair(12,22),pair(14,24)]
 const drizzle = await run(lights,4,'',8,'drizzle,off')

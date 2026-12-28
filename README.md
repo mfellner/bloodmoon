@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.4 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.4) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.5 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.5) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -36,7 +36,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.4 (build 34) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.5 (build 35) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -54,13 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.4 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.4.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.5 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.5.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.4" &&
+cd "$HOME/Downloads/bloodmoon-0.4.5" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -157,7 +157,7 @@ For small shifts with at least two matching stars, try **Subpixel**. **Noise wei
 
 To remove poor exposures from the current selection, choose a metric and enter a minimum star count or maximum sky, FWHM or eccentricity. On the web open **Filter included lights**. Choose **Apply** after scanning. Unknown shape measurements stay included. **Undo filters** restores the filtered lights. Calibration rows and manual exclusions stay unchanged.
 
-Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. A dash means insufficient signal. On Mac, click **Stars ›** beside the filmstrip to cycle through measurements for five neighboring frames. In the web editor, use **Compare frames** and select a bar to inspect its image.
+Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. These measurements use the mono plane or the green channel of RGB. The display stretch has no effect on the scores. A dash means insufficient signal. On Mac, click **Stars ›** beside the filmstrip to cycle through measurements for five neighboring frames. In the web editor, use **Compare frames** and select a bar to inspect its image.
 
 Check each role before stacking. Filenames with separate **dark**, **flat** or **bias** tokens get suggested roles. Combine matching raw darks with your lights. A dark already includes bias. When no dark is included, the bias is subtracted from the lights instead. Flats are bias-corrected if possible and normalized per channel. Leave already calibrated exposures as lights and omit calibration files.
 

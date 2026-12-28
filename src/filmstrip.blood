@@ -18,9 +18,10 @@ priv fn strip_next(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost, std.
     let i = r.strip_start+r.strip.len()
     if i >= r.rows.len() || r.strip.len() >= r.strip_keys.len() { return }
     let f = exposure_frame(r.rows[i]) ?? { r.strip.push(ui.ImageId.none()); return }
-    let im = proxy(f,1.0,0.5,0.5,88,88,review_tune(r,stats(f.data)))
+    let m = stats(f.data)
+    let im = proxy(f,1.0,0.5,0.5,88,88,review_tune(r,m))
     r.strip.push(sh.upload_image(im.pixels,88,88))
-    r.rows[i].metrics = frame_quality(f)
+    r.rows[i].metrics = measure_quality(f,.Some(m))
     r.rows[i].obs = observation(f)
 }
 

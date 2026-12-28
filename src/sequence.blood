@@ -6,7 +6,10 @@ pub struct Star { x: i64, y: i64, peak: f32 }
 pub fn stars(f: Frame) -> Vec<Star> {
     let n = f.w*f.h
     let base = if f.planes == 3 { n } else { 0 }
-    let s = stats(f.data[base..base+n])
+    peaks_from_stats(f,base,stats(f.data[base..base+n]))
+}
+
+priv fn peaks_from_stats(f: Frame, base: u64, s: Stats) -> Vec<Star> {
     let threshold = s.median + 2.5*s.sigma.to_f32()
     let found: Vec<Star> = []
     for y in 1..f.h-1 {

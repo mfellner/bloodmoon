@@ -3,11 +3,17 @@ namespace bloodmoon
 // [star count, median sky, median FWHM, median eccentricity] from the green
 // plane (or the mono plane). Unknown FWHM/eccentricity are -1.
 pub fn frame_quality(f: Frame) -> Vec<f64> {
+    measure_quality(f,.None)
+}
+
+// Display statistics span every channel. Reuse them only for a mono frame.
+// A color frame needs its own green-plane threshold and sky estimate.
+priv fn measure_quality(f: Frame, display: Option<Stats>) -> Vec<f64> {
     let n = f.w*f.h
     if n == 0 || f.planes == 0 || f.data.len() < n*f.planes { return [0.0, 0.0, -1.0, -1.0] }
     let base = if f.planes == 3 { n } else { 0 }
-    let s = stats(f.data[base..base+n])
-    let found = stars(f)
+    let s = if f.planes == 1 { display ?? stats(f.data[base..base+n]) } else { stats(f.data[base..base+n]) }
+    let found = peaks_from_stats(f,base,s)
     let count = found.len().to_f64()
     let sky = s.median.to_f64()
     if found.is_empty() || f.w < 9 || f.h < 9 { return [count, sky, -1.0, -1.0] }
@@ -216,4 +222,25 @@ test "FITS acquisition type precedes ambiguous file names and fallback labels" {
     assert acquisition_role(f) == "D"
     f.cards[1] = sky_card("IMAGETYP","'Dark Flat'")
     assert acquisition_role(f).is_empty()
+}
+
+test "quality stays on the detection plane despite unrelated channel extremes" {
+    let n: u64 = 41*41
+    let mono = blank(41,41,1)
+    let rgb = blank(41,41,3)
+    for i in 0..n {
+        let x = (i%41).to_f64()-20.0
+        let y = (i/41).to_f64()-20.0
+        mono.data[i] = (-4.0+120.0*std.f64.exp(-(x*x+y*y)/8.0)).to_f32()
+        rgb.data[i] = if i%2 == 0 { -30000.0 } else { 65000.0 }
+        rgb.data[n+i] = mono.data[i]
+        rgb.data[2*n+i] = 90000.0
+    }
+    let baseline = frame_quality(mono)
+    assert baseline[0] == 1.0 && baseline[1] < 0.0 && baseline[2] > 4.0
+    assert frame_quality(rgb) == baseline
+    assert measure_quality(mono,.Some(stats(mono.data))) == baseline
+    assert measure_quality(rgb,.Some(stats(rgb.data))) == baseline
+    let peaks = stars(rgb)
+    assert peaks.len() == 1 && peaks[0].x == 20 && peaks[0].y == 20 && peaks[0].peak == 116.0
 }

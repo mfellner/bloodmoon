@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.4 build 34
+## Current preview · 0.4.5 build 35
+
+[Whole-night review](holomon.md#whole-night-quality-and-review) reuses the detection statistics. The CLI comparison and both offscreen keyboard runs passed. Keep the full interaction, night, sensor and distribution requirements open.
+
+## Prior preview · 0.4.4 build 34
 
 [Content-checked restart](release-plan.md#content-checked-restart) applies to Mac and CLI FITS stacks. Keep older checkpoint sets private and start a fresh one. The browser continues to use relinkable sessions. Measure interaction latency on the full night before closing the responsiveness target.
 
