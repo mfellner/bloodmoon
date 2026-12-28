@@ -55,8 +55,7 @@ priv fn weights(frames: Vec<Frame>) -> (Vec<f64>,Vec<f64>) {
     (levels,noise)
 }
 
-// Square drops on a grid with twice the linear resolution. Only translations
-// preserve axis-aligned drops. Missing coverage remains zero.
+// Use axis-aligned overlaps for translations and polygon clipping for similarity.
 priv fn drizzle(frames: Vec<Frame>, models: Vec<Transform>) -> Frame fails { Problem } {
     let w = frames[0].w*2
     let h = frames[0].h*2
@@ -65,6 +64,10 @@ priv fn drizzle(frames: Vec<Frame>, models: Vec<Transform>) -> Frame fails { Pro
     let area = Vec.filled<f32>(w*h,0.0)
     for k in 0..frames.len() {
         let f = frames[k]
+        if models[k].a != 1.0 || models[k].b != 0.0 {
+            rotated_drops(f,models[k],mut out,mut area)?
+            continue
+        }
         for y in 0..f.h {
             let cy = (y.to_f64()+0.5-models[k].dy)*2.0
             if cy <= -0.8 || cy >= h.to_f64()+0.8 { continue }

@@ -20,8 +20,8 @@ The current source version is 0.4.0. Several later features are available for ea
 ## 0.5 · Registration and integration
 
 - [x] Subpixel translations, rotation and uniform scale, constant target drift
-- [x] Noise weighting, sky normalization, rejection maps and translation drizzle
-- [ ] Distortion model, rotated drizzle and residual overlays
+- [x] Noise weighting, sky normalization, rejection maps and translation or similarity drizzle
+- [ ] Distortion model and residual overlays
 - [ ] Compare residuals and SNR on dithered and rotated real fields
 
 ## 0.6 · Astronomy

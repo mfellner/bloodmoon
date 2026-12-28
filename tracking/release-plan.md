@@ -50,7 +50,7 @@ The moving fixture averages a shifting signal. It tests neither moving-object re
 
 - The three-star manual TAN fixture crosses 360° RA. At (8.25, 8) the CLI gave 359.99083333°, 0°. Astropy read the same position and passed strict FITS verification. The browser displayed 359.9908°, 0°. Automatic identification, online catalogs, distorted fields and independent photometric standards remain open.
 
-- Fractional shift testing recovered 0.25 px from asymmetric stars. Chromium and the CLI produced a 64 × 64 RGB drizzle from 32 × 32 exposures. Subpixel translation, median sky normalization, noise weighting and rejection maps are available. Rotation-aware drizzle, distortion correction and comparisons across real fields remain open.
+- Fractional shift testing recovered 0.25 px from asymmetric stars. Chromium and the CLI produced a 64 × 64 RGB drizzle from 32 × 32 exposures. Subpixel translation, median sky normalization, noise weighting and rejection maps are available. Rotation and uniform scale now use inverse-mapped polygon footprints. A rotated square with direction vector (0.64, 0.48) covered 2.56 output pixels within 10⁻¹⁰ in a unit test. Distortion correction and comparisons across real fields remain open.
 
 - Session manifests restore stack choices in both apps. The live WebKit test restored 2 of 3 frames after adding them in reverse. Session files omit pixels and editing histories.
 - A 32 × 32 RGB pair with alternating values (12,22) and (14,24) divided by 255 matched Siril 1.4.6 using `stack seq rej 0 0 -nonorm` for all 3,072 float samples. Siril sum normalized the output while Blood Moon sum retained physical units.

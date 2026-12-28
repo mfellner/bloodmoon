@@ -219,10 +219,6 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     s.review.scanning = false
     let n = included_count(s.review)
     if n < 2 { fail .Empty }
-    if s.mode == 7 && (s.align is .Similarity) {
-        s.review.notice = "Use translation or no alignment for drizzle."
-        return
-    }
     if !s.review.confirm && (s.at > 0 || s.path.is_empty()) {
         s.review.confirm = true
         s.review.notice = "Export your current edits first if you want to keep them."

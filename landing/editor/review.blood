@@ -54,7 +54,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
     if s.align == "track" && !valid_motion(s.motion) { run.message = "Enter the shift as X,Y pixels per included light."; return run }
     if s.method == "drizzle" && !run.files.is_empty() {
         let m = run.files[0].meta
-        if s.align == "similarity" || m[0]*m[1] > 3000000.0 { run.message = "Drizzle needs translation or no alignment and inputs up to 3 MP."; return run }
+        if m[0]*m[1] > 3000000.0 { run.message = "Drizzle supports inputs up to 3 MP."; return run }
     }
     if !run.reference.is_empty() {
         for i in 0..run.files.len() {

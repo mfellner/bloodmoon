@@ -9,7 +9,7 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 | Data | Single primary FITS, SER frame access, PNG16, uncompressed TIFF, common 8-bit raster formats | RAW, compressed TIFF, XISF, compressed FITS, FITS sequences, extensions |
 | Calibration | Bias, dark, per-plane normalized flat, four Bayer patterns | Dark optimization, bad-pixel maps, X-Trans |
 | Alignment | Integer and subpixel translation, centroid-based rotation and uniform scale, constant target drift | Distortion, variable motion, mosaics |
-| Integration | Mean, median, trimmed and robust means, sum, min, max, noise weighting, median sky matching, rejection map and translation drizzle | Rotated drizzle, disk-backed aligned rejection |
+| Integration | Mean, median, trimmed and robust means, sum, min, max, noise weighting, median sky matching, rejection map and similarity drizzle | Distorted fields, disk-backed aligned rejection |
 | Analysis | Statistics, peak lists, aperture photometry, manual TAN fit, reference-star balance, local catalog magnitude offsets | Blind solving, automatic catalog queries, light curves |
 | Processing | Color planes, filters, stretches, gradient removal, masks, approximate star layers, wavelets, Gaussian or B-spline deconvolution | Learned separation, SPCC, field-dependent PSFs |
 | Automation | Headless CLI and ordered text recipes | Siril command compatibility, sequence project files, interprocess API, plug-ins |

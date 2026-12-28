@@ -133,7 +133,6 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
     if frames.is_empty() { fail .Empty }
     let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma","rejection","drizzle","weighted"]
     if !modes.contains(mode) { fail .Arguments }
-    if mode == "drizzle" && (align is .Similarity) { fail .Arguments }
     let w = frames[0].w
     let h = frames[0].h
     let planes = frames[0].planes

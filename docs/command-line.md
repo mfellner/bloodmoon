@@ -54,7 +54,7 @@ The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS
 
 For a linear RGB exposure use `starcolor=X,Y,RADIUS,R/G,B/G` to match background-subtracted stellar flux ratios against a known reference. Green remains fixed. Avoid clipped or blended stars. This is a single-reference adjustment with no atmospheric correction.
 
-Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations. The weighted mean adjusts channel medians and estimates relative variance with adjacent differences. `rejection` counts outliers from the sigma method, with zero rejections below three samples. `drizzle` doubles both dimensions with a drop width of 0.8 input pixels. Choose translation or no registration, use inputs up to 3 MP and expect zero in uncovered pixels.
+Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations. The weighted mean adjusts channel medians and estimates relative variance with adjacent differences. `rejection` counts outliers from the sigma method, with zero rejections below three samples. `drizzle` doubles both dimensions with a drop width of 0.8 input pixels. Use `--similarity` for rotation and uniform scale within 10%. The engine clips each inverse-transformed square to output pixels and divides by coverage. Use inputs up to 3 MP and expect zero in uncovered pixels.
 
 Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.
 

@@ -237,6 +237,12 @@ const stars = (delta,bg) => {
   return new Blob(['P6\n20 20\n255\n',Buffer.from([...pixels].flatMap(x=>[x,x,x]))])
 }
 const refA=stars(0,40), refB=stars(-19,0)
+const turned = await run([refA],4,'rotate',400)
+const rotated = await run([refA,new Blob([turned.bytes])],4,'',1600,'drizzle,similarity')
+const repeated = await run([refA,refA],4,'',1600,'drizzle,off')
+const pixelData = bytes => new DataView(bytes,2880)
+const left = pixelData(rotated.bytes), right = pixelData(repeated.bytes)
+for(let i=0;i<4800;i++) assert.ok(Math.abs(left.getFloat32(i*4)-right.getFloat32(i*4)) < 1e-6)
 const moving = await run([refA,refB],4,'',400,'mean,track:1:-1')
 assert.equal(new Uint8Array((await run([new Blob([moving.bytes])],1,'',400)).bytes)[45*4],70)
 await assert.rejects(run([refA,refB],4,'',400,'mean,track:20:0'))

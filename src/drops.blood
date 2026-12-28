@@ -1,0 +1,93 @@
+namespace bloodmoon
+
+// Clip a convex drop against one half-plane of the output pixel. Coordinates
+// are relative to its upper left corner to avoid subtracting large areas.
+priv fn cut(poly: Vec<Point>, mut result: Vec<Point>, vertical: bool, upper: bool) {
+    result.clear()
+    if poly.is_empty() { return }
+    let prev = poly[poly.len()-1]
+    let a = if vertical { prev.x } else { prev.y }
+    if upper { a = 1.0-a }
+    for p in poly {
+        let b = if vertical { p.x } else { p.y }
+        if upper { b = 1.0-b }
+        if (a < 0.0) != (b < 0.0) {
+            let frac = a/(a-b)
+            result.push(Point {x:prev.x+frac*(p.x-prev.x),y:prev.y+frac*(p.y-prev.y)})
+        }
+        if b >= 0.0 { result.push(p) }
+        prev = p
+        a = b
+    }
+}
+
+priv fn overlap(x: f64, y: f64, u: f64, v: f64, mut p: Vec<Point>, mut q: Vec<Point>) -> f64 {
+    p.clear()
+    p.push(Point {x:x-u-v,y:y+v-u})
+    p.push(Point {x:x+u-v,y:y-v-u})
+    p.push(Point {x:x+u+v,y:y-v+u})
+    p.push(Point {x:x-u+v,y:y+v+u})
+    cut(p,mut q,true,false)
+    cut(q,mut p,true,true)
+    cut(p,mut q,false,false)
+    cut(q,mut p,false,true)
+    if p.len() < 3 { return 0.0 }
+    let prev = p[p.len()-1]
+    let area: f64 = 0.0
+    for point in p {
+        area += prev.x*point.y-prev.y*point.x
+        prev = point
+    }
+    std.f64.abs(area)*0.5
+}
+
+priv fn rotated_drops(f: Frame, t: Transform, mut out: Frame, mut area: Vec<f32>) fails { Problem } {
+    let det = t.a*t.a+t.b*t.b
+    if !std.f64.is_finite(det) || det < 0.81-0.000001 || det > 1.21+0.000001 { fail .NoStars }
+    let p = Vec.with_capacity<Point>(12)
+    let q = Vec.with_capacity<Point>(12)
+    let u = 0.8*t.a/det
+    let v = 0.8*t.b/det
+    let radius = std.f64.abs(u)+std.f64.abs(v)
+    let w = out.w
+    let h = out.h
+    for y in 0..f.h {
+        let dy = y.to_f64()-t.dy
+        for x in 0..f.w {
+            // Invert the reference-to-source similarity, then map pixel
+            // centers to the doubled grid where pixel edges are integers.
+            let dx = x.to_f64()-t.dx
+            let cx = 1.0+2.0*(t.a*dx+t.b*dy)/det
+            let cy = 1.0+2.0*(t.a*dy-t.b*dx)/det
+            if cx <= -radius || cy <= -radius || cx >= w.to_f64()+radius || cy >= h.to_f64()+radius { continue }
+            let left = std.num.max(0.0,cx-radius).to_u64()
+            let top = std.num.max(0.0,cy-radius).to_u64()
+            for j in top..std.num.min((cy+radius).to_u64()+1,h) {
+                for i in left..std.num.min((cx+radius).to_u64()+1,w) {
+                    let weight = overlap(cx-i.to_f64(),cy-j.to_f64(),u,v,mut p,mut q).to_f32()
+                    if weight <= 0.0 { continue }
+                    area[j*w+i] += weight
+                    for c in 0..f.planes { out.data[(c*h+j)*w+i] += weight*f.data[(c*f.h+y)*f.w+x] }
+                }
+            }
+        }
+    }
+}
+
+test "rotated drizzle conserves footprint area and aligns a quarter turn" {
+    let p: Vec<Point> = []
+    let q: Vec<Point> = []
+    let total: f64 = 0.0
+    for y in 0..5 {
+        for x in 0..5 {
+            total += overlap(2.2-x.to_f64(),2.3-y.to_f64(),0.64,0.48,mut p,mut q)
+        }
+    }
+    assert std.f64.abs(total-2.56) < 1e-10
+    let f = blank(50,50,1)
+    for i in [159u64,505,671,1781,2042] { f.data[i] = i.to_f32() }
+    let g = geometry(f,"rotate",0,0,50,50)?
+    let result = stack([f.clone(),move g],.Similarity,"drizzle")?
+    let expected = stack([f.clone(),move f],.Off,"drizzle")?
+    for i in 0..result.data.len() { assert std.f32.abs(result.data[i]-expected.data[i]) < 0.001 }
+}

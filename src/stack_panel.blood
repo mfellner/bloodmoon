@@ -59,7 +59,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             rule(mut v,"line")
             section(mut v,"combine","COMBINE PIXELS")
             let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×"]
-            let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Translation only · 3 MP input limit."]
+            let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Double resolution · 3 MP input limit."]
             for i in 0..methods.len() {
                 choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
             }
