@@ -223,10 +223,11 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                     bg: .Some(rgb(if i == r.current { 0x443031 } else { PANEL }))
                 })
                 v.row("$i",ui.Box { h: .Fixed(32.0), align: .Center, style: st }) { v =>
-                    v.row("include",ui.Box { w: .Fixed(31.0), h: .Fill, align: .Center, justify: .Center }) { v =>
-                        v.on_click(.Review(.Include(i)))
+                    v.stack("include",ui.Box { w: .Fixed(31.0), h: .Fill }) { v =>
+                        hit_target(mut v,"Include frame ${i+1}, ${exposure_label(row,120)}",.Review(.Include(i)))
                         v.describe_switch(row.included)
-                        tick(mut v,row.included,false)
+                        v.row("art",ui.Box { h:.Fill, align:.Center, justify:.Center }) { v => tick(mut v,row.included,false) }
+                        v.decorative()
                     }
                     v.row("preview",ui.Box { h: .Fill, align: .Center, gap: 5.0 }) { v =>
                         v.on_click(.Review(.Select(i)))

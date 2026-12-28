@@ -37,16 +37,21 @@ priv fn draw_strip(r: Review, mut v: ui.View<Msg>) {
             let k = i-start
             let active = i == r.current
             let color = if !r.rows[i].included { EDGE } else if active { CORAL } else { MUTED }
-            v.row_ix(i,ui.Box {w:.Fixed(63.0),h:.Fixed(54.0),gap:4.0,align:.Center,pad:ui.Insets.all(5.0),
+            v.stack("frame$i",ui.Box {w:.Fixed(63.0),h:.Fixed(54.0),
                 style:v.style(ui.Style { radius:5.0,bg:.Some(rgb(if active { 0x443031 } else { PANEL })),hover_bg:.Some(rgb(EDGE)) }) }) { v =>
-                v.on_click(.Review(.Select(i)))
-                if k < r.strip.len() && !r.strip[k].is_none() {
-                    v.image("thumb",ui.Size {w:42.0,h:42.0},r.strip[k])
-                } else { label(mut v,"index","#${i+1}",11.0,MUTED,ui.FACE_MONO) }
-                v.col("track",ui.Box {w:.Fixed(6.0),h:.Fixed(34.0)}) { v =>
-                    v.space()
-                    v.col("bar",ui.Box {w:.Fill,h:.Fixed(bars[k].to_f32()),style:fill(mut v,color,0.0,0.0)}) { _ => }
+                let state = if r.rows[i].included { "included" } else { "excluded" }
+                hit_target(mut v,"Preview frame ${i+1}, ${exposure_label(r.rows[i],120)}, $state",.Review(.Select(i)))
+                v.describe_radio(active)
+                v.row("art",ui.Box {h:.Fill,gap:4.0,align:.Center,pad:ui.Insets.all(5.0)}) { v =>
+                    if k < r.strip.len() && !r.strip[k].is_none() {
+                        v.image("thumb",ui.Size {w:42.0,h:42.0},r.strip[k])
+                    } else { label(mut v,"index","#${i+1}",11.0,MUTED,ui.FACE_MONO) }
+                    v.col("track",ui.Box {w:.Fixed(6.0),h:.Fixed(34.0)}) { v =>
+                        v.space()
+                        v.col("bar",ui.Box {w:.Fill,h:.Fixed(bars[k].to_f32()),style:fill(mut v,color,0.0,0.0)}) { _ => }
+                    }
                 }
+                v.decorative()
             }
         }
     }

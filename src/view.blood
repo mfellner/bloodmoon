@@ -48,11 +48,20 @@ priv fn field(mut v: ui.View<Msg>, key: str, text: str, k: u64) {
     v.field(key,key,text,ui.FieldSpec { h: .Fixed(29.0), style: st },{ move next => .Field(k,move next) })
 }
 
-priv fn icon_button(mut v: ui.View<Msg>, key: str, symbol: str, msg: Msg, active: bool) {
+// The text belongs to the interactive button. Its custom drawing is decorative.
+// Blood only exposes describe_switch and describe_radio on actual buttons.
+priv fn hit_target(mut v: ui.View<Msg>, title: str, msg: Msg) {
+    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), font: ui.Font.sized(0.0,0), pad: ui.Insets.zero() })
+    v.button_box("input",title,.Fill,.Fill,st,msg.clone())
+}
+
+priv fn icon_button(mut v: ui.View<Msg>, key: str, title: str, symbol: str, msg: Msg, active: bool) {
     let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)), pressed_bg: .Some(rgb(WELL)), color: .Some(rgb(if active { CORAL } else { INK })) })
-    v.row(key,ui.Box { w: .Fixed(30.0), h: .Fixed(28.0), justify: .Center, align: .Center, style: st }) { v =>
-        v.on_click(msg.clone())
-        v.icon_styled("symbol",symbol,ui.Size { w: 17.0, h: 17.0 },ui.IconSpec {},st)
+    v.stack(key,ui.Box { w: .Fixed(30.0), h: .Fixed(28.0), style: st }) { v =>
+        hit_target(mut v,title,msg)
+        v.row("art",ui.Box { h:.Fill, align:.Center, justify:.Center }) { v =>
+            v.icon_styled("symbol",symbol,ui.Size { w: 17.0, h: 17.0 },ui.IconSpec {},st)
+        }
         v.decorative()
     }
 }
@@ -442,14 +451,14 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
     let pick = s.tab == 2
     v.col("stage",ui.Box { w: .Fill, h: .Fill }) { v =>
         v.row("modes",ui.Box { h: .Fixed(44.0), align: .Center, gap: 5.0, pad: ui.Insets.xy(12.0,0.0) }) { v =>
-            icon_button(mut v,"history","sidebar.left",.Sidebar,s.sidebar)
+            icon_button(mut v,"history","Toggle history","sidebar.left",.Sidebar,s.sidebar)
             if w > 530.0 { button(mut v,"before","Before",.Compare,s.before) }
             button(mut v,"split","Split",.Split,s.split)
             button(mut v,"pair","Pair",.Pair,s.pair)
             v.space()
             button(mut v,"auto","Screen stretch",.Screen,s.screen)
-            if w > 480.0 { icon_button(mut v,"night","moon.stars",.Night,s.night) }
-            icon_button(mut v,"panel","sidebar.right",.Inspector,s.inspector)
+            if w > 480.0 { icon_button(mut v,"night","Toggle night mode","moon.stars",.Night,s.night) }
+            icon_button(mut v,"panel","Toggle inspector","sidebar.right",.Inspector,s.inspector)
         }
         v.row("lightbox",ui.Box { h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { v =>
             if s.pair { v.image("reference",size,s.other) }
@@ -472,7 +481,7 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
             }
         }
         v.row("caption",ui.Box { h: .Fixed(51.0), align: .Center, gap: 6.0, pad: ui.Insets.xy(13.0,0.0) }) { v =>
-            if !s.recent.is_empty() && w > 480.0 { icon_button(mut v,"film","film",.Film,film) }
+            if !s.recent.is_empty() && w > 480.0 { icon_button(mut v,"film","Toggle recent images","film",.Film,film) }
             v.col("subject",ui.Box { w: .Fill, gap: 3.0 }) { v =>
                 label(mut v,"name",shorten(s.name,if w < 520.0 { 14 } else { 29 }),13.0,INK,ui.FACE_SEMIBOLD)
                 label(mut v,"pixels","${s.frame.w} × ${s.frame.h}    ${if s.frame.planes == 3 { "RGB" } else { "MONO" }}",10.0,MUTED,ui.FACE_MONO)
@@ -551,9 +560,9 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             if s.page == 1 {
                 label(mut v,"review","Frame review",12.0,MUTED,ui.FACE_MEDIUM)
             } else {
-                icon_button(mut v,"undo","arrow.uturn.backward",.Undo,false)
-                icon_button(mut v,"redo","arrow.uturn.forward",.Redo,false)
-                if !compact { icon_button(mut v,"full","arrow.up.left.and.arrow.down.right",.Full,false) }
+                icon_button(mut v,"undo","Undo","arrow.uturn.backward",.Undo,false)
+                icon_button(mut v,"redo","Redo","arrow.uturn.forward",.Redo,false)
+                if !compact { icon_button(mut v,"full","Toggle full screen","arrow.up.left.and.arrow.down.right",.Full,false) }
                 button(mut v,"export","Export…",.Export,true)
             }
         }

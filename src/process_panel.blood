@@ -3,11 +3,14 @@ namespace bloodmoon
 // One consistent hit area for a checkbox or radio choice, including the label.
 priv fn choice_row(mut v: ui.View<Msg>, key: str, name: str, msg: Msg, on: bool, radio: bool) {
     let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)) })
-    v.row(key,ui.Box { h: .Fixed(27.0), align: .Center, gap: 8.0, style: st }) { v =>
-        v.on_click(msg.clone())
-        v.describe_switch(on)
-        tick(mut v,on,radio)
-        if !name.is_empty() { label(mut v,"name",name,12.0,if on { INK } else { MUTED },ui.FACE_MEDIUM) }
+    v.stack(key,ui.Box { h: .Fixed(27.0), style: st }) { v =>
+        hit_target(mut v,name,msg)
+        if radio { v.describe_radio(on) } else { v.describe_switch(on) }
+        v.row("art",ui.Box { h: .Fill, align: .Center, gap: 8.0 }) { v =>
+            tick(mut v,on,radio)
+            label(mut v,"name",name,12.0,if on { INK } else { MUTED },ui.FACE_MEDIUM)
+        }
+        v.decorative()
     }
 }
 
@@ -156,10 +159,11 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
                 let st = v.style(ui.Style { bg: .Some(rgb(if editing { EDGE } else { 0x25262b })), radius: 6.0, pad: ui.Insets.xy(8.0,5.0) })
                 v.col("$i",ui.Box { gap: 6.0, style: st }) { v =>
                     v.row("row",ui.Box { align: .Center, gap: 6.0 }) { v =>
-                        v.row("enable",ui.Box { w: .Fixed(24.0), h: .Fixed(25.0), align: .Center }) { v =>
-                            v.on_click(.Step(i,0))
+                        v.stack("enable",ui.Box { w: .Fixed(24.0), h: .Fixed(25.0) }) { v =>
+                            hit_target(mut v,"Apply ${tool_title(op)}",.Step(i,0))
                             v.describe_switch(enabled)
-                            tick(mut v,enabled,false)
+                            v.row("art",ui.Box { h:.Fill, align:.Center }) { v => tick(mut v,enabled,false) }
+                            v.decorative()
                         }
                         v.row("edit",ui.Box { align: .Center, h: .Fixed(26.0) }) { v =>
                             v.on_click(.Step(i,4))

@@ -96,3 +96,7 @@ The offline comparison runner uses a 16 × 16 RGB float32 pattern and Siril 1.4.
 ## Noise checks
 
 Test a 1024 × 768 synthetic RGB frame with NumPy default_rng(108), independent Gaussian noise σ 2, 4 and 8, a linear background, a Gaussian star and bright spikes every thirtieth row and column intersection. The second-difference estimates were 2.004, 4.021 and 8.048 over 65,536 differences per plane. At (518,375) with radius 6, NumPy reproduced the net flux, sky σ, sky contribution to flux error and ratio within 1e−10 relative on each plane. iPhone WebKit displayed 70.0978 on green and retained the measurement across a screen stretch. See also the [moving target caveat](moving-target.md#sky-contribution-to-aperture-error).
+
+## Mac accessibility pass
+
+Build 19 exposes named toolbar buttons, frame and adjustment checkboxes, and selected states for registration choices and thumbnails. In a separate test copy with the [Feder crops](feder.md), the Mac accessibility tree reported frame 2 changing from checked to unchecked, its preview changed to excluded, and activating that preview kept it excluded. Switching from Translation to No alignment moved the selected state. All seven icon controls in Develop reported names. Check spoken feedback with VoiceOver separately, including the image canvas, keyboard zoom and focus order.
