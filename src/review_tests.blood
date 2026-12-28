@@ -498,6 +498,7 @@ test "Mac pause and cancel keep an unfinished in-memory drizzle separate from th
         action(mut s,.Integrate)?
         for _ in 0..6 { tick_stack(mut s) }
         let row = s.job.reduction.row
+        assert phase_fraction(s.job) > 0.0 && phase_fraction(s.job) < 0.5
         assert s.job.active && row > 0 && row < 256 && progress(s.job).contains("Drizzle")
         let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
         tick_stack(mut s)

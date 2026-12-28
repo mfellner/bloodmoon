@@ -706,7 +706,10 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Fs, s
             let kind = scene.step_host_with(s,mut sh,draw)
             if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }
             let into = std.buf.slice_mut<ui.engine.HostEvent>(mut ev,0,32)
-            if !sh.poll_inputs_with(32,mut into,mut scene,mut s,text,draw,change) { break }
+            // Drain input between work units without adding an idle sleep
+            // to every tile, row block or quality measurement.
+            let wait = if (s.job.active && !s.job.paused) || (s.page == 1 && s.review.scanning) { 0u64 } else { 32u64 }
+            if !sh.poll_inputs_with(wait,mut into,mut scene,mut s,text,draw,change) { break }
         }
         if controller is .Some(n) {
             AppKit.release(n.window)

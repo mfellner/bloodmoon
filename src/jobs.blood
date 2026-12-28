@@ -109,8 +109,9 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
         else { std.mem.replace(mut j.reduction.output,blank(1,1,1)) }
     replace_frame(mut s,move f,"Stack · $n frames")
     for path in j.paths { let _ = s.stack_sources.insert(path.clone()) }
-    s.receipt = "$n lights · ${j.mode}"
-    s.status = "Stacked $n frames · ${j.mode}"
+    let method = j.mode.split(":")[0]
+    s.receipt = "$n lights · $method"
+    s.status = "Stacked $n frames · $method"
     s.review.notice = "Change the selection to build another stack."
 }
 
@@ -131,12 +132,41 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
     }
 }
 
+// Fraction within the named phase, never an estimated time remaining.
+priv fn phase_fraction(j: StackJob) -> f32 {
+    if j.times.len() < j.order.len() { return j.times.len().to_f32()/j.order.len().to_f32() }
+    if j.tiled {
+        if j.disk.output.data.is_empty() { return 0.0 }
+        if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/j.disk.output.data.len().to_f32() }
+        if !j.disk.plan.maps.is_empty() && j.disk.models.len() < j.lights { return j.disk.models.len().to_f32()/j.lights.to_f32() }
+        return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32()
+    }
+    if j.frames.len() > j.lights {
+        if j.group < j.groups.len() { return j.group.to_f32()/j.groups.len().to_f32() }
+        return j.prepared.to_f32()/j.frames.len().to_f32()
+    }
+    let r = j.reduction
+    if r.models.len() < j.lights { return r.models.len().to_f32()/j.lights.to_f32() }
+    if r.output.h == 0 { return 0.0 }
+    if j.mode == "drizzle" && r.source < j.lights {
+        return (r.source.to_f32()+2.0*r.row.to_f32()/r.output.h.to_f32())/j.lights.to_f32()
+    }
+    r.row.to_f32()/r.output.h.to_f32()
+}
+
 priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
     v.col("progress",ui.Box { h:.Fill, align:.Center, justify:.Center, gap:16.0, style:fill(mut v,WELL,12.0,12.0) }) { v =>
         v.key(.Escape,ui.Mods {},.StopStack)
         v.image("moon",ui.Size {w:64.0,h:64.0},s.logo)
         label(mut v,"title",progress(s.job),20.0,INK,ui.FACE_SEMIBOLD)
-        label(mut v,"method","${s.job.mode}   /   ${s.job.paths.len()} exposures",13.0,MUTED,ui.FACE_MONO)
+        let amount = clamp(phase_fraction(s.job))
+        v.stack("phase",ui.Box { w:.Fixed(324.0),h:.Fixed(5.0),style:fill(mut v,EDGE,0.0,0.0) }) { v =>
+            if amount > 0.0 {
+                v.rect("done",ui.Box { w:.Fixed(amount*324.0),h:.Fill,style:fill(mut v,if s.job.paused { MUTED } else { CORAL },0.0,0.0) })
+            }
+        }
+        let method = s.job.mode.split(":")[0]
+        label(mut v,"method","$method   /   ${s.job.paths.len()} exposures   /   ${(amount*100.0).to_u64()}% of step",13.0,MUTED,ui.FACE_MONO)
         v.row("buttons",ui.Box {gap:9.0,justify:.Center}) { v =>
             button(mut v,"pause",if s.job.paused { "Resume" } else { "Pause" },.PauseStack,true)
             button(mut v,"cancel","Cancel",.StopStack,false)
