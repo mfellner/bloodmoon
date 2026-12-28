@@ -2,6 +2,12 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
+## Detail and masks
+
+Use `denoise=0.5` for two-scale soft thresholding based on the median absolute high-frequency residual. For nonnegative data try `deconv=3,2.5` for three Richardson–Lucy iterations with a Gaussian FWHM of 2.5 pixels (0.5 to 12). Omitting the width keeps the original B-spline kernel.
+
+`stars=1` and `starless=1` return complementary additive layers. Recombine **float FITS** layers using `add=stars.fit`. Integer output can clip negative residuals. Use `stargain=0.6` to adjust the estimated stars directly (0–3). `range=0.5` and `starmask=0.5` output soft masks. Inspect them for compact nonstellar structure.
+
 ## Sky coordinates and reference color
 
 For a small field, identify at least three non-collinear stars and supply their zero-based pixel centers and ICRS coordinates in degrees. The first star sets the tangent point. Use more than three for a meaningful fit residual. Replace the illustrative coordinates below with your own.

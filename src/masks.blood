@@ -1,0 +1,169 @@
+namespace bloodmoon
+
+// Feathered star mask from local high pass. amount scales the feather width.
+priv fn starmask(f: Frame, amount: f32) -> Frame {
+    let out = blank(f.w,f.h,1)
+    out.cards = f.cards.clone()
+    let n = f.w*f.h
+    let base = if f.planes == 3 { n } else { 0 }
+    let s = stats(f.data[base..base+n])
+    let sigma = std.num.max(s.sigma.to_f32(), 1.0e-6)
+    let coarse = smooth(f,2)
+    let feather = std.num.max(amount, 0.01)
+    for i in 0..n {
+        let hp = f.data[base+i]-coarse.data[base+i]
+        let z = std.num.clamp(hp/(sigma*feather),0.0,10000.0)
+        out.data[i] = clamp(z*z/(1.0+z*z))
+    }
+    out
+}
+
+// Smooth luminance threshold in 0..1 with a soft transition band.
+priv fn range(f: Frame, amount: f32) -> Frame {
+    let out = blank(f.w,f.h,1)
+    out.cards = f.cards.clone()
+    let n = f.w*f.h
+    let s = stats(f.data)
+    let span = std.num.max(s.high-s.low, 1.0e-6)
+    let band: f32 = 0.05
+    for i in 0..n {
+        let lum = if f.planes == 3 {
+            (f.data[i]+f.data[i+n]+f.data[i+2*n])/3.0
+        } else { f.data[i] }
+        let v = clamp((lum-s.low)/span)
+        let t = clamp((v-(amount-band))/(2.0*band))
+        out.data[i] = t*t*(3.0-2.0*t)
+    }
+    out
+}
+
+// Additive star component: multiscale high pass gated by a star mask.
+priv fn star_component(f: Frame, amount: f32) -> Frame {
+    let out = blank(f.w,f.h,f.planes)
+    out.cards = f.cards.clone()
+    let mask = starmask(f, 0.5)
+    let fine = smooth(f,1)
+    let coarse = smooth(f,4)
+    let n = f.w*f.h
+    for c in 0..f.planes {
+        let base = c*n
+        for i in 0..n {
+            let hp = f.data[base+i]-fine.data[base+i]
+            let wide = fine.data[base+i]-coarse.data[base+i]
+            let m = mask.data[i]
+            out.data[base+i] = amount*m*(hp+0.5*wide)
+        }
+    }
+    out
+}
+
+// Two-scale soft threshold shrinkage. amount in 0..1 scales the threshold.
+priv fn denoise(f: Frame, amount: f32) -> Frame {
+    if amount == 0.0 { return f.clone() }
+    let out = f.clone()
+    let n = f.w*f.h
+    let fine = smooth(f,1)
+    let coarse = smooth(f,2)
+    for c in 0..f.planes {
+        let base = c*n
+        let residuals: Vec<f64> = []
+        let at: u64 = 0
+        while at < n {
+            residuals.push(std.f64.abs(f.data[base+at].to_f64()-fine.data[base+at].to_f64()))
+            at += 1+n/65536
+        }
+        let sigma = (median(mut residuals)/0.67448975).to_f32()
+        let t1 = amount*sigma*1.5
+        let t2 = amount*sigma*0.75
+        for i in 0..n {
+            let d1 = f.data[base+i]-fine.data[base+i]
+            let d2 = fine.data[base+i]-coarse.data[base+i]
+            let r1 = if std.f32.abs(d1) > t1 { d1-(if d1 < 0.0 { -1.0 } else { 1.0 })*t1 } else { 0.0 }
+            let r2 = if std.f32.abs(d2) > t2 { d2-(if d2 < 0.0 { -1.0 } else { 1.0 })*t2 } else { 0.0 }
+            out.data[base+i] = coarse.data[base+i]+r2+r1
+        }
+    }
+    out
+}
+
+pub fn masked(f: Frame, op: str, amount: f32) -> Frame fails { Problem } {
+    if !std.f32.is_finite(amount) || amount < 0.0 || amount > (if op == "stargain" { 3.0 } else { 1.0 }) { fail .Arguments }
+    if f.w == 0 || f.h == 0 || f.data.len() != f.w*f.h*f.planes { fail .Size }
+    for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
+    match op {
+        "starmask" => starmask(f, amount)
+        "range" => range(f, amount)
+        "starless" => {
+            let comp = star_component(f, amount)
+            let out = f.clone()
+            for i in 0..out.data.len() { out.data[i] -= comp.data[i] }
+            out
+        }
+        "stars" => star_component(f, amount)
+        "stargain" => {
+            let components = star_component(f,1.0)
+            let out = f.clone()
+            for i in 0..out.data.len() { out.data[i] += (amount-1.0)*components.data[i] }
+            out
+        }
+        "denoise" => denoise(f, amount)
+        _ => { fail .Arguments }
+    }
+}
+
+test "masked validates arguments and preserves metadata" {
+    let f = blank(8,8,1)
+    f.cards = ["COMMENT test"]
+    assert masked(f,"starmask",0.5)?.cards == f.cards
+    assert masked(f,"range",0.5)?.cards == f.cards
+    assert masked(f,"denoise",0.5)?.cards == f.cards
+    assert (try masked(f,"bogus",0.5)) is .Err(.Arguments)
+    assert (try masked(f,"range",-0.1)) is .Err(.Arguments)
+    assert (try masked(f,"range",1.5)) is .Err(.Arguments)
+    assert (try masked(f,"range",std.f32.NAN)) is .Err(.Arguments)
+}
+
+test "starless plus stars reconstructs input" {
+    let f = blank(16,16,1)
+    for i in 0..f.data.len() { f.data[i] = (i%7).to_f32()*0.1 }
+    f.data[120] = 5.0
+    let stars = masked(f,"stars",0.8)?
+    let starless = masked(f,"starless",0.8)?
+    for i in 0..f.data.len() {
+        assert std.f32.abs(stars.data[i]+starless.data[i]-f.data[i]) < 1.0e-5
+    }
+    assert stars.data[120] > 0.0
+}
+
+test "starmask highlights a bright point" {
+    let f = blank(16,16,1)
+    for i in 0..f.data.len() { f.data[i] = 0.01 }
+    f.data[136] = 10.0
+    let m = masked(f,"starmask",0.5)?
+    assert m.data[136] > 0.5
+    assert m.data[0] < 0.5
+}
+
+test "range threshold is monotone in luminance" {
+    let f = blank(4,1,1)
+    f.data[0] = 0.0
+    f.data[1] = 0.48
+    f.data[2] = 0.5
+    f.data[3] = 1.0
+    let m = masked(f,"range",0.5)?
+    assert m.data[0] <= m.data[1]
+    assert m.data[1] < m.data[2]
+    assert m.data[2] < m.data[3]
+    assert m.data[0] == 0.0
+    assert m.data[3] == 1.0
+}
+
+test "denoise reduces noise variance" {
+    let f = blank(32,32,1)
+    for i in 0..f.data.len() { f.data[i] = if i%2 == 0 { 1.0 } else { 0.0 } }
+    let d = masked(f,"denoise",1.0)?
+    let before = stats(f.data).sigma
+    let after = stats(d.data).sigma
+    assert after < before
+    assert masked(f,"denoise",0.0)?.data == f.data
+}

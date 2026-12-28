@@ -36,6 +36,7 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
     let val = if pos == token.len() { "" } else { token[pos+1..token.len()].clone() }
     let parts = val.split(",")
     match op {
+        "denoise" | "starmask" | "range" | "stars" | "starless" | "stargain" => f = masked(f,op,scalar(val)?)?
         "solve" => {
             let ties: Vec<f64> = []
             for entry in parts { ties.push(number(entry)?) }
@@ -79,7 +80,12 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
             for entry in parts { gains.push(scalar(entry)?) }
             f = wavelet(f,gains)?
         }
-        "deconv" => f = deconvolve(f,positive(val)?)?
+        "deconv" => {
+            if parts.len() > 2 { fail .Arguments }
+            let width = if parts.len() == 2 { scalar(parts[1])? } else { 0.0 }
+            if parts.len() == 2 && width == 0.0 { fail .Arguments }
+            f = deconvolve(f,positive(parts[0])?,width)?
+        }
         "mono" | "red" | "green" | "blue" => {
             let channel: u64 = match op { "red" => 1, "green" => 2, "blue" => 3, _ => 0 }
             f = mono(f,channel)?

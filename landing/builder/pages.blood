@@ -706,6 +706,7 @@ priv fn docs_page() -> web.Document {
         v.el("h2") { v =>
             v.text("Process and measure")
         }
+        v.p { v => v.text("For faint structure, start with Multiscale denoise. Use Star brightness to adjust the estimated stellar layer. Range mask and Star mask show grayscale masks. Reduce stars and Stars only produce complementary layers at strength 1. Save them as FITS masters to retain negative values. Deconvolution accepts an iteration count and optional Gaussian FWHM in pixels, such as 3,2.5.") }
         v.el("p") { v =>
             v.text("In ")
             v.el("strong") { v =>

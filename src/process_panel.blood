@@ -90,7 +90,9 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
 priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     let key = step_key(s.steps[i])
     let help = match key {
-        "deconv" => "Iterations · 1 to 50"
+        "deconv" => "Iterations, optional FWHM · e.g. 3,2.5"
+        "stargain" => "Star brightness · 0 to 3",
+        "denoise" | "stars" | "starless" | "starmask" | "range" => "Amount · 0 to 1",
         "wavelet" => "Band gains · finest to coarsest"
         "crop" => "Left, top, width, height in pixels"
         _ => "Recipe operation"
@@ -164,9 +166,10 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
         label(mut v,"help","Click a name to edit. Uncheck to bypass.",11.0,MUTED,ui.FACE_MEDIUM)
     }
     rule(mut v,"split")
-    tool_group(s,mut v,1,"Detail & noise",[2,3,11,12])
+    tool_group(s,mut v,1,"Detail & noise",[14,2,3,11,12])
     tool_group(s,mut v,2,"Sky & color",[4,6,5])
     tool_group(s,mut v,3,"Calibration & Bayer",[8,9,10,7])
+    tool_group(s,mut v,5,"Stars & masks",[15,16,17,18,19])
     tool_group(s,mut v,4,"Advanced",[])
     rule(mut v,"recipes")
     v.row("presets",ui.Box { gap: 6.0 }) { v =>

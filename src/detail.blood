@@ -50,20 +50,71 @@ pub fn wavelet(f: Frame, gains: Vec<f32>) -> Frame fails { Problem } {
     out
 }
 
-// Richardson-Lucy update using a symmetric 5x5 B-spline PSF (~1 px sigma).
-pub fn deconvolve(f: Frame, iterations: u64) -> Frame fails { Problem } {
+// A normalized separable Gaussian with support out to three standard deviations.
+priv fn convolve_psf(f: Frame, weights: Vec<f32>) -> Frame {
+    if weights.is_empty() { return smooth(f,1) }
+    let tmp = blank(f.w,f.h,f.planes)
+    let out = blank(f.w,f.h,f.planes)
+    let r = weights.len()/2
+    for row in 0..f.h*f.planes {
+        for x in 0..f.w {
+            let sum: f32 = 0.0
+            for k in 0..weights.len() {
+                let i = std.num.clamp(x+k,r,f.w-1+r)-r
+                sum += f.data[row*f.w+i]*weights[k]
+            }
+            tmp.data[row*f.w+x] = sum
+        }
+    }
+    for c in 0..f.planes {
+        for y in 0..f.h {
+            for k in 0..weights.len() {
+                let i = std.num.clamp(y+k,r,f.h-1+r)-r
+                for x in 0..f.w {
+                    out.data[(c*f.h+y)*f.w+x] += tmp.data[(c*f.h+i)*f.w+x]*weights[k]
+                }
+            }
+        }
+    }
+    out
+}
+
+// Keep the original B-spline PSF for single-parameter recipes.
+pub fn deconvolve(f: Frame, iterations: u64, fwhm: f32 = 0.0) -> Frame fails { Problem } {
     if iterations < 1 || iterations > 50 { fail .Arguments }
+    let weights: Vec<f32> = []
+    if fwhm != 0.0 {
+        if !std.f32.is_finite(fwhm) || fwhm < 0.5 || fwhm > 12.0 { fail .Arguments }
+        let sigma = fwhm/2.35482
+        let r = std.f32.ceil(3.0*sigma).to_u64()
+        let sum: f32 = 0.0
+        for i in 0..=2*r {
+            let z = (i.to_f32()-r.to_f32())/sigma
+            let w = std.f32.exp(-0.5*z*z)
+            weights.push(w)
+            sum += w
+        }
+        for w in mut weights { w /= sum }
+    }
     let estimate = f.clone()
     for x in mut estimate.data { if x < 0.0 { fail .Negative } }
     for k in 0..iterations {
-        let ratio = smooth(estimate,1)
+        let ratio = convolve_psf(estimate,weights)
         for i in 0..ratio.data.len() {
             ratio.data[i] = f.data[i]/std.num.max(1.0e-30f32,ratio.data[i])
         }
-        let correction = smooth(ratio,1)
+        let correction = convolve_psf(ratio,weights)
         for i in 0..estimate.data.len() { estimate.data[i] *= correction.data[i] }
     }
     estimate
+}
+
+test "Gaussian PSF leaves a uniform background unchanged" {
+    let f = blank(13,9,3)
+    for x in mut f.data { x = 0.25 }
+    let g = deconvolve(f,3,2.1)?
+    for x in g.data { assert std.f32.abs(x-0.25) < 0.00001 }
+    assert (try deconvolve(f,2,17.0)) is .Err(.Arguments)
 }
 
 test "wavelet reconstruction preserves samples and smooths impulses" {

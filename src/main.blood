@@ -25,6 +25,7 @@ Operations run left to right
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
   crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
   median blur sharpen mono red green blue scnr
+  denoise=0.5 starmask=0.5 range=0.5 stars=1 starless=1 stargain=1.2
   wavelet=G1,G2,... (finest first) deconv=ITERATIONS
   solve=X,Y,RA,DEC,... (3+ stars, degrees) starcolor=X,Y,RADIUS,R/G,B/G
   auto levels=BLACK,WHITE asinh=N exposure=EV saturation=N invert

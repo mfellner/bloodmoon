@@ -342,7 +342,8 @@ priv fn tool_name(i: u64) -> str {
     match i {
         0 => "rotate", 1 => "mirror", 2 => "median", 3 => "sharpen", 4 => "background",
         5 => "mono", 6 => "scnr", 7 => "debayer=RGGB", 8 => "bias", 9 => "dark",
-        10 => "flat", 11 => "wavelet=0.4,1.1,1.2", 13 => "flip", _ => "deconv=3"
+        10 => "flat", 11 => "wavelet=0.4,1.1,1.2", 13 => "flip", 14 => "denoise=0.5",
+        15 => "starmask=0.5", 16 => "range=0.5", 17 => "stars=1", 18 => "starless=1", 19 => "stargain=0.6", _ => "deconv=3"
     }
 }
 

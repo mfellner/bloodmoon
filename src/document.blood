@@ -82,6 +82,8 @@ priv fn tool_title(op: str) -> str {
         "median" => "Median denoise", "sharpen" => "Sharpen", "background" => "Remove gradient",
         "mono" => "Monochrome", "scnr" => "Reduce green", "debayer" => "Debayer",
         "bias" => "Master bias", "dark" => "Master dark", "flat" => "Master flat",
+        "denoise" => "Multiscale denoise", "starmask" => "Star mask", "range" => "Range mask",
+        "stars" => "Stars only", "starless" => "Reduce stars", "stargain" => "Star brightness",
         "wavelet" => "Wavelets", "deconv" => "Deconvolution", _ => shorten(step_key(op),17)
     }
 }
@@ -113,10 +115,15 @@ priv fn set_tool(mut s: Studio, op: str, custom: bool) needs { std.sys.Fs } fail
     s.editing = 64
 }
 
+priv fn scalar_tool(key: str) -> bool {
+    let keys: Vec<str> = ["denoise","starmask","range","stars","starless","stargain"]
+    keys.contains(key)
+}
+
 priv fn step_parameter(op: str) -> str {
     let token = raw_step(op)
     let key = step_key(op)
-    if key == "wavelet" || key == "deconv" || key == "debayer" || key == "crop" {
+    if scalar_tool(key) || key == "wavelet" || key == "deconv" || key == "debayer" || key == "crop" {
         if token.len() > key.len() { return token[key.len()+1..token.len()].clone() }
     }
     token
@@ -150,7 +157,7 @@ priv fn modify_step(mut s: Studio, i: u64, mode: u64) needs { std.sys.Fs } fails
             let next = s.command.trim()
             if next.is_empty() || next.starts_with("#") || next.contains("\n") { fail .Arguments }
             let prior = step_key(steps[i])
-            if prior == "wavelet" || prior == "deconv" || prior == "debayer" || prior == "crop" {
+            if scalar_tool(prior) || prior == "wavelet" || prior == "deconv" || prior == "debayer" || prior == "crop" {
                 next = "$prior=$next"
             }
             let key = step_key(next)
