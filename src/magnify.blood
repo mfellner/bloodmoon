@@ -1,0 +1,134 @@
+namespace bloodmoon
+
+// The anchor is an image fraction in the visible crop. AppKit reports
+// cumulative magnification, so every sample uses the view at gesture start.
+@derive(Copy)
+priv struct ZoomOrigin {
+    zoom: f32
+    x: f32
+    y: f32
+    u: f32
+    v: f32
+}
+
+priv fn zoom_origin(s: Studio, u: f32, v: f32) -> ZoomOrigin {
+    ZoomOrigin {zoom:s.zoom,x:s.pan_x,y:s.pan_y,u,v}
+}
+
+priv fn zoom_toward(mut s: Studio, start: ZoomOrigin, scale: f32, u: f32, v: f32) {
+    if !std.f32.is_finite(scale) || scale <= 0.0 || !std.f32.is_finite(u) || !std.f32.is_finite(v) { return }
+    let zoom = std.num.clamp(start.zoom*scale,1.0,512.0)
+    let edge = 0.5/zoom
+    let x = start.x+(start.u-0.5)/start.zoom-(u-0.5)/zoom
+    let y = start.y+(start.v-0.5)/start.zoom-(v-0.5)/zoom
+    s.zoom = zoom
+    s.pan_x = std.num.clamp(x,edge,1.0-edge)
+    s.pan_y = std.num.clamp(y,edge,1.0-edge)
+    s.dirty = true
+}
+
+@derive(Copy)
+priv struct Magnification {
+    began: bool
+    ended: bool
+    cancelled: bool
+    scale: f32
+    start_x: f32
+    start_y: f32
+    x: f32
+    y: f32
+}
+
+priv fn magnify(mut s: Studio, rect: ui.Rect, event: Magnification) -> bool {
+    if event.cancelled {
+        let .Some(start) = s.pinch else { return false }
+        s.zoom = start.zoom
+        s.pan_x = start.x
+        s.pan_y = start.y
+        s.pinch = .None
+        s.dirty = true
+        return true
+    }
+    let interrupted = s.pinch.is_some() && event.began
+    if interrupted {
+        s.pinch = .None
+        s.dirty = true
+    }
+    if s.job.active || s.page != 2 || s.night || rect.w <= 0.0 || rect.h <= 0.0 { return interrupted }
+    if event.began {
+        let u = (event.start_x-rect.x)/rect.w
+        let v = (event.start_y-rect.y)/rect.h
+        if !std.f32.is_finite(u) || !std.f32.is_finite(v) || u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0 { return interrupted }
+        s.pinch = .Some(zoom_origin(s,u,v))
+    }
+    let .Some(start) = s.pinch else { return false }
+    zoom_toward(mut s,start,event.scale,(event.x-rect.x)/rect.w,(event.y-rect.y)/rect.h)
+    if event.ended {
+        if s.zoom == 1.0 && event.scale > 0.0 && event.scale < 1.0 { s.native_pixels = false }
+        s.pinch = .None
+        s.dirty = true
+    }
+    true
+}
+
+test "pinch accumulates from one origin, follows translation and restores a cancelled gesture" {
+    let f = blank(2048,1024,1)
+    let s = Studio {frame:move f,name:"Sky",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    let box = ui.Rect {x:100.0,y:50.0,w:800.0,h:400.0}
+    let event = Magnification {began:true,ended:false,cancelled:false,scale:2.0,start_x:300.0,start_y:350.0,x:300.0,y:350.0}
+    assert magnify(mut s,box,event)
+    assert s.zoom == 2.0 && s.pan_x == 0.375 && s.pan_y == 0.625
+    event.began = false
+    event.scale = 4.0
+    event.x+=100.0
+    event.y-=50.0
+    assert magnify(mut s,box,event)
+    assert s.zoom == 4.0 && s.pan_x == 0.28125 && s.pan_y == 0.71875
+    event.cancelled = true
+    assert magnify(mut s,box,event)
+    assert s.zoom == 1.0 && s.pan_x == 0.5 && s.pan_y == 0.5 && s.pinch.is_none()
+    event.cancelled = false
+    event.ended = true
+    assert !magnify(mut s,box,event)
+    event.began = true
+    event.start_x = 50.0
+    assert !magnify(mut s,box,event)
+    event.start_x = 300.0
+    assert magnify(mut s,box,event)
+    assert s.zoom == 4.0 && s.pinch.is_none() && s.history.is_empty()
+    s.page = 1
+    assert !magnify(mut s,box,event)
+}
+
+test "interrupted pinch releases the reduced proxy before a new gesture" {
+    let s = Studio {frame:blank(16,16,1),name:"Interrupted",measurements:stats([0.0]),tex:ui.ImageId.none()}
+    let box = ui.Rect {x:100.0,y:50.0,w:800.0,h:400.0}
+    let event = Magnification {began:true,ended:false,cancelled:false,scale:2.0,start_x:300.0,start_y:350.0,x:300.0,y:350.0}
+    assert magnify(mut s,box,event)
+    s.dirty=false
+    event.start_x=0.0
+    assert magnify(mut s,box,event)
+    assert s.pinch.is_none() && s.dirty && s.zoom == 2.0
+    event.start_x=300.0
+    assert magnify(mut s,box,event)
+    s.dirty=false
+    event.began=false
+    event.cancelled=true
+    box.w=0.0
+    assert magnify(mut s,box,event)
+    assert s.pinch.is_none() && s.dirty && s.zoom == 2.0
+}
+
+test "zooming back out of actual size restores fit on smaller frames" {
+    let s = Studio {frame:blank(16,16,1),name:"Small",measurements:stats([0.0]),tex:ui.ImageId.none(),native_pixels:true}
+    let box = ui.Rect {x:100.0,y:50.0,w:800.0,h:400.0}
+    let event = Magnification {began:true,ended:false,cancelled:false,scale:0.5,start_x:300.0,start_y:350.0,x:300.0,y:350.0}
+    assert magnify(mut s,box,event)
+    event.cancelled=true
+    assert magnify(mut s,box,event)
+    assert s.native_pixels
+    event.cancelled=false
+    event.ended=true
+    assert magnify(mut s,box,event)
+    assert !s.native_pixels && s.zoom == 1.0
+}

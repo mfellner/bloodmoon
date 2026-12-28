@@ -14,17 +14,6 @@ priv fn update_strip(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost } {
     r.strip_keys = move keys
 }
 
-priv fn strip_next(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost, std.sys.Fs } {
-    let i = r.strip_start+r.strip.len()
-    if i >= r.rows.len() || r.strip.len() >= r.strip_keys.len() { return }
-    let f = exposure_frame(r.rows[i]) ?? { r.strip.push(ui.ImageId.none()); return }
-    let m = stats(f.data)
-    let im = proxy(f,1.0,0.5,0.5,88,88,review_tune(r,m))
-    r.strip.push(sh.upload_image(im.pixels,88,88))
-    r.rows[i].metrics = measure_quality(f,.Some(m))
-    r.rows[i].obs = observation(f)
-}
-
 priv fn draw_strip(r: Review, mut v: ui.View<Msg>) {
     let start = r.strip_start
     if start >= r.rows.len() { return }
@@ -42,9 +31,9 @@ priv fn draw_strip(r: Review, mut v: ui.View<Msg>) {
                 style:v.style(ui.Style { radius:5.0,bg:.Some(rgb(if active { 0x443031 } else { PANEL })),hover_bg:.Some(rgb(EDGE)) }) }) { v =>
                 let state = if r.rows[i].included { "included" } else { "excluded" }
                 hit_target(mut v,"Preview frame ${i+1}, ${exposure_label(r.rows[i],120)}, $state",.Review(.Select(i)))
-                v.describe_radio(active)
+                describe_choice(mut v,active)
                 v.row("art",ui.Box {h:.Fill,gap:4.0,align:.Center,pad:ui.Insets.all(5.0)}) { v =>
-                    if k < r.strip.len() && !r.strip[k].is_none() {
+                    if k < r.strip.len() && k < r.strip_keys.len() && !r.strip[k].is_none() {
                         v.image("thumb",ui.Size {w:42.0,h:42.0},r.strip[k])
                     } else { label(mut v,"index","#${i+1}",11.0,MUTED,ui.FACE_MONO) }
                     v.col("track",ui.Box {w:.Fixed(6.0),h:.Fixed(34.0)}) { v =>

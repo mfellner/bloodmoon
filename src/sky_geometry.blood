@@ -1,0 +1,118 @@
+namespace bloodmoon
+
+// Map the old x and y axes to the stored output. A crop only shifts
+// the origin. A quarter turn also swaps axes. Reflections change signs.
+@derive(Copy)
+priv struct SkyAxes { swap:bool, sx:f64, sy:f64 }
+
+priv fn sky_axes(op:str) -> SkyAxes fails { Problem } {
+    match op {
+        "crop" | "drizzle" => SkyAxes {swap:false,sx:1.0,sy:1.0}
+        "mirror" => SkyAxes {swap:false,sx:-1.0,sy:1.0}
+        "flip" => SkyAxes {swap:false,sx:1.0,sy:-1.0}
+        "rotate" => SkyAxes {swap:true,sx:1.0,sy:-1.0}
+        "rotate=180" => SkyAxes {swap:false,sx:-1.0,sy:-1.0}
+        "rotate=270" => SkyAxes {swap:true,sx:-1.0,sy:1.0}
+        _ => { fail .Unsupported }
+    }
+}
+
+priv fn mapped_number(key:str, value:f64) -> str fails {Problem} {
+    if !std.f64.is_finite(value) { fail .NonFinite }
+    let text="${value}".replace("e","E")
+    if text.len()>40 || key.len()>8 { fail .Header }
+    sky_card(key,text)
+}
+
+// SIP powers use offsets from CRPIX. Relabel both components, including
+// the optional inverse, and apply the sign of each input power and output.
+priv fn reorient_sip(f:Frame, axes:SkyAxes, key:str, scale:f64) -> str fails { Problem } {
+    let parts=key.split("_")
+    let source=parts[0]
+    let horizontal=source=="A" || source=="AP"
+    let prefix=if !axes.swap {source.clone()} else {
+        match source { "A"=>"B", "B"=>"A", "AP"=>"BP", _=>"AP" }
+    }
+    let order=sip_order(f,"${source}_ORDER")?
+    if key=="${source}_ORDER" { return sky_card("${prefix}_ORDER","$order") }
+    let v=wcs_num(f,key)?
+    if key=="${source}_DMAX" { return mapped_number("${prefix}_DMAX",scale*v)? }
+    if parts.len()!=3 { fail .Header }
+    let i=axis(parts[1])?
+    let j=axis(parts[2])?
+    if i>5 || j>5 || i+j>order || key!="${source}_${i}_$j" { fail .Header }
+    let t=v*(if horizontal {axes.sx} else {axes.sy})
+    if i%2==1 { t*=axes.sx }
+    if j%2==1 { t*=axes.sy }
+    // A degree n SIP coefficient has dimensions pixel^(1-n).
+    if scale!=1.0 {
+        t*=scale
+        for _ in 0..i+j { t/=scale }
+    }
+    let target=if axes.swap { "${prefix}_${j}_$i" } else {key.clone()}
+    mapped_number(target,t)?
+}
+
+priv fn reorient_sky(f:Frame, op:str, left:u64, top:u64, w:u64, h:u64) -> Vec<str> fails { Problem } {
+    let axes=sky_axes(op)?
+    let scale:f64=if op=="drizzle" {2.0} else {1.0}
+    let m=linear_wcs(f)?
+    // Only carry a complete two-dimensional celestial map. Never
+    // attach a partial solution or a stale unsupported distortion.
+    let _=sky_position(f,left.to_f64(),top.to_f64())?
+    if wcs_card(f,"WCSAXES").is_some() && wcs_num(f,"WCSAXES")?!=2.0 { fail .Unsupported }
+    if wcs_card(f,"AP_ORDER").is_some()!=wcs_card(f,"BP_ORDER").is_some() { fail .Header }
+    let keep:Vec<str>=["CTYPE1","CTYPE2","CUNIT1","CUNIT2","CRVAL1","CRVAL2","RADESYS","RADECSYS","EQUINOX",
+        "LONPOLE","LATPOLE","WCSNAME","WCSAXES","BMRMS","BMSTARS","BMVRMS","BMLRMS"]
+    let replace:Vec<str>=["CRPIX1","CRPIX2","CD1_1","CD1_2","CD2_1","CD2_2","PC1_1","PC1_2","PC2_1","PC2_2",
+        "CROTA1","CROTA2","CDELT1","CDELT2"]
+    let seen:Vec<str>=[]
+    let cards:Vec<str>=[]
+    for card in f.cards {
+        let key=card[0..8].clone().trim()
+        if scale!=1.0 && (key=="BMLRMS" || key=="BMVRMS") {
+            cards.push(mapped_number(key,scale*wcs_num(f,key)?)?)
+        } else if keep.contains(key) { cards.push(card.clone()) }
+        else if key.starts_with("A_") || key.starts_with("B_") || key.starts_with("AP_") || key.starts_with("BP_") {
+            cards.push(reorient_sip(f,axes,key,scale)?)
+        } else if !replace.contains(key) {
+            if key.starts_with("CTYPE") || key.starts_with("CRPIX") || key.starts_with("CRVAL") ||
+                key.starts_with("CDELT") || key.starts_with("CQDIS") || key.starts_with("D2IM") ||
+                key.starts_with("DET2IM") || ((key.starts_with("PC") || key.starts_with("CD")) && key.contains("_")) { fail .Unsupported }
+            continue
+        }
+        if seen.contains(key) || !card[8..10].clone().starts_with("= ") { fail .Header }
+        seen.push(key.clone())
+    }
+    let x=wcs_num(f,"CRPIX1")?-left.to_f64()
+    let y=wcs_num(f,"CRPIX2")?-top.to_f64()
+    // CRPIX is one based. The drizzle grid doubles the distance from
+    // the outer edge (0.5), not the distance from the first center.
+    if scale!=1.0 { x=scale*x-0.5; y=scale*y-0.5 }
+    if axes.sx<0.0 { x=w.to_f64()+1.0-x }
+    if axes.sy<0.0 { y=h.to_f64()+1.0-y }
+    cards.push(mapped_number("CRPIX1",if axes.swap {y} else {x})?)
+    cards.push(mapped_number("CRPIX2",if axes.swap {x} else {y})?)
+    for i in 0..2 {
+        let a=axes.sx*m[2*i]/scale
+        let b=axes.sy*m[2*i+1]/scale
+        cards.push(mapped_number("CD${i+1}_1",if axes.swap {b} else {a})?)
+        cards.push(mapped_number("CD${i+1}_2",if axes.swap {a} else {b})?)
+    }
+    cards
+}
+
+priv fn mapped_sky(f:Frame,op:str,left:u64,top:u64,w:u64,h:u64) -> Vec<str> {
+    if wcs_card(f,"CTYPE1").is_none() { return [] }
+    if (try reorient_sky(f,op,left,top,w,h)) is .Ok(cards) { return move cards }
+    let note="HISTORY Blood Moon omitted an unsupported or incomplete sky solution"
+    note.push(std.text.repeat(" ",80-note.len()))
+    [move note]
+}
+
+// Only registration on fixed stars establishes the reference sky grid.
+// The combined image cannot claim a single exposure time or UTC date.
+priv fn stacked_sky(f:Frame,align:Alignment,mode:str) -> Vec<str> {
+    if (align is .Off) || (align is .Track(_,_)) || (align is .Follow(_,_,_,_)) { return [] }
+    mapped_sky(f,if mode=="drizzle" { "drizzle" } else { "crop" },0,0,f.w,f.h)
+}

@@ -88,6 +88,7 @@ function perform([op,id,x,y,...p], bytes, event) {
     case 'show': if (!el.open) el.showModal(); break
     case 'close': el.close(); break
     case 'focus': el.focus(); break
+    case 'reveal': el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'}); break
     case 'blur': el.blur(); break
     case 'click': el.click(); break
     case 'prevent': event?.preventDefault(); break

@@ -57,6 +57,28 @@ const fzHeader = entries => {
     (k.padEnd(8)+'= '+String(v).padStart(20)).padEnd(80))
   return Buffer.from((cards.join('')+'END').padEnd(2880))
 }
+// A 90-degree turn maps the old vertical axis to negative horizontal.
+// Check the FITS bytes from each WebAssembly module, including the deployed one.
+{
+  const header = fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:6,NAXIS2:5,
+    CTYPE1:"'RA---TAN-SIP'",CTYPE2:"'DEC--TAN-SIP'",CRVAL1:359.9,CRVAL2:46,
+    CRPIX1:1.75,CRPIX2:5,CD1_1:-0.003,CD1_2:0.002,CD2_1:0.001,CD2_2:0.004,
+    A_ORDER:2,B_ORDER:3,A_1_1:0.0001,B_0_3:-0.00001})
+  const data = Buffer.alloc(2880)
+  for(let i=0;i<30;i++) data.writeFloatBE(i-12,4*i)
+  const raw = new Blob([header,data])
+  const rotated = Buffer.from((await run([raw],4,'crop=2,1,4,3\nrotate=90',30)).bytes)
+  const cards=rotated.subarray(0,2880).toString().match(/.{80}/g)
+  const fields=Object.fromEntries(cards.map(c=>[c.slice(0,8).trim(),c.slice(10).trim()]))
+  for(const [key,value] of Object.entries({NAXIS1:3,NAXIS2:4,CRPIX1:0,CRPIX2:-0.25,
+      CD1_1:-0.002,CD1_2:-0.003,CD2_1:-0.004,CD2_2:0.001,
+      A_ORDER:3,B_ORDER:2,B_1_1:-0.0001,A_3_0:-0.00001})) {
+    assert.equal(+fields[key],value,key)
+  }
+  assert.equal(fields.A_1_1,undefined)
+  const expected=[8,2,-4,9,3,-3,10,4,-2,11,5,-1]
+  assert.deepEqual(expected.map((_,i)=>rotated.readFloatBE(2880+4*i)),expected)
+}
 const fzPrimary = fzHeader({SIMPLE:'T',BITPIX:8,NAXIS:0,EXTEND:'T'})
 const fzMeta = {XTENSION:"'BINTABLE'",BITPIX:8,NAXIS:2,NAXIS1:8,NAXIS2:3,
   PCOUNT:29,GCOUNT:1,TFIELDS:1,TTYPE1:"'COMPRESSED_DATA'",TFORM1:"'1PB(19)'",
@@ -121,7 +143,38 @@ assert.deepEqual(Buffer.from(reopened.bytes),explicitRows)
 const turnedMosaic = await run([rawFits],4,'rotate=90',4)
 assert.match(Buffer.from(turnedMosaic.bytes).toString('ascii',0,2880),/BAYERPAT.*GBRG/)
 const turnedMosaicRgb = await run([new Blob([turnedMosaic.bytes])],4,'debayer=auto',4)
-assert.deepEqual(Buffer.from(turnedMosaicRgb.bytes),explicitRows)
+const turnedRows = Buffer.from(explicitRows)
+turnedRows.write("BMGRID  = '2,2,0,1,-2,1'".padEnd(80)+'END',rowAt+80)
+assert.deepEqual(Buffer.from(turnedMosaicRgb.bytes),turnedRows)
+
+// Apply darks to the same detector coordinates even after a nested turn.
+{
+  const header = fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:8,NAXIS2:6,
+    BAYERPAT:"'RGGB'",XORGSUBF:12,YORGSUBF:8,CCDSEC:"'[1:8,1:6]'"})
+  const data = Buffer.alloc(2880)
+  for(let i=0;i<48;i++) data.writeFloatBE(i+1,4*i)
+  const src = new Blob([header,data])
+  const edit = async(f,op)=>new Blob([(await run([f],4,op,48)).bytes])
+  const a = await edit(src,'crop=2,0,4,4')
+  const b = await edit(src,'crop=4,0,4,4')
+  const c = await edit(await edit(src,'crop=1,0,6,6'),'crop=1,0,4,4')
+  const runDark = d=>run([a,a,d],4,'',48,'mean,off,LLD')
+  const check = await runDark(c)
+  for(let i=0;i<16;i++) assert.equal(new DataView(check.bytes).getFloat32(2880+4*i),0)
+  await assert.rejects(runDark(b),/detector windows/)
+  await assert.rejects(runDark(await edit(a,'mirror')),/detector windows|Bayer/)
+  const turns = await edit(await edit(a,'rotate=90'),'rotate=270')
+  assert.deepEqual((await runDark(turns)).bytes,check.bytes)
+  const master = async(x,y,mode)=>new Blob([(await run([x,y],4,'',48,mode+',off')).bytes])
+  for(const mode of ['mean','median']) {
+    const saved = await master(c,turns,mode)
+    assert.deepEqual((await runDark(saved)).bytes,check.bytes)
+    await assert.rejects(runDark(await master(b,b,mode)),/detector windows/)
+    const mixed = await master(a,b,mode)
+    assert.match(Buffer.from(await mixed.arrayBuffer()).toString('ascii',0,2880),/BMGRID.*MIXED/)
+    await assert.rejects(runDark(mixed),/detector windows/)
+  }
+}
 const namedMosaic = Buffer.from(fitsMosaic)
 namedMosaic.write("OBJECT  = 'Whirlpool'".padEnd(80)+'END',namedMosaic.indexOf('END'))
 const namedRgb = await run([new Blob([namedMosaic])],4,'debayer=auto',4)
@@ -338,9 +391,9 @@ function event(...parts) {
   return JSON.parse(Buffer.from(w.memory.buffer,out,n).toString())
 }
 const job = ops=>ops.find(c=>c[0]==='run')
-async function complete(ops) {
+async function complete(ops,preview=a) {
   const [,id,,symbol,keys,argument,mode,quality,header,capacity] = job(ops)
-  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(key=>key==='10'?star:key==='96'?fz:a),symbol,argument,
+  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(key=>key==='10'?star:key==='96'?fz:preview),symbol,argument,
     a:+mode,b:+quality,header:+header,capacity:+capacity})
   return {bytes,ops:event('done',id,'',message)}
 }
@@ -460,13 +513,77 @@ const checked = await complete(second.ops)
 const filtered = event('click','applyLimit','','true','100')
 assert.ok(filtered.some(c=>c[1]==='stackCount' && c[2].startsWith('0 of 3')))
 assert.ok(event('click','undoLimit').some(c=>c[1]==='stackCount' && c[2].startsWith('3 of 3')))
+// Save a different field of view and locked stretch before changing both.
+event('resize','viewport','393','208')
+event('click','plus')
+event('click','plus')
+event('pointerdown','viewport','21','120','80','0.5','0.5')
+const movedReview = event('pointermove','viewport','21','144','94','0.5','0.5')
+event('pointerup','viewport','21','144','94','0.5','0.5')
+assert.equal(transformOf(movedReview),'translate(24.0px,14.0px)')
+const lockedPreview=event('click','match')
+const lockedRecipe=job(lockedPreview)[5]
+assert.match(lockedRecipe,/develop=/)
+const displayed = await complete(lockedPreview)
 const session = event('click','saveList').find(c=>c[0]==='download')[2]
+event('click','fit')
+await complete(event('click','match'))
 assert.equal(JSON.parse(session)[1].length,3)
 event('files','manifest','80','test.bmoon','140','0')
 assert.ok(event('read','80','[]').some(c=>c[1]==='status' && c[2].includes('mismatch')))
 event('files','manifest','81','test.bmoon','140','0')
-await complete(event('read','81',session))
+const restoredPreview = event('read','81',session)
+assert.equal(job(restoredPreview)[5],lockedRecipe)
+const displayedAgain = await complete(restoredPreview)
+assert.deepEqual(displayedAgain.bytes,displayed.bytes)
+assert.equal(transformOf(displayedAgain.ops),'translate(24.0px,14.0px)')
+const badView = JSON.parse(session)
+assert.equal(badView[0][0],'Blood Moon 3')
+badView[3][7]='80,load=hidden.fit'
+event('files','manifest','82','test.bmoon','140','0')
+assert.ok(event('read','82',JSON.stringify(badView)).some(c=>c[1]==='status' && c[2].includes('mismatch')))
+assert.equal(transformOf(event('resize','viewport','202.5','105')),'translate(12.0px,7.0px)')
+assert.equal(transformOf(event('resize','viewport','393','208')),'translate(24.0px,14.0px)')
+const savedAgain=event('click','saveList').find(c=>c[0]==='download')[2]
+assert.equal(savedAgain,session)
+event('click','actual')
+const exactReview=event('click','saveList').find(c=>c[0]==='download')[2]
+event('click','fit')
+event('files','manifest','83','test.bmoon','140','0')
+const restoredActual=await complete(event('read','83',exactReview))
+assert.equal(restoredActual.ops.find(c=>c[1]==='photo' && c[2]==='width')[3],'3.0px')
+const perFrame=event('change','reviewStretch','linear')
+assert.equal(job(perFrame)[5].trim(),'inspect')
+await complete(perFrame)
+const linearReview=event('click','saveList').find(c=>c[0]==='download')[2]
+assert.equal(JSON.parse(linearReview)[3][4],'linear')
+assert.equal(JSON.parse(linearReview)[3].length,5)
+await complete(event('change','reviewStretch','auto'))
+event('files','manifest','84','test.bmoon','140','0')
+const restoredLinear=event('read','84',linearReview)
+assert.equal(job(restoredLinear)[5].trim(),'inspect')
+await complete(restoredLinear)
+await complete(event('change','reviewStretch','auto'))
+await complete(event('click','match'))
+event('click','fit')
+await complete(event('click','match'))
 assert.ok(checked.ops.some(c=>c[1]==='integrate' && c[3]==='false'))
+// Simulate a later read of a same-sized replacement under the same file key.
+const originalList=event('click','saveList').find(c=>c[0]==='download')[2]
+// Independent BLAKE3 of the 29 input bytes, excluding the worker's length prefix.
+assert.equal(JSON.parse(originalList)[4][0],'c02dc4333d55aa6a9bd98d17aa30b274b31b7f9a8fb7ef733df49c51ff982d09')
+await complete(event('click','pickframe-3'),ppm(11))
+event('files','manifest','85','changed.bmoon','140','0')
+assert.ok(event('read','85',originalList).some(c=>c[1]==='status' && c[2].includes('mismatch')))
+await complete(event('click','pickframe-3'))
+event('files','manifest','86','restored.bmoon','140','0')
+await complete(event('read','86',originalList))
+const legacySession=JSON.parse(originalList).slice(0,4)
+legacySession[0][0]='Blood Moon 2'
+event('files','manifest','87','old.bmoon','140','0')
+const legacyResult=await complete(event('read','87',JSON.stringify(legacySession)))
+assert.ok(legacyResult.ops.some(c=>c[1]==='status' && c[2].startsWith('Older session')))
+assert.equal(event('click','saveList').find(c=>c[0]==='download')[2],originalList)
 const otherPin = event('click','pin-4')
 assert.ok(otherPin.some(c=>c[1]==='frameState' && /Ref 3/.test(c[2])))
 const excluding = event('change','include-4','false')
@@ -600,7 +717,7 @@ event('init')
 let validation = event('files','multi','21','evening.fit','8640','1','22','morning.fit','8640','2','23','later.fit','8640','3')
 for (const [date,night] of [['2024-02-29','2024-02-29'],['2024-03-01','2024-02-29'],['2024-03-01','2024-03-01']]) {
   const obs = ['M42',date,'Ha','60','camera','120','32x32','-10',night]
-  validation = event('done',job(validation)[1],'','[32,32,1,0,0,0,1,0,1,0]\n'+JSON.stringify(obs)+'\nL')
+  validation = event('done',job(validation)[1],'','[32,32,1,0,0,0,1,0,1,0]\n'+JSON.stringify(obs)+'\nL\n'+JSON.parse(originalList)[4][0])
 }
 event('change','groupByDate','night')
 event('click','pin-22')
@@ -618,6 +735,47 @@ event('change','include-22','false')
 const manual = manifest()
 event('click','undoMatch')
 assert.deepEqual(manifest(),manual)
+// A flat candidate exists, but its smaller readout cannot calibrate this group.
+handle = w.ui_open()
+event('init')
+let nightSet = event('files','multi','61','blue.fit','8640','1','62','late.fit','8640','2','63','wrong.fit','8640','3')
+for(const [role,date,grid] of [['L','2026-05-12','full'],['L','2026-05-13','full'],['F','2026-05-13','small']]) {
+  const obs = ['M 101',date,'V','300','sq33','0.79',grid,'5','2026-05-12']
+  nightSet = event('done',job(nightSet)[1],'','[32,32,1,0,0,0,1,0,1,0]\n'+JSON.stringify(obs)+'\n'+role+'\n'+JSON.parse(originalList)[4][0])
+}
+event('change','groupByDate','night')
+event('click','pin-62')
+const beforeNight=manifest()
+const matchedNight=event('click','groupOnly')
+assert.ok(matchedNight.some(c=>c[1]==='groupResult' && c[2]==='No matching flats · 2 lights'))
+assert.deepEqual(manifest()[2],['on','on','offF'])
+assert.ok(event('click','undoMatch').some(c=>c[1]==='groupResult' && c[2]===''))
+assert.deepEqual(manifest(),beforeNight)
+// A matching dark on a date with no eligible lights is a shared candidate
+// only. A light without a UTC clock cannot enter a timed night by accident.
+handle = w.ui_open()
+event('init')
+let many = event('files','multi','71','one.fit','8640','1','72','two.fit','8640','2',
+  '73','absent.fit','8640','3','74','no-time.fit','8640','4','75','near.fit','8640','5')
+for(const [role,date,night] of [['L','2026-05-12','2026-05-12'],['L','2026-05-13','2026-05-12'],
+  ['D','2026-05-14','2026-05-14'],['L','2026-05-13',''],['D','2026-05-13','2026-05-12']]) {
+  const obs = ['M 101',date,'B','300','sq33','0.79','full','5',night]
+  many = event('done',job(many)[1],'','[32,32,1,0,0,0,1,0,1,0]\n'+JSON.stringify(obs)+'\n'+role+'\n'+JSON.parse(originalList)[4][0])
+}
+event('change','groupByDate','night')
+event('click','pin-72')
+const beforeMany=manifest()
+event('click','nights')
+assert.deepEqual(manifest()[2],['on','on','offD','off','onD'])
+assert.equal(manifest()[0][4],'1')
+event('click','undoMatch')
+assert.deepEqual(manifest(),beforeMany)
+event('change','groupByDate','date')
+event('click','nights')
+assert.deepEqual(manifest()[2],['on','on','offD','on','onD'])
+event('change','groupByDate','all')
+event('click','nights')
+assert.deepEqual(manifest()[2],['on','on','onD','on','onD'])
 console.log('Blood editor and worker integration tests passed')
 
 // A cold start must never make the sample outrank a local observing session.
@@ -656,3 +814,24 @@ assert.ok(event('click','export').some(c=>c[1]==='filename' && c[3]==='field.ha-
 event('change','source','original')
 const compressedDownload = event('submit','exportForm','','true','manual.fit.fz','4','original','93')
 assert.ok((await complete(compressedDownload)).ops.some(c=>c[0]==='binary' && c[1]==='manual.fits'))
+
+// An excluded corrupt file still needs an identity, without a preview.
+handle=w.ui_open()
+event('init')
+event('click','stack')
+const unordered=event('files','multi','121','good.ppm','29','1','122','broken.fit','3','2')
+const pendingBroken=await complete(unordered)
+const brokenFile=new Blob(['bad'])
+assert.equal(job(pendingBroken.ops)[4],'122')
+await assert.rejects(complete(pendingBroken.ops,brokenFile))
+const afterError=event('done',job(pendingBroken.ops)[1],'Unknown file format or codec error.','')
+assert.equal(job(afterError)[1],'sourceKey')
+await complete(afterError,brokenFile)
+event('change','include-122','false')
+const savedBroken=event('click','saveList').find(c=>c[0]==='download')
+assert.ok(savedBroken,'Save a selection with an excluded corrupt file')
+const badRecord=JSON.parse(savedBroken[2])
+assert.deepEqual(badRecord[2],['on','off'])
+assert.equal(badRecord[4].length,2)
+assert.notEqual(badRecord[4][1],badRecord[4][0])
+assert.equal(badRecord[4][1],'485216adbab98d719346a0c6755e88ff5f84bdae31063cd986ce730544374bcf')

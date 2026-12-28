@@ -34,3 +34,7 @@ Of 3,790 results, consider rows with finite values, applying 2.64 years of linea
 The first two rows use independent NumPy least squares and inversion to score both candidate models. Blood Moon rejected both inputs without writing an output. Neither cleared the 15% threshold. For the last row add 3e−7 u² + 1e−7 uv to measured X and subtract 4e−7 v² from Y, where u and v are offsets from (2048, 2048). This changes the supplied positions only. Astropy read the actual exported linear and quadratic FITS headers for scoring. This experiment validates a response to planted distortion. A naturally distorted field remains necessary.
 
 This work used data from the [ESA Gaia mission](https://www.cosmos.esa.int/gaia), processed by the [Gaia Data Processing and Analysis Consortium](https://www.cosmos.esa.int/web/gaia/dpac/consortium). National institutions, particularly those participating in the Gaia Multilateral Agreement, provided DPAC funding. See [Gaia DR3](https://doi.org/10.1051/0004-6361/202243940). No catalog extract or exposure is distributed here.
+
+## Natural distortion
+
+A [twelve-exposure WFC3/IR test](omega-centauri.md) on Omega Centauri includes six held-out exposures. Quadratic TAN-SIP beat the linear fit on separate reference stars and in all four corners of every exposure. The individual plate test requires measured correspondences. Keep the two Feder refusals above as controls.

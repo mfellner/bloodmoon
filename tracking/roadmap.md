@@ -2,14 +2,28 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current preview is [v0.4.12](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.12), Mac build 42. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) is the last verified release. Build 42 reached main and Pages without a release tag. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
 
+- [x] [Reject equal-size crops from different sensor positions before calibration](detector-window.md)
+- [x] [Preserve the detector footprint of a separately integrated master through reuse](detector-window.md#reuse-a-saved-dark)
+
+- [x] [Reopen a saved detector position and locked stretch after reverse relinking](holomon.md#reopen-the-same-star-in-a-saved-night)
+- [x] [Reject changed session exposures with the same length and timestamp](holomon.md#verify-every-exposure-when-reopening)
+- [x] [Verify and reduce a saved list from the command line using explicitly supplied originals](holomon.md#replay-a-mac-or-web-session-in-the-cli)
+- [x] [Keep one complete image when concurrent exports share a new name](release-plan.md#concurrent-image-exports)
+- [ ] Verify non-image sidecars, replacement conflicts, low space and interrupted publication on removable media.
+
 - [x] [Pause and cancel inside flat measurement, light calibration and weighted sky noise on a 31-frame real sequence](holomon.md#pause-during-calibration-and-noise-estimation)
-- [ ] Keep review responsive on 61 MP originals, reject stale previews during rapid navigation and measure actual registration waits.
+- [x] [Keep keyboard review responsive and reject late results on eight 61 MP lights](lco-night.md#background-reading-on-the-mac)
+- [ ] Measure a full night of review, actual registration waits and foreground input.
 
 - [x] [Compare median calibration on the same 62-frame H-alpha reduction](median-masters.md)
+
+- [x] [Test an AppKit file drop with a private pasteboard](0.2-workspace.md#files-from-finder)
+- [ ] Check physical Finder drags and the accessible alternative in both native window sizes.
+- [ ] [Validate pointer zoom and AppKit magnification on a physical trackpad](0.2-workspace.md#zoom-in-develop)
 
 - [x] [Decode 16-bit Rice rows and compare a full-resolution H-alpha calibration across UTC midnight](lco-night.md)
 
@@ -24,6 +38,9 @@ The current preview is [v0.4.12](https://github.com/mfellner/bloodmoon/releases/
 - [x] Folder import and portable stack lists with explicit relinking and source checks
 - [x] Portable undo history and opt-in edit recovery in both editors
 - [x] Match groups by FITS target, UTC date, exposure, filter and camera settings
+- [x] [Report missing calibration roles after matching](night-selection.md)
+- [x] [Limit timed calibration groups to dates with matching lights](night-selection.md#matching-more-than-one-night)
+- [x] [Recover completed calibrated tiles before rebuilding masters](night-selection.md#recovery-after-interruption)
 - [x] Frame roles, master calibration and suggested references
 - [x] Native review strip, fixed stretch and 4× region comparison, clickable quality comparisons in both editors
 - [x] Pause and cancel native stacks between inputs and tiles, cancel browser workers
@@ -52,11 +69,14 @@ The current preview is [v0.4.12](https://github.com/mfellner/bloodmoon/releases/
 - [x] Per-light star alignment CSV with match counts and inlier RMS
 - [x] Centered two-coefficient lens correction and isolated sensor pixel repair in both editors and CLI
 - [x] Per-light alignment residual overlays on Mac and web
+- [x] [Keep reference sky coordinates in registered FITS and 2× drizzle](sky-geometry.md#registered-masters)
 - [x] Two-position [moving target tracking](moving-target.md) with local centroid refinement and recovery
 - [ ] Joint field distortion estimation
 - [ ] Compare residuals and SNR on dithered and rotated real fields
 
 ## 0.6 · Astronomy
+
+- [x] [Keep supported celestial coordinates on crops, trims and detector turns](sky-geometry.md)
 
 - [x] Manual tangent-plane fitting and WCS readout
 - [x] Reference-star color balance and catalog aperture reports with zero point and residuals
@@ -65,6 +85,7 @@ The current preview is [v0.4.12](https://github.com/mfellner/bloodmoon/releases/
 - [x] TAN catalog color calibration using local standard flux ratios and a shared inlier set
 - [x] Read TAN-SIP distortion in both directions for Measure and catalog matching, including PC and CDELT
 - [x] [Fit quadratic TAN-SIP](field-fit.md) from matched stars with independent check positions in both editors and CLI
+- [x] [Test full-precision field fits against separate catalog stars on real distorted exposures](omega-centauri.md)
 - [ ] Blind plate identification and validation on a naturally distorted wide field
 - [ ] Validate against independent photometric standards and real moving objects
 

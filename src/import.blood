@@ -1,0 +1,56 @@
+namespace bloodmoon
+
+// Drop paths come from a file URL, never from plain text. Expand a folder
+// one level. Validate the entire selection before changing the current view.
+priv fn drop_image(name:str) -> bool {
+    importable(name) || (!name.starts_with(".") && std.text.lower(name).ends_with(".ser"))
+}
+
+priv fn drop_busy(s:Studio) -> bool {
+    s.job.active || s.review.scanning || !(s.pending is .None) || s.pinch.is_some()
+}
+
+priv fn receive_files(mut s:Studio, paths:Vec<str>) needs { std.sys.Fs } fails { Problem } {
+    if drop_busy(s) || paths.is_empty() { fail .Arguments }
+    let inputs:Vec<str> = []
+    let folder=false
+    for path in paths {
+        let stat=std.sys.Fs.stat(path) ?? { fail .Read }
+        if stat.kind is .Dir {
+            folder=true
+            let files:Vec<str> = []
+            let entries=std.sys.Fs.list(path) ?? { fail .Read }
+            for entry in entries {
+                if (entry.kind is .File) && drop_image(entry.name) {
+                    files.push(std.path.join(path,entry.name))
+                }
+            }
+            files.sort()
+            for item in files { inputs.push(item.clone()) }
+        } else if (stat.kind is .File) && drop_image(std.path.file_name(path) ?? "") {
+            inputs.push(path.clone())
+        } else { fail .Format }
+    }
+    if inputs.is_empty() { fail .Format }
+    let first=inputs[0]
+    let single=inputs.len()==1 && !folder && !std.text.lower(first).ends_with(".ser")
+    if s.page!=1 && single {
+        if first==s.path || (existing_id(first).is_some() && existing_id(first)==existing_id(s.path)) { return }
+        let safe=(!s.path.is_empty() || s.sample) && s.history.len()<=1 && s.at==0 && s.steps.is_empty() &&
+            s.receipt.is_empty() && !s.recovery && s.command.is_empty() && s.numeric==99 &&
+            s.output.crop.is_empty() && tune_token(s.tune)==tune_token(s.base) && s.zoom==1.0 && !s.native_pixels
+        if safe {
+            open_path(mut s,first,false)?
+            return
+        }
+    }
+    let before=s.review.rows.len()
+    let current=s.review.current
+    add_exposures(mut s.review,inputs)?
+    let added=s.review.rows.len()-before
+    if before>0 { s.review.current=current }
+    if added>0 {
+        s.review.notice=if added==1 { "Added one exposure · Develop kept your photo." } else { "Added $added exposures · Develop kept your photo." }
+    }
+    s.page=1
+}

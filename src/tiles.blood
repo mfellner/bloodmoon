@@ -11,23 +11,34 @@ priv fn tile_limit(files: u64) -> u64 {
     std.num.max(1,std.num.min(131072,2097152/files))
 }
 
-priv fn retain_phase(mut a: FitsLayout) fails { Problem } {
+priv fn retain_phase(mut a: FitsLayout, index:u64, roles:str, align:Alignment, mode:str, mut sky:Vec<str>) fails { Problem } {
     let cards = std.mem.replace(mut a.cards,[])
-    a.pattern = sensor_pattern(Frame { w:a.w,h:a.h,planes:a.planes,data:[],cards:move cards })?
+    let f = Frame { w:a.w,h:a.h,planes:a.planes,data:[],cards:move cards }
+    if index==(roles.find("L") ?? 0) { sky=stacked_sky(f,align,mode) }
+    a.pattern = sensor_pattern(f)?
+    a.grid = camera_geometry(f)
+    if !a.grid.is_empty() { a.cards = footprint(f) }
     if !a.pattern.is_empty() && (a.w < 2 || a.h < 2) { fail .Mismatch }
 }
 
 priv fn detector_samples(a: FitsLayout) -> u64 { a.w*a.h*a.planes }
 
-priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str) -> Frame fails { Problem } {
+priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: str, sky: Vec<str>) -> Frame fails { Problem } {
     if layouts.len() < 2 { fail .Empty }
     let a = layouts[0]
+    let check = uses_masters(roles)
+    let common = !a.grid.is_empty()
     for b in layouts {
+        if a.grid != b.grid { common = false }
+        if check && !common { fail .Mismatch }
         if a.w != b.w || a.h != b.h || a.planes != b.planes || a.pattern != b.pattern { fail .Mismatch }
     }
     let rgb = aligned && !a.pattern.is_empty()
     let out = blank(a.w,a.h,if rgb { 3 } else { a.planes })
-    if !aligned && mode != "rejection" { tag_sensor(mut out,a.pattern) }
+    let raw = !aligned && mode != "rejection"
+    if raw { tag_sensor(mut out,a.pattern) }
+    stack_grid(mut out,a.cards,common,raw)
+    for card in sky { out.cards.push(card.clone()) }
     out
 }
 

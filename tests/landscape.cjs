@@ -34,6 +34,15 @@ async function check(p,base) {
           a.x < 0 || a.y < 0 || a.right > innerWidth+1 || a.bottom > innerHeight+1 ||
           !el.contains(document.elementFromPoint(a.x+a.width/2,a.y+a.height/2))
       }).map(el=>el.id || el.className)
+      if (innerWidth>=568 && innerHeight<=460 && innerWidth>innerHeight) {
+        const bottom=document.querySelector('footer').getBoundingClientRect().top
+        for(const id of ['frameName','frameState','displayMode','title']) {
+          const el=document.getElementById(id)
+          if(!el?.offsetHeight) continue
+          const a=el.getBoundingClientRect()
+          if(a.bottom>bottom+.25 || a.y<photo.bottom-.25 || a.height<10) bad.push(id+' clipped')
+        }
+      }
       const small = Array.from(document.querySelectorAll(selectors.join(','))).filter(el=>
         el.offsetWidth && el.offsetHeight && (el.offsetWidth < 44 || el.offsetHeight < 44)
       ).map(el=>(el.id || el.className)+' '+el.offsetWidth+'x'+el.offsetHeight)
@@ -44,9 +53,9 @@ async function check(p,base) {
     if (seen.small.length) console.log('Under 44',seen.small.join(', '))
     assert.equal(seen.width,seen.total)
     assert.deepEqual(seen.bad,[])
-    const narrow = seen.small.filter(s=>!s.startsWith('release '))
-    assert.deepEqual(narrow,[],'Editor buttons must have a 44 by 44 hit target')
-    if (seen.width===874 && seen.height===296) assert.ok(seen.size>=150)
+    assert.deepEqual(seen.small,[],'Editor controls and revision links must have a 44 by 44 hit target')
+    if (seen.width===874 && seen.height===296) assert.ok(seen.size>=176)
+    if (seen.width===568 && seen.height===272) assert.ok(seen.size>=152)
   }
   await p.goto(base+'/app/')
   await p.waitForFunction(()=>document.querySelector('#status').textContent==='Ready')

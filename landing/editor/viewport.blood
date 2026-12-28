@@ -6,6 +6,7 @@ pub struct Viewport {
     zoom: f64 = 1.0
     scale: f64 = 0.0
     actual: bool = false
+    restore_center: Option<(f64,f64)> = .None
     x: f64 = 0.0
     y: f64 = 0.0
     point: bool = false
@@ -29,6 +30,15 @@ pub struct Viewport {
     dragged: bool = false
 }
 
+// A detector fraction may lose a few low bits when subtracting the
+// center. Remove that roundoff at an integral CSS pixel, preserving pans
+// to fractional positions in the rest of the field.
+priv fn restored_pan(center:f64,extent:f64) -> f64 {
+    let value=(0.5-center)*extent
+    let nearest=std.f64.round(value)
+    if std.f64.abs(value-nearest)<=extent*4.440892098500626e-16 { nearest } else { value }
+}
+
 pub fn Editor.layout(mut s: Editor) {
     let info = if s.reviewing { s.frame_info() } else { s.info.clone() }
     if info.is_empty() || s.viewport.width < 13.0 || s.viewport.height < 3.0 { return }
@@ -45,6 +55,12 @@ pub fn Editor.layout(mut s: Editor) {
     s.viewport.scale = scale
     let w = info[0]*scale
     let h = info[1]*scale
+    if s.viewport.restore_center is .Some(center) {
+        let (x,y)=center
+        s.viewport.x=restored_pan(x,w)
+        s.viewport.y=restored_pan(y,h)
+        s.viewport.restore_center=.None
+    }
     let mx = std.num.max(0.0,(w-s.viewport.width)/2.0)
     let my = std.num.max(0.0,(h-s.viewport.height)/2.0)
     s.viewport.x = std.num.clamp(s.viewport.x,-mx,mx)

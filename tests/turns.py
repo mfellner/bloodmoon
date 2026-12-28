@@ -33,6 +33,8 @@ def build(source, root):
     main = root / 'src/main.blood'
     main.write_text(main.read_text().split('pub fn main()')[0])
     driver = (ROOT / 'tests/turns.blood.in').read_text()
+    if not (root/'src/output.blood').exists():
+        driver = driver.replace('FilePublication, ', '')
     if 'fn stack_turn(' not in (root / 'src/jobs.blood').read_text():
         driver = driver.replace('stack_turn(mut s)', 'tick_stack(mut s)')
     (root / 'src/turns.blood').write_text(driver)

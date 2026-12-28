@@ -1,0 +1,106 @@
+namespace bloodmoon
+
+// Darwin's RENAME_EXCL closes the gap between a name check and the final
+// rename. Virtual filesystems and volumes without that operation can use
+// an exclusive hard link instead. Never retry with a replacing rename.
+priv extern service FilePublication {
+    fn exclusive(old: std.ffi.CStr, dest: std.ffi.CStr, flags: u32) -> i32 = "renamex_np"
+}
+
+priv fn move_new(temp:str, dest:str) -> bool needs { FilePublication } {
+    provide { std.mem.Arena } {
+        let a=std.ffi.CStr.from_str(temp) ?? { return false }
+        let b=std.ffi.CStr.from_str(dest) ?? { return false }
+        FilePublication.exclusive(a,b,4)==0
+    }
+}
+
+priv fn publish_output(path:str, bytes:[u8], overwrite:bool) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    if overwrite {
+        std.sys.Fs.write_atomic(path,bytes) ?? { fail .Write }
+        return
+    }
+    let leaf=std.path.file_name(path) ?? { fail .Write }
+    let dir=std.path.parent(path) ?? ""
+    let (pid,nonce)=std.sys.Fs.temp_seed(leaf)
+    for i in 0..64 {
+        let name=".blood-tmp-$pid-${std.u64.wrapping_add(nonce,i)}"
+        if name==leaf { continue }
+        let temp=if dir.is_empty() { name.clone() } else { std.path.join(dir,name) }
+        let source=std.path.OsPath.from_str(temp)
+        let fd=try { std.sys.Fs.open_mode_os(source,.CreateNew,420)? } catch {
+            err => {
+                if err.kind==.Exists { continue }
+                fail .Write
+            }
+        }
+        let native=std.sys.Fs.native_fd(fd).is_some()
+        let written=try std.sys.Fs.write_all(fd,bytes)
+        let closed=try std.sys.Fs.close(move fd)
+        if written is .Err(_) || closed is .Err(_) {
+            std.sys.Fs.remove_os(source) ?? { fail .Write }
+            fail .Write
+        }
+        if native && move_new(temp,path) { return }
+        let linked=try std.sys.Fs.link_os(source,std.path.OsPath.from_str(path))
+        if (try std.sys.Fs.remove_os(source)) is .Err(err) && err.kind!=.NotFound {
+            if linked is .Ok(_) { fail .Staging }
+            fail .Write
+        }
+        if linked is .Err(err) {
+            if err.kind==.Exists || (std.sys.Fs.exists(path) ?? false) { fail .Exists }
+            fail .Publish
+        }
+        return
+    }
+    fail .Write
+}
+
+priv fn existing_id(path:str) -> Option<std.sys.FileId> needs { std.sys.Fs } {
+    if path.is_empty() { return .None }
+    let st=std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) ?? { return .None }
+    st.file_id()
+}
+
+pub fn save(path: str, f: Frame, overwrite: bool) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    deliver(path,f,overwrite,16,96)?
+}
+
+pub fn deliver(path: str, f: Frame, overwrite: bool, depth: u64, quality: u64) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    encode_output(path,f,overwrite,depth,quality,0,false)?
+}
+
+priv fn encode_output(path: str, f: Frame, overwrite: bool, depth: u64, quality: u64, profile: u64, compact: bool) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    if !overwrite && (std.sys.Fs.exists(path) ?? true) { fail .Exists }
+    let ext = std.text.lower(std.path.extension(path) ?? "")
+    let icc = assign_profile(profile)?
+    if profile > 0 && (f.planes != 3 || !(ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "tif" || ext == "tiff")) { fail .Arguments }
+    let bytes = match ext {
+        "fit" | "fits" | "fts" => encode_fits(f)?
+        "png" => if depth == 8 { image.png_encode(raster(f)) ?? { fail .Format } } else { png16(f,compact) }
+        "tiff" | "tif" => tagged_tiff(f,depth == 32,icc)
+        "jpg" | "jpeg" => image.jpeg_encode(raster(f), quality.to_u32()) ?? { fail .Format }
+        "webp" => image.webp_encode(raster(f)) ?? { fail .Format }
+        "ppm" => image.ppm_encode(raster(f)) ?? { fail .Format }
+        _ => { fail .Format }
+    }
+    if profile > 0 && ext != "tif" && ext != "tiff" { bytes = tag_raster(bytes,icc,ext == "png")? }
+    publish_output(path,bytes,overwrite)?
+}
+
+test "exclusive publication leaves a late arrival and occupied staging names intact" {
+    provide { FilePublication, std.sys.MemFs } {
+        write_settings("/.blood-tmp-0-0","other job")?
+        write_settings("/target.fit","late arrival")?
+        let bytes: Vec<u8> = [2,3,7]
+        assert (try publish_output("/target.fit",bytes,false)) is .Err(.Exists)
+        assert std.sys.Fs.read_text("/target.fit")?=="late arrival"
+        assert std.sys.Fs.read_text("/.blood-tmp-0-0")?=="other job"
+        assert !std.sys.Fs.exists("/.blood-tmp-0-1")?
+        publish_output("/retry.fit",bytes,false)?
+        assert std.sys.Fs.read("/retry.fit")?==bytes
+        assert !std.sys.Fs.exists("/.blood-tmp-0-1")?
+        assert (try publish_output("/missing/target.fit",bytes,false)) is .Err(.Write)
+        assert !std.sys.Fs.exists("/missing/target.fit")?
+    }
+}

@@ -1,9 +1,9 @@
 namespace bloodmoon
 
-priv const VERSION: str = "0.4.12"
+priv const VERSION: str = "0.4.13"
 
 priv const HELP: str = """
-Blood Moon 0.4.12  /  Astrophotography on macOS
+Blood Moon 0.4.13  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
@@ -12,6 +12,9 @@ bloodmoon quality IMAGE...
 bloodmoon noise IMAGE...
 bloodmoon flats [--bias=MASTER.fit] IMAGE...
 bloodmoon psf IMAGE [--csv]
+bloodmoon session verify LIST.bmoon INPUT...
+bloodmoon session stack LIST.bmoon OUTPUT.fit [--checkpoint=PATH.bmresume] INPUT...
+    Use all originals with a version 3 list, in any order. Session outputs never overwrite.
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
@@ -55,20 +58,15 @@ Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 Bayer FITS uses BAYERPAT, offsets and ROWORDER. Match all sensor patterns.
 Alignment and drizzle convert calibrated lights to RGB before resampling.
 FITS preserves float samples. Raster output clips to 0..1. Use auto for ADU.
-Existing files are protected. Append --force to replace one.
+Use --force only to replace an independent export. Input files are protected.
 """
 
 pub fn operation(mut f: Frame, token: str) needs { std.sys.Fs } fails { Problem } {
-    let pos = token.find("=") ?? token.len()
-    let op = token[0..pos].clone()
-    let val = if pos == token.len() { "" } else { token[pos+1..token.len()].clone() }
-    match op {
-        "bias" | "dark" | "flat" | "add" | "sub" | "mul" | "div" | "max" | "min" => {
-            combine(mut f,load(val)?,op)?
-            for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
-        }
-        _ => process_token(mut f,token)?
-    }
+    if operation_source(token) is .Some(path) {
+        let end=token.find("=") ?? token.len()
+        combine(mut f,load(path)?,token[0..end].clone())?
+        for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
+    } else { process_token(mut f,token)? }
 }
 
 pub fn read_many(paths: [str]) -> Vec<Frame> needs { std.sys.Fs } fails { Problem } {
@@ -101,11 +99,12 @@ priv fn alignment_option(value: str) -> Alignment fails { Problem } {
     }
 }
 
-priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) -> Frame needs { std.sys.Fs } fails { Problem } {
+priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str, replacing:str = "") -> Frame needs { std.sys.Fs } fails { Problem } {
     let first = start
     let ops: Vec<str> = []
     if first < end && a[first].starts_with("@") {
         ops = recipe(a[first])?
+        protect_recipe(ops,replacing)?
         first += 1
     }
     if first+2 > end { fail .Empty }
@@ -143,7 +142,7 @@ priv fn print_line(s: str) needs { std.sys.Stdio } fails { Problem } {
     std.sys.Stdio.write_out("$s\n") ?? { fail .Write }
 }
 
-priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { std.sys.Fs } fails { Problem } {
+priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { FilePublication, std.sys.Fs } fails { Problem } {
     let compact = false
     let profile: u64 = 0
     let quality: u64 = 96
@@ -172,7 +171,9 @@ priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { 
                 }
                 process_token(mut f,row[0])?
             } else {
-                for op in recipe(a[i])? { operation(mut f,op)? }
+                let steps=recipe(a[i])?
+                if force { protect_recipe(steps,output)? }
+                for op in steps { operation(mut f,op)? }
             }
         } else { operation(mut f,a[i])? }
     }
@@ -180,12 +181,61 @@ priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { 
     encode_output(output,f,force,depth,quality,profile,compact)?
 }
 
-priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+// A replacement request applies to an existing export only. Resolve file
+// identities before decoding any frames or running a long calibration.
+priv fn replacement_allowed(a:Vec<str>, n:u64) -> bool needs { std.sys.Fs } fails { Problem } {
+    let output=match a[0] {
+        "rgb" => 1u64
+        "process" | "stack" => 2u64
+        "calibrate" | "frame" | "identify" | "fitsip" => 3u64
+        "fieldcolor" => 4u64
+        _ => { return false }
+    }
+    if output>=n { fail .Arguments }
+    if !(std.sys.Fs.exists(a[output]) ?? { fail .Write }) { return false }
+    let id=existing_id(a[output])
+    if id.is_none() { fail .Exists }
+    for i in 1..n {
+        if i==output { continue }
+        if existing_id(a[i])==id { fail .Source }
+        if a[0]=="process" && i>2 && operation_source(a[i]) is .Some(path) {
+            if existing_id(path)==id { fail .Source }
+        }
+        if (a[0]=="stack" || a[0]=="process") && i>2 && a[i].starts_with("@") {
+            if existing_id(a[i][1..a[i].len()].clone())==id { fail .Source }
+        }
+    }
+    true
+}
+
+priv fn operation_source(token:str) -> Option<str> {
+    let sep=token.find("=") ?? token.len()
+    match token[0..sep].clone() {
+        "bias" | "dark" | "flat" | "add" | "sub" | "mul" | "div" | "max" | "min" =>
+            .Some(if sep==token.len() { "" } else { token[sep+1..token.len()].clone() })
+        _ => .None
+    }
+}
+
+priv fn protect_recipe(ops:Vec<str>,output:str) needs { std.sys.Fs } fails { Problem } {
+    if output.is_empty() { return }
+    let id=existing_id(output)
+    if id.is_none() { return }
+    for op in ops {
+        if operation_source(op) is .Some(path) {
+            if existing_id(path)==id { fail .Source }
+        }
+    }
+}
+
+priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fails { Problem } {
     let force = a[a.len()-1] == "--force"
     let n = if force { a.len()-1 } else { a.len() }
+    let replace=if force { replacement_allowed(a,n)? } else { false }
     match a[0] {
         "--help" | "-h" | "help" => print_line(HELP)?
         "--version" => print_line("Blood Moon $VERSION")?
+        "session" => cli_session(a)?
         "registration" => {
             if n < 4 { fail .Arguments }
             let method = report_method(a[1])?
@@ -268,17 +318,17 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             if tiled {
                 let d = DiskStack {align,plan:MasterTiles {roles:a[1].clone(),methods:methods.clone()},cp:Checkpoint {path:cp.clone()}}
                 while !disk_step(mut d,a[start..n],a[2])? {}
-                save(a[3],d.output,force)?
+                save(a[3],d.output,replace)?
             } else {
                 if !cp.is_empty() { fail .Arguments }
                 let frames = read_many(a[start..n])?
-                save(a[3],calibrated(move frames,a[1],align,a[2],methods)?,force)?
+                save(a[3],calibrated(move frames,a[1],align,a[2],methods)?,replace)?
             }
         }
         "frame" => {
             if n != 4 { fail .Arguments }
             let f = read_ser(a[1],sequence(a[1])?,positive(a[2])?)?
-            save(a[3],f,force)?
+            save(a[3],f,replace)?
         }
         "info" | "stars" | "header" => {
             if n != 2 { fail .Arguments }
@@ -314,7 +364,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             let recipe = if a[0] == "fitsip" { sip_recipe(csv) } else { field_recipe(csv) }
             let op = recipe ?? { fail .Arguments }
             process_token(mut f,op)?
-            save(a[3],f,force)?
+            save(a[3],f,replace)?
         }
         "fieldcolor" => {
             if n != 5 { fail .Arguments }
@@ -324,7 +374,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             let csv = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
             let op = color_recipe(csv,positive(a[3])?) ?? { fail .Arguments }
             process_token(mut f,op)?
-            save(a[4],f,force)?
+            save(a[4],f,replace)?
         }
         "catalog" => {
             if n != 4 { fail .Arguments }
@@ -349,7 +399,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "process" => {
             if n < 3 { fail .Arguments }
             let f = load(a[1])?
-            process_file(move f,a[2],a[3..n],force)?
+            process_file(move f,a[2],a[3..n],replace)?
         }
         "batch" => {
             if n < 5 || force { fail .Arguments }
@@ -375,8 +425,8 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             let align: Alignment = if a[3].starts_with("--track=") { motion(a[3][8..a[3].len()].clone())? } else { match a[3] { "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--align" => .Shift, "--similarity" => .Similarity, _ => .Off } }
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
-            let result = prepare(a,start,n,align,a[1])?
-            save(a[2],result,force)?
+            let result = prepare(a,start,n,align,a[1],if replace { a[2].clone() } else { "" })?
+            save(a[2],result,replace)?
         }
         "rgb" => {
             if n != 5 { fail .Arguments }
@@ -386,14 +436,14 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
                 if frames[c].planes != 1 || !compatible(frames[0],frames[c]) { fail .Mismatch }
                 for i in 0..f.w*f.h { f.data[c*f.w*f.h+i] = frames[c].data[i] }
             }
-            save(a[1],f,force)?
+            save(a[1],f,replace)?
         }
         _ => { fail .Arguments }
     }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host } {
+    provide { FilePublication, std.sys.Host } {
         let a = std.os.args()
         if a.is_empty() || a[0] == "gui" {
             let panel = ""
@@ -405,10 +455,13 @@ pub fn main() -> u8 {
                 if a[i].starts_with("--") { break }
                 paths.push(std.sys.Fs.resolve(a[i]) ?? a[i].clone())
             }
-            provide { AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(paths,panel,a.contains("--headless-render")) }
+            provide { std.tasks.PoolTasks, AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(paths,panel,a.contains("--headless-render")) }
         }
         if (try cli(a)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
+            if e == .Mismatch && a[0] == "session" {
+                std.sys.Stdio.eprintln("Use a version 3 list and all the same originals, even excluded files. Check the stack settings and any .bmresume file.")
+            }
             if e == .Mismatch && (a[0] == "resume" || a[0] == "calibrate") {
                 let checkpoint = a[0] == "resume"
                 for arg in a { if arg.starts_with("--checkpoint=") { checkpoint = true } }

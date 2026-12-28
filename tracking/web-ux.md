@@ -119,3 +119,22 @@ node tests/cancel.cjs /path/to/inputs build/BloodMoon.app/Contents/MacOS/bloodmo
 Check frames 309–317 and one dark, verifying all ten digests. Cancel, retry, save a named FITS and require the bytes to agree with the CLI. This tests the shared master mode. These exposures lack metadata needed to match a complete observing night. Sample more than one progress label during integration. Require at most one CSS pixel of movement between paints, a reachable center, at least 44 × 44 on touch and acknowledgement in 500 ms or less.
 
 Two trials each in emulated WebKit at 390 × 844 and 844 × 390, Chrome desktop at 1440 × 900 and Chrome phone emulation at 320 × 568 measured zero drift and 33–50 ms acknowledgement including automation. All eight exports matched. The first run used the installed build 40 as the reference. Repeat with the candidate CLI before release. Physical touch checks remain open.
+
+## Revision links at phone sizes
+
+The home, guide and editor revision links measured 15.39, 18.84 and 28 CSS pixels tall in mobile WebKit. All 18 touch checks failed on that engine. The landscape test had also reported 62 short editor links across both engines and treated them as exceptions. Remove the exception and require at least 44 × 44 CSS pixels. Scrolling the guide to the link and focusing it must leave it unobscured. Sample nine positions including near the four edges.
+
+Increasing the footer height first clipped a long filename and reduced the integrated preview. The caption check failed immediately at 874 × 296. Keep the two lines in a 28 px caption. At landscape widths of 568 and above with up to 460 px of height, use the space in the toolbar for Save master, Develop result and Review frames. Require the same Orion square at Fit in Develop, Stack and the result, at least 176 px at 874 × 296 and 152 px at 568 × 272.
+
+With the Playwright package and both browsers on hand, run from a checkout after `make web-test`. Provide the full revision to check both the displayed abbreviation and link. Append the production origin to either command for deployed assets.
+
+```sh
+node tests/revision.cjs 0.4.13 "$(git rev-parse HEAD)"
+node tests/landscape.cjs --touch
+```
+
+The local candidate passed 48 revision checks and the caption, image size, touch and rotation assertions in WebKit and Chrome. The iPhone 17 Pro simulator showed a 14 pt accessibility text rectangle for the editor link. In Safari landscape, two taps 18 pt above and below the center of that text opened the intended full GitHub commit URL. The external GitHub page reported a repeated rendering failure in that simulator. A direct HTTPS read returned 200 and the expected commit title. The local candidate used its development checkout revision. Repeat against the final release, including a physical browser when available.
+
+## Matching feedback
+
+The first Teide cutout run showed the right text in the DOM while the fixed stacking controls covered it in portrait and landscape WebKit. A generic reveal command scrolls just enough to show the report. Require visible top and bottom hit tests, a live status, preserved keyboard focus, the correct pin after Undo and exact B and V inclusion masks. [The field procedure](night-selection.md) distinguishes eight small real cutouts from the full-size Mac roster. Physical phone and assistive technology checks remain open.

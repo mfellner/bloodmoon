@@ -1,0 +1,129 @@
+namespace bloodmoon
+
+// Isolated AppKit routing probe. The source of the drag is synthetic.
+// The window, pinned UI delegate, private pasteboard and file URLs are real.
+priv extern service Probe {
+    @objc("setDelegate:") fn set_delegate(win:Native, delegate:Option<Native>)
+    @objc_class("NSPasteboard") fn pasteboard() -> Native
+    @objc("pasteboardWithUniqueName") fn private_board(cls:Native) -> Native
+    @objc("releaseGlobally") fn dispose_board(board:Native)
+    @objc("clearContents") fn clear(board:Native) -> i64
+    @objc("writeObjects:") fn write(board:Native, objects:Native) -> bool
+    @objc("setString:forType:") fn write_string(board:Native, text:Native, kind:Native) -> bool
+    @objc("fileURLWithPath:") fn file_url(cls:Native, path:Native) -> Native
+    @objc("draggingEntered:") fn enter(observer:Native,sender:Native) -> u64
+    @objc("draggingUpdated:") fn update(observer:Native,sender:Native) -> u64
+    @objc("prepareForDragOperation:") fn prepare(observer:Native,sender:Native) -> bool
+    @objc("performDragOperation:") fn perform(observer:Native,sender:Native) -> bool
+    fn implementation(cls:Native,sel:Native) -> Native = "class_getMethodImplementation"
+    fn alias(cls:Native,name:Native,imp:Native,sig:std.ffi.CStr) -> bool = "class_addMethod"
+}
+
+priv fn probe_source(board:Native) -> Option<Native> needs { AppKit,Probe } {
+    let base=AppKit.menu_item()
+    let cls=AppKit.allocate(base,std.ffi.cstr_static("BloodMoonDragInfoProbe"),0) ?? { return .None }
+    let board_op=AppKit.sel_register(std.ffi.cstr_static("draggingPasteboard"))
+    let mask_op=AppKit.sel_register(std.ffi.cstr_static("draggingSourceOperationMask"))
+    let mask=Probe.implementation(base,AppKit.sel_register(std.ffi.cstr_static("tag")))
+    let data=Probe.implementation(base,AppKit.sel_register(std.ffi.cstr_static("representedObject")))
+    if !Probe.alias(cls,mask_op,mask,std.ffi.cstr_static("Q@:")) { return .None }
+    if !Probe.alias(cls,board_op,data,std.ffi.cstr_static("@@:")) { return .None }
+    AppKit.register(cls)
+    let obj=AppKit.create(cls)
+    AppKit.store_event(obj,.Some(board))
+    AppKit.set_tag(obj,1)
+    .Some(obj)
+}
+
+pub fn main() -> u8 {
+    provide { AppKit, Probe, std.mem.Arena, std.sys.Host } {
+        let app=AppKit.app(AppKit.application())
+        let win=AppKit.create(AppKit.window())
+        AppKit.auto_release(win,false)
+        AppKit.title(win,ns("Blood Moon"))
+        let delegate=AppKit.create(AppKit.io_delegate())
+        Probe.set_delegate(win,.Some(delegate))
+        defer {
+            Probe.set_delegate(win,.None)
+            AppKit.release(delegate)
+            AppKit.release(win)
+        }
+        let controller=Integration {target:delegate,window:win,clear:delegate}
+        window_inputs(app,mut controller)
+        let control=controller.drop ?? { return 7 }
+        defer {
+            disable_drop(control)
+            if controller.pinch is .Some(pinch) { release_pinch(pinch) }
+        }
+        let loader=AppKit.sel_register(std.ffi.cstr_static("performDragOperation:"))
+        if !AppKit.responds(delegate,loader) { return 8 }
+        let board=Probe.private_board(Probe.pasteboard())
+        defer { Probe.dispose_board(board) }
+        let sender=probe_source(board) ?? { return 9 }
+        defer { AppKit.release(sender) }
+        let args=std.os.args()
+        if args.len()!=3 { return 10 }
+        let f=blank(3,2,1)
+        let s=Studio {frame:move f,name:"Sky",measurements:stats([0.0]),tex:ui.ImageId.none(),sample:true}
+        let objects=AppKit.create(AppKit.event_array())
+        defer { AppKit.release(objects) }
+        AppKit.add_event(objects,Probe.file_url(AppKit.url_class(),ns(args[0])))
+        let _=Probe.clear(board)
+        if !Probe.write(board,objects) { return 11 }
+        if Probe.enter(delegate,sender)!=1 || Probe.update(delegate,sender)!=1 || !Probe.prepare(delegate,sender) { return 12 }
+        // A hover followed by cancellation must not deliver files.
+        if drop_event(control,mut s) || !s.path.is_empty() { return 29 }
+        if !Probe.perform(delegate,sender) || Probe.perform(delegate,sender) { return 13 }
+        if !s.path.is_empty() || !drop_event(control,mut s) || s.path!=args[0] || s.frame.w!=1280 { return 14 }
+        if drop_event(control,mut s) { return 15 }
+        s.job.active=true
+        let _=drop_event(control,mut s)
+        if Probe.enter(delegate,sender)!=0 || Probe.prepare(delegate,sender) || Probe.perform(delegate,sender) { return 16 }
+        s.job=StackJob {}
+        let _=drop_event(control,mut s)
+        AppKit.set_tag(sender,16)
+        if Probe.enter(delegate,sender)!=0 || Probe.prepare(delegate,sender) || Probe.perform(delegate,sender) { return 17 }
+        AppKit.set_tag(sender,1)
+        let _=Probe.clear(board)
+        if !Probe.write_string(board,ns("https://example.invalid/no.fit"),file_url_type()) { return 18 }
+        if Probe.perform(delegate,sender) || drop_event(control,mut s) { return 19 }
+        let _=Probe.clear(board)
+        if !Probe.write_string(board,ns("file://remote.invalid/path.fit"),file_url_type()) { return 20 }
+        if Probe.perform(delegate,sender) { return 21 }
+        let _=Probe.clear(board)
+        AppKit.add_event(objects,Probe.file_url(AppKit.url_class(),ns(args[1])))
+        if !Probe.write(board,objects) || !Probe.perform(delegate,sender) { return 22 }
+        if !drop_event(control,mut s) || s.page!=1 || s.review.rows.len()!=2 { return 23 }
+        if s.review.rows[0].path!=args[0] || s.review.rows[1].path!=args[1] { return 24 }
+        let _=Probe.clear(board)
+        AppKit.clear_events(objects)
+        AppKit.add_event(objects,Probe.file_url(AppKit.url_class(),ns(args[2])))
+        if !Probe.write(board,objects) || !Probe.perform(delegate,sender) { return 25 }
+        if !drop_event(control,mut s) || s.review.rows.len()!=4 || s.review.current!=0 { return 26 }
+        if !s.review.rows[2].path.ends_with("/01.jpg") || !s.review.rows[3].path.ends_with("/02.jpg") { return 27 }
+        if s.path!=args[0] || s.frame.w!=1280 { return 28 }
+        // A new task acquired the workspace after AppKit accepted the paths.
+        if !Probe.perform(delegate,sender) { return 30 }
+        s.job.active=true
+        if !drop_event(control,mut s) || !s.review.notice.starts_with("Finish") { return 31 }
+        s.job=StackJob {}
+        if drop_event(control,mut s) || s.review.rows.len()!=4 { return 32 }
+        let other=AppKit.create(AppKit.window())
+        AppKit.auto_release(other,false)
+        let second=AppKit.create(AppKit.io_delegate())
+        Probe.set_delegate(other,.Some(second))
+        defer {
+            Probe.set_delegate(other,.None)
+            AppKit.release(second)
+            AppKit.release(other)
+        }
+        let next=enable_drop(other,second) ?? { return 33 }
+        if !Probe.perform(second,sender) { disable_drop(next); return 34 }
+        if drop_event(control,mut s) { disable_drop(next); return 35 }
+        disable_drop(next)
+        if Probe.perform(second,sender) || Probe.enter(second,sender)!=0 { return 36 }
+        if Probe.enter(delegate,sender)!=1 { return 37 }
+        std.sys.Stdio.eprintln("AppKit drop registration, URL dispatch, rejected drags, photo, stack and folder import passed")
+        0
+    }
+}

@@ -1,7 +1,7 @@
 namespace bloodmoon
 
 test "scan and match FITS metadata then select the sharper reference" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let r = Review {}
         for i in 0..3 {
             let f = blank(32,32,1)
@@ -28,7 +28,7 @@ priv fn review_fixture() -> Studio {
 }
 
 test "one absolute rotation survives bypass, undo, recipe and failed updates" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         action(mut s,.Rotate(90))?
         assert s.frame.data == [4.0,1.0,5.0,2.0,6.0,3.0]
@@ -60,7 +60,7 @@ test "one absolute rotation survives bypass, undo, recipe and failed updates" {
 }
 
 test "parameter edits, bypass, reorder and removal replay from source" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         action(mut s,.Apply(11))?
         action(mut s,.Step(0,4))?
@@ -81,7 +81,7 @@ test "parameter edits, bypass, reorder and removal replay from source" {
 }
 
 test "review excludes outliers, skips duplicates and never deletes source files" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         for i in [2u64,4,99] { save("/$i.fit",Frame { w: 1, h: 1, data: [i.to_f32()] },false)? }
         ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/2.fit","/4.fit","/99.fit","/4.fit"]))
@@ -127,7 +127,7 @@ test "review excludes outliers, skips duplicates and never deletes source files"
 }
 
 test "selected alignment reference defines the output coordinates" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let a = blank(20,20,1)
         let b = blank(20,20,1)
@@ -146,7 +146,7 @@ test "selected alignment reference defines the output coordinates" {
 }
 
 test "incompatible and missing frames leave current document intact" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         save("/a.fit",blank(3,3,1),false)?
         save("/b.fit",blank(4,4,1),false)?
@@ -162,7 +162,7 @@ test "incompatible and missing frames leave current document intact" {
 }
 
 test "SER review includes individual exposures in one capture" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let b = std.bytes.Bytes.new()
         b.push_str("LUCAM-RECORDER")
@@ -207,7 +207,7 @@ test "compact and normal review clicks route to the selected exposure" {
 }
 
 test "Process clicks set an angle and open an adjustment in both layouts" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         for width in [760.0f32,1170.0] {
             let s = review_fixture()
             s.tab = 1
@@ -235,7 +235,7 @@ test "Process clicks set an angle and open an adjustment in both layouts" {
     }
 }
 test "native selection restores reference, order, inclusion and settings atomically" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         for i in [2u64,4,99] { save("/$i.fit",Frame { w:1,h:1,data:[i.to_f32()] },false)? }
         add_exposures(mut s.review,["/2.fit","/4.fit","/99.fit"])?
@@ -255,7 +255,7 @@ test "native selection restores reference, order, inclusion and settings atomica
 }
 
 test "a paused tile job ignores changes, cancels cleanly and can restart" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let original = s.frame.data.clone()
         save("/a.fit",blank(400,400,1),false)?
@@ -294,7 +294,7 @@ test "quality filters keep calibration, prior exclusions and unavailable widths"
 }
 
 test "cancel and reopen a native stack with a completed tile" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         save("/a.fit",blank(400,400,1),false)?
         save("/b.fit",blank(400,400,1),false)?
@@ -328,7 +328,7 @@ test "cancel and reopen a native stack with a completed tile" {
 }
 
 test "Mac date grouping blocks incomplete masters and completes the scanned job" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let paths: Vec<str> = ["/light_a.fit","/light_b.fit","/light_c.fit","/dark_b.fit","/dark_a.fit"]
         for i in 0..5 {
@@ -384,7 +384,7 @@ test "Mac stack preview picks the two target positions in both layouts" {
 }
 
 test "Mac composes mono filters after relink with a non-first reference" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let paths: Vec<str> = ["/one.fit","/two.fit","/three.fit"]
         for i in 0..3 {
@@ -450,7 +450,7 @@ test "Mac review keeps the same star and stretch across previews and clears hidd
 }
 
 test "Mac assigns FITS roles before integration and keeps manual overrides" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s=review_fixture()
         let paths: Vec<str> = ["/dark.fit","/2.fit","/3.fit","/4.fit","/5.fit"]
         let types: Vec<str> = ["BIAS","DARK","FLAT","LIGHT FRAME","OBJECT"]
@@ -498,7 +498,7 @@ test "one-row reductions agree across drizzle, rejection, weighting and filter c
 }
 
 test "Mac pause and cancel keep an unfinished in-memory drizzle separate from the document" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let original = s.frame.data.clone()
         let f = blank(256,256,1)
@@ -566,7 +566,7 @@ test "night matching preserves compatible references and restores culling across
 }
 
 test "Mac yields inside one calibration group and weighted sky pass, then cancels and retries" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let paths: Vec<str> = ["/one.fit","/two.fit","/dark.fit","/flat.fit"]
         for i in 0..4 {
@@ -636,7 +636,7 @@ test "full resolution mono preview preserves raw samples and every tone control"
 }
 
 test "batch stops at pause, a changed source, and the final nonweighted tile" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory, std.tasks.SimClock } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory, std.tasks.SimClock } {
         let s = review_fixture()
         let old = s.frame.data.clone()
         let f = blank(256,256,1)
@@ -665,7 +665,7 @@ test "batch stops at pause, a changed source, and the final nonweighted tile" {
 }
 
 test "large result remains private until its statistics, preview and source checks finish" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()
         let old = s.frame.data.clone()
         let f = blank(1161,913,1)
@@ -701,7 +701,7 @@ test "large result remains private until its statistics, preview and source chec
 }
 
 test "a paused private result cannot replace the document after a same-time row substitution" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s=review_fixture()
         let old=s.frame.data.clone()
         assert phase_fraction(s.job)==0.0
@@ -721,4 +721,429 @@ test "a paused private result cannot replace the document after a same-time row 
         assert !s.job.active && s.frame.data==old && s.first_preview.is_empty()
         assert s.review.notice.contains("Integration")
     }
+}
+
+test "repeated arrows then Space act on the latest row before repaints" {
+    let s=review_fixture()
+    s.page=1
+    s.review.rows=[Exposure {path:"one.fit"},Exposure {path:"two.fit"},Exposure {path:"three.fit"}]
+    let scene=ui.Scene.open<Msg>(1536,760.0,590.0)
+    let sh=ui.FakeShell {}
+    let text=ui.OutlineText {advance:7.0}
+    let _=scene.step_with(s,mut sh,text,draw)
+    scene.input_with(mut s,.Key {key:.Down},draw,change)
+    assert s.review.current==1
+    scene.input_with(mut s,.Key {key:.Space},draw,change)
+    assert !s.review.rows[1].included && s.review.rows[0].included
+    scene.input_with(mut s,.Key {key:.Down},draw,change)
+    scene.input_with(mut s,.Key {key:.Down},draw,change)
+    assert s.review.current==2
+    scene.input_with(mut s,.Key {key:.Up},draw,change)
+    scene.input_with(mut s,.Key {key:.Space},draw,change)
+    assert s.review.current==1 && s.review.reference==0 && included_count(s.review)==3
+}
+
+test "reopening a selection restores the same detector location and locked stretch before scanning" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        for i in [3u64,5,7] { save("/$i.fit",Frame {w:2,h:1,data:[-42.5,i.to_f32()]},false)? }
+        add_exposures(mut s.review,["/3.fit","/5.fit","/7.fit"])?
+        s.review.current=2
+        s.review.reference=1
+        s.review.rows[0].included=false
+        s.review.detail=true
+        s.review.cx=0.25
+        s.review.cy=0.875
+        s.review.locked=.Some(Tune {black:-42.5,white:65534.125,stretch:80.0})
+        s.review.masters=["mean","median","mad","night"]
+        let text=selection_text(s)?
+        s.review=Review {}
+        add_exposures(mut s.review,["/7.fit","/5.fit","/3.fit"])?
+        resume_session(mut s,text)?
+        assert s.review.current==2 && s.review.reference==1 && !s.review.rows[0].included
+        assert s.review.detail && s.review.cx==0.25 && s.review.cy==0.875
+        let .Some(t)=s.review.locked else { assert false; return }
+        assert t.black == -42.5 && t.white == 65534.125 && t.stretch==80.0
+        assert s.review.masters==["mean","median","mad","night"]
+        assert selection_text(s)? == text
+    }
+}
+
+test "relink refuses a substituted exposure despite unchanged name length and time" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        let f=blank(33,16,1)
+        save("/light.fit",f,false)?
+        save("/second.fit",f,false)?
+        add_exposures(mut s.review,["/light.fit","/second.fit"])?
+        s.review.current=1
+        let text=selection_text(s)?
+        let keys=exposure_keys(s.review)?
+        s.review.current=0
+        f.data[500]=12.5
+        save("/second.fit",f,true)?
+        assert exposure_keys(s.review)?==keys
+        assert (try resume_session(mut s,text)) is .Err(.Mismatch)
+        assert s.review.current==0
+    }
+}
+
+test "paused and cancelled session checks never publish partial selections or overwrite a changed destination" {
+    provide { FilePublication, std.sys.MemFs, std.tasks.SimClock } {
+        let s=review_fixture()
+        let f=blank(1024,513,1)
+        f.data[501]=2.125
+        save("/first.fit",f,false)?
+        f.data[502]=12.5
+        save("/last.fit",f,false)?
+        add_exposures(mut s.review,["/first.fit","/last.fit"])?
+        s.review.current=1
+        s.review.reference=1
+        s.review.detail=true
+        s.review.cx=0.25
+        let image=s.frame.data.clone()
+        assert (try begin_session(mut s,1,"/first.fit","")) is .Err(.Exists)
+        begin_session(mut s,1,"/check.bmoon","")?
+        stack_turn(mut s)
+        assert s.job.active && s.job.session.offset==1048576 && s.job.session.index==0
+        assert phase_fraction(s.job)>0.0 && phase_fraction(s.job)<0.5
+        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        stack_turn(mut s)
+        assert s.job.paused && s.job.session.offset==1048576
+        let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        assert !s.job.active && file_stamp("/check.bmoon").is_none()
+        assert s.review.current==1 && s.review.reference==1 && s.frame.data==image
+        begin_session(mut s,1,"/check.bmoon","")?
+        stack_turn(mut s)
+        write_settings("/check.bmoon","new work")?
+        while s.job.active { stack_turn(mut s) }
+        assert (std.sys.Fs.read_text("/check.bmoon") ?? "")=="new work"
+        begin_session(mut s,1,"/check.bmoon","")?
+        while s.job.active { stack_turn(mut s) }
+        let text=std.sys.Fs.read_text("/check.bmoon") ?? { assert false; return }
+        assert text==selection_text(s)? && text.contains("Blood Moon 3")
+        s.review=Review {}
+        add_exposures(mut s.review,["/last.fit","/first.fit"])?
+        begin_session(mut s,2,"",text)?
+        stack_turn(mut s)
+        let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        assert s.review.rows[0].path=="/last.fit" && !s.review.detail && s.review.current==0
+        f.data[502]=15.0
+        save("/last.fit",f,true)?
+        begin_session(mut s,2,"",text)?
+        while s.job.active { stack_turn(mut s) }
+        assert s.review.notice.contains("mismatch") && s.review.rows[0].path=="/last.fit" && s.review.current==0
+        f.data[502]=12.5
+        save("/last.fit",f,true)?
+        begin_session(mut s,2,"",text)?
+        stack_turn(mut s)
+        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        while s.job.active { stack_turn(mut s) }
+        assert s.review.rows[0].path=="/first.fit" && s.review.current==1 && s.review.reference==1
+        assert s.review.detail && s.review.cx==0.25 && s.frame.data==image
+    }
+}
+
+test "session verification reuses one capture digest across sequence positions" {
+    provide { std.sys.MemFs } {
+        write_settings("/sequence.ser","sample")?
+        let r=Review {}
+        for i in 0..19 { r.rows.push(Exposure {path:"/sequence.ser",index:i}) }
+        let j=session_files(r)?
+        assert !verify_files(mut j)? && j.session.index==8 && j.session.seen.len()==1
+        assert !verify_files(mut j)? && j.session.index==16
+        assert verify_files(mut j)? && j.session.index==19
+        for sum in j.session.digests { assert sum==j.session.digests[0] }
+        let p=Session {keys:exposure_keys(r)?,digests:j.session.digests.clone()}
+        for i in 0..19 { p.flags.push("on") }
+        let text=session_text(p)
+        assert relink(text,p.keys).is_none()
+        assert relink(text,p.keys,p.digests).is_some()
+        p.digests[0]=""
+        assert relink(text,p.keys,p.digests).is_none()
+        assert relink(session_text(p),p.keys,p.digests).is_none()
+    }
+}
+
+test "a byte change after reduction prevents publication even in excluded inputs" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        let f=blank(4,4,1)
+        for name in ["/a.fit","/b.fit","/outlier.fit"] { save(name,f,false)? }
+        add_exposures(mut s.review,["/a.fit","/b.fit","/outlier.fit"])?
+        s.review.rows[2].included=false
+        s.align=.Off
+        let text=selection_text(s)?
+        integrate_selection(mut s)?
+        assert s.job.active
+        while !advance(mut s.job,s.review)? {}
+        let master=collect_result(mut s.job)?
+        let changed=blank(4,4,1)
+        changed.data[0]=1.25
+        for path in ["/outlier.fit","/b.fit"] {
+            save(path,changed,true)?
+            assert (try save_session_master("/master.fit",master,text,s.review)) is .Err(.Mismatch)
+            assert !(std.sys.Fs.exists("/master.fit") ?? true)
+            save(path,f,true)?
+        }
+        save_session_master("/master.fit",master,text,s.review)?
+        assert load("/master.fit")?.data==f.data
+    }
+}
+
+test "a file drop protects edits, the review cursor and an active stack" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        let f=blank(3,2,1)
+        f.data[0]=42.0
+        for path in ["/original.fits","/a.fit","/b.fit","/c.fit","/d.fit"] { save(path,f,false)? }
+        write_settings("/bad.fit","broken")?
+        let photo=s.frame.data.clone()
+        assert (try receive_files(mut s,["/bad.fit"])) is .Err(_)
+        assert s.frame.data==photo && s.page==2 && s.review.rows.is_empty()
+        receive_files(mut s,["/a.fit"])?
+        assert s.frame.data==f.data && s.path=="/a.fit" && s.page==2
+        s.zoom=2.0
+        s.pan_x=0.25
+        s.at=1
+        s.steps.push("mirror")
+        receive_files(mut s,["/b.fit"])?
+        assert s.page==1 && s.path=="/a.fit" && s.zoom==2.0 && s.pan_x==0.25 && s.steps==["mirror"]
+        assert s.review.rows.len()==1 && s.review.rows[0].path=="/b.fit"
+        receive_files(mut s,["/c.fit","/b.fit"])?
+        assert s.review.rows.len()==2 && s.review.current==0
+        s.review.current=1
+        s.review.reference=1
+        s.review.detail=true
+        s.review.detail_zoom=4.0
+        s.review.rows[0].included=false
+        s.job.active=true
+        s.job.paused=true
+        assert (try receive_files(mut s,["/d.fit"])) is .Err(_)
+        s.job=StackJob {}
+        assert (try receive_files(mut s,["/d.fit","/missing.fit"])) is .Err(.Read)
+        assert s.review.rows.len()==2 && s.review.current==1 && s.review.reference==1
+        receive_files(mut s,["/d.fit"])?
+        assert s.review.rows.len()==3 && s.review.current==1 && s.review.reference==1
+        assert !s.review.rows[0].included && s.review.detail && s.review.detail_zoom==4.0
+        assert s.frame.data==f.data && s.at==1
+    }
+}
+
+priv fn access_fixture() -> Studio {
+    let s = review_fixture()
+    s.page = 1
+    s.align = .Shift
+    for i in 0..50 { s.review.rows.push(Exposure { path: "/private/sky_20261227_long_name_$i.fit" }) }
+    s.review.rows[2].role = "D"
+    s.review.rows[2].included = false
+    s.review.preview=ui.ImageId {raw:1}
+    s.review.w=800
+    s.review.h=600
+    s.review.channels=1
+    s.review.dirty=false
+    s
+}
+
+test "review accessibility exposes full labels, active frame, role, lock and preview in both sizes" {
+    for w in [760.0f32,1170.0] {
+        let s = access_fixture()
+        let scene = ui.Scene.open<Msg>(1536,w,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance: 7.0 }
+        let root = ui.key("root").child("stacking")
+        let list = root.child("list")
+        let frame = list.child("frames")
+        let viewer = root.child("viewer")
+        let nav=viewer.child("nav")
+        let _ = scene.step_with(s,mut sh,text,draw)
+        assert scene.a11y.speak(frame.child("0").child("preview").child("input")).contains("Preview frame 1 of 50, sky_20261227_long_name_0.fit, Light, reference, button, selected")
+        assert scene.a11y.speak(frame.child("2").child("preview").child("input")).contains("Dark, excluded, button")
+        assert scene.a11y.speak(list.child("pages").child("next").child("input")) == "Next page of frames, button"
+        assert scene.a11y.speak(nav.child("next").child("input")) == "Next frame, button"
+        assert scene.a11y.speak(nav.child("lock").child("input")).contains("Lock stretch")
+        assert scene.a11y.speak(viewer.child("preview").child("image")).contains("Frame 1 of 50, sky_20261227_long_name_0.fit, Light, reference")
+        scene.input_with(mut s,.Key {key:.Char {ch:'l'},mods:ui.Mods {cmd:true}},draw,change)
+        scene.input_with(mut s,.Key {key:.Down},draw,change)
+        let _ = scene.step_with(s,mut sh,text,draw)
+        assert scene.a11y.speak(nav.child("prev").child("input")) == "Previous frame, button"
+        assert scene.a11y.speak(nav.child("lock").child("input")).contains("checked")
+        assert scene.a11y.speak(frame.child("1").child("preview").child("input")).contains("included, button, selected")
+        assert !scene.a11y.speak(frame.child("0").child("preview").child("input")).contains("selected")
+    }
+}
+
+test "keyboard review pins the current light and moves between detector regions without editing another photo" {
+    let s=access_fixture()
+    let scene = ui.Scene.open<Msg>(1536,760.0,590.0)
+    let sh = ui.FakeShell {}
+    let text = ui.OutlineText { advance: 7.0 }
+    let _ = scene.step_with(s,mut sh,text,draw)
+    let cmd=ui.Mods {cmd:true}
+    let shift=ui.Mods {shift:true}
+    scene.input_with(mut s,.Key {key:.Char {ch:'l'},mods:cmd},draw,change)
+    assert s.review.locked.is_some()
+    scene.input_with(mut s,.Key {key:.Char {ch:'4'},mods:cmd},draw,change)
+    assert s.review.detail && s.review.detail_zoom==4.0
+    scene.input_with(mut s,.Key {key:.Right,mods:shift},draw,change)
+    scene.input_with(mut s,.Key {key:.Up,mods:shift},draw,change)
+    assert s.review.cx==0.625 && s.review.cy==0.375 && s.review.current==0
+    scene.input_with(mut s,.Key {key:.Down},draw,change)
+    scene.input_with(mut s,.Key {key:.Char {ch:'r'},mods:cmd},draw,change)
+    assert s.review.current==1 && s.review.reference==1
+    scene.input_with(mut s,.Key {key:.Down},draw,change)
+    scene.input_with(mut s,.Key {key:.Char {ch:'r'},mods:cmd},draw,change)
+    assert s.review.current==2 && !s.review.rows[2].included && s.review.reference==1
+    assert s.review.locked.is_some() && s.review.detail && s.review.cx==0.625
+    for j in 0..10 { scene.input_with(mut s,.Key {key:.Left,mods:shift},draw,change) }
+    assert s.review.cx==0.125
+    scene.input_with(mut s,.Key {key:.Right,mods:shift},draw,change)
+    assert s.review.cx==0.25
+    scene.input_with(mut s,.Key {key:.Char {ch:'0'},mods:cmd},draw,change)
+    assert !s.review.detail && s.review.locked.is_some()
+    assert s.zoom==1.0 && s.frame.data==[1.0,2.0,3.0,4.0,5.0,6.0]
+}
+
+test "review shortcuts leave calibration, tracking, loading and suspended states intact" {
+    let s=access_fixture()
+    let scene = ui.Scene.open<Msg>(1536,760.0,590.0)
+    let sh = ui.FakeShell {}
+    let text = ui.OutlineText { advance: 7.0 }
+    let cmd=ui.Mods {cmd:true}
+    s.align=.Track(0.0,1.0)
+    s.review.current=1
+    let _=scene.step_with(s,mut sh,text,draw)
+    scene.input_with(mut s,.Key {key:.Char {ch:'4'},mods:cmd},draw,change)
+    scene.input_with(mut s,.Key {key:.Char {ch:'r'},mods:cmd},draw,change)
+    assert !s.review.detail && s.review.reference==0 && s.review.current==1
+    s.review.dirty=true
+    scene.input_with(mut s,.Key {key:.Char {ch:'l'},mods:cmd},draw,change)
+    assert s.review.locked.is_none() && s.review.notice.contains("preview")
+    s.job.active=true
+    s.job.paused=true
+    scene.input_with(mut s,.Key {key:.Down},draw,change)
+    assert s.review.current==1 && s.job.active && s.job.paused
+}
+
+test "quality field handles text selection without changing the cropped frame" {
+    let s=access_fixture()
+    s.review.pane=1
+    s.review.detail=true
+    let scene=ui.Scene.open<Msg>(1536,760.0,590.0)
+    let sh=ui.FakeShell {}
+    let text=ui.OutlineText {advance:7.0}
+    let id=ui.key("root").child("stacking").child("settings").child("choices1").child(limit_label(s.review.metric))
+    let _=scene.step_with(s,mut sh,text,draw)
+    scene.input_with(mut s,.Focus {id},draw,change)
+    scene.input_with(mut s,.Commit {text:"83"},draw,change)
+    let _=scene.step_with(s,mut sh,text,draw)
+    assert scene.focused()==id && s.review.limit=="83"
+    scene.input_with(mut s,.Key {key:.Left,mods:ui.Mods {shift:true}},draw,change)
+    scene.input_with(mut s,.Commit {text:"7"},draw,change)
+    assert s.review.limit=="87" && s.review.current==0 && s.review.cx==0.5
+    scene.input_with(mut s,.Key {key:.Space},draw,change)
+    assert s.review.rows[0].included
+}
+
+test "keyboard progress pauses, resumes and cancels without changing the last good photo" {
+    let s=access_fixture()
+    s.review.current=1
+    s.review.detail=true
+    s.job=StackJob {active:true,mode:"mean",order:[0,1],paths:["first.fit","second.fit"]}
+    let scene=ui.Scene.open<Msg>(1536,760.0,590.0)
+    let sh=ui.FakeShell {}
+    let text=ui.OutlineText {advance:7.0}
+    let id=ui.key("progress").child("buttons")
+    let _=scene.step_with(s,mut sh,text,draw)
+    assert scene.a11y.speak(id.child("cancel"))=="Cancel, button"
+    for paused in [true,false,true] {
+        scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
+        assert s.job.active && s.job.paused==paused
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert scene.a11y.speak(id.child("pause"))==if paused {"Resume, button"} else {"Pause, button"}
+    }
+    scene.input_with(mut s,.Key {key:.Escape},draw,change)
+    assert !s.job.active && s.review.current==1 && s.review.detail && s.review.reference==0
+    assert s.frame.data==[1.0,2.0,3.0,4.0,5.0,6.0]
+}
+
+test "View menu zoom stays on the review page" {
+    let s=access_fixture()
+    s.zoom=2.75
+    s.pan_x=0.25
+    for code in [24u64,25,24,26] {
+        let _=change(mut s,menu_zoom(s.page,code),ui.Cmds.new<Msg>())
+        assert s.review.detail==(code==24) && s.zoom==2.75 && s.pan_x==0.25
+    }
+    s.page=2
+    let _=change(mut s,menu_zoom(s.page,26),ui.Cmds.new<Msg>())
+    assert s.zoom==1.0
+}
+
+test "matching a night names an absent flat and Undo restores the previous rows" {
+    let light: Vec<str> = ["M 101","2026-05-12","V","300","sq33","0.79","full","5","2026-05-12"]
+    let dawn=light.clone()
+    dawn[1]="2026-05-13"
+    let small=dawn.clone()
+    small[6]="2400"
+    let r=Review {rows:[Exposure {path:"one",obs:light.clone()},Exposure {path:"two",obs:dawn.clone()},
+        Exposure {path:"bias",obs:dawn.clone(),role:"B"},Exposure {path:"dark",obs:dawn.clone(),role:"D"},
+        Exposure {path:"flat",obs:small,role:"F"}],reference:1}
+    edit_selection(mut r,.Grouping(2))
+    edit_selection(mut r,.Match)
+    assert r.notice=="No matching flats · 2 lights · 1 bias · 1 dark"
+    assert !r.rows[4].included && r.reference==1
+    edit_selection(mut r,.UndoMatch)
+    assert r.rows[4].included && r.reference==1 && !r.notice.contains("No matching")
+    r.rows[4].obs=dawn.clone()
+    edit_selection(mut r,.Match)
+    assert r.notice=="2 lights · 1 bias · 1 dark · 1 flat"
+    assert r.rows[4].included && r.reference==1
+}
+
+test "matching several nights leaves unrelated darks and missing clocks out of timed groups" {
+    let a:Vec<str> = ["M101","2026-05-12","B","300","sq33","0.79","full","5","2026-05-12"]
+    let dawn=a.clone()
+    dawn[1]="2026-05-13"
+    let b=dawn.clone()
+    b[8]="2026-05-13"
+    let later=b.clone()
+    later[1]="2026-05-14"
+    later[8]="2026-05-14"
+    let unrelated=later.clone()
+    unrelated[0]="Other"
+    let missing=a.clone()
+    missing[8]=""
+    let invalid=a.clone()
+    invalid[1]="2026-02-29"
+    invalid[8]=""
+    let rows: Vec<Exposure> = [
+        Exposure {path:"orphan",obs:later,role:"D"},
+        Exposure {path:"first",obs:a.clone()},
+        Exposure {path:"dawn",obs:dawn.clone()},
+        Exposure {path:"second",obs:b.clone()},
+        Exposure {path:"other",obs:unrelated},
+        Exposure {path:"matched",obs:b,role:"D"},
+        Exposure {path:"prior",obs:a,role:"D"},
+        Exposure {path:"clock",obs:missing.clone()},
+        Exposure {path:"noClock",obs:missing,role:"D"},
+        Exposure {path:"invalid",obs:invalid}
+    ]
+    let r=Review {rows:move rows,current:1,reference:3}
+    edit_selection(mut r,.Grouping(2))
+    edit_selection(mut r,.Nights)
+    assert !r.rows[0].included && !r.rows[4].included && !r.rows[7].included && !r.rows[8].included && !r.rows[9].included
+    assert r.notice=="3 lights · 2 darks" && r.reference==3
+    assert r.rows[1].included && r.rows[2].included && r.rows[3].included && r.rows[5].included && r.rows[6].included
+    edit_selection(mut r,.UndoMatch)
+    assert r.rows.len()==10 && r.reference==3
+    for row in r.rows { assert row.included }
+    edit_selection(mut r,.Grouping(1))
+    edit_selection(mut r,.Nights)
+    assert r.notice=="4 lights · 3 darks" && !r.rows[0].included && !r.rows[9].included
+    edit_selection(mut r,.UndoMatch)
+    edit_selection(mut r,.Grouping(0))
+    edit_selection(mut r,.Nights)
+    assert r.rows[0].included && r.rows[8].included && !r.rows[9].included
 }

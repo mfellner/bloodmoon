@@ -64,3 +64,54 @@ Across both sets of measured pairs the longest flat step was 12.001 ms, light co
 The first version redrew after every chunk and increased one compact trial from 699 to 1,487 ms. Batching helped, but under concurrent load the last combination and redraw still took 115.82 ms in one run. A simplified mono display path reduced typical time yet left outliers of 167.04 and 100.61 ms. Moving result statistics, preview preparation and final checks into successive stages fixed those failures on this set. A first staged trial still took 639 ms median against 576 ms in compact mode. Applying corrections in place and selecting the middle noise difference without sorting every sample gave the table above. Larger frames, real registration and live device interaction still require separate evidence.
 
 A later test swapped the selected input rows while the finished image was paused. A timestamp check on the original list alone allowed this artificial substitution. The release candidate now compares row paths, sequence indices and file sizes as well. A second five-pair run at each size used this guard. Compact elapsed time was 498.298 ms median (486.328–506.686) against 549.169 ms (545.435–563.714). Default was 514.046 ms (504.726–523.245) against 593.217 ms (590.366–601.687). The maximum cancellation was 10.287 ms. The output digest stayed identical.
+
+## Reopen the same star in a saved night
+
+The previous Mac build discarded the detail view and locked stretch when reordering the list. The web editor sent Auto to the worker in place of the saved stretch. Session version 2 records the detector-relative center, zoom, display mode and an optional locked black, white and asinh stretch. The session accepts only finite numbers and a valid range. No arbitrary recipe or path is executed. Earlier sessions reopen at Fit with automatic stretch. A pinned row must be an included light. Version 1 Mac sessions with no light could contain a dummy reference to row zero. That case reopens unpinned.
+
+Use the same [Holomon originals](#reproduce-the-build-32-check) for the installed CLI run and both window sizes. The first command checks the CLI samples with NumPy. Supply a new directory for the results.
+
+```sh
+python3 tests/holomon.py "$raw" "$out"
+export BLOODMOON_CLI="$(command -v bloodmoon)"
+python3 tests/observing.py "$raw" "$out/clean.fit" "$BLOODMOON_CLI"
+node tests/relink.cjs "$raw"
+```
+
+The second command drives the background reader, keyboard event handler and offscreen Metal rendering. It selects all 420 frames and excludes the 52 light frames of other durations with Space. At frame 313 (23:59:20) it pins the light, locks the stretch and zooms to 4×. It checks the same view at 314 (00:00:34), returns to that frame, saves a 20,025-byte session and adds the originals again in reverse order. A malformed manifest must leave the reversed list intact. Restoring the valid manifest must reproduce the saved text exactly. Strict Night must refuse the incomplete metadata. The shared reduction of 353 lights with 15 calibration frames pauses after a tile, cancels and restarts from that checkpoint. The master must survive overwrite rejection and reopen without a single sample difference. The harness verifies all original checksums before and after the run.
+
+One run per window on Apple silicon reported the following timings. Key time includes the selection paint, photo time includes the next completed preview. Stack timings cover the application state machine without the progress window redraw. The cancel column measures the state transition alone. These are engineering measurements on public data. They exclude physical input, save dialogs and spoken feedback.
+
+| Window | Key p95 | Photo p95 | Stack p95 | Cancel | Elapsed | Peak RSS | Different samples of 2,174,144 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 760 × 590 | 2.299 ms | 40.064 ms | 7.814 ms | 0.020 ms | 22.407 s | 111,558,656 B | 0 |
+| 1170 × 800 | 3.475 ms | 42.398 ms | 7.868 ms | 0.021 ms | 23.749 s | 135,036,928 B | 0 |
+
+The browser check uses four lights across midnight and one dark, within the editor limits. With Playwright, Chrome and WebKit installed, run the third command after `make web-test` and again with the production origin appended. Check pin, inclusion, group, zoom, stretch, pixel checksum and detector center on a new page after reversing the files. Both trials of all four layouts measured zero center error. A rejected manifest initially shrank the 320 × 568 footer by one CSS pixel. Waiting three animation frames also showed an eight-pixel height change in landscape. The first minimum height fix left one extra border pixel. The portrait layout now retains its minimum and the landscape divider is inset. Two fresh runs per layout verified identical geometry after each error. The Wasm tests also exercise 1:1, rotation, linear and automatic preview modes, and an invalid stretch.
+
+The session checks filename, size, modification time and sequence index. Different content with the same four fields can still match. The [checkpoint](release-plan.md#content-checked-restart) separately verifies the original bytes. Keep independent, read-only copies.
+
+## Verify every exposure when reopening
+
+The earlier session format accepted a modified detector sample when the file name, size and modification time stayed the same. Both the Mac and browser tests reproduced this substitution. New version 3 sessions keep a BLAKE3 digest of each original file, including excluded rows. The Mac reads at most 1 MiB or eight entries per verification step. Repeated positions in one SER use the same file digest. Pause and Cancel work during both Save and Restore. The web engine computes the digest while inspecting an exposure. If decoding fails, it can read the original bytes separately so you can keep a rejected row in the session.
+
+Reproduce the [full-night trial](#reopen-the-same-star-in-a-saved-night) with the Python `blake3` package as an additional independent check. Verify the 420 digests against the files in their original order. Check that the selected row, reference and view survive reverse relinking. With a paused verification, cancel both a save and a restore and require the previous session to survive. Change the destination while a save is in progress. No partial result may appear. Browser tests change a byte 4,096 bytes from the end of one excluded FITS copy, set its modification time inside the original millisecond and assert every saved identity field agrees. Reopening must fail and leave the prior selection alone. Repeat with the original and require an exact display checksum.
+
+The version 3 file was 48,167 bytes. All 420 digests agreed with Python blake3 1.0.12. Each window measured 3,490 verification steps including progress renders, one save and one restore. The original CLI and Python checks still agreed on all 2,174,144 final samples. A one-byte change with identical metadata was rejected in all four browser layouts. Restoring the original recovered the previous view. An additional Wasm test checks a three-byte corrupt exposure and a valid portable pixmap against independent byte digests.
+
+| Window | Save | Restore | Verification p95 | Longest verification turn | Full trial | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 760 × 590 | 1.279 s | 2.161 s | 1.455 ms | 3.833 ms | 26.017 s | 115,064,832 B |
+| 1170 × 800 | 1.654 s | 1.511 s | 1.098 ms | 4.094 ms | 27.277 s | 137,461,760 B |
+
+This is one local run per size on read-only originals. The initial stat pass and final validation still scale with list length. A slow external volume or a much longer capture needs separate measurements. Sessions have a 4 MiB limit. Older saved lists can be opened by metadata only. Both interfaces identify these as older sessions. Check the original files before saving again. A session can detect accidental changes to input files. Its own contents remain editable by the person with the file.
+
+## Replay a Mac or web session in the CLI
+
+The baseline CLI rejected `session verify`. Require a zero exit for all 420 originals in reverse order, exact FITS bytes for a shared checkpoint and a clean stack, and a nonzero exit with no output on substitution, malformed input or incomplete strict groups. The same file must fail if it changes after reduction, including a rejected frame. The test for a filename starting with `--` caught an ambiguous list argument. Use `./` to pass a name like that explicitly.
+
+The compact and default offscreen trials in [Reopen the same star](#reopen-the-same-star-in-a-saved-night) saved version 3 lists of 48,167 bytes. All 420 hashes matched Python BLAKE3. With the Mac job’s checkpoint the CLI took 2.928 and 3.110 seconds. Independent clean reductions took 4.554 and 4.566 seconds. The highest CLI resident set in these four trials was 42,909,696 bytes. Both outputs matched the editor byte for byte in each trial and all 2,174,144 samples matched the independent reference. These are warm runs on one Mac. The 353 lights and 15 calibration frames use shared masters with alignment off. They do not establish a matched Night solution.
+
+A Chrome list replayed directly. In the first WebKit trial all five original files failed the timestamp comparison as a set. That engine exposed modification times rounded down to whole seconds. The measured loss was between 22 and 522 ms. Only version 3 can use this fallback. The exact key wins. If missing, one side must have whole-second precision and there must be exactly one candidate for the same second, size, leaf name and frame index. Every digest must match. A unit test rejects a second possible match, changes within the second between two precise timestamps and substitution of a different excluded image. Older formats still require the exact time.
+
+After this correction the four browser layouts verified five files in reverse order, refused Night on missing metadata, rejected the altered excluded file and produced byte-identical 8,700,480-byte masters from the same three lights and dark with shared calibration. This covers desktop Chrome, compact Chrome and WebKit portrait and landscape emulation. The CLI-only fixture also checks indexed SER frames, negative samples, refusal to overwrite, an invalid checkpoint option and clean retry. Do not write to the same files during processing. Verification before and after the operation is not a filesystem snapshot.

@@ -43,7 +43,7 @@ test "editor input routes sliders, comparison, zoom and export fields" {
 }
 
 test "screen preview leaves linear and edited exports alone" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let f = Frame { w: 2, h: 1, data: [-5.0,25.0] }
         let m = stats(f.data)
         let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none(), base: initial(m), tune: initial(m) }
@@ -71,7 +71,7 @@ test "screen preview leaves linear and edited exports alone" {
 }
 
 test "cancel save, suggested names, source protection and batch collisions" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let f = Frame { w: 2, h: 1, data: [-0.1,50.0] }
         let m = stats(f.data)
         save("/light.fit",f,false)?
@@ -96,7 +96,7 @@ test "cancel save, suggested names, source protection and batch collisions" {
 }
 
 test "switching images retains the per-file edit cursor" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let f = Frame { w: 2, h: 1, data: [0.1,0.2] }
         let m = stats(f.data)
         save("/a.fit",f,false)?
@@ -184,4 +184,89 @@ test "small images fit or show one source pixel per backing pixel" {
     assert box.w == 150.0 && box.h == 150.0
     scene.input_with(mut s,.Activate { id: stage.child("caption").child("fit") },draw,change)
     assert !s.native_pixels
+}
+
+test "wheel zoom stays on the detector sample under the cursor in both window widths" {
+    let f = blank(2048,1024,1)
+    let m = stats(f.data)
+    let s = Studio { frame:move f,name:"Sky",measurements:m,tex:ui.ImageId {raw:1},hist:Vec.filled<u64>(192,0) }
+    for width in [760.0f32,1170.0] {
+        let scene = ui.Scene.open<Msg>(1536,width,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance:7.0 }
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let id = ui.key("root").child("workspace").child("stage").child("lightbox").child("frame")
+        let .Some(box) = scene.rect_of(id) else { assert false; return }
+        let x = box.x+0.25*box.w
+        let y = box.y+0.75*box.h
+        scene.input_with(mut s,.Wheel {x,y,dy:-90.0},draw,change)
+        assert s.zoom > 2.0
+        let (left,top,w,h) = viewport(s.frame,s.zoom,s.pan_x,s.pan_y)
+        assert std.f32.abs(left.to_f32()+0.25*w.to_f32()-512.0) <= 1.0
+        assert std.f32.abs(top.to_f32()+0.75*h.to_f32()-768.0) <= 1.0
+        s.native_pixels = true
+        scene.input_with(mut s,.Wheel {x,y,dy:200.0},draw,change)
+        assert !s.native_pixels
+        assert s.zoom == 1.0 && s.pan_x == 0.5 && s.pan_y == 0.5
+    }
+}
+
+test "the save dialog cannot replace a different spelling of an input" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame {w:2,h:1,data:[-0.125,17.0]}
+        save("/input.fits",f,false)?
+        std.sys.Fs.link_os(std.path.OsPath.from_str("/input.fits"),std.path.OsPath.from_str("/alias.fits"))?
+        let s=review_fixture()
+        s.output=Output {format:4,source:1}
+        s.path="/input.fits"
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/alias.fits"))
+        assert (try action(mut s,.Save)) is .Err(.Exists)
+        assert load("/alias.fits")?.data==f.data
+        s.path="/different.fits"
+        add_exposures(mut s.review,["/input.fits"])?
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/alias.fits"))
+        assert (try action(mut s,.Save)) is .Err(.Exists)
+        s.review=Review {}
+        let _=s.stack_sources.insert("/input.fits")
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/alias.fits"))
+        assert (try action(mut s,.Save)) is .Err(.Exists)
+        assert load("/alias.fits")?.data==f.data && load("/input.fits")?.data==f.data
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/fresh.fits"))
+        action(mut s,.Save)?
+        assert load("/fresh.fits")?.data==s.frame.data
+    }
+}
+
+test "64 full-precision field ties survive processing, bypass and saved edit history" {
+    provide { std.sys.MemFs } {
+        let f=blank(503,401,1)
+        let csv="x,y,ra,dec\n"
+        let rad=std.f64.PI/180.0
+        for i in 0..64 {
+            let k=(27+i*13)%64
+            let x=(k%8).to_f64()*65.0+12.3547281939725
+            let y=(k/8).to_f64()*51.0+21.38409382748167
+            let u=x-250.0
+            let v=y-200.0
+            let d=wcs_deproject(-0.0004*(u+0.00002*u*u-0.00001*u*v)*rad,0.0004*(v-0.00003*v*v)*rad,359.99*rad,2.0*rad)
+            csv.push("$x,$y,${d.x},${d.y}\n")
+        }
+        let .Some(op)=sip_recipe(csv) else { assert false; return }
+        assert op.len()>4096 && op.len()<=8192
+        let image=f.clone()
+        execute(mut image,[op.clone()])?
+        assert wcs_num(image,"BMVRMS")?<0.0001 && wcs_num(image,"BMSTARS")?==48.0
+        assert image.data==f.data
+        let disabled="#~ $op"
+        execute(mut f,[disabled.clone()])?
+        assert f.cards.is_empty()
+        let rows: Vec<Vec<str>> = [["id","1"],["develop=1",op.clone()],["develop=1",disabled]]
+        assert unpack_edits(std.json.encode(rows),"id").is_some()
+        rows[1][1]=std.text.repeat("x",4097)
+        assert unpack_edits(std.json.encode(rows),"id").is_none()
+        let long=std.text.repeat("1",8192)
+        rows[1][1]="fitsip=$long"
+        assert unpack_edits(std.json.encode(rows),"id").is_none()
+        assert sip_recipe("${csv}4,4,0.1,50\n").is_none()
+    }
 }

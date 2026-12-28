@@ -20,6 +20,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
     let obs: Vec<Vec<str>> = []
     let pos: u64 = 0
     let layouts: Vec<FitsLayout> = []
+    let sky:Vec<str>=[]
     let pixels: u64 = 0
     while pos < data.len() {
         if pos+4 > data.len() || layouts.len() >= 32 { fail .Size }
@@ -37,13 +38,13 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
         }
         if plan.methods.len() == 4 { obs.push(header_obs(a)) }
         a.at += pos
-        retain_phase(mut a)?
+        retain_phase(mut a,layouts.len(),plan.roles,align,mode,mut sky)?
         layouts.push(move a)
         pos += size
     }
     let models: Vec<Transform> = []
     let aligned = !(align is .Off)
-    let output = tiled_output(layouts,aligned,mode)?
+    let output = tiled_output(layouts,aligned,mode,plan.roles,sky)?
     plan_tiles(mut plan,obs,layouts.len(),layouts[0].planes,aligned)?
     let plane = output.w*output.h
     let size = tile_limit(layouts.len())
@@ -156,9 +157,19 @@ priv fn put(bytes: [u8], mut out: [u8], offset: u64) -> u32 fails { Problem } {
     bytes.len().to_u32()
 }
 
+priv fn source_digest(data:[u8]) -> str fails { Problem } {
+    if data.len()<4 || std.bytes.load_u32_le(data,0).to_u64()!=data.len()-4 { fail .Arguments }
+    std.enc.hex_32(std.hash.blake3(data[4..data.len()]))
+}
+
 priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 fails { Problem } {
     let lines = (std.text.from_utf8_slice(recipe) ?? { fail .Arguments }).lines()
     if lines.is_empty() || lines.len() > 68 { fail .Arguments }
+    if mode==0 && lines[0]=="source-key" {
+        let digest=source_digest(data)?
+        let _=put(std.bytes.of_str(digest),mut out,0)?
+        return 1
+    }
     if mode == 8 || mode == 9 {
         let align = report_method(lines[0])?
         let pos: u64 = 0
@@ -253,7 +264,8 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         let q = measure_quality(f,.Some(m))
         let flat = flat_metrics(f)
         let obs = std.json.encode(observation(f))
-        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(f)}"
+        let digest=source_digest(data)?
+        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(f)}\n$digest"
     }
     if mode == 6 {
         let p = lines[0].split(",")

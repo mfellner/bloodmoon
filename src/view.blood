@@ -55,6 +55,13 @@ priv fn hit_target(mut v: ui.View<Msg>, title: str, msg: Msg) {
     v.button_box("input",title,.Fill,.Fill,st,msg.clone())
 }
 
+// The pinned AppKit adapter maps Role.RadioButton to AXGroup. Use a
+// selectable button so AXPress, the full title and the selected value
+// reach native clients together. See tests/access.sh.
+priv fn describe_choice(mut v: ui.View<Msg>, selected: bool) {
+    v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE },"")
+}
+
 priv fn icon_button(mut v: ui.View<Msg>, key: str, title: str, symbol: str, msg: Msg, active: bool) {
     let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)), pressed_bg: .Some(rgb(WELL)), color: .Some(rgb(if active { CORAL } else { INK })) })
     v.stack(key,ui.Box { w: .Fixed(30.0), h: .Fixed(28.0), style: st }) { v =>
@@ -480,7 +487,8 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
             v.on_click(.None)
             v.on_input { move ev =>
                 match ev.kind {
-                    .Wheel { dx: _, dy, precise: _ } => .Send(.Zoom(std.f32.exp(-dy*0.008)))
+                    .Wheel { dx: _, dy, precise: _ } => .Send(.AtPoint(std.f32.exp(-dy*0.008),
+                        ev.x/std.num.max(1.0,ev.rect.w),ev.y/std.num.max(1.0,ev.rect.h)))
                     .Down { button: _, clicks } => if clicks >= 2 { .Send(.Actual(1.0)) } else { .Pass }
                     _ => .Pass
                 }
@@ -544,11 +552,22 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         v.key(.Char { ch: 'o' },ui.Mods { cmd: true },.Open)
         v.key(.Char { ch: 's' },ui.Mods { cmd: true },.Export)
         if s.page == 1 {
-            let i = s.review.current
             if !s.review.rows.is_empty() {
-                v.key(.Space,ui.Mods {},.Review(.Include(i)))
-                if i > 0 { v.key(.Up,ui.Mods {},.Review(.Select(i-1))) }
-                if i+1 < s.review.rows.len() { v.key(.Down,ui.Mods {},.Review(.Select(i+1))) }
+                v.key(.Space,ui.Mods {},.Review(.Toggle))
+                v.key(.Up,ui.Mods {},.Review(.Previous))
+                v.key(.Down,ui.Mods {},.Review(.Next))
+                let cmd = ui.Mods { cmd: true }
+                let shift = ui.Mods { shift: true }
+                v.key(.Char { ch: 'l' },cmd,.Review(.LockStretch))
+                if !(s.align is .Off | .Track(_,_)) {
+                    v.key(.Char { ch: 'r' },cmd,.Review(.Reference))
+                }
+                v.key(.Char { ch: '4' },cmd,.Review(.Inspect))
+                v.key(.Char { ch: '0' },cmd,.Review(.Fit))
+                v.key(.Left,shift,.Review(.Pan(-1.0,0.0)))
+                v.key(.Right,shift,.Review(.Pan(1.0,0.0)))
+                v.key(.Up,shift,.Review(.Pan(0.0,-1.0)))
+                v.key(.Down,shift,.Review(.Pan(0.0,1.0)))
             }
         } else {
             v.key(.Char { ch: 'z' },ui.Mods { cmd: true },.Undo)
@@ -602,7 +621,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         }
         rule(mut v,"baseline")
         v.row("bottom",ui.Box { h: .Fixed(31.0), align: .Center, gap: 12.0, style: fill(mut v,PANEL,18.0,0.0) }) { v =>
-            let mode = if s.page == 1 { "" } else if s.before { "Original" } else if s.proof { "JPEG proof" } else if s.screen { "Auto stretch · display only" } else if s.split { "Drag to compare" } else if s.fast { "Preview" } else { "" }
+            let mode = if s.page == 1 { "" } else if s.before { "Original" } else if s.proof { "JPEG proof" } else if s.screen { "Auto stretch · display only" } else if s.split { "Drag to compare" } else if s.fast || s.pinch.is_some() { "Preview" } else { "" }
             label(mut v,"status",if s.page == 1 { shorten(s.review.notice,68) } else { shorten(s.status,42) },12.0,INK,ui.FACE_MEDIUM)
             if !mode.is_empty() { label(mut v,"mode",mode,11.0,CORAL,ui.FACE_SEMIBOLD) }
             v.space()

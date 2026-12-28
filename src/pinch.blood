@@ -1,0 +1,118 @@
+namespace bloodmoon
+
+@repr(C, nopad) @derive(Copy)
+priv struct AppPoint { x: f64, y: f64 }
+
+@repr(C, nopad) @derive(Copy)
+priv struct AppBounds { x: f64, y: f64, width: f64, height: f64 }
+
+@derive(Copy)
+priv struct PinchControl {
+    observer: Native
+    recognizer: Native
+}
+
+// A handler can run inside AppKit's event loop. Never borrow Studio from
+// the callback. Keep the original anchor even if a complete gesture is
+// delivered before the next paint. The recognizer reports cumulative scale.
+priv fn queue_pinch(observer: Native, state: u64, x: f64, y: f64, amount: f64) needs { AppKit } {
+    if state < 1 || state > 5 { return }
+    let events = AppKit.event(observer) ?? { return }
+    let data: Vec<f64> = [0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    if state == 1 {
+        data[0] = 1.0
+        data[1] = x
+        data[2] = y
+    } else if AppKit.last_event(events) is .Some(pending) {
+        AppKit.copy_event(pending,mut data,56)
+        // Replace only a sample from the same gesture. Keep terminal
+        // samples in order so an immediately following pinch starts
+        // from the correct restored or committed view.
+        if data[6] >= 3.0 { return }
+        AppKit.drop_last(events)
+    }
+    data[3] = x
+    data[4] = y
+    data[5] = 1.0+amount
+    data[6] = state.to_f64()
+    let event = AppKit.box(AppKit.value(),data,std.ffi.cstr_static("[7d]"))
+    AppKit.add_event(events,event)
+}
+
+@c_fn("bloodmoon_magnify")
+pub fn mac_magnify(receiver: std.ffi.Ptr<u8>, selector: Native, sender: std.ffi.Ptr<u8>) {
+    provide { AppKit } {
+        let recognizer = Native { raw:sender.raw() }
+        let view = AppKit.owner(recognizer) ?? { return }
+        let p = AppKit.location(recognizer,view)
+        let bounds = AppKit.view_bounds(view)
+        let y = if AppKit.flipped(view) { p.y-bounds.y } else { bounds.height-(p.y-bounds.y) }
+        queue_pinch(Native {raw:receiver.raw()},AppKit.gesture_state(recognizer),p.x-bounds.x,y,AppKit.amount(recognizer))
+    }
+}
+
+priv fn install_pinch(view: Native) -> Option<PinchControl> needs { AppKit } {
+    let action = AppKit.sel_register(std.ffi.cstr_static("bloodMoonMagnify:"))
+    let cls = AppKit.allocate(AppKit.menu_item(),std.ffi.cstr_static("BloodMoonMagnificationTarget"),0) ?? { return .None }
+    if !AppKit.add_method(cls,action,AppKit.magnification_callback(),std.ffi.cstr_static("v@:@")) {
+        AppKit.dispose(cls)
+        return .None
+    }
+    AppKit.register(cls)
+    let observer = AppKit.create(cls)
+    let events = AppKit.create(AppKit.event_array())
+    AppKit.store_event(observer,.Some(events))
+    AppKit.release(events)
+    let recognizer = AppKit.create(AppKit.pinch_class())
+    AppKit.target(recognizer,observer)
+    AppKit.set_action(recognizer,action)
+    AppKit.attach(view,recognizer)
+    .Some(PinchControl {observer,recognizer})
+}
+
+priv fn window_inputs(app: Native, mut controller:Integration) needs { AppKit, std.mem.Arena } {
+    let windows = AppKit.windows(app)
+    let title = ns("Blood Moon")
+    for i in 0..AppKit.length(windows) {
+        let window = AppKit.member(windows,i)
+        if AppKit.equal(AppKit.window_title(window),title) {
+            controller.pinch=install_pinch(AppKit.content(window))
+            if AppKit.delegate(window) is .Some(delegate) {
+                controller.drop=enable_drop(window,delegate)
+            }
+            return
+        }
+    }
+}
+
+priv fn release_pinch(control: PinchControl) needs { AppKit } {
+    if AppKit.owner(control.recognizer) is .Some(view) { AppKit.detach(view,control.recognizer) }
+    AppKit.release(control.recognizer)
+    AppKit.release(control.observer)
+}
+
+priv fn pinch_event(control: PinchControl, scene: ui.Scene<Msg>, mut s: Studio) -> bool needs { AppKit } {
+    let events = AppKit.event(control.observer) ?? { return false }
+    let count = AppKit.length(events)
+    if count == 0 { return false }
+    let id = ui.key("root").child("workspace").child("stage").child("lightbox").child("frame")
+    let rect = scene.rect_of(id) ?? {
+        AppKit.clear_events(events)
+        let interrupted = s.pinch.is_some()
+        if interrupted { s.dirty = true }
+        s.pinch = .None
+        return interrupted
+    }
+    let data = Vec.filled<f64>(7,0.0)
+    let changed = false
+    for i in 0..count {
+        AppKit.copy_event(AppKit.member(events,i),mut data,56)
+        if magnify(mut s,rect,Magnification {
+            began:data[0] == 1.0, ended:data[6] == 3.0, cancelled:data[6] >= 4.0,
+            start_x:data[1].to_f32(), start_y:data[2].to_f32(),
+            x:data[3].to_f32(), y:data[4].to_f32(), scale:data[5].to_f32()
+        }) { changed = true }
+    }
+    AppKit.clear_events(events)
+    changed
+}

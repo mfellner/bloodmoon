@@ -210,6 +210,29 @@ priv fn exposure_label(row: Exposure, limit: u64) -> str {
     "${shorten(name,limit/2-2)}${name[at..name.len()].clone()}"
 }
 
+priv fn frame_description(r: Review, i: u64, pins: bool) -> str {
+    let row = r.rows[i]
+    let state = if !row.included { "excluded" } else if pins && i==r.reference && row.role=="L" { "reference" } else { "included" }
+    "${i+1} of ${r.rows.len()}, ${exposure_label(row,272)}, ${role_title(row.role)}, $state"
+}
+
+priv fn review_control(mut v: ui.View<Msg>, key: str, text: str, title: str, width: f32, event: ReviewAction, active: bool = false) {
+    let st = v.style(ui.Style {
+        radius: 6.0
+        bg: .Some(rgb(if active { CORAL } else { EDGE }))
+        hover_bg: .Some(rgb(if active { 0xffa093 } else { 0x43454b }))
+        pressed_bg: .Some(rgb(0xcb6154))
+    })
+    v.stack(key,ui.Box { w:.Fixed(width),h:.Fixed(27.0),style:st }) { v =>
+        hit_target(mut v,title,.Review(event))
+        if event is .Stretch | .LockStretch { v.describe_switch(active) }
+        v.row("art",ui.Box { h:.Fill,align:.Center,justify:.Center }) { v =>
+            label(mut v,"label",text,12.0,if active { WELL } else { INK },ui.FACE_SEMIBOLD)
+        }
+        v.decorative()
+    }
+}
+
 priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracking: bool, unaligned: bool, composing: bool) {
     let n = r.rows.len()
     let size = std.num.clamp(((h-210.0)/34.0).to_u64(),6,32)
@@ -242,24 +265,28 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                         v.row("art",ui.Box { h:.Fill, align:.Center, justify:.Center }) { v => tick(mut v,row.included,false) }
                         v.decorative()
                     }
-                    v.row("preview",ui.Box { h: .Fill, align: .Center, gap: 5.0 }) { v =>
-                        v.on_click(.Review(.Select(i)))
-                        if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,CORAL,ui.FACE_MONO) }
-                        label(mut v,"name",exposure_label(row,if composing { 17 } else { 20 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
-                        v.space()
-                        if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
-                        else if !tracking && !unaligned && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
+                    v.stack("preview",ui.Box { h:.Fill }) { v =>
+                        hit_target(mut v,"Preview frame ${frame_description(r,i,!tracking && !unaligned)}",.Review(.Select(i)))
+                        describe_choice(mut v,i==r.current)
+                        v.row("art",ui.Box { h:.Fill, align:.Center, gap:5.0 }) { v =>
+                            if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,CORAL,ui.FACE_MONO) }
+                            label(mut v,"name",exposure_label(row,if composing { 17 } else { 20 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
+                            v.space()
+                            if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
+                            else if !tracking && !unaligned && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
+                        }
+                        v.decorative()
                     }
                 }
             }
         }
         if n > size {
             v.row("pages",ui.Box { gap: 6.0, align: .Center }) { v =>
-                if start > 0 { button(mut v,"prev","‹",.Review(.Select(start-1)),false) }
+                if start > 0 { review_control(mut v,"prev","‹","Previous page of frames",27.0,.Select(start-1)) }
                 v.space()
                 label(mut v,"range","${start+1} – $end of $n",11.0,MUTED,ui.FACE_MONO)
                 v.space()
-                if end < n { button(mut v,"next","›",.Review(.Select(end)),false) }
+                if end < n { review_control(mut v,"next","›","Next page of frames",27.0,.Select(end)) }
             }
         }
         rule(mut v,"bottom")
@@ -298,15 +325,20 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
             v.col("viewer",ui.Box { h: .Fill, gap: 9.0, align: .Center, pad: ui.Insets.xy(8.0,16.0) }) { v =>
                 let status = if !current.included { "Excluded" } else if r.current == r.reference && current.role == "L" && !(s.align is .Off) && !(s.align is .Track(_,_)) { "Reference" } else { "Included" }
                 label(mut v,"title","Frame ${r.current+1}   ·   $status",13.0,if current.included { CORAL } else { MUTED },ui.FACE_SEMIBOLD)
+                v.describe_live_polite()
                 label(mut v,"file",exposure_label(current,((width-28.0)/8.0).to_u64()),12.0,INK,ui.FACE_MEDIUM)
                 if width > 350.0 {
-                    let action = if s.align is .Track(_,_) { "Click to mark target" } else if r.vectors { "Residuals" } else if r.detail { "Click to fit" } else { "Click for 4×" }
-                    label(mut v,"keys","↑ ↓   Browse     Space   Include     $action",11.0,MUTED,ui.FACE_MEDIUM)
+                    let action = if s.align is .Track(_,_) { "Click to mark target" } else if r.vectors { "Residuals" } else if r.detail { "⇧ arrows pan   ⌘0 fit" } else { "Click or ⌘4 for 4×" }
+                    label(mut v,"keys","↑ ↓ Browse   Space Include   $action",11.0,MUTED,ui.FACE_MEDIUM)
                 }
                 v.col("preview",ui.Box { h: .Fill, align: .Center, justify: .Center }) { v =>
                     if r.w > 0 && !r.preview.is_none() {
                         let ratio = std.num.min((width-20.0)/r.w.to_f32(),(h-(if strip { 274.0 } else { 194.0 }))/r.h.to_f32())
                         v.image("image",ui.Size { w: r.w.to_f32()*ratio, h: r.h.to_f32()*ratio },r.preview)
+                        let zoom = if r.detail { "${std.text.fmt_f32_fixed(r.detail_zoom,1)}×" } else { "Fit" }
+                        let stretch = if r.locked.is_some() { "locked stretch" } else if r.stretch { "automatic stretch" } else { "linear" }
+                        let desc = frame_description(r,r.current,!(s.align is .Track(_,_) | .Off))
+                        v.describe_image("Frame $desc, ${r.w} × ${r.h}, $zoom, $stretch")
                         if s.align is .Track(_,_) {
                             v.on_drag { ev =>
                                 if !(ev.kind is .End) { return .None }
@@ -318,7 +350,8 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                                 .Some(.Review(.Detail(ev.ratio_x(),(ev.y-ev.rect.y)/std.num.max(1.0,ev.rect.h))))
                             }
                         }
-                    } else { label(mut v,"failed","Preview unavailable",13.0,MUTED,ui.FACE_MEDIUM) }
+                    } else if r.loading || r.dirty { label(mut v,"waiting","Reading frame ${r.current+1}…",13.0,MUTED,ui.FACE_MEDIUM) }
+                    else { label(mut v,"failed","Preview unavailable",13.0,MUTED,ui.FACE_MEDIUM) }
                 }
                 if r.w > 0 {
                     let color = if r.channels == 3 { "RGB" } else { "Mono" }
@@ -326,10 +359,13 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                 }
                 if strip { draw_strip(r,mut v) }
                 v.row("nav",ui.Box { justify: .Center, align: .Center, gap: 6.0 }) { v =>
-                    if r.current > 0 { button(mut v,"prev","‹",.Review(.Select(r.current-1)),false) }
-                    button(mut v,"stretch",if width >= 340.0 { "Screen stretch" } else { "Auto" },.Review(.Stretch),r.stretch)
-                    button(mut v,"lock",if width < 340.0 { if r.locked.is_some() { "Unlock" } else { "Lock" } } else if r.locked.is_some() { "Unlock stretch" } else { "Lock stretch" },.Review(.LockStretch),r.locked.is_some())
-                    if r.current+1 < r.rows.len() { button(mut v,"next","›",.Review(.Select(r.current+1)),false) }
+                    if r.current > 0 { review_control(mut v,"prev","‹","Previous frame",27.0,.Previous) }
+                    let small = width<340.0
+                    let locked = r.locked.is_some()
+                    let toggle = if locked { "Unlock" } else { "Lock" }
+                    review_control(mut v,"stretch",if small { "Auto" } else { "Screen stretch" },"Screen stretch",if small { 49.0 } else { 114.0 },.Stretch,r.stretch)
+                    review_control(mut v,"lock",if small { toggle.clone() } else { "$toggle stretch" },"Lock stretch",if small { 62.0 } else { 114.0 },.LockStretch,locked)
+                    if r.current+1 < r.rows.len() { review_control(mut v,"next","›","Next frame",27.0,.Next) }
                 }
             }
         }

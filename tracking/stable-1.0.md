@@ -21,11 +21,19 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.12 build 42
+## Local integration · 0.4.13 build 59
+
+[Builds 43–59](verification.md#local-development-phase) cover native controls, responsive reading, recoverable observing lists across all three hosts, atomic image export, detector identity, calibration matching, replay and plate geometry. These build numbers also identify development trials. Local test versions are independent of release tags. Next validate joint field registration on rotated images and integrate it across all three hosts.
+
+## Local development · build 43
+
+[Zoom in Develop](0.2-workspace.md#zoom-in-develop) keeps the detector position under the pointer. The AppKit smoke test covers attachment, coalescing and cancellation. Physical trackpad delivery and VoiceOver remain open.
+
+## Untagged deployment · 0.4.12 build 42
 
 [Canon CR2 and M17](m17.md) cover full-size raw detector counts, calibrated means and a held-out split. Next register independent stars, measure photometric and color residuals and repeat the complete workflow five times.
 
-## Prior preview · 0.4.11 build 41
+## Last verified preview · 0.4.11 build 41
 
 The [31-frame trial](holomon.md#pause-during-calibration-and-noise-estimation) covers cancellation within calibration and noise estimation. The [mobile Cancel check](web-ux.md#keep-cancel-in-one-place) covers a ten-file stack, retry and byte-identical download. Measure the complete night, real registration and 61 MP browsing before closing the responsiveness target.
 

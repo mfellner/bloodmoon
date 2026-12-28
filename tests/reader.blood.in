@@ -1,0 +1,114 @@
+namespace bloodmoon
+
+priv fn review_check(paths:[str], input:std.sync.Channel<FrameRequest>, output:std.sync.Channel<FrameDelivery>, interrupt:std.sync.Atomic<bool>, width:f32, height:f32) needs { std.tasks.Tasks,ui.WindowHost,std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
+    let sh = ui.Window.open(width,height,"Review",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene = ui.Scene.open<Msg>(1536,width,height)
+    let s = Studio {frame:blank(16,16,1),name:"Previous",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    s.page = 1
+    s.align = .Off
+    let original=s.frame.data.clone()
+    add_exposures(mut s.review,paths)?
+    if s.review.rows.len()!=8 { fail .Mismatch }
+    let pin=s.review.reference
+    let waiting=false
+    let sent:u64=0
+    let elapsed=std.time.Timer.start()
+    let stop=false
+    let paused:u64=0
+    let ready=false
+    let recovered=false
+    let scanned=false
+    let broken=false
+    let attempts:u64=0
+    while true {
+        if elapsed.elapsed_ns()>90000000000 { fail .Read }
+        let start=std.time.Timer.start()
+        let key=false
+        let cancel=false
+        if sent < 4 && waiting {
+            scene.input_with(mut s,.Key {key:.Down},draw,change)
+            sent+=1
+            if s.review.current!=sent { fail .Mismatch }
+            let on=s.review.rows[sent].included
+            scene.input_with(mut s,.Key {key:.Space},draw,change)
+            if s.review.rows[sent].included==on { fail .Mismatch }
+            scene.input_with(mut s,.Key {key:.Space},draw,change)
+            if s.review.rows[sent].included!=on { fail .Mismatch }
+            key=true
+        } else if ready && !stop && s.review.scanning && waiting && s.review.cursor==5 {
+            edit_selection(mut s.review,.Scan)
+            if s.review.scanning { fail .Mismatch }
+            paused=elapsed.elapsed_ns()
+            cancel=true
+            stop=true
+        }
+        let paint=review_turn(mut s,mut sh,false,mut waiting,input,output,interrupt)
+        if paint || key || cancel {
+            scene.invalidate()
+            let kind=scene.step_host_with(s,mut sh,draw)
+            if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+            let ns=start.elapsed_ns()
+            let label=if key { "Browse" } else if cancel { "Cancel" } else { "Paint" }
+            print_line("$label,$ns")?
+        }
+        if s.review.reference!=pin || s.frame.data!=original || s.review.current!=sent { fail .Mismatch }
+        if !ready && s.review.w>0 {
+            if sent!=4 || s.review.w!=9600 || s.review.h!=6422 || !s.review.rows[0].metrics.is_empty() || s.review.rows[4].metrics.is_empty() { fail .Mismatch }
+            let ns=elapsed.elapsed_ns()
+            print_line("Selected,$ns")?
+            ready=true
+            edit_selection(mut s.review,.Scan)
+        }
+        if ready && stop && !waiting && !s.review.scanning && !scanned {
+            if attempts==0 {
+                print_line("Quiescent,${elapsed.elapsed_ns()-paused}")?
+                if !s.review.rows[5].metrics.is_empty() { fail .Mismatch }
+                attempts+=1
+                edit_selection(mut s.review,.Scan)
+            } else {
+                for row in s.review.rows {
+                    if row.metrics.len()!=4 { fail .Mismatch }
+                    print_line("Metrics,${row.metrics[0]},${row.metrics[1]},${row.metrics[2]},${row.metrics[3]}")?
+                }
+                scanned=true
+                add_exposures(mut s.review,["missing.fit"])?
+                sent=8
+            }
+        } else if scanned && !waiting && !s.review.loading && !s.review.dirty {
+            if !broken {
+                if s.review.w!=0 || !s.review.notice.starts_with("Cannot read frame") { fail .Mismatch }
+                edit_selection(mut s.review,.Remove)
+                sent=7
+                broken=true
+            } else if s.review.w>0 && s.review.rows.len()==8 {
+                recovered=true
+                break
+            }
+        }
+        if (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
+    }
+    if !recovered { fail .Mismatch }
+    sh.close()
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost, std.tasks.PoolTasks } {
+        let args=std.os.args()
+        let compact=args.contains("--compact")
+        let input=std.sync.Channel.new<FrameRequest>(1)
+        let output=std.sync.Channel.new<FrameDelivery>(1)
+        let code:u8=0
+        let interrupt=std.sync.Atomic.new(false)
+        scope {
+            let reader=fork { frame_reader(input,output,interrupt) }
+            let result=try review_check(args[0..8],input,output,interrupt,if compact {760.0} else {1170.0},if compact {590.0} else {800.0})
+            std.sync.Channel.close(input)
+            std.sync.Channel.close(output)
+            std.tasks.Task.join_ok(move reader)
+            if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
+        }
+        std.sync.Channel.release(move input)
+        std.sync.Channel.release(move output)
+        code
+    }
+}

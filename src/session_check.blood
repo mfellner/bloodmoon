@@ -1,0 +1,121 @@
+namespace bloodmoon
+
+// One digest per file. A SER capture may have many session rows, so share
+// its digest but keep each frame's sequence index in its identity key.
+priv struct SessionCheck {
+    op: u64 = 0
+    destination: str = ""
+    previous: Option<(u64,i64)> = .None
+    text: str = ""
+    index: u64 = 0
+    offset: u64 = 0
+    hash: std.hash.Blake3 = std.hash.Blake3.new()
+    seen: Map<str,str> = Map.new<str,str>()
+    digests: Vec<str> = []
+}
+
+priv fn file_stamp(path:str) -> Option<(u64,i64)> needs { std.sys.Fs } {
+    let v=std.sys.Fs.stat(path) ?? { return .None }
+    .Some((v.len,v.modified.ns))
+}
+
+priv fn session_files(r:Review) -> StackJob needs { std.sys.Fs } fails { Problem } {
+    if r.rows.is_empty() { fail .Empty }
+    let j=StackJob {active:true}
+    for i in 0..r.rows.len() {
+        let row=r.rows[i]
+        let stamp=std.sys.Fs.stat(row.path) ?? { fail .Read }
+        j.order.push(i)
+        j.paths.push(row.path.clone())
+        j.indices.push(row.index)
+        j.sizes.push(stamp.len)
+        j.times.push(stamp.modified.ns)
+    }
+    j
+}
+
+priv fn verify_files(mut j:StackJob) -> bool needs { std.sys.Fs } fails { Problem } {
+    let left:u64=1048576
+    let until=std.num.min(j.paths.len(),j.session.index+8)
+    while j.session.index<until && left>0 {
+        let i=j.session.index
+        let path=j.paths[i]
+        if (try j.session.seen.get(path)) is .Ok(previous) {
+            j.session.digests.push(previous.clone())
+            j.session.index+=1
+            continue
+        }
+        let stat=std.sys.Fs.stat(path) ?? { fail .Read }
+        if stat.len!=j.sizes[i] || stat.modified.ns!=j.times[i] { fail .Mismatch }
+        let count=std.num.min(left,stat.len-j.session.offset)
+        if count>0 {
+            let fd=std.sys.Fs.open(path,.Read) ?? { fail .Read }
+            defer { let _=try std.sys.Fs.close(move fd) }
+            let data=std.sys.Fs.read_exact_at(fd,j.session.offset,count) ?? { fail .Truncated }
+            j.session.hash.update(data)
+            j.session.offset+=count
+            left-=count
+        }
+        if j.session.offset==stat.len {
+            let digest=std.enc.hex_32(j.session.hash.finish())
+            j.session.seen.insert(path.clone(),digest.clone())
+            j.session.digests.push(move digest)
+            j.session.index+=1
+            j.session.offset=0
+            j.session.hash=std.hash.Blake3.new()
+        }
+    }
+    j.session.index==j.paths.len()
+}
+
+priv fn session_digests(r:Review) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
+    let j=session_files(r)?
+    while !verify_files(mut j)? {}
+    originals_match(j,r)?
+    std.mem.replace(mut j.session.digests,[])
+}
+
+priv fn begin_session(mut s:Studio, op:u64, path:str, text:str) needs { std.sys.Fs } fails { Problem } {
+    if s.job.active || (op!=1 && op!=2) { fail .Arguments }
+    if op==1 && source_path(s,path) { fail .Exists }
+    if op==2 {
+        let parsed=read_session(text,exposure_keys(s.review)?) ?? { fail .Mismatch }
+        if parsed.digests.is_empty() {
+            apply_selection(mut s,parsed)?
+            s.review.notice="Older session · check originals and save again for byte checks."
+            return
+        }
+    }
+    let j=session_files(s.review)?
+    j.mode=if op==1 { "Save session" } else { "Restore session" }
+    j.session.op=op
+    if op==1 {
+        j.session.destination=path.clone()
+        j.session.previous=file_stamp(path)
+    } else { j.session.text=text.clone() }
+    s.job=move j
+}
+
+priv fn session_step(mut s:Studio) -> bool needs { std.sys.Fs } fails { Problem } {
+    if !verify_files(mut s.job)? { return false }
+    if s.job.paths.len()!=s.review.rows.len() { fail .Mismatch }
+    originals_match(s.job,s.review)?
+    if s.job.session.op==1 {
+        let path=s.job.session.destination
+        let text=verified_text(s,s.job.session.digests)?
+        if source_path(s,path) || file_stamp(path)!=s.job.session.previous { fail .Exists }
+        write_settings(path,text)?
+        s.review.notice="Session saved · keep the source files"
+    } else {
+        let p=relink(s.job.session.text,exposure_keys(s.review)?,s.job.session.digests) ?? { fail .Mismatch }
+        apply_selection(mut s,p)?
+    }
+    true
+}
+
+priv fn session_progress(j:StackJob) -> f32 {
+    let i=j.session.index
+    if i>=j.paths.len() { return 1.0 }
+    let partial=j.session.offset.to_f32()/std.num.max(1,j.sizes[i]).to_f32()
+    (i.to_f32()+partial)/j.paths.len().to_f32()
+}

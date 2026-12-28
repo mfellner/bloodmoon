@@ -5,6 +5,7 @@ pub struct File {
     name: str = ""
     size: u64 = 0
     modified: str = ""
+    digest: str = ""
     role: str = "L"
     assigned: bool = false
     band: str = ""
@@ -70,7 +71,8 @@ pub struct Editor {
     anchor: str = ""
     method: str = "mean"
     masters: Vec<str> = ["median","median","median"]
-    locked_tone: str = ""
+    review_settings: ReviewView = ReviewView {}
+    legacy_session: bool = false
     undo_match: MatchUndo = MatchUndo {}
     undo_exclude: str = ""
     old_pin: str = ""

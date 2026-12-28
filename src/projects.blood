@@ -11,17 +11,40 @@ priv fn exposure_keys(r: Review) -> Vec<str> needs { std.sys.Fs } fails { Proble
 }
 
 priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } {
+    verified_text(s,session_digests(s.review)?)?
+}
+
+priv fn verified_text(s:Studio, digests:Vec<str>) -> str needs { std.sys.Fs } fails { Problem } {
     let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Track(_,_) | .Follow(_,_,_,_) => "track:${track_settings(s.review.motion,s.review.anchor)}" }
-    let p = Session { keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
+    let p = Session { digests:digests.clone(),keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,masters:s.review.masters.clone(),method:stack_mode(s.mode) }
     for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role,row.band)) }
+    if p.reference<p.flags.len() && (!s.review.rows[p.reference].included || s.review.rows[p.reference].role!="L") {
+        p.reference=p.flags.len()
+    }
+    p.view.auto=s.review.stretch
+    if s.review.detail {
+        p.view.zoom=s.review.detail_zoom.to_f64()
+        p.view.x=s.review.cx.to_f64()
+        p.view.y=s.review.cy.to_f64()
+    }
+    if s.review.locked is .Some(t) {
+        p.view.locked=true
+        p.view.black=t.black.to_f64()
+        p.view.white=t.white.to_f64()
+        p.view.stretch=t.stretch.to_f64()
+    }
     let text = session_text(p)
-    if relink(text,p.keys).is_none() { fail .Mismatch }
+    if relink(text,p.keys,digests).is_none() { fail .Mismatch }
     text
 }
 
 priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Problem } {
-    let p = relink(text,exposure_keys(s.review)?) ?? { fail .Mismatch }
+    let p = relink(text,exposure_keys(s.review)?,session_digests(s.review)?) ?? { fail .Mismatch }
+    apply_selection(mut s,p)?
+}
+
+priv fn apply_selection(mut s:Studio,p:Session) fails { Problem } {
     let rows: Vec<Exposure> = []
     for i in 0..p.keys.len() {
         let j = positive(p.keys[i])?
@@ -35,7 +58,15 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
     s.review.undo_match = MatchUndo {}
     s.review.rows = move rows
     s.review.locked = .None
-    s.review.detail = false
+    if p.view.locked {
+        s.review.locked=.Some(Tune {black:p.view.black.to_f32(),white:p.view.white.to_f32(),stretch:p.view.stretch.to_f32()})
+    }
+    s.review.stretch=p.view.auto
+    s.review.vectors=false
+    s.review.detail=p.view.zoom>1.0 && !p.align.starts_with("track:")
+    s.review.detail_zoom=std.num.max(1.0,p.view.zoom).to_f32()
+    s.review.cx=p.view.x.to_f32()
+    s.review.cy=p.view.y.to_f32()
     s.review.strip_keys.clear()
     s.review.current = p.selected
     s.review.reference = p.reference
@@ -65,12 +96,9 @@ priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Ho
         if files.is_empty() { fail .Empty }
         add_exposures(mut s.review,files)?
     } else if op == 1 {
-        let text = selection_text(s)?
         let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name:.Some("Session.bmoon"),allowed_extensions:["bmoon"] }) ?? { fail .Write }
         let .Some(path) = result else { return }
-        if source_path(s,path) { fail .Exists }
-        write_settings(path,text)?
-        s.review.notice = "Session saved · keep the source files"
+        begin_session(mut s,1,path,"")?
     } else {
         let result = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Restore selection for these exposures") }) ?? { fail .Read }
         let .Some(paths) = result else { return }
@@ -78,6 +106,6 @@ priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Ho
         let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
         if stat.len > 4194304 { fail .Size }
         let text = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
-        if (try resume_session(mut s,text)) is .Err(_) { s.review.notice = "Open the same exposures before restoring a session." }
+        if (try begin_session(mut s,2,"",text)) is .Err(_) { s.review.notice = "Open the same exposures before restoring a session." }
     }
 }

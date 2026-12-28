@@ -2,9 +2,22 @@ namespace astro_editor
 
 priv fn Editor.manifest(s: Editor) -> Session {
     let p = Session { masters:s.masters.clone(),align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
+    p.view=s.review_settings
+    p.view.zoom=s.viewport.zoom
+    p.view.actual=s.viewport.actual
+    let meta=s.frame_info()
+    if s.viewport.restore_center is .Some(center) {
+        let (x,y)=center
+        p.view.x=x
+        p.view.y=y
+    } else if meta.len()>=2 && s.viewport.scale>0.0 && meta[0]>0.0 && meta[1]>0.0 {
+        p.view.x=std.num.clamp(0.5-s.viewport.x/(meta[0]*s.viewport.scale),0.0,1.0)
+        p.view.y=std.num.clamp(0.5-s.viewport.y/(meta[1]*s.viewport.scale),0.0,1.0)
+    }
     if s.align == "track" { p.align = "track:${track_settings(s.motion,s.anchor)}" }
     for f in s.frames {
         p.keys.push(identity(f.name,f.size,f.modified,0))
+        p.digests.push(f.digest.clone())
         p.flags.push(saved_flag(f.on,f.role,f.band))
     }
     p
@@ -15,14 +28,24 @@ pub fn Editor.session_action(mut s: Editor, id: str) {
     if s.frames.is_empty() { s.status("Add the original exposures first.",true); return }
     if id == "restoreList" { s.cmd(["click","manifest"]); return }
     if s.align == "track" && !valid_motion(track_settings(s.motion,s.anchor)) { s.status("Check motion before saving.",true); return }
-    let text = session_text(s.manifest())
+    let saved=s.manifest()
+    let text=session_text(saved)
+    for digest in saved.digests {
+        if digest.is_empty() { s.status("Wait for previews to finish. Retry or remove unreadable frames before saving.",true); return }
+    }
+    if relink(text,saved.keys,saved.digests).is_none() {
+        s.status("Check the selected frame, reference and file identities before saving.",true)
+        return
+    }
     s.cmd(["download","Session.bmoon",move text,"application/json"])
+    s.legacy_session=false
     s.status("Session saved · keep the source files")
 }
 
 pub fn Editor.restore_list(mut s: Editor, text: str) {
     if !s.reviewing || s.busy { return }
-    let .Some(p) = relink(text,s.manifest().keys) else {
+    let current=s.manifest()
+    let .Some(p) = relink(text,current.keys,current.digests) else {
         s.status("Session mismatch. Add the same unmodified files first.",true)
         return
     }
@@ -55,6 +78,9 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     s.pin = if p.reference == s.frames.len() { "" } else { s.frames[p.reference].id.clone() }
     s.selected = s.frames[p.selected].id.clone()
     s.undo_exclude = ""
-    s.locked_tone = ""
+    s.legacy_session=p.digests.is_empty()
+    s.review_settings=p.view
+    s.viewport=Viewport {width:s.viewport.width,height:s.viewport.height,radius:s.viewport.radius,
+        zoom:p.view.zoom,actual:p.view.actual,restore_center:.Some((p.view.x,p.view.y))}
     s.review()
 }

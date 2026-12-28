@@ -172,12 +172,13 @@ test "quality reports median sky under a star field" {
 
 // CCDSUM is X then Y. A complete pair can supply missing individual
 // cards. An explicit contradiction must never produce a matching group.
-priv fn camera_geometry(f: Frame) -> str {
-    let x = (wcs_card(f,"XBINNING") ?? "").replace("'","").trim()
-    let y = (wcs_card(f,"YBINNING") ?? "").replace("'","").trim()
-    if wcs_card(f,"CCDSUM") is .Some(raw) {
+priv fn camera_binning(f: Frame) -> str {
+    let x = binning_value(f,"XBINNING") ?? { return "" }
+    let y = binning_value(f,"YBINNING") ?? { return "" }
+    let sum = binning_value(f,"CCDSUM") ?? { return "" }
+    if !sum.is_empty() {
         let pair: Vec<str> = []
-        for v in raw.replace("'","").split(" ") {
+        for v in sum.split(" ") {
             if !v.is_empty() { pair.push(v.clone()) }
         }
         if pair.len() != 2 { return "" }

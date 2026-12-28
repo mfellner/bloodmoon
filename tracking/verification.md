@@ -170,3 +170,81 @@ Tenerife development headers rule out every candidate V flat for full-frame M101
 On the clean revision 176 Blood tests passed with both host suites. Measured CLI medians for Orion, Asteroid and M13 were 8.12, 26.19 and 222.48 ms. For five paired Holomon runs with each turn redrawn, median compact time changed from 577.697 to 516.672 ms and default from 620.904 to 525.772 ms. No tested cancellation took over 10.274 ms. All completed FITS matched. Public LCO calibration took 29.309 s after 57.049 s of trimming. Replay took 19.215 s and reopen 0.270 s. All 61,018,176 samples matched, including 726,434 negatives. All 111 original hashes were unchanged.
 
 All 20 deployed files matched the Pages artifact. Four browser layouts showed zero Cancel movement during the task and cancellation times of 35, 35, 34 and 50 ms. Thirty consecutive simulator Safari opens passed both locally and in production. The latter had median 1.987 s and maximum 3.761 s. This is emulation. The hosted Apple silicon runner did not acquire the job on attempts one to five. Attempt six completed successfully on the same revision. Next verify native CR2 decoding, real detector crops and means against independent readers.
+
+## Native zoom at the cursor · build 43
+
+A wheel zoom moved the chosen star by 263 pixels. The first adjustment still moved it by 33 pixels because the viewport origin was counted twice. Require no more than one pixel of displacement away from clamped edges, zero movement on cancellation and no photo changes when a gesture begins outside it. Check the default and compact layouts and a small image at 100%. [Measurements and instructions](0.2-workspace.md#zoom-in-develop) include the hidden AppKit attachment test. A queued cancel failed before the event queue fix. Physical trackpad delivery remains open. Next isolate slow file reads from review interaction.
+
+## Local development phase
+
+On 28 December 2026 the release owner switched to local integration and focused checks with remote verification at meaningful release checkpoints. The 0.4.12 Mac watcher stopped. No tag or release was created for that deployment. Build 42 reached main, the installed bundle and [Pages](https://github.com/mfellner/bloodmoon/actions/runs/52372073825) at [b282911d](https://github.com/mfellner/bloodmoon/commit/b282911d4514ade3ee2bfb46086f94c9a0714df2). The last verified tagged preview remains 0.4.11.
+
+On the clean revision 177 Blood tests, type checking, lint, Mac, web, local browsers and the scientific gates passed. Median Orion, Asteroid and M13 trial times were 9.31, 29.21 and 233.80 ms. All 20 production files matched Pages and both downloaded Wasm modules passed. Local and live Safari each completed 30 consecutive simulator launches with 2.080 and 1.939 s medians and 4.735 and 4.871 s maxima. The four live Cancel checks took 37, 34, 33 and 50 ms with zero drift. The live editor opened the supported camera, refused two controls, reopened the linear FITS, applied color and recovered the original after Undo.
+
+The installed CLI agreed with all 1,277,900,544 sensor samples of the 58-file M17 selection. Using 48 frames, every one of 1,009,262,592 crop samples agreed with the independent readers and all 21,026,304 mean samples matched NumPy. Blood Moon kept 15 negative values and Siril 1.4.6 kept zero in the final image. In one run with concurrent verification the time through calibration was 26.452 s vs 27.935 s. These results do not establish a speed advantage. NGC 1365 trimming took 48.253 s, calibration 30.139 s, replay 19.450 s and reopen 0.245 s. All 61,018,176 output values matched and all 111 original hashes were unchanged. These local and live checks do not certify a tagged release.
+
+Builds 43–59 identify local trials. Temporary version strings in individual experiments identify their binaries. The combined local candidate uses 0.4.13 build 59.
+
+## Background review · build 44
+
+[Large-frame review](lco-night.md#background-reading-on-the-mac) reproduced 788–870 ms per preview, 1,044 ms per thumbnail and an immediate Down then Space toggling the previous exposure. Test all eight 61.65 MP development lights, stale selection, an unreadable file and cancellation during decode. Require the latest selection and p95 under 100 ms. Four offscreen trials gave p95 paint ≤5.188 ms and max key and cancel ≤4.625 ms. Keep registration timing separate.
+
+## Reopen the same star · build 45
+
+[Recover the viewport](holomon.md#reopen-the-same-star-in-a-saved-night) after reverse relinking, a rotated browser and a failed session load. The first implementation shifted by eight pixels in landscape. Require a saved pin, 4× zoom and locked stretch with identical outputs. Both native layouts and all four browser cases passed. Require all 2,174,144 samples to match the clean reduction after a pause and restart.
+
+## Source identity · build 46
+
+[Check every original](holomon.md#verify-every-exposure-when-reopening), even a rejected frame. A one-byte replacement keeping length and modification time passed the old check. Verify BLAKE3 against the independent library for all 420 files. Require zero false accepts and no partial session on cancel. Include unreadable excluded files and legacy session warnings. Concurrent changes during scanning and very long sequences remain risks.
+
+## Headless session replay · build 47
+
+[Verify and replay Mac and web lists](holomon.md#replay-a-mac-or-web-session-in-the-cli). WebKit rounded file times to whole seconds. Reject ambiguous identities, changed content and unsupported options. Require the CLI to reproduce a 420-file session byte for byte both clean and from a checkpoint. Pass all four browser layouts, with exact content hashes even at coarse timestamp precision.
+
+## Exclusive image export · build 48
+
+[Concurrent image exports](release-plan.md#concurrent-image-exports) reproduced two successful writers to a single name. A second failing test let a save dialog replace an alias of a source file. Each group of four exporters must produce a single successful process and exactly the winner’s bytes. Test cancellation, rejected names and links, occupied staging files and an explicit retry. Continue with removable-volume and power-loss tests and separate coverage of non-image sidecars.
+
+## Native file import · build 49
+
+The original window lacked the drop callback. [Files from Finder](0.2-workspace.md#files-from-finder) records the first failed second-window registration and the repeat after the fix. Require exact URL decoding, no double delivery, no change on cancellation or rejection, no cross-window delivery and no loss of current edits. Synthetic delivery in a hidden window does not verify Finder interaction. Continue with keyboard and accessibility semantics at both sizes.
+
+## Keyboard and native controls · build 50
+
+The original keyboard could browse and toggle a row, but could not inspect the same detail, lock or set a reference. A field-selection regression test keeps Shift-Left in the numeric editor. A separate pause test first failed on P. An initial fix prevented internal reference changes with alignment off. Preserve that existing behavior and scope the new shortcut to registration. The first AppKit probe found a generic group for a radio choice. Require the exact control name, selected state, checkbox value and AXPress delivery at both window sizes. See [native evidence](0.2-workspace.md#keyboard-review-and-native-controls). Continue with spoken announcements, touch targets and remaining long operations.
+
+## Reach the release link · build 51
+
+The editor test had an exemption for a 28 px link. Remove it, check the exact title and full commit on all three pages, sample nine hit locations and focus with the keyboard. Require 44 × 44 CSS pixels, no clipped captions and at least 176 and 152 px at Fit in the short landscape cases. [Revision link checks](web-ux.md#revision-links-at-phone-sizes) include the failed Safari render on the external GitHub page. Repeat on the production SHA and later on physical phones.
+
+## Sky coordinates after geometry · build 52
+
+Reading the same point on the NGC 1365 development light worked before trim and failed afterward. Require exact retained pixels, sky agreement within 10⁻¹⁰ degree per axis, inverse within 10⁻⁶ pixel, no stale coefficients and exact CLI and browser FITS equality. A separate export test initially read the original master and compared it with processed coordinates. The corrected test asserts both sources, including bypass, Undo, redo, failed updates and reopen. [Results and procedure](sky-geometry.md). Next distinguish equal-size detector windows before calibration.
+
+## Equal-size detector windows · build 53
+
+Two columns of dark displacement changed 5,737 samples of a 96 × 64 NGC 1365 crop. Three regressions failed before the grid checks. An additional malformed binning test then failed because removing quotes hid a missing closing quote. Require exact arithmetic and bytes for equivalent nested crops, six refusals with no output or restart files, correct Bayer phase and four valid corners through every orientation. [Procedure and limits](detector-window.md). Next follow separately saved master frames through reuse and check missing detector positions.
+
+## Separately saved detector masters · build 54
+
+A correct separate median dark lost its origin and failed calibration. Mixed windows appeared to be fresh full frames. Both regressions failed in the native test suite. Require byte-identical inline and separate corrections, exact signed samples against a two-dark median, rejection of displaced darks and mixed stacks, no invented acquisition time, identical raw and color samples through the header change, plus both in-memory and tiled browser paths. [Evidence](detector-window.md#reuse-a-saved-dark). Next test incomplete night groups and preserve exclusions.
+
+## Missing calibration roles · build 55
+
+The importer selected every correct M101 row but gave the same generic notice with and without suitable flats. Require zero false inclusions or exclusions in 20,280 comparisons, correct role counts and warnings on 120 matches, pin and view retention, exact Undo and visible status at both vertical edges in four layouts. Native and editor tests failed before the change. The first implementation passed text checks while the fixed panel hid both warnings on WebKit. Reveal now keeps keyboard focus and the photograph unchanged. [Protocol and evidence](night-selection.md). Next check matching across nights and incomplete UTC times.
+
+## Choosing calibration frames across nights · build 56
+
+Night matching admitted a dark when the only light from that night belonged to a different target. A matching light with no UTC clock also slipped into a timed stack. Compute eligible dates from valid, compatible lights before selecting calibration frames. Require every flag, report and compatible pin to match on Mac and all four browser layouts. Undo must recover the full original selection. Reject invalid anchors without disturbing the current review. Both hosts failed before the change. [Controls and results](night-selection.md#matching-more-than-one-night). Next interrupt and resume a real M101 stack.
+
+## Faster verified recovery · build 57
+
+Restore a calibrated tile after verifying its record and before preparing flats, masters or registration. A complete replay must perform zero preparation and stay below 600 MB with a lower median over five pairs. With gaps, rebuild maps and restore every remaining valid tile. Require unchanged files and byte identity on successful restart after forced termination. The old code advanced preparation even when every tile was available. [Interruption and replay measurements](night-selection.md#recovery-after-interruption) and [full M101 audit](night-selection.md#detector-means-for-m101) separate synthetic controls, real detector calibration and recorded timings. Next fit rotated natural fields and check independent corner stars.
+
+## Reference sky on registered light stacks · build 58
+
+The Whirlpool light had a valid celestial solution and the CLI matched 31 stars, but the RGB master lost both axes. Preserve the supported solution from the first light for fixed-star alignment, adapting CD, CRPIX and SIP for drizzle. Require unchanged sample values and agreement within 10⁻¹⁰ degrees and 10⁻⁶ pixel on 961 positions per case. Controls cover leading calibration rows, replay, unsolved or malformed headers, moving objects, no alignment and six stored orientations. [Reference grid and independent checks](sky-geometry.md#registered-masters) include identical CLI and browser exports. Next estimate real differential distortion on rotated and dithered fields.
+
+## Full precision in field tables · build 59
+
+All six full-precision development tables were refused. Preserve 256 floating-point coordinates through CSV processing, Undo, bypass, Redo and history import. Keep limits for other operations. Compare identical pixels and residuals using 48 fit stars, 16 checks and at least 500 additional stars, with ≤0.5 pixel RMS and no worse corner p95 on every held-out exposure. [Twelve Omega Centauri trials](omega-centauri.md) passed. Browser exports after a failed nine-pixel perturbation and restored history were identical to the CLI. This is a per-image fit with known correspondences. Next estimate differential field distortion using disjoint exposures.

@@ -7,6 +7,7 @@ priv struct Checkpoint {
     manifest: str = ""
     tag: u32 = 0
     restored: u64 = 0
+    replaying: bool = false
     scan: InputScan = InputScan {}
 }
 
@@ -165,7 +166,7 @@ priv fn checkpoint_stack(paths: [str], mode: str, checkpoint: str, align: Alignm
 }
 
 test "restart from a partial tile set rejects stale inputs and corrupted pixels" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/one.fit","/two.fit"]
         let f = blank(50,40,1)
         for i in 0..2000 { f.data[i] = i.to_f32()-99.0 }
@@ -221,7 +222,7 @@ priv fn choose_checkpoint(mut s: Studio, mode: u64) needs { std.sys.Fs, ui.deskt
 }
 
 test "recovery scans every byte independent of chunk size and rejects changes before publication" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/one.fit","/two.fit"]
         let f = blank(9,8,1)
         save(paths[0],f,false)?
@@ -266,7 +267,7 @@ test "recovery scans every byte independent of chunk size and rejects changes be
 }
 
 test "a mid-stack replacement cannot poison a later retry after restoring the original" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/one.fit","/two.fit"]
         let f = blank(8,8,1)
         save(paths[0],f,false)?
@@ -289,7 +290,7 @@ test "a mid-stack replacement cannot poison a later retry after restoring the or
 }
 
 test "discard an unverified tile if a changed exposure is put back before restart" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/one.fit","/two.fit"]
         let f = blank(93,80,1)
         save(paths[0],f,false)?
@@ -305,5 +306,48 @@ test "discard an unverified tile if a changed exposure is put back before restar
         let retry = DiskStack {cp:Checkpoint {path:"/interrupted.bmresume"}}
         while !disk_step(mut retry,paths,"mean",3000)? {}
         assert retry.output.data == f.data && retry.cp.restored == 3000
+    }
+}
+
+test "replay rejects altered records even when their checksum is valid" {
+    let source = blank(32,3,1)
+    let target = blank(32,3,1)
+    let tag:u32 = 23
+    let wrong = resume_tile_bytes(source,12,16,tag)
+    assert (try resume_tile_apply(mut target,wrong,0,16,tag)) is .Err(.Mismatch)
+    assert (try resume_tile_apply(mut target,wrong,12,16,24)) is .Err(.Mismatch)
+    assert (try resume_tile_apply(mut target,wrong,12,15,tag)) is .Err(.Truncated)
+    let short=wrong.len()-1
+    assert (try resume_tile_apply(mut target,wrong[0..short],12,16,tag)) is .Err(.Truncated)
+    wrong.push(0)
+    assert (try resume_tile_apply(mut target,wrong,12,16,tag)) is .Err(.Truncated)
+    source.data[27]=std.f32.from_bits(0x7fc00000)
+    let invalid=resume_tile_bytes(source,12,16,tag)
+    assert (try resume_tile_apply(mut target,invalid,12,16,tag)) is .Err(.NonFinite)
+}
+
+test "replay binds tile size, manifest bytes and the changed marker" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit"]
+        for path in paths { save(path,blank(8,3,1),false)? }
+        let name="/checks.bmresume"
+        let first = DiskStack {cp:Checkpoint {path:name.clone()}}
+        while !disk_step(mut first,paths,"mean",9)? {}
+        let resized = DiskStack {cp:Checkpoint {path:name.clone()}}
+        for _ in 0..2 { assert !disk_step(mut resized,paths,"mean",10)? }
+        assert (try disk_step(mut resized,paths,"mean",10)) is .Err(.Mismatch)
+        let bytes = std.sys.Fs.read(name)?
+        let altered = bytes.clone()
+        altered[altered.len()-1]=0
+        std.sys.Fs.write(name,altered)?
+        let stale=DiskStack {cp:Checkpoint {path:name.clone()}}
+        for _ in 0..2 { assert !disk_step(mut stale,paths,"mean",9)? }
+        assert (try disk_step(mut stale,paths,"mean",9)) is .Err(.Mismatch)
+        std.sys.Fs.write(name,bytes)?
+        std.sys.Fs.write("$name.changed",[])?
+        let marked=DiskStack {cp:Checkpoint {path:name.clone()}}
+        for _ in 0..2 { assert !disk_step(mut marked,paths,"mean",9)? }
+        assert (try disk_step(mut marked,paths,"mean",9)) is .Err(.Mismatch)
+        assert resized.cp.restored==0 && stale.cp.restored==0 && marked.cp.restored==0
     }
 }

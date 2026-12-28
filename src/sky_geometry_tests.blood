@@ -1,0 +1,157 @@
+namespace bloodmoon
+
+test "a solved detector keeps the same sky through every stored orientation and crop" {
+    let a=blank(21,17,1)
+    for i in 0..a.data.len() { a.data[i]=i.to_f32()-150.0 }
+    a.cards=[sky_card("CTYPE1","'RA---TAN-SIP'"),sky_card("CTYPE2","'DEC--TAN-SIP'"),
+        sky_card("CRPIX1","18.5625"),sky_card("CRPIX2","2.71875"),
+        sky_card("CRVAL1","359.9999"),sky_card("CRVAL2","54.125"),
+        sky_card("CD1_1","-2.6E-4"),sky_card("CD1_2","5E-6"),
+        sky_card("CD2_1","1E-5"),sky_card("CD2_2","2.9E-4"),
+        sky_card("A_ORDER","2"),sky_card("B_ORDER","3"),
+        sky_card("A_1_1","3E-5"),sky_card("B_0_3","-1.6E-6"),
+        sky_card("AP_ORDER","3"),sky_card("BP_ORDER","2"),
+        sky_card("AP_1_1","-3E-5"),sky_card("BP_0_2","1.6E-6"),
+        sky_card("TRIMSEC","'[4:16,5:14]'"),sky_card("FILTER","'B'")]
+    for op in ["crop","rotate","rotate=180","rotate=270","flip","mirror"] {
+        let g=fits(encode_fits(geometry(a,op,3,4,13,10)?)?)?
+        assert wcs_ctype(g,"FILTER")?=="B" && wcs_card(g,"TRIMSEC").is_none()
+        assert wcs_num(g,"AP_ORDER")?==if op=="rotate" || op=="rotate=270" { 2.0 } else { 3.0 }
+        for y in 0..g.h {
+            for x in 0..g.w {
+                let i=(g.data[y*g.w+x]+150.0).to_u64()
+                let p=sky_position(a,(i%a.w).to_f64(),(i/a.w).to_f64())?
+                let q=sky_position(g,x.to_f64(),y.to_f64())?
+                assert std.f64.abs(p.x-q.x)<1.0e-10 && std.f64.abs(p.y-q.y)<1.0e-10
+            }
+        }
+    }
+    let b=trim_sensor(a,"1,2,3,4")?
+    assert wcs_num(b,"CRPIX1")?==14.5625 && wcs_num(b,"CRPIX2")? == -3.28125
+    assert wcs_num(a,"CRPIX1")?==18.5625
+    for extra in [sky_card("CRPIX1","9"),sky_card("CROTA2","10"),sky_card("PC1_1","1"),
+                  sky_card("CPDIS1","'LOOKUP'"),sky_card("A_1_1","0"),sky_card("PC3_1","1")] {
+        let bad=a.clone()
+        bad.cards.push(extra.clone())
+        let out=trim_sensor(bad)?
+        assert wcs_card(out,"CTYPE1").is_none() && wcs_card(out,"A_ORDER").is_none()
+        assert out.data==trim_sensor(a)?.data
+    }
+}
+
+test "legacy TAN uses a single consistent CROTA2 angle and keeps the sign of each scale" {
+    let a=blank(11,7,1)
+    a.cards=[sky_card("CTYPE1","'RA---TAN'"),sky_card("CTYPE2","'DEC--TAN'"),
+        sky_card("CRPIX1","4.25"),sky_card("CRPIX2","1"),
+        sky_card("CRVAL1","13.52"),sky_card("CRVAL2","-21.25"),
+        sky_card("CDELT1","-0.007"),sky_card("CDELT2","0.012"),
+        sky_card("CROTA2","90")]
+    let m=linear_wcs(a)?
+    assert std.f64.abs(m[0])<1.0e-12 && std.f64.abs(m[1]+0.012)<1.0e-12
+    assert std.f64.abs(m[2]+0.007)<1.0e-12 && std.f64.abs(m[3])<1.0e-12
+    let b=geometry(a,"flip",0,0,a.w,a.h)?
+    assert wcs_card(b,"CROTA2").is_none() && wcs_num(b,"CD1_2")?==0.012
+    a.cards.push(sky_card("CROTA1","30"))
+    assert (try linear_wcs(a)) is .Err(.Unsupported)
+}
+
+test "a solved Mac rotation remains on the right star through bypass, Undo, export and reopen" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let _=solve_tan(mut s.frame,[0.0,0.0,32.0,4.0,1.0,0.0,32.002,4.0,0.0,1.0,32.0,4.002])?
+        let before=s.frame.clone()
+        let star=sky_position(before,1.0,0.0)?
+        action(mut s,.Rotate(90))?
+        let turned=s.frame.clone()
+        assert turned.data[3]==before.data[1]
+        let after=sky_position(turned,1.0,1.0)?
+        assert star.x==after.x && star.y==after.y
+        action(mut s,.Step(0,0))?
+        assert s.frame.cards==before.cards
+        action(mut s,.Undo)?
+        assert s.frame.cards==turned.cards
+        action(mut s,.Redo)?
+        assert s.frame.cards==before.cards
+        action(mut s,.Undo)?
+        assert (try action(mut s,.Rotate(30))) is .Err(.Arguments)
+        assert s.frame.cards==turned.cards
+        let original=export_image(s,true)
+        assert original.cards==before.cards && original.data==before.data
+        s.output.source=2
+        let photo=export_image(s)
+        assert photo.cards==turned.cards && photo.data==turned.data
+        save("/sky.fit",photo,false)?
+        let restored=load("/sky.fit")?
+        let reopened=sky_position(restored,1.0,1.0)?
+        assert star.x==reopened.x && star.y==reopened.y
+    }
+}
+
+test "a geometry change preserves detector timing and refuses ambiguous inverse SIP" {
+    let a=blank(6,5,1)
+    a.cards=[sky_card("CTYPE1","'RA---TAN-SIP'"),sky_card("CTYPE2","'DEC--TAN-SIP'"),
+        sky_card("CRPIX1","4.25"),sky_card("CRPIX2","1.5"),
+        sky_card("CRVAL1","13.52"),sky_card("CRVAL2","-21.25"),
+        sky_card("CDELT1","-0.007"),sky_card("CDELT2","0.012"),
+        sky_card("A_ORDER","2"),sky_card("B_ORDER","2"),sky_card("MJD-OBS","59001.5214")]
+    let g=geometry(a,"flip",0,0,a.w,a.h)?
+    assert wcs_num(g,"MJD-OBS")?==59001.5214
+    for extra in [sky_card("A_X_DMAX","5"),sky_card("AP_ORDER","3"),sky_card("AP_1_1","5"),sky_card("A_1_0","0.2")] {
+        let b=a.clone()
+        b.cards.push(extra.clone())
+        let out=geometry(b,"mirror",0,0,b.w,b.h)?
+        assert wcs_card(out,"CTYPE1").is_none() && wcs_card(out,"A_ORDER").is_none()
+    }
+}
+
+test "registered stack inherits the first light sky across memory, stream, disk and replay" {
+    provide { FilePublication, std.sys.MemFs } {
+        let a=blank(43,37,1)
+        for i in [139u64,392,588,703,930,1098,1244,1431] { a.data[i]=100.0 }
+        a.cards=[sky_card("CTYPE1","'RA---TAN-SIP'"),sky_card("CTYPE2","'DEC--TAN-SIP'"),
+            sky_card("CRPIX1","18.5625"),sky_card("CRPIX2","2.71875"),
+            sky_card("CRVAL1","359.9999"),sky_card("CRVAL2","54.125"),
+            sky_card("CD1_1","-2.6E-4"),sky_card("CD1_2","5E-6"),
+            sky_card("CD2_1","1E-5"),sky_card("CD2_2","2.9E-4"),
+            sky_card("A_ORDER","2"),sky_card("B_ORDER","3"),
+            sky_card("A_1_1","3E-5"),sky_card("B_0_3","-1.6E-6"),
+            sky_card("AP_ORDER","3"),sky_card("BP_ORDER","2"),
+            sky_card("AP_1_1","-3E-5"),sky_card("BP_0_2","1.6E-6"),
+            sky_card("DATE-OBS","'2026-03-01'"),sky_card("EXPTIME","600")]
+        let b=a.clone()
+        b.cards[4]=sky_card("CRVAL1","18")
+        let d=blank(43,37,1)
+        d.cards=b.cards.clone()
+        let paths: Vec<str> = ["/dark.fit","/first.fit","/second.fit"]
+        save(paths[0],d,false)?
+        save(paths[1],a,false)?
+        save(paths[2],b,false)?
+        let p=sky_position(a,15.25,28.125)?
+        for mode in ["mean","median","drizzle"] {
+            let frame=calibrated([d.clone(),a.clone(),b.clone()],"DLL",.Shift,mode)?
+            let result=fits(encode_fits(frame)?)?
+            assert wcs_card(result,"CTYPE1").is_some()
+            assert wcs_card(result,"EXPTIME").is_none() && wcs_card(result,"DATE-OBS").is_none()
+            assert wcs_ctype(result,"BMGRID")?=="PROCESSED"
+            let m=if mode=="drizzle" {2.0} else {1.0}
+            let q=sky_position(result,15.75*m-0.5,28.625*m-0.5)?
+            assert std.f64.abs(p.x-q.x)<1.0e-10 && std.f64.abs(p.y-q.y)<1.0e-10
+            if mode=="drizzle" { continue }
+            for i in 0..2 {
+                let s=DiskStack {align:.Shift,plan:MasterTiles {roles:"DLL"},cp:Checkpoint {path:"/$mode.bmresume"}}
+                while !disk_step(mut s,paths,mode,71)? {}
+                assert s.output.cards==frame.cards && s.output.data==frame.data
+                assert s.cp.restored==i*a.data.len()
+            }
+        }
+        let frames:Vec<Frame>=[a.clone(),b.clone()]
+        for align in [Alignment.Off,Alignment.Track(0.1,0.2)] {
+            let out=stack(frames,align,"mean")?
+            assert wcs_card(out,"CTYPE1").is_none()
+        }
+        a.cards.push(sky_card("CRVAL1","0"))
+        let invalid=stack([move a,move b],.Shift,"median")?
+        assert wcs_card(invalid,"CTYPE1").is_none()
+        assert std.text.join(invalid.cards,"").contains("omitted")
+    }
+}

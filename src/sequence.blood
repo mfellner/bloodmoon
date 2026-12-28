@@ -138,6 +138,7 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
 // state machine in a tight loop so boundaries never change sample order.
 priv struct Reduction {
     models: Vec<Transform> = []
+    grid: CommonGrid = CommonGrid {}
     refs: Vec<Star> = []
     sky: SkyScan = SkyScan {}
     levels: Vec<f64> = []
@@ -171,6 +172,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         if compose { r.order = std.text.upper(spec[0]) }
         if mode == "drizzle" && w*h > 3000000 { fail .Size }
         if (align is .Shift) || (align is .Subpixel) { r.refs = stars(frames[0]) }
+        if align is .Off { collect_grid(mut r.grid,frames[0]) }
         r.models.push(Transform {})
         return false
     }
@@ -188,6 +190,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
                 else { Transform { dx:o.x.to_f64(),dy:o.y.to_f64() } }
             }
         }
+        if align is .Off { collect_grid(mut r.grid,frames[i]) }
         r.models.push(t)
         return false
     }
@@ -219,6 +222,9 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
                 if mode != "rejection" { tag_sensor(mut r.output,pattern) }
             }
         }
+        let raw = align is .Off && r.order.is_empty() && mode != "drizzle" && mode != "rejection"
+        stack_grid(mut r.output,r.grid.cards,!r.grid.key.is_empty(),raw)
+        for card in stacked_sky(frames[0],align,mode) { r.output.cards.push(card.clone()) }
         return false
     }
     if mode == "drizzle" {

@@ -1,0 +1,147 @@
+namespace bloodmoon
+
+test "equal sizes and Bayer phases cannot conceal shifted calibration windows" {
+    let source=blank(16,12,1)
+    source.cards=[sky_card("BAYERPAT","'RGGB'"),sky_card("XORGSUBF","16"),sky_card("YORGSUBF","24"),
+        sky_card("CCDSEC","'[1:16,1:12]'"),sky_card("DETSEC","'[16:1,12:1]'")]
+    let a=geometry(source,"crop",2,3,8,6)?
+    let b=geometry(source,"crop",4,3,8,6)?
+    assert sensor_pattern(a)?==sensor_pattern(b)?
+    assert observation(a)[6]!=observation(b)[6]
+    for roles in ["LLD","LLB","LLF"] {
+        assert (try calibrated([a.clone(),a.clone(),b.clone()],roles,.Off,"mean")) is .Err(.Mismatch)
+    }
+    let piece=geometry(source,"crop",1,1,13,9)?
+    let same=geometry(fits(encode_fits(piece)?)?,"crop",1,2,8,6)?
+    assert !observation(a)[6].is_empty() && observation(a)[6]==observation(same)[6]
+    let _=calibrated([a.clone(),a.clone(),same],"LLD",.Off,"mean")?
+    let _=calibrated([a.clone(),a.clone(),b.clone()],"LLL",.Off,"mean")?
+    for op in ["mirror","flip","rotate","rotate=180","rotate=270"] {
+        let copy=geometry(a,op,0,0,a.w,a.h)?
+        let inverse=if op=="rotate" {"rotate=270"} else if op=="rotate=270" {"rotate"} else {op.clone()}
+        let restored=geometry(fits(encode_fits(copy)?)?,inverse,0,0,copy.w,copy.h)?
+        assert observation(copy)[6]!=observation(a)[6]
+        assert observation(restored)[6]==observation(a)[6]
+    }
+}
+
+test "partial or contradictory detector locations stay unusable after trimming" {
+    let a=blank(10,8,1)
+    a.cards=[sky_card("XORGSUBF","8"),sky_card("YORGSUBF","10"),sky_card("CCDSUM","'1 1'")]
+    let cropped=geometry(a,"crop",2,0,8,8)?
+    let b=a.clone()
+    b.cards[0]=sky_card("XORGSUBF","6")
+    assert observation(a)[6]!=observation(b)[6]
+    assert observation(cropped)[6]!=observation(geometry(b,"crop",2,0,8,8)?)[6]
+    for bad in [sky_card("YORGSUBF","10"),sky_card("XBINNING","2"),sky_card("BMGRID","'10,8,1,0,1,2'"),
+        sky_card("BMGRID","'10,8,0,0,1,-1'"),sky_card("BMGRID","'10,8,0,0,1,2,3'"),
+        sky_card("BMGRID","'10,8,0,0,1,-2'"),sky_card("BMGRID","'10,8,0,0,1,2"),sky_card("CCDSEC","'[0:1,2:3]'")] {
+        let badFrame=a.clone()
+        badFrame.cards.push(bad.clone())
+        assert observation(badFrame)[6].is_empty()
+        let next=geometry(badFrame,"crop",0,0,4,4)?
+        assert observation(next)[6].is_empty()
+        assert (try calibrated([next.clone(),next.clone(),next],"LLD",.Off,"mean")) is .Err(.Mismatch)
+    }
+    for v in ["'1","'1'1'", "''", "'0'"] {
+        let c=blank(8,8,1)
+        c.cards=[sky_card("XBINNING",v),sky_card("YBINNING","1"),sky_card("CCDSUM","'1 1'")]
+        assert observation(c)[6].is_empty()
+    }
+    let partial=blank(10,8,1)
+    partial.cards=[sky_card("YORGSUBF","8")]
+    assert observation(partial)[6].is_empty()
+}
+
+test "reject displaced detector rows before creating a recovery file" {
+    provide { std.sys.MemFs } {
+        let full=blank(8,10,1)
+        let a=geometry(full,"crop",0,0,8,8)?
+        let b=geometry(full,"crop",0,2,8,8)?
+        std.sys.Fs.write("/a.fit",encode_fits(a)?)?
+        std.sys.Fs.write("/d.fit",encode_fits(b)?)?
+        let paths: Vec<str> = ["/a.fit","/a.fit","/d.fit"]
+        let d=DiskStack {plan:MasterTiles {roles:"LLD",methods:["median","median","median"]},cp:Checkpoint {path:"/reject.bmresume"}}
+        for i in 0..paths.len() { assert !disk_step(mut d,paths,"mean",8)? }
+        assert (try disk_step(mut d,paths,"mean",8)) is .Err(.Mismatch)
+        assert !std.sys.Fs.exists("/reject.bmresume")?
+    }
+}
+
+test "a transposed square and an untranslated square differ even with the same phase" {
+    let a=blank(6,6,1)
+    let b=a.clone()
+    b.cards=[sky_card("BMGRID","'6,6,0,0,2,1'")]
+    let key=observation(b)[6]
+    assert !key.is_empty() && observation(a)[6]!=key
+    for op in ["mirror","flip"] {
+        let c=geometry(b,op,0,0,6,6)?
+        let restored=geometry(fits(encode_fits(c)?)?,op,0,0,6,6)?
+        assert observation(c)[6]!=key && observation(restored)[6]==key
+    }
+    b.cards.push(sky_card("BMSUBX","0"))
+    assert observation(b)[6].is_empty()
+    b.cards.push(sky_card("BMSUBY","0"))
+    assert !observation(b)[6].is_empty()
+    b.cards.push(sky_card("XORGSUBF","0"))
+    assert observation(b)[6].is_empty()
+}
+
+test "separate masters retain a common detector location in memory and on disk" {
+    provide { std.sys.MemFs } {
+        let f=blank(18,12,1)
+        f.cards=[sky_card("XORGSUBF","1"),sky_card("YORGSUBF","2"),sky_card("CCDSUM","'2 2'"),
+            sky_card("CCDSEC","'[17:1,12:1]'"),sky_card("GAIN","1"),sky_card("DATE-OBS","'2026-04-04T23:59:37'"),
+            sky_card("BAYERPAT","'RGGB'")]
+        let a=geometry(f,"crop",2,4,10,8)?
+        let b=geometry(f,"crop",4,4,10,8)?
+        let c=a.clone()
+        c.data[1]=7.0
+        std.sys.Fs.write("/a.fit",encode_fits(a)?)?
+        std.sys.Fs.write("/c.fit",encode_fits(c)?)?
+        let expected=calibrated([a.clone(),a.clone(),a.clone(),c.clone()],"LLDD",.Off,"mean")?
+        let stream=RunningMean {}
+        stream.add(a.clone())?
+        stream.add(c.clone())?
+        let mean=RunningMean.finish(move stream)?
+        assert camera_geometry(mean)==camera_geometry(a)
+        for mode in ["mean","median","sigma"] {
+            let raw=stack([a.clone(),c.clone()],.Off,mode)?
+            let tiled=disk_stack(["/a.fit","/c.fit"],mode,5)?
+            assert encode_fits(raw)?==encode_fits(tiled)?
+            if mode=="mean" { assert encode_fits(mean)?==encode_fits(tiled)? }
+            let master=fits(encode_fits(tiled)?)?
+            assert camera_geometry(master)==camera_geometry(a)
+            assert wcs_card(master,"DATE-OBS").is_none()
+            assert wcs_card(master,"GAIN").is_none()
+            let got=calibrated([a.clone(),a.clone(),master.clone()],"LLD",.Off,"mean")?
+            assert encode_fits(got)?==encode_fits(expected)?
+            assert (try calibrated([b.clone(),b.clone(),master.clone()],"LLD",.Off,"mean")) is .Err(.Mismatch)
+        }
+    }
+}
+
+test "mixed windows and resampled science cannot masquerade as raw detector masters" {
+    provide { std.sys.MemFs } {
+        let f=blank(20,12,1)
+        let a=geometry(f,"crop",2,2,12,10)?
+        let b=geometry(f,"crop",4,2,12,10)?
+        let plain=blank(12,10,1)
+        std.sys.Fs.write("/a.fit",encode_fits(a)?)?
+        std.sys.Fs.write("/b.fit",encode_fits(b)?)?
+        let combined=stack([a.clone(),b.clone()],.Off,"median")?
+        let tiled=disk_stack(["/a.fit","/b.fit"],"median",7)?
+        assert camera_geometry(tiled).is_empty() && camera_geometry(combined).is_empty()
+        let stream=RunningMean {}
+        stream.add(b.clone())?
+        stream.add(a.clone())?
+        let mean=RunningMean.finish(move stream)?
+        let shift=stack([a.clone(),a.clone()],.Track(0.5,0.0),"mean")?
+        let map=stack([a.clone(),a.clone()],.Off,"rejection")?
+        for output in [combined,tiled,mean,shift,map] {
+            let m=fits(encode_fits(output)?)?
+            assert camera_geometry(m).is_empty()
+            assert (try calibrated([plain.clone(),plain.clone(),m.clone()],"LLB",.Off,"mean")) is .Err(.Mismatch)
+        }
+    }
+}

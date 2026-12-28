@@ -1,0 +1,50 @@
+namespace bloodmoon
+
+priv fn elapsed(label: str,t:std.time.Timer) needs { std.sys.Stdio,std.sys.Clock } fails { Problem } {
+    let n = t.elapsed_ns()
+    print_line("$label,$n")?
+}
+
+priv fn check_big(paths: [str]) needs { ui.WindowHost,std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
+    let sh = ui.Window.open(760.0,590.0,"Review",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene = ui.Scene.open<Msg>(1536,760.0,590.0)
+    let s = Studio {frame:blank(16,16,1),name:"Previous",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    s.page = 1
+    s.align = .Off
+    let add = std.time.Timer.start()
+    add_exposures(mut s.review,paths)?
+    elapsed("Add",add)?
+    if s.review.rows.len() != 8 { fail .Mismatch }
+    for i in 0..5 {
+        let start = std.time.Timer.start()
+        if i > 0 { scene.input_with(mut s,.Key {key:.Down},draw,change) }
+        if s.review.current != i { fail .Mismatch }
+        review_preview(mut s.review,s.align,mut sh)
+        if s.review.w != 9600 || s.review.h != 6422 { fail .Mismatch }
+        scene.invalidate()
+        let kind = scene.step_host_with(s,mut sh,draw)
+        if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }
+        elapsed("Preview",start)?
+        let thumb = std.time.Timer.start()
+        strip_next(mut s.review,mut sh)
+        elapsed("Thumb",thumb)?
+    }
+    edit_selection(mut s.review,.Scan)
+    while s.review.scanning {
+        let timer = std.time.Timer.start()
+        scan_next(mut s.review)
+        elapsed("Scan",timer)?
+    }
+    for row in s.review.rows {
+        if row.metrics.len() != 4 { fail .Mismatch }
+        print_line("Metrics,${row.metrics[0]},${row.metrics[1]},${row.metrics[2]},${row.metrics[3]}")?
+    }
+    sh.close()
+}
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let args = std.os.args()
+        if (try check_big(args[0..8])) is .Err(e) { std.sys.Stdio.eprintln(explain(e)); return 1 }
+        0
+    }
+}

@@ -2,7 +2,7 @@ namespace bloodmoon
 
 pub enum Msg {
     None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
-    Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, AddSource, Quit, Pick(f32,f32),
+    Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, FitSip, FieldColor, History(bool), Recovery(bool),
     Page(u64), Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
@@ -58,6 +58,7 @@ pub struct Studio {
     divider: f32 = 0.5
     native_pixels: bool = false
     zoom: f32 = 1.0
+    pinch: Option<ZoomOrigin> = .None
     pan_x: f32 = 0.5
     pan_y: f32 = 0.5
     drag_x: f32 = 0.5
@@ -121,6 +122,7 @@ priv fn replace_frame(mut s: Studio, move f: Frame, move name: str, measured: Op
     s.sample = false
     s.before = false
     s.zoom = 1.0
+    s.pinch = .None
     s.native_pixels = false
     s.pan_x = 0.5
     s.pan_y = 0.5
@@ -199,6 +201,10 @@ priv fn adjust_value(mut s: Studio, k: u64, x: f32, end: bool) {
 }
 
 priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if s.pinch.is_some() && !(msg is .None) {
+        s.pinch = .None
+        s.dirty = true
+    }
     if s.job.active {
         if msg is .StopStack { s.job = StackJob {}; s.review.notice = "Cancelled · current image unchanged" }
         else if msg is .PauseStack { s.job.paused = !s.job.paused }
@@ -247,6 +253,11 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             s.pan_x = std.num.clamp(s.drag_x-dx/s.zoom,edge,1.0-edge)
             s.pan_y = std.num.clamp(s.drag_y-dy/s.zoom,edge,1.0-edge)
             s.dirty = true
+        }
+        .AtPoint(scale,u,v) => {
+            let start = zoom_origin(s,u,v)
+            zoom_toward(mut s,start,scale,u,v)
+            if s.zoom == 1.0 && scale < 1.0 { s.native_pixels = false }
         }
         .Zoom(x) => {
             s.zoom = std.num.clamp(s.zoom*x,1.0,512.0)
@@ -385,7 +396,7 @@ priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fai
     if !demo { recent(mut s,path) }
 }
 
-priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
     match msg {
         .Undo => if s.at > 0 { restore(mut s,s.at-1)? }
         .Redo => restore(mut s,s.at+1)?
@@ -545,7 +556,7 @@ priv fn display_size(w:u64,h:u64,limit:u64) -> (u64,u64) {
 priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     let tune = if s.screen { automatic(s.measurements) } else { s.tune }
     let (left,top,pw,ph) = viewport(s.frame,s.zoom,s.pan_x,s.pan_y)
-    let limit: u64 = if s.fast { 640 } else { 2800 }
+    let limit: u64 = if s.fast || s.pinch.is_some() { 640 } else { 2800 }
     let (rw,rh) = display_size(pw,ph,limit)
     let step = pw.to_f32()/rw.to_f32()
     // The first repaint after a successful stack runs before accepting input.
@@ -628,7 +639,7 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     s.dirty = false
 }
 
-pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
+pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublication, std.tasks.Tasks, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
     {
         let path = if paths.is_empty() || panel == "stack" { "" } else { paths[0].clone() }
         let home = std.sys.Env.var("HOME") ?? ""
@@ -671,61 +682,71 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Clock
         let scene = ui.Scene.open<Msg>(1536,width,height)
         let ev = std.buf.filled<ui.engine.HostEvent>(32,ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
         let text = ui.OutlineText { advance: 8.5 }
-        while true {
-            if controller is .Some(n) {
-                if native_event(n,mut s) { scene.invalidate() }
-            }
-            if !(s.pending is .None) {
-                let job = std.mem.replace(mut s.pending,.None)
-                if (try action(mut s,job)) is .Err(e) {
-                    if s.page == 1 { s.review.notice = explain(e) }
-                    else { s.status = explain(e) }
+        {
+            let input=std.sync.Channel.new<FrameRequest>(1)
+            let output=std.sync.Channel.new<FrameDelivery>(1)
+            let waiting=false
+            let interrupt=std.sync.Atomic.new(false)
+            scope {
+                let reader=fork { frame_reader(input,output,interrupt) }
+                while true {
+                    if controller is .Some(n) {
+                        if n.pinch is .Some(control) && pinch_event(control,scene,mut s) { scene.invalidate() }
+                        if n.drop is .Some(files) && drop_event(files,mut s) { scene.invalidate() }
+                        if native_event(n,mut s) { scene.invalidate() }
+                    }
+                    if !(s.pending is .None) {
+                        let job = std.mem.replace(mut s.pending,.None)
+                        if (try action(mut s,job)) is .Err(e) {
+                            if s.page == 1 { s.review.notice = explain(e) }
+                            else { s.status = explain(e) }
+                        }
+                        if !s.to_open.is_empty() {
+                            let cmd = std.sys.command("/usr/bin/open")
+                            std.sys.arg(mut cmd,s.to_open)
+                            if (try std.sys.Process.run_status(cmd)) is .Err(_) { s.status = "Exported · could not open file" }
+                            s.to_open = ""
+                        }
+                        scene.invalidate()
+                    }
+                    if s.job.active && !s.job.paused {
+                        if waiting { interrupt.store(true,.Release) }
+                        stack_turn(mut s)
+                        scene.invalidate()
+                    } else if review_turn(mut s,mut sh,headless,mut waiting,input,output,interrupt) { scene.invalidate() }
+                    if s.checkpoint_pending { autosave(mut s) }
+                    if s.dirty {
+                        refresh(mut s,mut sh)
+                        scene.invalidate()
+                    }
+                    if s.film && s.thumbs_for != s.recent {
+                        thumbnails(mut s,mut sh)
+                        scene.invalidate()
+                    }
+                    if sh.window_display() is .Some(display) {
+                        if display.scale != s.pixel_scale {
+                            s.pixel_scale = display.scale
+                            scene.invalidate()
+                        }
+                    }
+                    let kind = scene.step_host_with(s,mut sh,draw)
+                    if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }
+                    let into = std.buf.slice_mut<ui.engine.HostEvent>(mut ev,0,32)
+                    // Work in progress can wake on input. Poll for replies between events.
+                    let wait = if s.job.active && !s.job.paused { 0u64 } else if waiting { 4u64 } else { 32u64 }
+                    if !sh.poll_inputs_with(wait,mut into,mut scene,mut s,text,draw,change) { break }
                 }
-                if !s.to_open.is_empty() {
-                    let cmd = std.sys.command("/usr/bin/open")
-                    std.sys.arg(mut cmd,s.to_open)
-                    if (try std.sys.Process.run_status(cmd)) is .Err(_) { s.status = "Exported · could not open file" }
-                    s.to_open = ""
-                }
-                scene.invalidate()
+                interrupt.store(true,.Release)
+                std.sync.Channel.close(input)
+                std.sync.Channel.close(output)
+                std.tasks.Task.join_ok(move reader)
             }
-            if s.job.active && !s.job.paused {
-                stack_turn(mut s)
-                scene.invalidate()
-            } else if s.page == 1 && s.review.dirty {
-                review_preview(mut s.review,s.align,mut sh)
-                scene.invalidate()
-            } else if s.page == 1 && !s.job.active && s.review.strip.len() < s.review.strip_keys.len() {
-                strip_next(mut s.review,mut sh)
-                scene.invalidate()
-            } else if s.page == 1 && s.review.scanning {
-                scan_next(mut s.review)
-                scene.invalidate()
-            }
-            if s.checkpoint_pending { autosave(mut s) }
-            if s.dirty {
-                refresh(mut s,mut sh)
-                scene.invalidate()
-            }
-            if s.film && s.thumbs_for != s.recent {
-                thumbnails(mut s,mut sh)
-                scene.invalidate()
-            }
-            if sh.window_display() is .Some(display) {
-                if display.scale != s.pixel_scale {
-                    s.pixel_scale = display.scale
-                    scene.invalidate()
-                }
-            }
-            let kind = scene.step_host_with(s,mut sh,draw)
-            if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }
-            let into = std.buf.slice_mut<ui.engine.HostEvent>(mut ev,0,32)
-            // Drain input between work units without adding an idle sleep
-            // to every tile, row block or quality measurement.
-            let wait = if (s.job.active && !s.job.paused) || (s.page == 1 && s.review.scanning) { 0u64 } else { 32u64 }
-            if !sh.poll_inputs_with(wait,mut into,mut scene,mut s,text,draw,change) { break }
+            std.sync.Channel.release(move input)
+            std.sync.Channel.release(move output)
         }
         if controller is .Some(n) {
+            if n.pinch is .Some(control) { release_pinch(control) }
+            if n.drop is .Some(files) { disable_drop(files) }
             AppKit.release(n.window)
             AppKit.release(n.target)
         }
@@ -747,7 +768,7 @@ test "slider and CLI use the same exposure" {
 }
 
 test "processing a source can be undone" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let f = Frame { w: 2, h: 1, data: [0.2,0.8] }
         let m = stats(f.data)
         let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none() }

@@ -14,10 +14,28 @@ priv fn linear_wcs(f: Frame) -> Vec<f64> fails { Problem } {
         if card.len() != 80 { fail .Header }
         let key = card[0..8].clone().trim()
         if !sip && (key.starts_with("A_") || key.starts_with("B_") || key.starts_with("AP_") || key.starts_with("BP_")) { fail .Unsupported }
-        if key.starts_with("PV1_") || key.starts_with("PV2_") || key.starts_with("CROTA") || key.starts_with("CPDIS") || key.starts_with("D2IMDIS") { fail .Unsupported }
+        if key.starts_with("PV1_") || key.starts_with("PV2_") || (key.starts_with("CROTA") && key!="CROTA1" && key!="CROTA2") || key.starts_with("CPDIS") || key.starts_with("D2IMDIS") { fail .Unsupported }
     }
     if wcs_card(f,"LONPOLE").is_some() && wcs_num(f,"LONPOLE")? != 180.0 { fail .Unsupported }
     let cd = wcs_card(f,"CD1_1").is_some() || wcs_card(f,"CD1_2").is_some() || wcs_card(f,"CD2_1").is_some() || wcs_card(f,"CD2_2").is_some()
+    if wcs_card(f,"CROTA2").is_some() {
+        // Legacy celestial rotation is applied after scaling the detector
+        // axes. Do not mix it with another rotation or matrix convention.
+        if cd || sip { fail .Unsupported }
+        for key in ["PC1_1","PC1_2","PC2_1","PC2_2"] {
+            if wcs_card(f,key).is_some() { fail .Unsupported }
+        }
+        let angle=wcs_num(f,"CROTA2")?
+        if wcs_card(f,"CROTA1").is_some() && wcs_num(f,"CROTA1")?!=angle { fail .Unsupported }
+        if std.f64.abs(angle)>360.0 { fail .Unsupported }
+        let theta=angle*std.f64.PI/180.0
+        let sn=std.f64.sin(theta)
+        let cs=std.f64.cos(theta)
+        let dx=wcs_num(f,"CDELT1")?
+        let dy=wcs_num(f,"CDELT2")?
+        return [dx*cs,-dy*sn,dx*sn,dy*cs]
+    }
+    if wcs_card(f,"CROTA1").is_some() { fail .Unsupported }
     let matrix: Vec<f64> = []
     for i in 1..3 {
         let scale = if cd { 1.0 } else { wcs_num(f,"CDELT$i")? }

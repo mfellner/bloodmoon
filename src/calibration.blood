@@ -25,9 +25,11 @@ priv fn memory_masters(frames: Vec<Frame>, roles: str, methods: Vec<str>) -> Mas
     if first.w == 0 || first.h == 0 || first.planes == 0 { fail .Size }
     let obs: Vec<Vec<str>> = []
     let pattern = sensor_pattern(first)?
+    let check = uses_masters(roles)
+    let grid = if check { camera_geometry(first) } else { "" }
     for f in frames {
         if !compatible(first,f) || f.data.len() != first.w*first.h*first.planes { fail .Mismatch }
-        if sensor_pattern(f)? != pattern { fail .Mismatch }
+        if sensor_pattern(f)? != pattern || (check && (grid.is_empty() || grid != camera_geometry(f))) { fail .Mismatch }
         if methods.len() == 4 { obs.push(observation(f)) }
     }
     let plan = MasterTiles {roles:roles.clone(),methods:methods.clone()}

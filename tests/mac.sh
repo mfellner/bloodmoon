@@ -13,6 +13,8 @@ for asset in orion.jpg BloodMoon.icns Credits.rtf LICENSE; do
     test -s "$app/Contents/Resources/$asset"
 done
 python3 tests/recovery.py "$bin"
+python3 tests/session.py "$bin"
+python3 tests/collision.py "$bin"
 cd "$scratch"
 mkdir "$scratch/home"
 export HOME="$scratch/home"

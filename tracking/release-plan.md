@@ -187,3 +187,13 @@ Run the [viewport and contact checks](web-ux.md#landscape-review-and-pinch-zoom)
 ### Lossless Rice rows and night calibration
 
 Repeat [the NGC 1365 trial](lco-night.md) on the identified inputs. SHA-256 must agree before and after the test. Require all 49 subframe controls rejected with no output. Check every retained detector sample, the calibrated mean, saturation counts, original and replay hashes, and negative output samples. Keep errors against the independent reference separate from differences against Siril. Check an incomplete heap, overlapping rows, wrong tile dimensions and out-of-range settings. Test the compressed image on phone and desktop within their pixel limits.
+
+## Concurrent image exports
+
+Run `make mac-test` or run `python3 tests/collision.py "$(command -v bloodmoon)"` from the repository root. The test works in a new temporary directory with generated copies of the bundled Orion sample. Never point a replacement test at an original exposure.
+
+The earlier check looked for the output before encoding and then unconditionally renamed the completed image over the chosen path. Two of four simultaneous writers reported success in the first failing trial. Require exactly one success per trial, three explicit collision failures, a complete result matching the successful writer, no staging files left from that trial and no change to the input.
+
+The CLI and Mac app stage new images beside the destination, close them and request a non-replacing rename on macOS. Where unavailable, a hard link can claim an unused name. A filesystem unable to do either returns an error. The Mac save dialog checks the underlying file identity for the open photo, the review list and the stack inputs. A failure test used a second name for the same file. The CLI also refuses to use `--force` on an input or its alias.
+
+Three groups of four processes on one Mac each produced one winner, three refusals and exactly the expected FITS. Symlink, hard link, broken link, direct and recipe-based calibration, explicit replacement of an independent copy and retry checks passed. The in-memory tests covered a late arrival and an occupied temporary name. This gate covers new local image exports. Deliberate replacement of an existing output, non-image sidecars, network shares, removable filesystems, low-space and power-loss behavior need separate tests. Avoid external changes while replacing a file.

@@ -14,7 +14,7 @@ pub struct Frame {
 @derive(Show, Eq, Copy)
 pub enum Problem {
     Read, Write, Header, Unsupported, Truncated, NonFinite, Size, Format,
-    Mismatch, Negative, BadFlat, NoStars, Distortion, Arguments, Exists, Empty, Bayer
+    Mismatch, Negative, BadFlat, NoStars, Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
 }
 
 pub fn blank(w: u64, h: u64, planes: u64) -> Frame {
@@ -37,6 +37,7 @@ priv fn fits(bytes: [u8]) -> Frame fails { Problem } {
 
 priv struct FitsLayout {
     pattern: str = ""
+    grid: str = ""
     w: u64, h: u64, planes: u64, at: u64, bits: i64, stride: u64
     scale: f64, zero: f64, cards: Vec<str>
     header_digest: str = ""
@@ -199,32 +200,6 @@ pub fn raster(f: Frame) -> image.Image {
         pixels.push(255)
     }
     image.Image { w: f.w.to_u32(), h: f.h.to_u32(), pixels }
-}
-
-pub fn save(path: str, f: Frame, overwrite: bool) needs { std.sys.Fs } fails { Problem } {
-    deliver(path,f,overwrite,16,96)?
-}
-
-pub fn deliver(path: str, f: Frame, overwrite: bool, depth: u64, quality: u64) needs { std.sys.Fs } fails { Problem } {
-    encode_output(path,f,overwrite,depth,quality,0,false)?
-}
-
-priv fn encode_output(path: str, f: Frame, overwrite: bool, depth: u64, quality: u64, profile: u64, compact: bool) needs { std.sys.Fs } fails { Problem } {
-    if !overwrite && (std.sys.Fs.exists(path) ?? true) { fail .Exists }
-    let ext = std.text.lower(std.path.extension(path) ?? "")
-    let icc = assign_profile(profile)?
-    if profile > 0 && (f.planes != 3 || !(ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "tif" || ext == "tiff")) { fail .Arguments }
-    let bytes = match ext {
-        "fit" | "fits" | "fts" => encode_fits(f)?
-        "png" => if depth == 8 { image.png_encode(raster(f)) ?? { fail .Format } } else { png16(f,compact) }
-        "tiff" | "tif" => tagged_tiff(f,depth == 32,icc)
-        "jpg" | "jpeg" => image.jpeg_encode(raster(f), quality.to_u32()) ?? { fail .Format }
-        "webp" => image.webp_encode(raster(f)) ?? { fail .Format }
-        "ppm" => image.ppm_encode(raster(f)) ?? { fail .Format }
-        _ => { fail .Format }
-    }
-    if profile > 0 && ext != "tif" && ext != "tiff" { bytes = tag_raster(bytes,icc,ext == "png")? }
-    std.sys.Fs.write_atomic(path, bytes) ?? { fail .Write }
 }
 
 test "float FITS round trip" {

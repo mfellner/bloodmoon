@@ -1,7 +1,7 @@
 namespace bloodmoon
 
 test "pipeline from recipe to RGB and protected outputs" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let f = Frame { w: 2, h: 2, data: [1.0,2.0,3.0,4.0] }
         save("/light.fit",f,false)?
         assert (try save("/light.fit",f,false)) is .Err(.Exists)
@@ -16,7 +16,7 @@ test "pipeline from recipe to RGB and protected outputs" {
 }
 
 test "calibration recipe runs on each exposure before integration" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         save("/dark.fit",Frame { w: 2, h: 1, data: [1.0,2.0] },false)?
         save("/a.fit",Frame { w: 2, h: 1, data: [3.0,5.0] },false)?
         save("/b.fit",Frame { w: 2, h: 1, data: [5.0,7.0] },false)?

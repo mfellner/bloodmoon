@@ -29,6 +29,12 @@ Use **Blood Moon → About Blood Moon** to check your version. The [release hist
 7. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
 8. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
 
+## Bring files in from Finder
+
+Drag one local image into **Library** or an unedited **Develop** view at Fit. If you have edits, an active field, a zoomed view or an unsaved result, Blood Moon adds the incoming file to **Stack** so you can return to the same photo. Dropping the current image again leaves it alone.
+
+Several files, a SER capture or a folder always go to **Stack**. A folder contributes supported regular files at its top level in name order. Subfolders, hidden entries and links are skipped. A drop in **Stack** keeps your current row, reference, exclusions and detail view. Finish or cancel an active job or scan before dropping more files. If a drop fails, try the same local files with ⌘O or the folder picker.
+
 ## Review a stack
 
 **Frames** holds the roles, session controls and master settings. Check the detected roles before stacking. FITS inputs use recognized IMAGETYP, OBSTYPE or FRAME labels, then filename hints. A role you choose or restore takes priority. Exposure duration uses EXPTIME or the EXPOSURE fallback. Use **Quality** to scan, compare and match exposures. **Setup** controls alignment, residual overlays, integration and restartable jobs. Under Combine pixels click the current method to reveal the integration and mono color choices. Rejection maps require at least three lights. The footer totals valid exposure times for included lights.

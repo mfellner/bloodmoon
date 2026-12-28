@@ -18,6 +18,8 @@ Tell the release owner only that the identity is available and the profile name.
 ## Verification still needed before 1.0
 
 - Use phone emulation for development. Keep physical iPhone and Android checks pending until devices are available. Record device and OS versions, portrait and landscape, touch and screen reader behavior. Open a public FITS set, pin, match, undo, cancel and retry. Download and reopen the same master. Compare samples with the CLI.
+- With a physical trackpad, check **Develop** at 760 × 590 and the default size. Center the pointer over a star near a corner, spread fingers slowly, translate and release. Record the star’s position, the preview returning to full detail and any delay. Then zoom back out, interrupt with Fit and repeat with a small image at 100%. Verify that a pinch over a control leaves the photo unchanged. Record trackpad and macOS versions.
+- In Finder, drag disposable public images into both Mac window sizes. Check the copy cursor, cancel with Escape, then release one file, multiple files and a folder. Repeat on an edited and zoomed photo. Check the current row, exclusions, reference, zoom and previous master. Compare the keyboard route with ⌘O. Report permission prompts and errors separately from the hidden-window tests.
 - Schedule an uninterrupted VoiceOver session on the Mac. Start with Command-F5, navigate the compact and default windows by keyboard, listen for role, selection, pinned reference, progress and errors, and restore the previous VoiceOver state. An accessibility tree inspection alone cannot establish spoken feedback.
 - Test a clean install on the available Apple silicon Mac as described below. Keep the existing account, preferences, work in progress and installed copy intact.
 

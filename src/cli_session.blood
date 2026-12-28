@@ -1,0 +1,70 @@
+namespace bloodmoon
+
+// Sessions provide order and choices. Paths always come from the caller.
+// Validate the row count before expanding any sequence into individual frames.
+priv fn listed_inputs(text:str, inputs:[str]) needs { std.sys.Fs } fails { Problem } {
+    let rows=std.json.decode<Vec<Vec<str>>>(text) ?? { fail .Mismatch }
+    if rows.len()!=5 || rows[0].is_empty() || rows[0][0]!="Blood Moon 3" { fail .Mismatch }
+    let remaining=rows[1].len()
+    if remaining==0 || inputs.len()>remaining { fail .Mismatch }
+    let seen=Set.new<str>()
+    for path in inputs {
+        if path.is_empty() || path.starts_with("--") { fail .Arguments }
+        if !seen.insert(path.clone()) { fail .Mismatch }
+        let count=if std.text.lower(path).ends_with(".ser") { sequence(path)?.count } else { 1u64 }
+        if count==0 || count>remaining { fail .Mismatch }
+        remaining-=count
+    }
+    if remaining!=0 { fail .Mismatch }
+}
+
+priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    if a.len()<4 || (a[1]!="verify" && a[1]!="stack") { fail .Arguments }
+    if a[2].starts_with("--") { fail .Arguments }
+    let stack=a[1]=="stack"
+    let start=if stack { 4u64 } else { 3u64 }
+    if a.len()<=start { fail .Arguments }
+    let cp=""
+    if stack {
+        if !fits_name(a[3]) || a[3].starts_with("--") { fail .Arguments }
+        if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
+        if a[start].starts_with("--checkpoint=") {
+            cp=a[start][13..a[start].len()].clone()
+            if !cp.ends_with(".bmresume") { fail .Arguments }
+            start+=1
+        }
+    }
+    if a.len()<=start { fail .Arguments }
+    let stat=std.sys.Fs.stat(a[2]) ?? { fail .Read }
+    if stat.len>4194304 { fail .Size }
+    let text=std.sys.Fs.read_text(a[2]) ?? { fail .Read }
+    if text.len()>4194304 { fail .Size }
+    let inputs=a[start..a.len()]
+    listed_inputs(text,inputs)?
+    let s=Studio {frame:blank(1,1,1),name:"Session",measurements:stats([0.0]),tex:ui.ImageId.none()}
+    add_exposures(mut s.review,inputs)?
+    resume_session(mut s,text)?
+    let n=s.review.rows.len()
+    let lights=included_count(s.review)
+    if !stack {
+        print_line("Verified $n exposures · $lights lights · ${stack_mode(s.mode)}")?
+        return
+    }
+    s.review.confirm=true
+    s.review.checkpoint=move cp
+    integrate_selection(mut s)?
+    if !s.job.active {
+        std.sys.Stdio.eprintln(s.review.notice)
+        fail .Arguments
+    }
+    while !advance(mut s.job,s.review)? {}
+    let f=collect_result(mut s.job)?
+    save_session_master(a[3],f,text,s.review)?
+    print_line("Stacked $lights lights · ${stack_mode(s.mode)} · linear FITS")?
+}
+
+priv fn save_session_master(output:str, f:Frame, text:str, r:Review) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    // A changed source, including a rejected frame, invalidates the selection.
+    if relink(text,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
+    save(output,f,false)?
+}

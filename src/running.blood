@@ -8,6 +8,7 @@ pub struct RunningMean {
     sums: Vec<f64> = []
     coverage: Vec<u64> = []
     pattern: str = ""
+    grid: CommonGrid = CommonGrid {}
     count: u64 = 0
     w: u64 = 0
     h: u64 = 0
@@ -18,6 +19,7 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
     let n = f.w*f.h
     if s.alignment is .Off {
         let pattern = sensor_pattern(f)?
+        collect_grid(mut s.grid,f)
         if s.count == 0 { s.pattern = move pattern }
         else if s.pattern != pattern { fail .Mismatch }
     }
@@ -55,9 +57,13 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
 
 pub fn RunningMean.finish(move s: RunningMean) -> Frame fails { Problem } {
     if s.count < 2 { fail .Empty }
+    let sky: Vec<str> = []
+    if !s.reference.is_empty() { sky=stacked_sky(s.reference[0],s.alignment,"mean") }
     s.reference.clear()
     let frame = blank(s.w,s.h,s.channels)
     tag_sensor(mut frame,s.pattern)
+    stack_grid(mut frame,s.grid.cards,!s.grid.key.is_empty(),s.alignment is .Off)
+    for card in sky { frame.cards.push(card.clone()) }
     for i in 0..frame.data.len() {
         let n = if s.coverage.is_empty() { s.count } else { s.coverage[i%s.coverage.len()] }
         frame.data[i] = (s.sums[i]/n.to_f64()).to_f32()

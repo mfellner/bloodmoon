@@ -127,6 +127,7 @@ pub fn Editor.recap(mut s: Editor) {
     let ids: Vec<str> = ["B","D","F"]
     let names: Vec<str> = ["Bias","Dark","Flat"]
     s.flag("masterBox","hidden",n == run.lights)
+    s.value("reviewStretch",if s.review_settings.auto { "auto" } else { "linear" })
     s.value("groupByDate",if s.masters.len() == 4 { s.masters[3].clone() } else { "all" })
     for i in 0..3 {
         let total: u64 = 0
@@ -166,6 +167,17 @@ pub fn Editor.recap(mut s: Editor) {
     s.text("groupLabel",group)
     let nights = index < amount && s.frames[index].role == "L" && across_nights(s.frames[index].obs,s.frames[index].obs,"L")
     s.flag("undoMatch","hidden",s.undo_match.included.is_empty())
+    let summary=""
+    if !s.undo_match.included.is_empty() {
+        let offered=""
+        let chosen=""
+        for f in s.frames {
+            offered.push(f.role)
+            if f.on { chosen.push(f.role) }
+        }
+        summary=match_report(offered,chosen)
+    }
+    s.text("groupResult",summary)
     s.flag("nights","hidden",!nights)
     let flat = index < amount && s.frames[index].role == "F" && s.frames[index].meta.len() >= 17
     s.flag("flatInfo","hidden",!flat)
@@ -208,8 +220,8 @@ pub fn Editor.recap(mut s: Editor) {
     s.flag("match","disabled",s.shown.is_empty())
     s.flag("undoChoice","hidden",s.undo_exclude.is_empty())
     s.flag("clear","disabled",amount == 0)
-    s.text("match",if s.locked_tone.is_empty() { "Lock stretch" } else { "Stretch locked" })
-    s.press("match",!s.locked_tone.is_empty())
+    s.text("match",if !s.review_settings.locked { "Lock stretch" } else { "Stretch locked" })
+    s.press("match",s.review_settings.locked)
     let ref = s.position(run.reference)
     let note = if s.align == "track" { "First included light fixes the target position." } else if s.align == "off" { "No reference · already aligned" }
         else if ref >= amount { "Reference · awaiting a valid frame" }
@@ -303,7 +315,14 @@ priv fn Editor.preview_frame(mut s: Editor) {
     if i == s.frames.len() { s.status("Add matching exposures to begin."); return }
     let file = s.frames[i].clone()
     s.checking = file.id.clone()
-    let recipe = if s.locked_tone.is_empty() { "auto" } else { s.locked_tone.clone() }
+    let recipe = if s.review_settings.auto { "auto" } else { "" }
+    if s.review_settings.locked {
+        let edit=Edit {}
+        edit.tone[0]=s.review_settings.black
+        edit.tone[1]=s.review_settings.white
+        edit.tone[3]=s.review_settings.stretch
+        recipe=tone_line(edit)
+    }
     s.job("review","Previewing ${file.name}…",[move file],1,recipe,"inspect")
 }
 
@@ -311,8 +330,11 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     let i = s.position(s.checking)
     if !s.reviewing || i >= s.frames.len() { return }
     let meta = std.json.decode<Vec<f64>>(field(header.lines(),0)) ?? []
-    if meta.len() >= 10 && error.is_empty() {
+    if key=="sourceKey" {
+        if error.is_empty() && header.len()==64 { s.frames[i].digest=header.clone() }
+    } else if meta.len() >= 10 && error.is_empty() {
         s.frames[i].meta = meta.clone()
+        s.frames[i].digest = field(header.lines(),3)
         s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
         let role = field(header.lines(),2)
         if !s.frames[i].assigned && (role == "L" || role == "B" || role == "D" || role == "F") {
@@ -329,7 +351,13 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     } else {
         s.frames[i].error = if error.is_empty() { "Could not read frame." } else { error.clone() }
         s.frames[i].meta.clear()
+        s.frames[i].digest=""
         if s.frames[i].id == s.pin { s.pin = "" }
+        // An unsupported exposure can still be excluded and saved. Do
+        // one bounded, decode-free read. Never retry a failed hash here.
+        s.recap()
+        s.job("sourceKey","Checking file identity…",[s.frames[i].clone()],0,"","source-key")
+        return
     }
     s.recap()
     for j in 0..s.frames.len() {
@@ -341,7 +369,8 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         }
     }
     if s.shown.is_empty() { s.status("Cannot preview this frame. Choose a different exposure.",true) }
-    else { s.status(if s.locked_tone.is_empty() { "Auto stretch per frame · preview only" } else { "One display stretch for all frames" }) }
+    else if s.legacy_session { s.status("Older session · check originals and save again for byte checks.") }
+    else { s.status(if s.review_settings.locked { "One display stretch for all frames" } else if s.review_settings.auto { "Auto stretch per frame · preview only" } else { "Linear preview · per frame" }) }
 }
 
 pub fn Editor.integrate(mut s: Editor) {
@@ -432,6 +461,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             if s.pin == s.selected { s.pin = "" }
             s.recap()
         }
+        else if id == "reviewStretch" {
+            s.review_settings.auto=e[2]=="auto"
+            s.review_settings.locked=false
+            s.preview_frame()
+        }
         else if id == "groupByDate" {
             if s.masters.len() == 4 { let _ = s.masters.pop() ?? "" }
             if e[2] == "date" || e[2] == "night" { s.masters.push(e[2].clone()) }
@@ -501,16 +535,21 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             s.status(message,true)
             return true
         }
+        let days=Set.new<str>()
+        if action=="nights" {
+            for f in s.frames { note_light_day(mut days,group,f.obs,f.role,s.masters) }
+        }
         s.undo_match = MatchUndo {reference:s.position(s.pin)}
         for f in mut s.frames {
             s.undo_match.included.push(f.on)
             s.undo_match.filtered.push(f.filtered)
             f.filtered = false
-            f.on = if action == "nights" { across_nights(group,f.obs,f.role) } else { selected_group(group,f.obs,f.role,s.masters) }
+            f.on = match_row(group,f.obs,f.role,s.masters,action=="nights",days)
             if !f.on && f.id == s.pin { s.pin = "" }
         }
         s.undo_exclude = ""
         s.recap()
+        s.cmd(["reveal","groupResult"])
     }
     else if action == "undoMatch" && n > 0 && s.undo_match.included.len() == n {
         for i in 0..n {
@@ -546,10 +585,13 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.undo_exclude = ""
         s.recap()
     } else if action == "match" && !s.shown.is_empty() {
-        if s.locked_tone.is_empty() {
-            let edit = defaults(s.frame_info(),true)
-            s.locked_tone = tone_line(edit)
-        } else { s.locked_tone = "" }
+        if !s.review_settings.locked {
+            let edit = defaults(s.frame_info(),s.review_settings.auto)
+            s.review_settings.locked=true
+            s.review_settings.black=edit.tone[0]
+            s.review_settings.white=edit.tone[1]
+            s.review_settings.stretch=edit.tone[3]
+        } else { s.review_settings.locked=false }
         s.preview_frame()
     } else if action == "clear" {
         s.undo_match = MatchUndo {}
@@ -560,7 +602,8 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.selected = ""
         s.pin = ""
         s.undo_exclude = ""
-        s.locked_tone = ""
+        s.review_settings = ReviewView {}
+        s.legacy_session=false
         s.review()
         s.cmd(["focus","choose"])
     } else if key == "discard" && row < n {

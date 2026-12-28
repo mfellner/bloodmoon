@@ -1,6 +1,6 @@
-# Release one Blood Moon iteration
+# Release a Blood Moon checkpoint
 
-An iteration ships one tested change across the Mac app, CLI and website. Track unfinished scientific and usability work against the [acceptance criteria](../tracking/release-plan.md) independently of the release number. See the [current queue](../tracking/stable-1.0.md) and [GitHub releases](https://github.com/mfellner/bloodmoon/releases).
+During active development, integrate related changes locally. Run focused regressions as each change lands, then the full local suites on the integrated revision. Continue immediately when local checks pass. Group remote checks at release checkpoints with a complete observing workflow or a substantial reliability improvement. Keep unpublished local builds distinct from verified releases. Preserve prior evidence and record any skipped checks. Track unfinished scientific and usability work against the [acceptance criteria](../tracking/release-plan.md) independently of the release number. See the [current queue](../tracking/stable-1.0.md) and [GitHub releases](https://github.com/mfellner/bloodmoon/releases).
 
 ## Prepare the candidate
 

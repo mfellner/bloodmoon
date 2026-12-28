@@ -26,7 +26,7 @@ priv fn remember(mut s: Studio, title: str) {
 priv fn execute(mut f: Frame, steps: [str]) needs { std.sys.Fs } fails { Problem } {
     if steps.len() > 64 { fail .Arguments }
     for op in steps {
-        if op.len() > 4096 || op.is_empty() { fail .Arguments }
+        if !step_size_ok(op) || op.is_empty() { fail .Arguments }
         if !op.starts_with("#~ ") { operation(mut f,op)? }
     }
 }
@@ -272,7 +272,7 @@ priv fn recent(mut s: Studio, path: str) needs { std.sys.Fs } {
 }
 
 test "history replay, branch, disabled recipe and rollback" {
-    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let f = Frame { w: 2, h: 1, data: [0.2,0.8] }
         let m = stats(f.data)
         let s = Studio { frame: move f, name: "test", measurements: m, tex: ui.ImageId.none() }

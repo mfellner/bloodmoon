@@ -1,0 +1,175 @@
+namespace bloodmoon
+
+// A column or row takes a unit step along a signed original axis (1=x,
+// 2=y). Positions are zero based in the original stored array. Identity
+// is implicit on a fresh acquisition. This is separate from sky WCS.
+@derive(Copy)
+priv struct DetectorGrid {
+    w:i64, h:i64, x:i64=0, y:i64=0, u:i64=1, v:i64=2
+}
+
+priv struct Detector {
+    grid:DetectorGrid, x:str, y:str, ccd:str, det:str
+}
+
+priv fn grid_text(a:DetectorGrid) -> str {
+    "${a.w},${a.h},${a.x},${a.y},${a.u},${a.v}"
+}
+
+priv fn grid_step(axis:i64, amount:i64, along:i64) -> i64 {
+    if axis==along {amount} else if axis == -along {-amount} else {0}
+}
+
+priv fn grid_point(a:DetectorGrid, x:i64, y:i64) -> (i64,i64) {
+    (a.x+grid_step(a.u,x,1)+grid_step(a.v,y,1),a.y+grid_step(a.u,x,2)+grid_step(a.v,y,2))
+}
+
+priv fn detector_grid(f:Frame) -> DetectorGrid fails { Problem } {
+    let raw=wcs_card(f,"BMGRID") ?? { return DetectorGrid {w:f.w.to_i64(),h:f.h.to_i64()} }
+    if raw.len()<3 || !raw.starts_with("'") || !raw.ends_with("'") { fail .Header }
+    let parts=raw[1..raw.len()-1].clone().trim().split(",")
+    if parts.len()!=6 { fail .Header }
+    let n:Vec<i64> = []
+    for item in parts {
+        let v=std.num.parse_i64(item.trim()) ?? { fail .Header }
+        if v < -2 || v>100000 { fail .Header }
+        n.push(v)
+    }
+    let a=DetectorGrid {w:n[0],h:n[1],x:n[2],y:n[3],u:n[4],v:n[5]}
+    if a.u*a.u+a.v*a.v!=5 { fail .Header }
+    for i in [0i64,f.w.to_i64()-1] {
+        for j in [0i64,f.h.to_i64()-1] {
+            let (x,y)=grid_point(a,i,j)
+            if x<0 || x>=a.w || y<0 || y>=a.h { fail .Header }
+        }
+    }
+    a
+}
+
+priv fn unquote_detector(value:str) -> str fails {Problem} {
+    let raw=value.clone()
+    if raw.starts_with("'") && raw.ends_with("'") && raw.len()>=2 {
+        raw=raw[1..raw.len()-1].clone().trim()
+    }
+    if raw.is_empty() || raw.contains("'") { fail .Header }
+    raw
+}
+
+priv fn binning_value(f:Frame,key:str) -> str fails {Problem} {
+    let value=wcs_card(f,key) ?? { return "" }
+    unquote_detector(value)?
+}
+
+// Preserve the acquisition section in private cards on edited images.
+// Re-emitting it as CCDSEC would imply that it describes the new array.
+priv fn origin_value(f:Frame,key:str,saved:str) -> str fails {Problem} {
+    let original=wcs_card(f,key)
+    let carried=wcs_card(f,saved)
+    if carried.is_some() && (original.is_some() || wcs_card(f,"BMGRID").is_none()) { fail .Header }
+    let raw=original ?? (carried ?? { return "" })
+    raw=unquote_detector(raw)?
+    if key=="XORGSUBF" || key=="YORGSUBF" {
+        let v=std.num.parse_u64(raw) ?? { fail .Header }
+        return "$v"
+    }
+    if std.text.upper(raw)=="UNKNOWN" { return "" }
+    if raw.len()<9 || !raw.starts_with("[") || !raw.ends_with("]") { fail .Header }
+    let axes=raw[1..raw.len()-1].clone().split(",")
+    if axes.len()!=2 { fail .Header }
+    let ends:Vec<str> = []
+    for pair in axes {
+        let edge=pair.split(":")
+        if edge.len()!=2 { fail .Header }
+        for item in edge {
+            let v=std.num.parse_u64(item.trim()) ?? { fail .Header }
+            if v==0 || v>4294967295 { fail .Header }
+            ends.push("$v")
+        }
+    }
+    "[${ends[0]}:${ends[1]},${ends[2]}:${ends[3]}]"
+}
+
+priv fn detector_fields() -> Vec<str> {
+    ["BMGRID","XORGSUBF","YORGSUBF","BMSUBX","BMSUBY","CCDSEC","DETSEC","BMCCDSEC","BMDETSEC","XBINNING","YBINNING","CCDSUM"]
+}
+
+priv fn detector(f:Frame) -> Detector fails { Problem } {
+    let keys=detector_fields()
+    let seen:Vec<str> = []
+    for c in f.cards {
+        if c.len()!=80 { fail .Header }
+        let name=c[0..8].clone().trim()
+        if keys.contains(name) {
+            if seen.contains(name) || c[8..10].clone()!="= " { fail .Header }
+            seen.push(name.clone())
+        }
+    }
+    let x=origin_value(f,"XORGSUBF","BMSUBX")?
+    let y=origin_value(f,"YORGSUBF","BMSUBY")?
+    if x.is_empty()!=y.is_empty() || seen.contains("BMSUBX")!=seen.contains("BMSUBY") { fail .Header }
+    Detector {grid:detector_grid(f)?,x:move x,y:move y,ccd:origin_value(f,"CCDSEC","BMCCDSEC")?,det:origin_value(f,"DETSEC","BMDETSEC")?}
+}
+
+priv fn camera_geometry(f:Frame) -> str {
+    let base=camera_binning(f)
+    if base.is_empty() { return "" }
+    let d=detector(f) ?? { return "" }
+    let phase=sensor_pattern(f) ?? { return "" }
+    "$base|${grid_text(d.grid)}|${d.x},${d.y}|${d.ccd}|${d.det}|$phase"
+}
+
+priv fn carry_grid(mut out:Frame,f:Frame,op:str,left:u64,top:u64,w:u64,h:u64) {
+    let d=detector(f) ?? { out.cards.push(sky_card("BMGRID","'INVALID'")); return }
+    let axes=sky_axes(op) ?? { out.cards.push(sky_card("BMGRID","'INVALID'")); return }
+    let g=d.grid
+    let i=if axes.sx<0.0 {left+w-1} else {left}
+    let j=if axes.sy<0.0 {top+h-1} else {top}
+    let (x,y)=grid_point(g,i.to_i64(),j.to_i64())
+    let u=if axes.sx<0.0 {-g.u} else {g.u}
+    let v=if axes.sy<0.0 {-g.v} else {g.v}
+    let next=DetectorGrid {w:g.w,h:g.h,x,y,u:if axes.swap {v} else {u},v:if axes.swap {u} else {v}}
+    out.cards.push(sky_card("BMGRID","'${grid_text(next)}'"))
+    if !d.x.is_empty() {
+        out.cards.push(sky_card("BMSUBX",d.x))
+        out.cards.push(sky_card("BMSUBY",d.y))
+    }
+    if !d.ccd.is_empty() { out.cards.push(sky_card("BMCCDSEC","'${d.ccd}'")) }
+    if !d.det.is_empty() { out.cards.push(sky_card("BMDETSEC","'${d.det}'")) }
+}
+
+priv fn uses_masters(roles:str) -> bool {
+    roles.contains("B") || roles.contains("D") || roles.contains("F")
+}
+
+// Retain only the common detector footprint. A reduction does not have
+// one exposure time or UTC instant, even when the sections agree.
+priv fn footprint(f:Frame) -> Vec<str> {
+    let keys=detector_fields()
+    let cards:Vec<str> = []
+    for c in f.cards {
+        if c.len()==80 && keys.contains(c[0..8].clone().trim()) { cards.push(c.clone()) }
+    }
+    cards
+}
+
+priv struct CommonGrid {
+    key:str=""
+    cards:Vec<str> = []
+    seen:bool=false
+}
+
+priv fn collect_grid(mut g:CommonGrid,f:Frame) {
+    if !g.seen {
+        g.seen=true
+        g.key=camera_geometry(f)
+        if !g.key.is_empty() { g.cards=footprint(f) }
+    } else if !g.key.is_empty() && g.key!=camera_geometry(f) {
+        g.key=""
+    }
+}
+
+priv fn stack_grid(mut out:Frame,cards:Vec<str>,common:bool,raw:bool) {
+    if !raw { out.cards.push(sky_card("BMGRID","'PROCESSED'")); return }
+    if !common { out.cards.push(sky_card("BMGRID","'MIXED'")); return }
+    for card in cards { out.cards.push(card.clone()) }
+}

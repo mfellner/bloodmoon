@@ -1,0 +1,134 @@
+[
+  {
+    "id": "ibcj01ttq",
+    "visit": 1,
+    "index": 0,
+    "split": "development",
+    "mjd": 55175.77669421296,
+    "exposure": 252.937439,
+    "ra": 201.6891537599896,
+    "dec": -47.47938006812177,
+    "sha256": "88a3339aacb0aef0e62f56078489931119f8bb03c14f6fe742c6deb27e56f883"
+  },
+  {
+    "id": "ibcj01u9q",
+    "visit": 1,
+    "index": 2,
+    "split": "development",
+    "mjd": 55175.895652349536,
+    "exposure": 252.937439,
+    "ra": 201.68967478984146,
+    "dec": -47.49215600723872,
+    "sha256": "c725d9f7708d513edef6f272ebd5603784418994d2ee37c109925b13ae6941c4"
+  },
+  {
+    "id": "ibcj04jdq",
+    "visit": 4,
+    "index": 0,
+    "split": "development",
+    "mjd": 55276.37296947917,
+    "exposure": 252.937439,
+    "ra": 201.69073504891273,
+    "dec": -47.476987081207824,
+    "sha256": "7afbcb4bd58bbb1faa75f4414d6e7e934a46ae7564f00c771cdcb0945eb35355"
+  },
+  {
+    "id": "ibcj04jtq",
+    "visit": 4,
+    "index": 2,
+    "split": "development",
+    "mjd": 55276.48901134259,
+    "exposure": 252.937439,
+    "ra": 201.67415719423266,
+    "dec": -47.48313665207667,
+    "sha256": "eac9febba93eb928ad9b6e32dc2c836d9c4f90734e458b59e6ade3189500038f"
+  },
+  {
+    "id": "ibcj07e0q",
+    "visit": 7,
+    "index": 0,
+    "split": "development",
+    "mjd": 55442.13398012731,
+    "exposure": 252.937439,
+    "ra": 201.69569408628539,
+    "dec": -47.480652937771026,
+    "sha256": "014db7f0047f813b8bfe8b90ced393a60d3461bdd1d9e01d6f4de7886f1ecf4b"
+  },
+  {
+    "id": "ibcj07elq",
+    "visit": 7,
+    "index": 2,
+    "split": "development",
+    "mjd": 55442.20237160879,
+    "exposure": 252.937439,
+    "ra": 201.70911727681525,
+    "dec": -47.471650995360335,
+    "sha256": "015a5b682b86edd649509d1b6ab0e9615c81bd04f2f974014a2cdcb4c7ce32c4"
+  },
+  {
+    "id": "ibcj02dhq",
+    "visit": 2,
+    "index": 0,
+    "split": "validation",
+    "mjd": 55177.90338445602,
+    "exposure": 252.937439,
+    "ra": 201.6800254591442,
+    "dec": -47.48653136306348,
+    "sha256": "c815270b33d0dd41b70bc0f33dc557246ce6e58364faf4dab7438f05c7c1d688"
+  },
+  {
+    "id": "ibcj02dxq",
+    "visit": 2,
+    "index": 2,
+    "split": "validation",
+    "mjd": 55177.9696462963,
+    "exposure": 252.937439,
+    "ra": 201.67950683092087,
+    "dec": -47.47375537041992,
+    "sha256": "d1fff2f0d19885191146c071cadd031e76466fb06499b7bd9d1c9f78839ca0df"
+  },
+  {
+    "id": "ibcj05pfq",
+    "visit": 5,
+    "index": 0,
+    "split": "validation",
+    "mjd": 55279.63476354167,
+    "exposure": 252.937439,
+    "ra": 201.67715344875992,
+    "dec": -47.474767040112795,
+    "sha256": "e958b845c73aef116a9f516f3d436389c4240acdca8555d3c5c82450ffa7c7d1"
+  },
+  {
+    "id": "ibcj05pvq",
+    "visit": 5,
+    "index": 2,
+    "split": "validation",
+    "mjd": 55279.697066898145,
+    "exposure": 252.937439,
+    "ra": 201.69372831247716,
+    "dec": -47.468617038076474,
+    "sha256": "a7579c3ffbac94df837cebe703695ae8563a671a0372caaff0aa9d389b0d50e4"
+  },
+  {
+    "id": "ibcj09k8q",
+    "visit": 9,
+    "index": 0,
+    "split": "validation",
+    "mjd": 55433.282429363426,
+    "exposure": 252.937439,
+    "ra": 201.68226628869516,
+    "dec": -47.48965330863709,
+    "sha256": "d7a4cb981752adf0b1d6fd9faac6f3122eacc7c139fbc9903ea1a425d8c29874"
+  },
+  {
+    "id": "ibcj09koq",
+    "visit": 9,
+    "index": 2,
+    "split": "validation",
+    "mjd": 55433.40211678241,
+    "exposure": 252.937439,
+    "ra": 201.68119783290973,
+    "dec": -47.472446231451954,
+    "sha256": "46040b7ca0127feb75ebbc51ca18d826a6829b6e7ccddee9884b951d23f91f23"
+  }
+]

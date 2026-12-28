@@ -85,6 +85,7 @@ priv struct DiskStack {
     plan: MasterTiles = MasterTiles {}
     obs: Vec<Vec<str>> = []
     cp: Checkpoint = Checkpoint {}
+    sky: Vec<str> = []
     align: Alignment = .Off
     reference: Frame = Frame {w:0,h:0,data:[]}
     models: Vec<Transform> = []
@@ -97,7 +98,7 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     if d.layouts.len() < paths.len() {
         let item = disk_layout(paths[d.layouts.len()])?
         if d.plan.methods.len() == 4 { d.obs.push(header_obs(item)) }
-        retain_phase(mut item)?
+        retain_phase(mut item,d.layouts.len(),d.plan.roles,d.align,mode,mut d.sky)?
         d.layouts.push(move item)
         return false
     }
@@ -109,7 +110,7 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
     if aligned { key.push("/bilinear64") }
     if d.output.data.is_empty() && (!aligned || !d.plan.roles.is_empty()) {
-        d.output = tiled_output(d.layouts,aligned,mode)?
+        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned)?
     }
     if checkpoints && d.cp.manifest.is_empty() && !checkpoint_start(mut d.cp,paths,key,size,mut d.layouts)? { return false }
@@ -125,12 +126,25 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
             if d.models.len() == paths.len() { d.reference = blank(1,1,1) }
             return false
         }
-        d.output = tiled_output(d.layouts,aligned,mode)?
+        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
     }
     if checkpoints && d.offset == d.output.data.len() { return checkpoint_finish(mut d.cp,paths,key,size)? }
     let n = std.num.min(size,d.output.data.len()-d.offset)
     let plane = d.output.w*d.output.h
     if aligned || !d.plan.roles.is_empty() { n = std.num.min(n,plane-d.offset%plane) }
+    // Restored pixels already include detector correction and registration.
+    // Wait for the first gap before reading masters or aligning these lights.
+    let path = resume_tile_path(d.cp.path,d.offset)
+    d.cp.replaying = checkpoints && (std.sys.Fs.exists(path) ?? { fail .Read })
+    if d.cp.replaying {
+        let stat = std.sys.Fs.stat(path) ?? { fail .Read }
+        if stat.len != 24+4*n { fail .Mismatch }
+        let bytes = std.sys.Fs.read(path) ?? { fail .Read }
+        resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag)?
+        d.cp.restored += n
+        d.offset += n
+        return false
+    }
     if d.plan.measuring || d.plan.building {
         let start = d.plan.cursor
         let amount = std.num.min(size,plane-start%plane)
@@ -155,40 +169,31 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         if d.models.len() == d.plan.lights.len() { d.reference=blank(1,1,1) }
         return false
     }
-    let path = resume_tile_path(d.cp.path,d.offset)
-    if checkpoints && (std.sys.Fs.exists(path) ?? { fail .Read }) {
-        let stat = std.sys.Fs.stat(path) ?? { fail .Read }
-        if stat.len != 24+4*n { fail .Mismatch }
-        let bytes = std.sys.Fs.read(path) ?? { fail .Read }
-        resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag)?
-        d.cp.restored += n
-    } else {
-        let samples: Vec<Vec<f32>> = []
-        let mapped = !d.plan.maps.is_empty()
-        let count = if mapped { d.plan.lights.len() } else { paths.len() }
-        for k in 0..count {
-            let i = if mapped { d.plan.lights[k] } else { k }
-            let a = d.layouts[i]
-            if !aligned || (k == 0 && a.pattern.is_empty()) {
-                let piece = disk_piece(paths[i],a,d.offset,n)?
-                apply_map(d.plan,i,d.offset,mut piece)?
-                samples.push(move piece)
-            } else {
-                let t = d.models[k]
-                let (first,rows) = row_window(a,d.offset,n,t)
-                let (start,length) = sensor_window(a,first,rows,d.offset)
-                let piece = disk_piece(paths[i],a,start,length)?
-                apply_map(d.plan,i,start,mut piece)?
-                let channel = sensor_plane(move piece,a,start,first,rows,d.offset)
-                samples.push(registered_tile(move channel,a,first,d.offset,n,t))
-            }
+    let samples: Vec<Vec<f32>> = []
+    let mapped = !d.plan.maps.is_empty()
+    let count = if mapped { d.plan.lights.len() } else { paths.len() }
+    for k in 0..count {
+        let i = if mapped { d.plan.lights[k] } else { k }
+        let a = d.layouts[i]
+        if !aligned || (k == 0 && a.pattern.is_empty()) {
+            let piece = disk_piece(paths[i],a,d.offset,n)?
+            apply_map(d.plan,i,d.offset,mut piece)?
+            samples.push(move piece)
+        } else {
+            let t = d.models[k]
+            let (first,rows) = row_window(a,d.offset,n,t)
+            let (start,length) = sensor_window(a,first,rows,d.offset)
+            let piece = disk_piece(paths[i],a,start,length)?
+            apply_map(d.plan,i,start,mut piece)?
+            let channel = sensor_plane(move piece,a,start,first,rows,d.offset)
+            samples.push(registered_tile(move channel,a,first,d.offset,n,t))
         }
-        let corrected = if mapped { move samples } else { correct_tile(mut d.plan,move samples,plane,d.offset,n)? }
-        reduce_tile(mut d.output,d.offset,corrected,mode)
-        if checkpoints {
-            let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag)
-            std.sys.Fs.write_atomic(path,bytes) ?? { fail .Write }
-        }
+    }
+    let corrected = if mapped { move samples } else { correct_tile(mut d.plan,move samples,plane,d.offset,n)? }
+    reduce_tile(mut d.output,d.offset,corrected,mode)
+    if checkpoints {
+        let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag)
+        std.sys.Fs.write_atomic(path,bytes) ?? { fail .Write }
     }
     d.offset += n
     !checkpoints && d.offset == d.output.data.len()
@@ -230,7 +235,7 @@ priv fn alignment_key(align: Alignment) -> str {
 }
 
 test "translated disk reductions cover RGB boundaries, missing borders and fractional shifts" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/one.fit","/two.fit","/three.fit"]
         let frames: Vec<Frame> = []
         for i in 0..paths.len() {
@@ -252,7 +257,7 @@ test "translated disk reductions cover RGB boundaries, missing borders and fract
 }
 
 test "calibrated RGB tiles normalize each full plane and refuse changed masters" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/l1.fit","/d1.fit","/l2.fit","/b.fit","/d2.fit","/f.fit","/d3.fit"]
         let frames: Vec<Frame> = []
         let roles = "LDLBDFD"
@@ -288,7 +293,7 @@ test "calibrated RGB tiles normalize each full plane and refuse changed masters"
 }
 
 test "rotated lights restore tiles and preserve partial coverage" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let paths: Vec<str> = ["/r0.fit","/r1.fit","/r2.fit","/r3.fit"]
         let frames: Vec<Frame> = []
         let f = blank(50,50,1)
@@ -313,7 +318,7 @@ test "rotated lights restore tiles and preserve partial coverage" {
 }
 
 test "partial RGB tiles sample both diagonals at subpixel scale" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let f = blank(42,94,3)
         for i in 0..f.data.len() { f.data[i]=(i%173).to_f32() }
         save("/t.fit",f,false)?
@@ -339,7 +344,7 @@ test "partial RGB tiles sample both diagonals at subpixel scale" {
 }
 
 test "an unaligned mosaic master can be reopened in color and rejects a different phase" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let a = blank(4,4,1)
         a.cards = [sky_card("BAYERPAT","'RGGB'"),sky_card("YBAYROFF","1")]
         let b = a.clone()
@@ -359,7 +364,7 @@ test "an unaligned mosaic master can be reopened in color and rejects a differen
 }
 
 test "calibration stays on the sensor before registered tiles interpolate all RGB planes" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let a = blank(7,5,1)
         a.cards = [sky_card("BAYERPAT","'RGGB'"),sky_card("XBAYROFF","1"),sky_card("ROWORDER","'BOTTOM-UP'")]
         let b = a.clone()
@@ -398,7 +403,7 @@ test "calibration stays on the sensor before registered tiles interpolate all RG
 }
 
 test "the first and last Bayer windows on short odd and even sensors match the full array" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         for h in [2u64,5] {
             let f = blank(7,h,1)
             f.cards = [sky_card("BAYERPAT","'RGGB'"),sky_card("YBAYROFF","1"),sky_card("ROWORDER","'BOTTOM-UP'")]
@@ -437,5 +442,44 @@ test "ambiguous Bayer cards require an explicit choice" {
         a.cards[1] = sky_card(name,if name == "ROWORDER" { "'TOP-DOWN'" } else { "0" })
         a.cards.push(sky_card(name,if name == "ROWORDER" { "'BOTTOM-UP'" } else { "1" }))
         assert (try sensor_pattern(a)) is .Err(.Header)
+    }
+}
+
+test "calibrated checkpoint restores validated tiles before measuring flats or registering" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit","/bias.fit","/dark.fit","/flat.fit"]
+        for k in 0..paths.len() {
+            let frame = blank(13,7,3)
+            for i in 0..frame.data.len() {
+                frame.data[i] = match k {
+                    2 => 1.0
+                    3 => 4.0
+                    4 => 10.0+(i%7).to_f32()
+                    _ => (i+k).to_f32()
+                }
+            }
+            save(paths[k],frame,false)?
+        }
+        let roles = "LLBDF"
+        for align in [Alignment.Off,Alignment.Track(0.7,-1.1)] {
+            let name = "/test-${alignment_key(align)}.bmresume"
+            let first = DiskStack {align,plan:MasterTiles {roles:roles.clone()},cp:Checkpoint {path:name.clone()}}
+            while !disk_step(mut first,paths,"mean",29)? {}
+            let replay = DiskStack {align,plan:MasterTiles {roles:roles.clone()},cp:Checkpoint {path:name.clone()}}
+            while !disk_step(mut replay,paths,"mean",29)? {
+                assert replay.plan.cursor==0 && replay.models.is_empty()
+                if replay.offset>0 && replay.offset<replay.output.data.len() {
+                    let j=StackJob {active:true,tiled:true,lights:2,paths:paths.clone(),disk:replay.clone()}
+                    assert phase_fraction(j)>0.0 && progress(j).starts_with("Restoring tiles")
+                }
+            }
+            assert replay.cp.restored==273 && replay.output.data==first.output.data
+            for map in replay.plan.maps { assert map.subtract.is_empty() && map.flat.is_empty() }
+            let hole=resume_tile_path(name,91)
+            std.sys.Fs.remove(hole)?
+            let partial = DiskStack {align,plan:MasterTiles {roles:roles.clone()},cp:Checkpoint {path:name}}
+            while !disk_step(mut partial,paths,"mean",29)? {}
+            assert partial.cp.restored==244 && partial.output.data==first.output.data
+        }
     }
 }

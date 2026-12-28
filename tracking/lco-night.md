@@ -79,3 +79,22 @@ Siril stored 728,421 zeros and no negative samples. Its calibrated exposures gav
 ## Browser controls
 
 Run `node tests/compressed.cjs "$lab/raw"` with Playwright, Chrome and WebKit installed. Append `https://bloodmoonastro.com` for the deployed editor. The script verifies the two 2400 × 2400 bias hashes, relies on the default preview stretch and exports the first input as float32 FITS. An incomplete file and full-size light 100512263 must fail with the original preview intact. Reopen, select the two biases and verify their inferred roles. For the arithmetic test only, set each as an integration input, turn alignment off and export their mean. The native CLI and NumPy agreed on every sample for both outputs. Chrome 1440 × 900 and WebKit 390 × 844 phone emulation matched the CLI file digests. The 61.65 MP originals exceed the 12 MP per-frame web limit.
+
+## Background reading on the Mac
+
+A 9,600 × 6,422 frame used to hold the event loop for almost a second. If Down and Space arrived together, Space could exclude the previous row. The Mac now resolves those keys against the latest selection. One background reader handles the selected preview, visible thumbnails and quality scan in that order. Additional key events replace the desired position. The window owns every texture and checks the requested path, sequence index, selection or scan position, and outstanding changes before accepting a reply.
+
+Run `python3 tests/reader.py /path/to/inputs --baseline /path/to/build-43-checkout --trials 2` on Apple silicon. The paths in the input directory are LCO frame IDs followed by `.fits.fz`. The runner verifies the eight development checksums before and after each series. It builds both probes with the pinned compiler and uses the real window host in headless mode, with Metal rendering. No foreground events or physical keyboard timing are measured.
+
+In the compact window the earlier code reached 784.628 ms per selected preview, 714.363 ms per thumbnail and 706.492 ms per scan step in one run. The first asynchronous implementation took 1.535–1.590 seconds to display a selected image after four quick Down presses. Pause acknowledged within 4 ms in a separate trial but the background scan continued for 726.203 ms. The current reader checks for cancellation between batches of 64 compressed rows in a single buffer. It validates all descriptors before decoding. A regression also exercises removing and readding a path before the next redraw.
+
+Two trials per size on the same Mac yielded the following observations. Each run checked 22 paint turns, four rapid navigation turns with two Space toggles each, one pause, a resumed scan, a missing frame and removal of that frame. Time includes rendering. Values in the first two columns are the larger of the two per-run p95 readings. For four navigation turns this is the maximum.
+
+| Window | Paint | Navigation | Pause acknowledgement | Reader idle after pause | Selected photo after rapid keys | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 760 × 590 | 4.864 ms | 3.370 ms | ≤3.532 ms | ≤8.495 ms | 867–911 ms | 401,063,936 B |
+| 1170 × 800 | 5.188 ms | 3.670 ms | ≤4.625 ms | ≤9.648 ms | 848–861 ms | 425,082,880 B |
+
+Require p95 interaction within 100 ms and both pause acknowledgement and reader idle within 500 ms in this exercise. All four quality measurements on all eight exposures must agree exactly with the synchronous build. The serialized rows had SHA-256 `bd6c85bd56a79488338c51e89570422068f0efc7fb4c89352260fa34b53e3a2b` across the five runs. The selected frame, reference and last good image survived navigation and errors.
+
+File system reads, other codecs, statistics and vector fitting can still take time to finish. A large file may take longer than a second to appear. Test full-night culling, registration, memory pressure and physical input separately. The fixed-frame headless CLI renders use the synchronous delivery path. The probe explicitly runs the asynchronous path.

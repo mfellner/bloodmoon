@@ -84,7 +84,7 @@ priv fn prepare_output(move f: Frame, o: Output) -> Frame fails { Problem } {
     f
 }
 
-priv fn write_output(path: str, move f: Frame, o: Output, replace: bool) needs { std.sys.Fs } fails { Problem } {
+priv fn write_output(path: str, move f: Frame, o: Output, replace: bool) needs { FilePublication, std.sys.Fs } fails { Problem } {
     let depth: u64 = match o.format { 3 => 32, 5 => 8, _ => 16 }
     let out = prepare_output(move f,o)?
     let profile = if out.planes == 3 && o.format != 4 && o.format != 6 { o.profile } else { 0u64 }
@@ -101,13 +101,18 @@ priv fn export_image(s: Studio, master: bool = false) -> Frame {
     develop(s.frame,s.tune)
 }
 
-priv fn source_path(s: Studio, path: str) -> bool {
+priv fn source_path(s: Studio, path: str) -> bool needs { std.sys.Fs } {
     if path == s.path || s.stack_sources.contains(path) { return true }
     for row in s.review.rows { if row.path == path { return true } }
+    let id=existing_id(path)
+    if id.is_none() { return false }
+    if existing_id(s.path)==id { return true }
+    for source in s.stack_sources.items() { if existing_id(source)==id { return true } }
+    for row in s.review.rows { if existing_id(row.path)==id { return true } }
     false
 }
 
-priv fn export_one(mut s: Studio, master: bool = false) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+priv fn export_one(mut s: Studio, master: bool = false) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let o = if master { Output { format:4, source:1, directory:s.output.directory.clone(), name:"Master_v{version}" } } else { s.output.clone() }
     let dir = if o.directory.is_empty() { std.path.parent(s.path) ?? "" } else { o.directory.clone() }
     let leaf = available(o,s.frame,s.name,dir)?
@@ -119,7 +124,8 @@ priv fn export_one(mut s: Studio, master: bool = false) needs { std.sys.Fs, ui.d
     let .Some(path) = result else { return }
     if source_path(s,path) { fail .Exists }
     if std.text.lower(std.path.extension(path) ?? "") != ext { fail .Format }
-    write_output(path,export_image(s,master),o,true)?
+    let replace=std.sys.Fs.exists(path) ?? { fail .Write }
+    write_output(path,export_image(s,master),o,replace)?
     if master { s.receipt = "" }
     s.output.directory = std.path.parent(path) ?? ""
     s.status = "Exported  ·  ${std.path.file_name(path) ?? "Image"}"
@@ -128,7 +134,7 @@ priv fn export_one(mut s: Studio, master: bool = false) needs { std.sys.Fs, ui.d
     if o.open { s.to_open = path.clone() }
 }
 
-priv fn export_batch(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+priv fn export_batch(mut s: Studio) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Choose images for this recipe"), allows_multiple: true }) ?? { fail .Read }
     let .Some(paths) = files else { return }
     let folders = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Export new copies to folder"), can_choose_files: false, can_choose_directories: true }) ?? { fail .Write }
@@ -150,7 +156,7 @@ priv fn export_batch(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails 
 }
 
 test "delivery templates avoid collisions and preserve float data" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let f = Frame { w: 2, h: 1, data: [-0.1,50.0] }
         let card = "OBJECT  = 'M42'"
         card.push(std.text.repeat(" ",80-card.len()))

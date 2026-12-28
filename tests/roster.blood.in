@@ -1,0 +1,65 @@
+namespace bloodmoon
+
+// Use the application's import and selection paths. The original science
+// samples are deliberately left unopened by this header-only experiment.
+priv fn marked(r:Review) -> str {
+    let mask=""
+    for row in r.rows {
+        mask.push(if row.included {row.role.clone()} else if row.filtered {"x"} else {"-"})
+    }
+    mask
+}
+
+priv fn check_roster(paths:[str]) needs { std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
+    let r=Review {}
+    let timer=std.time.Timer.start()
+    add_exposures(mut r,paths)?
+    let elapsed=timer.elapsed_ns()
+    if r.rows.len()!=paths.len() { fail .Mismatch }
+    print_line("Import,$elapsed,${marked(r)}")?
+    for i in 0..r.rows.len() {
+        if r.rows[i].role!="L" { continue }
+        let target=r.rows[i].obs
+        if target.len()!=9 { fail .Header }
+        let pin=i
+        for j in 0..r.rows.len() {
+            if i!=j && r.rows[j].role=="L" && r.rows[j].obs[1]==target[1] && r.rows[j].obs[2]==target[2] {
+                pin=j
+                break
+            }
+        }
+        edit_selection(mut r,.Select(i))
+        r.reference=pin
+        r.detail=true
+        r.detail_zoom=4.0
+        r.cx=0.25
+        r.cy=0.75
+        r.locked=.Some(Tune {})
+        let excluded=(std.num.max(i,pin)+1)%r.rows.len()
+        r.rows[excluded].included=false
+        r.rows[excluded].filtered=true
+        let prior=marked(r)
+        for group in [1u64,2] {
+            edit_selection(mut r,.Grouping(group))
+            let start=std.time.Timer.start()
+            edit_selection(mut r,.Match)
+            let ns=start.elapsed_ns()
+            if r.current!=i || r.reference!=pin || !r.detail || r.detail_zoom!=4.0 || r.cx!=0.25 || r.cy!=0.75 || r.locked.is_none() { fail .Mismatch }
+            print_line("$i,$group,$ns,${marked(r)},${r.notice}")?
+            edit_selection(mut r,.UndoMatch)
+            if r.current!=i || r.reference!=pin || !r.detail || r.detail_zoom!=4.0 || r.cx!=0.25 || r.cy!=0.75 || r.locked.is_none() || marked(r)!=prior { fail .Mismatch }
+        }
+        r.rows[excluded].included=true
+        r.rows[excluded].filtered=false
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        if (try check_roster(std.os.args())) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}

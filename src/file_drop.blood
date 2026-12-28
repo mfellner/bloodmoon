@@ -1,0 +1,140 @@
+namespace bloodmoon
+
+// AppKit calls the window's delegate in a nested event loop. Keep only a
+// retained list of local paths until the next Blood turn. Never take a
+// reference to Studio or use the user's general pasteboard in a callback.
+@derive(Copy)
+priv struct FileDrop {
+    window:Native
+    delegate:Native
+    target:Native
+}
+
+priv fn drop_key() -> Native needs { AppKit } {
+    AppKit.sel_register(std.ffi.cstr_static("bloodMoonPendingFiles"))
+}
+
+priv fn file_url_type() -> Native needs { AppKit } {
+    AppKit.text(AppKit.string(),std.ffi.cstr_static("public.file-url"))
+}
+
+priv fn drop_target(delegate:Native, info:Native) -> Option<Native> needs { AppKit } {
+    let observer=AppKit.association(delegate,drop_key()) ?? { return .None }
+    if AppKit.tag(observer)!=0 || AppKit.event(observer).is_some() { return .None }
+    if (AppKit.offered(info) & 1)==0 { return .None }
+    .Some(observer)
+}
+
+@c_fn("bloodmoon_drag_operation")
+pub fn mac_drag(receiver:std.ffi.Ptr<u8>, selector:Native, sender:std.ffi.Ptr<u8>) -> u64 {
+    provide { AppKit } {
+        if drop_target(Native {raw:receiver.raw()},Native {raw:sender.raw()}).is_some() { 1 } else { 0 }
+    }
+}
+
+@c_fn("bloodmoon_prepare_files")
+pub fn mac_prepare_files(receiver:std.ffi.Ptr<u8>, selector:Native, sender:std.ffi.Ptr<u8>) -> bool {
+    provide { AppKit } {
+        drop_target(Native {raw:receiver.raw()},Native {raw:sender.raw()}).is_some()
+    }
+}
+
+@c_fn("bloodmoon_accept_files")
+pub fn mac_accept_files(receiver:std.ffi.Ptr<u8>, selector:Native, sender:std.ffi.Ptr<u8>) -> bool {
+    provide { AppKit } {
+        let info=Native {raw:sender.raw()}
+        let target=drop_target(Native {raw:receiver.raw()},info) ?? { return false }
+        let board=AppKit.drag_board(info) ?? { return false }
+        let items=AppKit.drag_items(board) ?? { return false }
+        let count=AppKit.length(items)
+        if count==0 || count>100000 { return false }
+        let paths=AppKit.create(AppKit.event_array())
+        defer { AppKit.release(paths) }
+        let kind=file_url_type()
+        let local=AppKit.text(AppKit.string(),std.ffi.cstr_static("localhost"))
+        for i in 0..count {
+            let item=AppKit.member(items,i)
+            let raw=AppKit.data_of_type(item,kind) ?? { return false }
+            let url=AppKit.url(AppKit.url_class(),raw) ?? { return false }
+            if !AppKit.local_url(url) { return false }
+            if AppKit.url_host(url) is .Some(host) {
+                if AppKit.byte_len(host,4)>0 && !AppKit.equal(host,local) { return false }
+            }
+            let path=AppKit.url_path(url) ?? { return false }
+            AppKit.add_event(paths,path)
+        }
+        AppKit.store_event(target,.Some(paths))
+        true
+    }
+}
+
+priv fn enable_drop(window:Native, delegate:Native) -> Option<FileDrop> needs { AppKit } {
+    let cls=AppKit.io_delegate()
+    if !AppKit.member_of(delegate,cls) { return .None }
+    if AppKit.association(delegate,drop_key()).is_some() { return .None }
+    // Methods belong to the delegate class. Queues and lifetime belong
+    // to individual windows. A later window can reuse our own methods.
+    if AppKit.association(cls,drop_key()).is_none() {
+        let enter=AppKit.sel_register(std.ffi.cstr_static("draggingEntered:"))
+        let update=AppKit.sel_register(std.ffi.cstr_static("draggingUpdated:"))
+        let prepare=AppKit.sel_register(std.ffi.cstr_static("prepareForDragOperation:"))
+        let perform=AppKit.sel_register(std.ffi.cstr_static("performDragOperation:"))
+        // Never replace a method installed by the window host.
+        for sel in [enter,update,prepare,perform] { if AppKit.responds(delegate,sel) { return .None } }
+        let sig=std.ffi.cstr_static("Q@:@")
+        if !AppKit.add_operation(cls,enter,AppKit.drag_callback(),sig) { return .None }
+        if !AppKit.add_operation(cls,update,AppKit.drag_callback(),sig) { return .None }
+        if !AppKit.add_drop(cls,prepare,AppKit.prepare_callback(),std.ffi.cstr_static("B@:@")) { return .None }
+        if !AppKit.add_drop(cls,perform,AppKit.accept_callback(),std.ffi.cstr_static("B@:@")) { return .None }
+        AppKit.associate(cls,drop_key(),.Some(file_url_type()),1)
+    }
+    let target=AppKit.create(AppKit.menu_item())
+    AppKit.set_tag(target,0)
+    AppKit.associate(delegate,drop_key(),.Some(target),1)
+    let types=AppKit.create(AppKit.event_array())
+    AppKit.add_event(types,file_url_type())
+    AppKit.register_types(window,types)
+    AppKit.release(types)
+    .Some(FileDrop {window:AppKit.hold(window),delegate:AppKit.hold(delegate),target})
+}
+
+priv fn disable_drop(control:FileDrop) needs { AppKit } {
+    AppKit.unregister_types(control.window)
+    AppKit.associate(control.delegate,drop_key(),.None,1)
+    AppKit.release(control.target)
+    AppKit.release(control.delegate)
+    AppKit.release(control.window)
+}
+
+priv fn dropped_paths(items:Native) -> Vec<str> needs { AppKit } fails { Problem } {
+    let paths:Vec<str> = []
+    for i in 0..AppKit.length(items) {
+        let text=AppKit.member(items,i)
+        let n=AppKit.byte_len(text,4)
+        if n==0 || n>4096 { fail .Read }
+        let bytes=Vec.filled<u8>(n+1,0)
+        if !AppKit.copy_text(text,mut bytes,n+1,4) { fail .Read }
+        for j in 0..n { if bytes[j]==0 { fail .Read } }
+        let path=std.text.from_utf8_slice(bytes[0..n]) ?? { fail .Read }
+        if !path.starts_with("/") { fail .Read }
+        paths.push(move path)
+    }
+    paths
+}
+
+priv fn drop_event(control:FileDrop, mut s:Studio) -> bool needs { AppKit,std.sys.Fs } {
+    let busy=drop_busy(s)
+    AppKit.set_tag(control.target,if busy { 1 } else { 0 })
+    let items=AppKit.event(control.target) ?? { return false }
+    let paths=try dropped_paths(items)
+    AppKit.store_event(control.target,.None)
+    let result=try { receive_files(mut s,paths?)? }
+    if result is .Err(err) {
+        let message=if busy { "Finish or cancel the current task before dropping files." }
+            else if err==.Format { "Drop an image, a SER capture or a folder of exposures." }
+            else { explain(err) }
+        if s.page==1 { s.review.notice=move message }
+        else { s.status=move message }
+    }
+    true
+}

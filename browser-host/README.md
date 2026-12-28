@@ -10,6 +10,8 @@ Use element IDs for delegated events. Controls provide their value, validity and
 
 The generic `drawImage` command takes destination and source canvas IDs, x and y offsets, width and height. It clears and sizes the destination, then draws the source there at its native resolution. The caller chooses the region and display scale.
 
+The `reveal` command takes an element ID. It scrolls the nearest edges into view and preserves keyboard focus.
+
 ## Binary tasks
 
 The host retains picked files under opaque keys until release. A run command supplies a task ID, Wasm URL, exported symbol, comma-separated keys, UTF-8 request, two unsigned parameters, header size and maximum body size. The document streams and compiles each versioned URL asynchronously. It caches the compiled module after a successful load and sends that module by structured clone. The worker opens a fresh instance for each task. File contents stay local. Stopping during startup aborts the pending request. A late compilation result cannot start work or complete a later task. A failed fetch, worker launch or message transfer allows a new attempt. Its function receives the file slice (each file prefixed with a little-endian u32 size), request slice, two parameters and output slice. Validate sizes and resource budgets in the caller and module.

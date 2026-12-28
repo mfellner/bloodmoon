@@ -41,6 +41,7 @@ priv extern service AppKit {
     @objc("mainMenu") fn bar(app: Native) -> Option<Native>
     @objc("stringWithUTF8String:") fn text(cls: Native, s: std.ffi.CStr) -> Native
     @objc("new") fn create(cls: Native) -> Native
+    @objc("retain") fn hold(obj: Native) -> Native
     @objc("release") fn release(obj: Native)
     @objc("itemAtIndex:") fn item(menu: Native, index: u64) -> Native
     @objc("numberOfItems") fn count(menu: Native) -> u64
@@ -57,6 +58,54 @@ priv extern service AppKit {
     fn add_method(cls: Native, selector: Native, method: std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>) -> ()>, types: std.ffi.CStr) -> bool = "class_addMethod"
     fn register(cls: Native) = "objc_registerClassPair"
     fn dispose(cls: Native) = "objc_disposeClassPair"
+    @objc_class("NSMutableArray") fn event_array() -> Native
+    @objc("lastObject") fn last_event(events: Native) -> Option<Native>
+    @objc("removeLastObject") fn drop_last(events: Native)
+    @objc("removeAllObjects") fn clear_events(events: Native)
+    @objc("addObject:") fn add_event(events: Native, event: Native)
+    @objc_class("UiWinDelegate") fn io_delegate() -> Native
+    @objc("delegate") fn delegate(win: Native) -> Option<Native>
+    @objc("isMemberOfClass:") fn member_of(obj:Native,cls:Native) -> bool
+    @objc("respondsToSelector:") fn responds(obj:Native,sel:Native) -> bool
+    @objc("registerForDraggedTypes:") fn register_types(win:Native,types:Native)
+    @objc("unregisterDraggedTypes") fn unregister_types(win:Native)
+    @objc("draggingSourceOperationMask") fn offered(info:Native) -> u64
+    @objc("draggingPasteboard") fn drag_board(info:Native) -> Option<Native>
+    @objc("pasteboardItems") fn drag_items(board:Native) -> Option<Native>
+    @objc("stringForType:") fn data_of_type(item:Native,kind:Native) -> Option<Native>
+    @objc_class("NSURL") fn url_class() -> Native
+    @objc("URLWithString:") fn url(cls:Native,text:Native) -> Option<Native>
+    @objc("isFileURL") fn local_url(url:Native) -> bool
+    @objc("host") fn url_host(url:Native) -> Option<Native>
+    @objc("path") fn url_path(url:Native) -> Option<Native>
+    @objc("lengthOfBytesUsingEncoding:") fn byte_len(text:Native,encoding:u64) -> u64
+    @objc("getCString:maxLength:encoding:") fn copy_text(text:Native,@ptr mut buf:[u8],length:u64,encoding:u64) -> bool
+    fn associate(obj:Native,key:Native,value:Option<Native>,policy:u64) = "objc_setAssociatedObject"
+    fn association(obj:Native,key:Native) -> Option<Native> = "objc_getAssociatedObject"
+    fn add_operation(cls:Native,name:Native,callback:std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>)->u64>,signature:std.ffi.CStr) -> bool = "class_addMethod"
+    fn add_drop(cls:Native,name:Native,callback:std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>)->bool>,signature:std.ffi.CStr) -> bool = "class_addMethod"
+    @c_symbol("bloodmoon_drag_operation") fn drag_callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>)->u64>
+    @c_symbol("bloodmoon_prepare_files") fn prepare_callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>)->bool>
+    @c_symbol("bloodmoon_accept_files") fn accept_callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>)->bool>
+    @objc_class("NSMagnificationGestureRecognizer") fn pinch_class() -> Native
+    @objc("windows") fn windows(app: Native) -> Native
+    @objc("count") fn length(array: Native) -> u64
+    @objc("objectAtIndex:") fn member(array: Native, index: u64) -> Native
+    @objc("title") fn window_title(win: Native) -> Native
+    @objc("isEqualToString:") fn equal(a: Native, b: Native) -> bool
+    @objc("setAction:") fn set_action(obj: Native, action: Native)
+    @objc("addGestureRecognizer:") fn attach(view: Native, recognizer: Native)
+    @objc("removeGestureRecognizer:") fn detach(view: Native, recognizer: Native)
+    @objc("view") fn owner(recognizer: Native) -> Option<Native>
+    @objc("locationInView:") fn location(recognizer: Native, view: Native) -> AppPoint
+    @objc("bounds") fn view_bounds(view: Native) -> AppBounds
+    @objc("isFlipped") fn flipped(view: Native) -> bool
+    @objc("state") fn gesture_state(recognizer: Native) -> u64
+    @objc("magnification") fn amount(recognizer: Native) -> f64
+    @objc("setRepresentedObject:") fn store_event(target: Native, event: Option<Native>)
+    @objc("representedObject") fn event(target: Native) -> Option<Native>
+    @objc("getValue:size:") fn copy_event(box: Native, @ptr mut data: [f64], size: u64)
+    @c_symbol("bloodmoon_magnify") fn magnification_callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>) -> ()>
     @c_symbol("bloodmoon_menu_action") fn callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,Native,std.ffi.Ptr<u8>) -> ()>
 }
 
@@ -114,11 +163,12 @@ priv fn option_row(view: Native, target: Native, action: Native, tag: u64, text:
     AppKit.add(view,check)
 }
 
-@derive(Copy)
 priv struct Integration {
     target: Native
     window: Native
     clear: Native
+    pinch: Option<PinchControl> = .None
+    drop: Option<FileDrop> = .None
 }
 
 priv fn settings_panel(target: Native, action: Native, p: Preferences) -> Integration needs { AppKit, std.mem.Arena } {
@@ -163,6 +213,7 @@ priv fn setup_menus(p: Preferences) -> Option<Integration> needs { AppKit, std.m
     let target = command_target(command)
     if target.raw == 0 { return .None }
     let native = settings_panel(target,command,p)
+    window_inputs(app,mut native)
     let show = AppKit.sel_register(std.ffi.cstr_static("makeKeyAndOrderFront:"))
     menu_command(menu,native.window,show,"Settings…",",",1,2)
     AppKit.insert(menu,AppKit.separator(AppKit.menu_item()),3)
@@ -197,6 +248,18 @@ priv fn setup_menus(p: Preferences) -> Option<Integration> needs { AppKit, std.m
     .Some(native)
 }
 
+// AppKit handles the View menu equivalents before the scene sees a key.
+// Stack owns its crop, even while the next selected light is still loading.
+priv fn menu_zoom(page:u64,code:u64) -> Msg {
+    if page==1 {
+        if code==24 { return .Review(.Inspect) }
+        return .Review(.Fit)
+    }
+    if code==24 { return .Zoom(1.5) }
+    if code==25 { return .Zoom(0.666667) }
+    .Actual(1.0)
+}
+
 priv fn native_event(n: Integration, mut s: Studio) -> bool needs { AppKit, std.sys.Fs } {
     let code = AppKit.tag(n.target)
     if code == 0 { return false }
@@ -208,8 +271,8 @@ priv fn native_event(n: Integration, mut s: Studio) -> bool needs { AppKit, std.
     }
     let msg: Msg = match code {
         2 => .Open, 3 => .Export, 4 => .Stack, 5 => .LoadPreset, 6 => .SavePreset, 7 => .Batch,
-        21 => .Page(0), 22 => .Page(1), 23 => .Page(2), 24 => .Zoom(1.5), 25 => .Zoom(0.666667),
-        26 => .Actual(1.0), 27 => .Sidebar, 28 => .Inspector, 29 => .Night
+        21 => .Page(0), 22 => .Page(1), 23 => .Page(2), 24 | 25 | 26 => menu_zoom(s.page,code),
+        27 => .Sidebar, 28 => .Inspector, 29 => .Night
         _ => { return false }
     }
     if code != 29 && s.night { s.night = false

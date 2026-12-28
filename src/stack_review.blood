@@ -38,12 +38,16 @@ priv struct Review {
     locked: Option<Tune> = .None
     displayed: Tune = Tune {}
     detail: bool = false
+    detail_zoom: f32 = 4.0
     cx: f32 = 0.5
     cy: f32 = 0.5
     choosing: bool = false
     notice: str = "Add two or more exposures of the same target."
     confirm: bool = false
     scanning: bool = false
+    loading: bool = false
+    scan_epoch: u64 = 0
+    pending_scan: Option<u64> = .None
     motion: str = "0,0"
     anchor: str = ""
     cursor: u64 = 0
@@ -99,6 +103,9 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
         r.current = 0
         r.reference = 0
         r.locked = .None
+        r.strip_keys.clear()
+        r.w = 0
+        r.h = 0
         r.detail = false
         r.dirty = true
         r.notice = "Add two or more exposures of the same target."
@@ -119,19 +126,35 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    Previous, Next, Toggle, Fit, Inspect, Pan(f32,f32), Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Match, UndoMatch, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
+    if (event is .Fit | .Inspect | .Pan(_,_)) && (s.review.vectors || s.align is .Track(_,_)) { return }
+    if event is .Reference {
+        let i = s.review.current
+        if i >= s.review.rows.len() || s.review.rows[i].role != "L" {
+            s.review.notice="Choose a light to set the reference."
+            return
+        }
+    }
     if event is .Align(a) { s.align = a }
     if event is .Method(i) { s.mode = i }
     edit_selection(mut s.review,event)
 }
 
-priv fn edit_selection(mut r: Review, event: ReviewAction) {
+priv fn edit_selection(mut r: Review, action: ReviewAction) {
+    // Several keyboard events can arrive between two paints.
+    let event: ReviewAction = match action {
+        .Toggle => .Include(r.current)
+        .Previous => if r.current>0 { .Select(r.current-1) } else { return }
+        .Next => if r.current+1<r.rows.len() { .Select(r.current+1) } else { return }
+        _ => action
+    }
     if event is .Scan {
         r.scanning = !r.scanning
+        r.scan_epoch+=1
         r.cursor = 0
         r.confirm = false
         r.notice = if r.scanning { "Reading exposure quality…" } else { "Scan paused · results retained" }
@@ -149,9 +172,33 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     let reload = false
     match event {
         .ChooseMethod => { r.choosing = !r.choosing; return }
+        .Fit => {
+            if r.detail { r.detail=false; r.dirty=true }
+            return
+        }
+        .Inspect => {
+            if r.rows.is_empty() { return }
+            if !r.detail || r.detail_zoom!=4.0 {
+                r.detail=true
+                r.detail_zoom=4.0
+                r.dirty=true
+            }
+            return
+        }
+        .Pan(dx,dy) => {
+            if !r.detail || r.detail_zoom<=1.0 { return }
+            // Advance half a viewport. Clamp before stepping so a click at
+            // the detector edge can move inward on the first keystroke.
+            let step=0.5/r.detail_zoom
+            let x=std.num.clamp(std.num.clamp(r.cx,step,1.0-step)+dx*step,step,1.0-step)
+            let y=std.num.clamp(std.num.clamp(r.cy,step,1.0-step)+dy*step,step,1.0-step)
+            if r.cx!=x || r.cy!=y { r.cx=x; r.cy=y; r.dirty=true }
+            return
+        }
         .Detail(x,y) => {
             if r.w == 0 { return }
             r.detail = !r.detail
+            r.detail_zoom = 4.0
             r.cx = std.num.clamp(x,0.0,1.0)
             r.cy = std.num.clamp(y,0.0,1.0)
             r.dirty = true
@@ -160,7 +207,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
         .LockStretch => {
             if r.locked.is_some() { r.locked = .None }
             else if r.w > 0 && !r.dirty { r.locked = .Some(r.displayed) }
-            else { return }
+            else {
+                r.notice="Load a preview before locking its stretch."
+                return
+            }
             r.strip_keys.clear()
             r.dirty = true
             r.notice = if r.locked.is_some() { "One display stretch for all frames and thumbnails." } else { "Each preview uses its own stretch." }
@@ -217,12 +267,16 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             for entry in r.rows { if entry.obs.is_empty() { r.notice = "Scan all frames first."; return } }
             let meta = current.obs.clone()
             if match_warning(meta,r.masters,event is .Nights) is .Some(message) { r.notice = message.clone(); return }
+            let days=Set.new<str>()
+            if event is .Nights {
+                for row in r.rows { note_light_day(mut days,meta,row.obs,row.role,r.masters) }
+            }
             r.undo_match = MatchUndo {reference:r.reference}
             for row in mut r.rows {
                 r.undo_match.included.push(row.included)
                 r.undo_match.filtered.push(row.filtered)
                 row.filtered = false
-                row.included = if event is .Nights { across_nights(meta,row.obs,row.role) } else { selected_group(meta,row.obs,row.role,r.masters) }
+                row.included = match_row(meta,row.obs,row.role,r.masters,event is .Nights,days)
             }
         }
         .UndoMatch => {
@@ -254,6 +308,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
         .All(state) => for row in mut r.rows { row.included = state }
         .Remove => if r.current < r.rows.len() {
             let _ = r.rows.remove(r.current) ?? { return }
+            r.strip_keys.clear()
             if r.current < r.reference { r.reference -= 1 }
             reload = true
         }
@@ -285,9 +340,18 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             reload=true
         }
         .Method(_) => r.choosing=false
-        .Cancel => {}
+        .Previous | .Next | .Toggle | .Cancel => {}
     }
     update_review(mut r,reload)
+    if event is .Match || event is .Nights {
+        let offered=""
+        let chosen=""
+        for row in r.rows {
+            offered.push(row.role)
+            if row.included { chosen.push(row.role) }
+        }
+        r.notice=match_report(offered,chosen)
+    }
 }
 
 priv fn review_tune(r: Review, m: Stats) -> Tune {
@@ -296,61 +360,17 @@ priv fn review_tune(r: Review, m: Stats) -> Tune {
 }
 
 priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
-    r.dirty = false
-    r.w = 0
-    r.residual = ""
-    update_strip(mut r,mut sh)
-    if r.current >= r.rows.len() { return }
-    let f = exposure_frame(r.rows[r.current]) ?? { r.notice = "Cannot read frame ${r.current+1}. Exclude it or remove it."
-        return }
-    let m = stats(f.data)
-    if r.rows[r.current].metrics.is_empty() { r.rows[r.current].metrics = measure_quality(f,.Some(m)) }
-    r.rows[r.current].obs = observation(f)
-    r.rows[r.current].flat = flat_metrics(f)
-    let span = std.num.max(1800,std.num.max(f.w,f.h))
-    let rw = std.num.max(1,f.w*1800/span)
-    let rh = std.num.max(1,f.h*1800/span)
-    r.displayed = review_tune(r,m)
-    let im = proxy(f,if r.detail { 4.0 } else { 1.0 },r.cx,r.cy,rw,rh,r.displayed)
-    if r.vectors && !(align is .Off) && !(align is .Track(_,_)) && r.reference < r.rows.len() && r.rows[r.reference].role == "L" {
-        if r.current == r.reference || r.rows[r.current].role != "L" {
-            r.residual = "Select another light to compare"
-        } else {
-            r.residual = "No reliable alignment"
-            if (try exposure_frame(r.rows[r.reference])) is .Ok(ref) {
-                if (try residual_vectors(ref,f,align)) is .Ok(points) { r.residual = draw_residuals(mut im,f,points) }
-            }
-        }
+    r.dirty=true
+    if next_read(mut r,align,mut sh) is .Some(q) {
+        let reply=read_frame(q)
+        accept_read(mut r,q,mut reply,mut sh)
     }
-    if (align is .Track(_,_)) && r.rows[r.current].included && r.rows[r.current].role == "L" {
-        let k: u64 = 0
-        for i in 0..r.current { if r.rows[i].included && r.rows[i].role == "L" { k+=1 } }
-        if prediction(r.motion,r.anchor,k) is .Some(pair) {
-            let (x,y) = pair
-            if (try target_center(f,x,y)) is .Ok(p) {
-                let _ = draw_residuals(mut im,f,[[p.x,p.y,0.0,0.0]])
-                r.residual = "Target · ${std.text.fmt_f64_fixed(p.x,1)}, ${std.text.fmt_f64_fixed(p.y,1)}"
-            } else { r.residual = "Target unclear · check position" }
-        }
-    }
-    r.preview = sh.replace_image(r.preview,im.pixels,rw,rh)
-    r.w = f.w
-    r.h = f.h
-    r.channels = f.planes
 }
 
 priv fn scan_next(mut r: Review) needs { std.sys.Fs } {
-    while r.cursor < r.rows.len() && !r.rows[r.cursor].metrics.is_empty() { r.cursor += 1 }
-    if r.cursor >= r.rows.len() { r.scanning = false; r.notice = "Scan complete · choose a group or set a reference."; return }
-    let f = exposure_frame(r.rows[r.cursor]) ?? {
-        r.scanning = false
-        r.notice = "Could not read frame ${r.cursor+1}."
-        return
-    }
-    r.rows[r.cursor].metrics = frame_quality(f)
-    r.rows[r.cursor].obs = observation(f)
-    r.cursor += 1
-    r.notice = "Checked ${r.cursor} of ${r.rows.len()} exposures"
+    if !find_scan(mut r) { return }
+    let reply=read_frame(frame_request(r,.Off,.Quality,r.cursor))
+    store_scan(mut r,mut reply)
 }
 
 priv fn integrate_selection(mut s: Studio) fails { Problem } {

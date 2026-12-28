@@ -4,7 +4,7 @@
 
 Run `bloodmoon --version` to identify your installed release and `bloodmoon --help` for the command list. [Install the Mac app and CLI](../README.md#install-on-macos) together.
 
-Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
+Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing image files are protected by default. If another export finishes first, the command exits with an error. Choose a new name and retry. The last argument `--force` permits replacement of an existing, independent export on commands that support it. An input, including a linked copy or a calibration image named in a recipe, stays protected. Keep source and destination folders stable during a run. If a volume cannot accept a new image safely, try a local folder.
 
 ### Read compressed FITS
 
@@ -73,7 +73,7 @@ For [supported Canon CR2](../tracking/m17.md) files, `bloodmoon process camera.C
 
 For a supported Bayer DNG (10, 12, 14 or 16 bits, strips or tiles, uncompressed or lossless JPEG SOF3), use `bloodmoon process sensor.dng mosaic.fit` to save linear sensor counts and BAYERPAT. Use `bloodmoon process sensor.dng color.fit debayer=auto` for RGB. A stack of DNG lights automatically demosaics after per-file recipe steps or master calibration, before registration. For a master dark or bias, first convert each calibration input to mosaic FITS, then combine without alignment. The reader applies the DNG LinearizationTable when present and sets BMLINEAR in the mosaic FITS. This changes encoded values into linear counts. Lossless JPEG requires a single interleaved scan per block with unit sampling, prediction 1–7, no point transform and no restart markers. No active-area crop, black subtraction, rotation, white balance or color correction is implicit. Validate your own camera before relying on a scientific measurement.
 
-For a camera with a FITS TRIMSEC card, `bloodmoon batch trimmed '{name}.fits' trimsec -- *.fit` copies the indicated active rectangle in storage order to an existing folder. Sections use one-based inclusive limits. A colon selects the whole axis. To remove an additional bad column on the left use `trimsec=1,0,0,0`. Margins are left, top, right, bottom. Use identical geometry for lights and calibration frames. On a known Bayer image an odd starting offset changes the saved pattern. Only use identically trimmed lights and calibration frames. Two different crops can have the same size and pattern. Camera and observation metadata are retained, sky coordinates and old section cards are dropped. This operation does not subtract overscan.
+For a camera with a FITS TRIMSEC card, `bloodmoon batch trimmed '{name}.fits' trimsec -- *.fit` copies the indicated active rectangle in storage order to an existing folder. Sections use one-based inclusive limits. A colon selects the whole axis. To remove an additional bad column on the left use `trimsec=1,0,0,0`. Margins are left, top, right, bottom. Use identical geometry for lights and calibration frames. On a known Bayer image an odd starting offset changes the saved pattern. Only use identically trimmed lights and calibration frames. Two different crops can have the same size and pattern. Camera and observation metadata are retained. The trim updates supported sky coordinates and removes old section cards. This operation does not subtract overscan.
 
 Use `bloodmoon flats --bias=bias.fit flat.fit` on combined raw masters to check the actual divisor. Extra columns give the zero-based inclusive bounding rectangle of all nonpositive samples after bias subtraction. Empty bounds mean none were found. See the [Feder Observatory worked example](../tracking/feder.md).
 
@@ -91,7 +91,11 @@ For a calibrated and aligned result use `bloodmoon calibrate LLDF sigma master.f
 
 To resume a prealigned FITS calibration use `bloodmoon calibrate LLDF mean master.fit --checkpoint=night.bmresume a.fit b.fit dark.fit flat.fit`. Put `--masters=...` before the checkpoint option if needed. Repeat with the same inputs, roles, settings and order. The flat normalization pass repeats and saved integration tiles are verified before reuse. Choose a new output name if you already have a master.
 
+A calibrated checkpoint with all its tiles can [replay without preparing the masters again](../tracking/night-selection.md#recovery-after-interruption). Keep every input and companion file. Missing tiles are computed again. A damaged tile or changed input stops recovery. Preserve the previous result and choose a new checkpoint name.
+
 ## Calibrate and integrate lights
+
+The first light sets the output coordinates. Star alignment keeps a supported TAN or TAN-SIP solution from that light in the FITS result. If the calibration files come first, their sky coordinates are ignored. Drizzle doubles the resolution and rescales the solution. Use `bloodmoon sky result.fit X Y` to check a position on the final grid. [See the grid and metadata checks](../tracking/sky-geometry.md#registered-masters).
 
 Start in a directory with `darks/`, `lights/` and `master-flat.fits`. Stacking needs at least two matching images per group.
 
@@ -105,6 +109,22 @@ bloodmoon process master.fits final.png auto wavelet=0.6,1.1,1.2 saturation=1.15
 ```
 
 A recipe contains one operation per line. Blank lines and lines beginning with `#` are ignored. In `stack`, the recipe runs on each exposure before alignment. All frames must have matching dimensions and channel counts after processing. Modes are `mean`, `median`, `trim`, `sigma`, `sum`, `min`, `max`, `weighted`, `rejection` and `drizzle`. Omit the alignment flag for an unregistered stack or use `--align` for integer shifts.
+
+## Replay a saved observing session
+
+Save a `.bmoon` list in **Stack** on the Mac or in the web editor. Use `session verify` before a long run. Supply every original once, including rejected exposures and calibration frames. The files can arrive in any order. Keep the names and modification times when copying a night. A SER capture supplies all its frames.
+
+```sh
+bloodmoon session verify Night.bmoon incoming/*.fit
+bloodmoon session stack Night.bmoon result.fit --checkpoint=night.bmresume incoming/*.fit
+bloodmoon session stack Night.bmoon fresh.fit incoming/*.fit
+```
+
+Apply the same detector crop and orientation to each role. To [reuse a saved median dark](../tracking/detector-window.md#reuse-a-saved-dark), leave alignment off and use shared masters with an explicit D role. A [mismatched window](../tracking/detector-window.md) stops calibration before the checkpoint is created. Keep outputs outside the input glob. To restart after interruption, repeat the second command with the same list, paths and checkpoint. If the previous result exists, choose another output. The checkpoint option works for eligible tiled FITS jobs only. Omit it for SER, camera RAW and in-memory methods. See [Stack and resume](#stack-and-resume) for checkpoint storage.
+
+`verify` matches the complete version 3 list, including each file’s content digest. An excluded frame may be unreadable as an image. Verification does not certify metadata, alignment or calibration. `stack` applies the saved inclusion flags, roles, filters, master methods, grouping, registration and integration order. Night still requires matching metadata. A display stretch, zoom and pan never enter the linear FITS. Existing outputs are protected even if you supply `--force`. Avoid editing inputs or writing to the destination while processing.
+
+If verification fails, reopen the originals in the editor. Older lists require manual inspection and a new save. Missing, extra, duplicate or changed files fail before reduction. When a browser exposes only whole seconds, version 3 accepts a unique match within that second with the same filename, byte count, sequence index and full digest. A changed timestamp in a different second needs a new session. Keep checkpoints and lists local. They can identify your files.
 
 ## Stack and resume
 
@@ -181,13 +201,13 @@ bloodmoon sky solved.fit 8.25 8
 bloodmoon header solved.fit
 ```
 
-The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports RA/Dec TAN and TAN-SIP in degrees with an explicit CD matrix or both CDELT values and optional PC elements. Use `bloodmoon sky image.fit X Y` to read a zero-based detector position. Both SIP axes must declare orders 2–5. Catalog positions use the numerical inverse of the forward polynomials. Ambiguous headers, unsupported distortions and failed convergence stop measurement. The fit itself remains a linear TAN fit. Geometry changes discard WCS. Apply the fit after geometry adjustments. A manual solution needs independent check stars.
+The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports RA/Dec TAN and TAN-SIP in degrees with an explicit CD matrix or both CDELT values and optional PC elements. Use `bloodmoon sky image.fit X Y` to read a zero-based detector position. Both SIP axes must declare orders 2–5. Catalog positions use the numerical inverse of the forward polynomials. Ambiguous headers, unsupported distortions and failed convergence stop measurement. The fit itself remains a linear TAN fit. Crop, trim, flip, mirror and quarter turns carry the supported celestial WCS into the output pixel grid. A legacy TAN header can supply CROTA2 with both CDELT values when it has no CD or PC matrix and any CROTA1 agrees. Blood Moon writes a CD matrix. Unsupported or incomplete solutions can be omitted. Look for HISTORY in the output and run `bloodmoon sky` to confirm. Refit after binning or lens correction. See [coordinate checks](../tracking/sky-geometry.md). A manual solution needs independent check stars.
 
 ### Fit field distortion
 
-Run `bloodmoon fitsip input.fit matches.csv solved.fit` or choose **Measure → Fit distortion from CSV**. On the web, expand **Identify field & catalog photometry**. Use a CSV headed `x,y,ra,dec` with 16–64 distinct stars in the current image. Enter zero-based X and Y in pixels from the top left and ICRS right ascension and declination in degrees. Place the first star near the center. Spread stars over the detector, including all corners. Distribute rows 4, 8, 12 and every following fourth star separately across the same area. These check stars stay out of both fits. A compact recipe stores up to 4,096 bytes.
+Run `bloodmoon fitsip input.fit matches.csv solved.fit` or choose **Measure → Fit distortion from CSV**. On the web, expand **Identify field & catalog photometry**. Use a CSV headed `x,y,ra,dec` with 16–64 distinct stars in the current image. Enter zero-based X and Y in pixels from the top left and ICRS right ascension and declination in degrees. Place the first star near the center. Spread stars over the detector, including all corners. Distribute rows 4, 8, 12 and every following fourth star separately across the same area. These check stars stay out of both fits. Keep the CSV within 32 KiB. A single `fitsip` step accepts up to 8,192 bytes so all 64 stars can retain double precision in saved edits.
 
-**Check RMS** compares the linear and quadratic models on the check stars in pixels. The quadratic model must improve RMS by at least 15% and 0.001 pixel. Any miss above two pixels, insufficient coverage or unstable geometry stops the operation. Check your correspondences and consider a linear solution if the field is already well corrected. Save a processed FITS master to retain TAN-SIP. The original pixel values stay unchanged. See [measurements on two CCD fields](../tracking/field-fit.md).
+**Check RMS** compares the linear and quadratic models on the check stars in pixels. The quadratic model must improve RMS by at least 15% and 0.001 pixel. Any miss above two pixels, insufficient coverage or unstable geometry stops the operation. Check your correspondences and consider a linear solution if the field is already well corrected. Save a processed FITS master to retain TAN-SIP. The original pixel values stay unchanged. See [measurements on two CCD fields](../tracking/field-fit.md) and [twelve WFC3/IR exposures](../tracking/omega-centauri.md).
 
 ### Calibrate reference colors
 

@@ -1,0 +1,319 @@
+namespace bloodmoon
+
+// Own only the requested exposure and an optional reference. No file
+// selection, host texture or document can be mutated by the worker.
+@derive(Copy)
+priv enum ReadKind { Preview, Thumb, Quality }
+
+priv struct FrameRequest {
+    kind: ReadKind
+    pos: u64
+    row: Exposure
+    epoch: u64
+    align: Alignment = .Off
+    reference: Vec<Exposure> = []
+    compare: bool = false
+    target: Option<(f64,f64)> = .None
+    stretch: bool = true
+    locked: Option<Tune> = .None
+    zoom: f32 = 1.0
+    cx: f32 = 0.5
+    cy: f32 = 0.5
+}
+
+priv struct FrameReply {
+    w: u64 = 0
+    h: u64 = 0
+    channels: u64 = 0
+    rw: u64 = 0
+    rh: u64 = 0
+    displayed: Tune = Tune {}
+    residual: str = ""
+    obs: Vec<str> = []
+    metrics: Vec<f64> = []
+    flat: Vec<f64> = []
+    pixels: Vec<u8> = []
+    thumb: Vec<u8> = []
+}
+
+priv fn frame_request(r: Review, align: Alignment, kind: ReadKind, pos: u64) -> FrameRequest {
+    let row = r.rows[pos]
+    let request = FrameRequest {kind,pos,epoch:r.scan_epoch,row:Exposure {path:row.path.clone(),index:row.index},align,
+        stretch:r.stretch,locked:r.locked,zoom:if r.detail { r.detail_zoom } else { 1.0 },cx:r.cx,cy:r.cy}
+    if !(kind is .Preview) { return request }
+    if r.vectors && !(align is .Off) && !(align is .Track(_,_)) && r.reference < r.rows.len() && r.rows[r.reference].role == "L" {
+        request.compare = true
+        if pos != r.reference && row.role == "L" {
+            let ref=r.rows[r.reference]
+            request.reference.push(Exposure {path:ref.path.clone(),index:ref.index})
+        }
+    }
+    if (align is .Track(_,_)) && row.included && row.role == "L" {
+        let k: u64 = 0
+        for i in 0..pos { if r.rows[i].included && r.rows[i].role == "L" { k+=1 } }
+        request.target = prediction(r.motion,r.anchor,k)
+    }
+    request
+}
+
+priv fn expects_frame(r: Review, request: FrameRequest) -> bool {
+    let i=request.pos
+    if r.dirty || i >= r.rows.len() || request.row.path != r.rows[i].path || request.row.index != r.rows[i].index { return false }
+    match request.kind {
+        .Preview => i == r.current
+        .Thumb => i == r.strip_start+r.strip.len() && r.strip.len() < r.strip_keys.len()
+        .Quality => r.scanning && request.epoch == r.scan_epoch && i == r.cursor && r.rows[i].metrics.is_empty()
+    }
+}
+
+priv fn read_frame(q: FrameRequest) -> FrameReply needs { std.sys.Fs } {
+    let stop=std.sync.Atomic.new(false)
+    read_requested(q,stop)
+}
+
+// Read one immutable snapshot. Validate the entire Rice table, including
+// the boundaries between batches. Stop obsolete large reads every 64 rows.
+priv fn review_frame(row: Exposure, stop: std.sync.Atomic<bool>) -> Frame needs { std.sys.Fs } fails { Problem } {
+    if stop.load(.Acquire) { fail .Read }
+    if !std.text.lower(row.path).ends_with(".fz") { return exposure_frame(row)? }
+    let bytes=std.sys.Fs.read(row.path) ?? { fail .Read }
+    if stop.load(.Acquire) { fail .Read }
+    if bytes.len()<6 || bytes[0]!=83 || bytes[1]!=73 { return decode_frame(bytes,67000000)? }
+    let a=fits_layout(bytes,67000000)?
+    fits_extent(a,bytes.len())?
+    if a.rice==0 { return fits_limited(bytes,67000000)? }
+    let heap=a.at+8*a.h
+    let table=bytes[a.at..heap]
+    let _=rice_span(table,a,0)?
+    let data=Vec.with_capacity<f32>(a.w*a.h)
+    let i:u64=0
+    while i<a.h {
+        if stop.load(.Acquire) { fail .Read }
+        let end=std.num.min(i+64,a.h)
+        let first=std.bytes.load_u32_be(table,8*i+4).to_u64()
+        let past=if end<a.h { std.bytes.load_u32_be(table,8*end+4).to_u64() } else { a.rice }
+        rice_into(mut data,table[8*i..8*end],bytes[heap+first..heap+past],a,i*a.w,(end-i)*a.w)?
+        i=end
+    }
+    Frame {w:a.w,h:a.h,planes:a.planes,data,cards:a.cards.clone()}
+}
+
+priv fn read_requested(q: FrameRequest, stop: std.sync.Atomic<bool>) -> FrameReply needs { std.sys.Fs } {
+    let f = review_frame(q.row,stop) ?? { return FrameReply {} }
+    if stop.load(.Acquire) { return FrameReply {} }
+    let reply = FrameReply {w:f.w,h:f.h,channels:f.planes,obs:observation(f)}
+    if q.kind is .Quality { reply.metrics = frame_quality(f); return reply }
+    let m = stats(f.data)
+    if stop.load(.Acquire) { return FrameReply {} }
+    reply.metrics = measure_quality(f,.Some(m))
+    reply.displayed = review_tune(Review {stretch:q.stretch,locked:q.locked},m)
+    let thumb = proxy(f,1.0,0.5,0.5,88,88,reply.displayed)
+    reply.thumb = std.mem.replace(mut thumb.pixels,[])
+    if q.kind is .Thumb { return reply }
+    if stop.load(.Acquire) { return FrameReply {} }
+    reply.flat = flat_metrics(f)
+    let span = std.num.max(1800,std.num.max(f.w,f.h))
+    reply.rw = std.num.max(1,f.w*1800/span)
+    reply.rh = std.num.max(1,f.h*1800/span)
+    let im = proxy(f,q.zoom,q.cx,q.cy,reply.rw,reply.rh,reply.displayed)
+    if q.compare {
+        if q.reference.is_empty() { reply.residual="Select another light to compare" }
+        else {
+            reply.residual="No reliable alignment"
+            if (try review_frame(q.reference[0],stop)) is .Ok(ref) && !stop.load(.Acquire) {
+                if (try residual_vectors(ref,f,q.align)) is .Ok(points) { reply.residual=draw_residuals(mut im,f,points) }
+            }
+        }
+    }
+    if q.target is .Some(pair) {
+        let (x,y) = pair
+        if (try target_center(f,x,y)) is .Ok(p) {
+            let _ = draw_residuals(mut im,f,[[p.x,p.y,0.0,0.0]])
+            reply.residual="Target · ${std.text.fmt_f64_fixed(p.x,1)}, ${std.text.fmt_f64_fixed(p.y,1)}"
+        } else { reply.residual="Target unclear · check position" }
+    }
+    reply.pixels = std.mem.replace(mut im.pixels,[])
+    reply
+}
+
+test "browsing, relinking and cancelling reject late frame data" {
+    let r = Review { rows:[Exposure {path:"one.fit"},Exposure {path:"two.fit"}] }
+    let one = frame_request(r,.Off,.Preview,0)
+    assert expects_frame(r,one)
+    edit_selection(mut r,.Select(1))
+    assert !expects_frame(r,one)
+    edit_selection(mut r,.Select(0))
+    assert !expects_frame(r,one)
+    r.dirty=false
+    r.rows[0].path="other.fit"
+    assert !expects_frame(r,one)
+    r.rows[0].path="one.fit"
+    r.rows[0].index=1
+    assert !expects_frame(r,one)
+    edit_selection(mut r,.Scan)
+    let scan = frame_request(r,.Off,.Quality,0)
+    assert expects_frame(r,scan)
+    edit_selection(mut r,.Scan)
+    assert !expects_frame(r,scan)
+    edit_selection(mut r,.Scan)
+    assert !expects_frame(r,scan)
+    r.strip_keys=["1:one.fit","0:two.fit"]
+    let strip = frame_request(r,.Off,.Thumb,0)
+    assert expects_frame(r,strip)
+    edit_selection(mut r,.Stretch)
+    assert !expects_frame(r,strip)
+}
+
+test "background read computes the same quality, target and display pixels as the selected frame" {
+    provide { FilePublication, std.sys.MemFs } {
+        let f=blank(143,91,1)
+        for i in 0..f.data.len() { f.data[i]=(i%841).to_f32()-13.0 }
+        save("/sky.fit",f,false)?
+        let r=Review {rows:[Exposure {path:"/sky.fit"}],detail:true,cx:0.25,cy:0.75}
+        let request=frame_request(r,.Off,.Preview,0)
+        let reply=read_frame(request)
+        assert reply.metrics == frame_quality(f) && reply.obs == observation(f)
+        assert reply.flat == flat_metrics(f)
+        let tune=review_tune(r,stats(f.data))
+        assert reply.pixels == proxy(f,4.0,0.25,0.75,143,91,tune).pixels
+        assert reply.thumb == proxy(f,1.0,0.5,0.5,88,88,tune).pixels
+        r.rows[0].path="/missing.fit"
+        let bad=read_frame(frame_request(r,.Off,.Preview,0))
+        assert bad.w == 0 && bad.pixels.is_empty() && bad.metrics.is_empty()
+    }
+}
+
+priv struct FrameDelivery {
+    request: FrameRequest
+    reply: FrameReply
+}
+
+// At most one read can be in flight. UI events while busy only change
+// the desired selection. The next request samples that selection once.
+priv fn frame_reader(input: std.sync.Channel<FrameRequest>, output: std.sync.Channel<FrameDelivery>, stop: std.sync.Atomic<bool>) needs { std.sys.Fs } {
+    while true {
+        let q=input.recv() ?? { break }
+        let reply=read_requested(q,stop)
+        if output.try_send(FrameDelivery {request:move q,reply:move reply}) is .Err(_) { break }
+    }
+}
+
+priv fn next_read(mut r: Review, align: Alignment, mut sh: ui.Window) -> Option<FrameRequest> needs { ui.WindowHost } {
+    if r.dirty {
+        r.dirty = false
+        r.w = 0
+        r.residual = ""
+        update_strip(mut r,mut sh)
+        if r.current >= r.rows.len() { return .None }
+        r.loading=true
+        return .Some(frame_request(r,align,.Preview,r.current))
+    }
+    if r.strip.len() < r.strip_keys.len() {
+        let i=r.strip_start+r.strip.len()
+        if i < r.rows.len() { return .Some(frame_request(r,align,.Thumb,i)) }
+    }
+    if r.scanning && find_scan(mut r) { return .Some(frame_request(r,align,.Quality,r.cursor)) }
+    .None
+}
+
+priv fn find_scan(mut r:Review) -> bool {
+    while r.cursor < r.rows.len() && !r.rows[r.cursor].metrics.is_empty() { r.cursor+=1 }
+    if r.cursor < r.rows.len() { return true }
+    r.scanning=false
+    r.notice="Scan complete · choose a group or set a reference."
+    false
+}
+
+priv fn store_scan(mut r:Review, mut reply:FrameReply) {
+    if reply.w==0 {
+        r.scanning=false
+        r.notice="Could not read frame ${r.cursor+1}."
+        return
+    }
+    r.rows[r.cursor].metrics=std.mem.replace(mut reply.metrics,[])
+    r.rows[r.cursor].obs=std.mem.replace(mut reply.obs,[])
+    r.cursor+=1
+    r.notice="Checked ${r.cursor} of ${r.rows.len()} exposures"
+}
+
+priv fn accept_read(mut r:Review, q:FrameRequest, mut reply:FrameReply, mut sh:ui.Window) needs { ui.WindowHost } {
+    if q.kind is .Preview { r.loading=false }
+    if !expects_frame(r,q) { return }
+    if q.kind is .Quality { store_scan(mut r,mut reply); return }
+    let i=q.pos
+    if reply.w==0 {
+        if q.kind is .Thumb { r.strip.push(ui.ImageId.none()) }
+        else { r.notice="Cannot read frame ${i+1}. Exclude it or remove it." }
+        return
+    }
+    r.rows[i].metrics=std.mem.replace(mut reply.metrics,[])
+    r.rows[i].obs=std.mem.replace(mut reply.obs,[])
+    if i == r.strip_start+r.strip.len() && r.strip.len() < r.strip_keys.len() {
+        r.strip.push(sh.upload_image(reply.thumb,88,88))
+    }
+    if q.kind is .Thumb { return }
+    r.rows[i].flat=std.mem.replace(mut reply.flat,[])
+    r.preview=sh.replace_image(r.preview,reply.pixels,reply.rw,reply.rh)
+    r.displayed=reply.displayed
+    r.residual=std.mem.replace(mut reply.residual,"")
+    r.w=reply.w
+    r.h=reply.h
+    r.channels=reply.channels
+}
+
+// Headless CLI renders use the same request and commit path synchronously
+// because the caller supplies a fixed frame count.
+priv fn review_turn(mut s: Studio, mut sh: ui.Window, headless:bool, mut waiting:bool,
+    input:std.sync.Channel<FrameRequest>, output:std.sync.Channel<FrameDelivery>, stop:std.sync.Atomic<bool>) -> bool needs {ui.WindowHost,std.sys.Fs} {
+    let changed=false
+    if waiting {
+        if s.review.dirty || s.page!=1 || s.job.active { stop.store(true,.Release) }
+        if s.review.pending_scan is .Some(epoch) {
+            if !s.review.scanning || epoch != s.review.scan_epoch { stop.store(true,.Release) }
+        }
+        let .Ok(packet)=output.try_recv() else { return false }
+        waiting=false
+        s.review.pending_scan=.None
+        if s.page==1 && !s.job.active && !stop.load(.Acquire) {
+            accept_read(mut s.review,packet.request,mut packet.reply,mut sh)
+            changed=true
+        } else if packet.request.kind is .Preview {
+            s.review.loading=false
+            s.review.dirty=true
+        }
+    }
+    if s.page!=1 || s.job.active { return changed }
+    let work=s.review.dirty || s.review.scanning || s.review.strip.len() < s.review.strip_keys.len()
+    if !work { return changed }
+    let .Some(q)=next_read(mut s.review,s.align,mut sh) else { return true }
+    let pending:Option<u64> = if q.kind is .Quality { .Some(q.epoch) } else { .None }
+    stop.store(false,.Release)
+    if headless {
+        let reply=read_frame(q)
+        accept_read(mut s.review,q,mut reply,mut sh)
+    } else if input.try_send(move q) is .Ok(_) {
+        waiting=true
+        s.review.pending_scan=pending
+    } else {
+        s.review.scanning=false
+        s.review.loading=false
+        s.review.notice="Reader unavailable · select the frame to retry."
+    }
+    true
+}
+
+test "clearing and readding a path before the next paint invalidates the displayed thumbnail" {
+    provide { std.sys.MemFs } {
+        let r = Review {rows:[Exposure {path:"/a.fit"}],strip_keys:["0:/a.fit"],w:120,h:80,detail:true,locked:.Some(Tune {})}
+        let old=frame_request(r,.Off,.Thumb,0)
+        edit_selection(mut r,.Clear)
+        assert r.w == 0 && r.strip_keys.is_empty() && r.locked.is_none()
+        add_exposures(mut r,["/a.fit"])?
+        assert !expects_frame(r,old)
+        assert r.dirty && r.strip_keys.is_empty()
+        r.strip_keys=["0:/a.fit"]
+        r.w=120
+        edit_selection(mut r,.Remove)
+        assert r.strip_keys.is_empty() && r.w == 0
+    }
+}

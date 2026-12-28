@@ -5,7 +5,7 @@ priv fn choice_row(mut v: ui.View<Msg>, key: str, name: str, msg: Msg, on: bool,
     let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)) })
     v.stack(key,ui.Box { h: .Fixed(27.0), style: st }) { v =>
         hit_target(mut v,name,msg)
-        if radio { v.describe_radio(on) } else { v.describe_switch(on) }
+        if radio { describe_choice(mut v,on) } else { v.describe_switch(on) }
         v.row("art",ui.Box { h: .Fill, align: .Center, gap: 8.0 }) { v =>
             tick(mut v,on,radio)
             label(mut v,"name",name,12.0,if on { INK } else { MUTED },ui.FACE_MEDIUM)

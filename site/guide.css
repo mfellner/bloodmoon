@@ -4,3 +4,4 @@ article img{width:100%;border-radius:8px}article a,header>a:last-child{color:var
 article p,li{font-size:16px;line-height:1.75;color:#c5c8d2}
 article h2{font-size:22px;border-top:1px solid var(--line);padding-top:25px;margin-top:32px;scroll-margin-top:70px}
 h1{font-size:clamp(28px,5vw,39px);letter-spacing:-1px;margin-bottom:8px}li{margin:8px 0}
+article .release{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}

@@ -1,8 +1,61 @@
 namespace bloodmoon
 
+// A display-only snapshot. Detector-relative centers survive resizing.
+// A locked stretch contains three numbers and cannot carry processing steps.
+@derive(Copy)
+pub struct ReviewView {
+    zoom: f64 = 1.0
+    actual: bool = false
+    x: f64 = 0.5
+    y: f64 = 0.5
+    auto: bool = true
+    locked: bool = false
+    black: f64 = 0.0
+    white: f64 = 1.0
+    stretch: f64 = 0.0
+}
+
+priv fn saved_view(v: ReviewView) -> Vec<str> {
+    let a:Vec<str> = [if v.actual { "pixel" } else { "fit" },"${v.zoom}","${v.x}","${v.y}",if v.auto { "auto" } else { "linear" }]
+    if v.locked {
+        a.push("${v.black}")
+        a.push("${v.white}")
+        a.push("${v.stretch}")
+    }
+    a
+}
+
+priv fn view_number(value:str) -> Option<f64> {
+    if value.is_empty() || value.len()>48 { return .None }
+    let x=std.num.parse_f64(value) ?? { return .None }
+    if !std.f64.is_finite(x) || !std.f32.is_finite(x.to_f32()) { return .None }
+    .Some(x)
+}
+
+priv fn read_view(v:Vec<str>) -> Option<ReviewView> {
+    if v.len()!=5 && v.len()!=8 { return .None }
+    if v[0]!="fit" && v[0]!="pixel" { return .None }
+    if v[4]!="auto" && v[4]!="linear" { return .None }
+    let zoom=view_number(v[1]) ?? { return .None }
+    let x=view_number(v[2]) ?? { return .None }
+    let y=view_number(v[3]) ?? { return .None }
+    if zoom<0.000001 || zoom>65536.0 || x<0.0 || x>1.0 || y<0.0 || y>1.0 { return .None }
+    let view=ReviewView {zoom,x,y,actual:v[0]=="pixel",auto:v[4]=="auto"}
+    if v.len()==8 {
+        view.locked=true
+        view.black=view_number(v[5]) ?? { return .None }
+        view.white=view_number(v[6]) ?? { return .None }
+        view.stretch=view_number(v[7]) ?? { return .None }
+        if view.black.to_f32()>=view.white.to_f32() || view.stretch<0.0 || view.stretch>80.0 { return .None }
+    }
+    .Some(view)
+}
+
 // The manifest can only refer to exposures the photographer has already opened.
 // Identity is independent of list order and doesn't contain an absolute path.
 pub struct Session {
+    digests: Vec<str> = []
+    view: ReviewView = ReviewView {}
     keys: Vec<str> = []
     flags: Vec<str> = []
     selected: u64 = 0
@@ -17,21 +70,56 @@ pub fn identity(leaf: str, bytes: u64, modified: str, index: u64) -> str {
 }
 
 pub fn session_text(p: Session) -> str {
-    let a: Vec<str> = ["Blood Moon 1",p.align.clone(),p.method.clone(),"${p.selected}","${p.reference}"]
+    let a: Vec<str> = ["Blood Moon 2",p.align.clone(),p.method.clone(),"${p.selected}","${p.reference}"]
     if p.masters != ["median","median","median"] { a.push(std.text.join(p.masters,":")) }
-    let rows: Vec<Vec<str>> = [move a,p.keys.clone(),p.flags.clone()]
+    let rows: Vec<Vec<str>> = [move a,p.keys.clone(),p.flags.clone(),saved_view(p.view)]
+    if !p.digests.is_empty() {
+        rows[0][0]="Blood Moon 3"
+        rows.push(p.digests.clone())
+    }
     std.json.encode(rows)
 }
 
-pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
+// The digest list is in the caller's current order, never the saved order.
+pub fn relink(text: str, keys: Vec<str>, digests: Vec<str> = []) -> Option<Session> {
+    let result=read_session(text,keys) ?? { return .None }
+    if !result.digests.is_empty() {
+        if digests.len()!=keys.len() { return .None }
+        for i in 0..keys.len() {
+            let j=std.num.parse_u64(result.keys[i]) ?? { return .None }
+            if j>=digests.len() || digests[j]!=result.digests[i] { return .None }
+        }
+    }
+    .Some(move result)
+}
+
+// WebKit can expose File.lastModified only to whole seconds. A coarse
+// key can supply a candidate, never authorize a restore without its digest.
+priv fn second_key(key:str) -> Option<str> {
+    let a=key.find(":") ?? { return .None }
+    let rest=key[a+1..key.len()].clone()
+    let b=rest.find(":") ?? { return .None }
+    let raw=rest[0..b].clone()
+    let ms=std.num.parse_u64(raw) ?? { return .None }
+    if "$ms"!=raw { return .None }
+    let whole=ms-ms%1000
+    .Some("${key[0..a]}:$whole${rest[b..rest.len()]}")
+}
+
+// Parsing alone is a preflight. Use relink before applying any saved state.
+priv fn read_session(text: str, keys: Vec<str>) -> Option<Session> {
     if text.len() > 4194304 || keys.is_empty() { return .None }
     let rows = std.json.decode<Vec<Vec<str>>>(text) ?? { return .None }
     let n = keys.len()
-    if rows.len() != 3 || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
+    if (rows.len()<3 || rows.len()>5) || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
     let h = rows[0]
     let aligns: Vec<str> = ["off","shift","similarity","subpixel","correlation"]
     let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle","sho","hoo","rgb"]
-    if h[0] != "Blood Moon 1" || !methods.contains(h[2]) { return .None }
+    let legacy = rows.len()==3 && h[0]=="Blood Moon 1"
+    let verified=rows.len()==5 && h[0]=="Blood Moon 3"
+    if !legacy && !verified && (rows.len()!=4 || h[0]!="Blood Moon 2") { return .None }
+    if verified && rows[4].len()!=n { return .None }
+    if !methods.contains(h[2]) { return .None }
     if !aligns.contains(h[1]) {
         if !h[1].starts_with("track:") || !valid_motion(h[1][6..h[1].len()].clone()) { return .None }
     }
@@ -39,16 +127,41 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
     let pin = std.num.parse_u64(h[4]) ?? n+1
     if at >= n || pin > n { return .None }
     let positions = Map.new<str,u64>()
+    let seconds = Map.new<str,u64>()
     for i in 0..n {
         if (try positions.get(keys[i])) is .Ok(_) { return .None }
         positions.insert(keys[i].clone(),i)
+        if verified {
+            if second_key(keys[i]) is .Some(k) {
+                let index=if (try seconds.get(k)) is .Ok(_) { n } else { i }
+                seconds.insert(k.clone(),index)
+            }
+        }
     }
     let result = Session { align:h[1].clone(),method:h[2].clone(),reference:pin,selected:at }
+    if verified {
+        for digest in rows[4] {
+            if digest.len()!=64 { return .None }
+            for at in 0..64 {
+                let v=digest.byte(at)
+                if (v<48 || v>57) && (v<97 || v>102) { return .None }
+            }
+        }
+        result.digests=rows[4].clone()
+    }
+    if !legacy { result.view=read_view(rows[3]) ?? { return .None } }
     if h.len() == 6 { result.masters = master_methods(h[5]) ?? { return .None } }
-    let seen = Set.new<str>()
+    let seen = Set.new<u64>()
     for i in 0..n {
-        let j = positions.get(rows[1][i]) ?? { return .None }
-        if !seen.insert(rows[1][i].clone()) { return .None }
+        let key=rows[1][i]
+        let j = positions.get(key) ?? {
+            if !verified { return .None }
+            let coarse=second_key(key) ?? { return .None }
+            let candidate=seconds.get(coarse) ?? { return .None }
+            if candidate>=n || (key!=coarse && keys[candidate]!=coarse) { return .None }
+            candidate
+        }
+        if !seen.insert(j) { return .None }
         let flag = rows[2][i]
         let flags: Vec<str> = ["on","off","onD","offD","onB","offB","onF","offF"]
         let parts = flag.split(":")
@@ -56,6 +169,12 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
         if parts.len() == 2 && (parts[1].len() != 1 || !"SHORGB".contains(parts[1])) { return .None }
         result.keys.push("$j")
         result.flags.push(flag.clone())
+    }
+    if pin<n && (!result.flags[pin].starts_with("on") || flag_role(result.flags[pin])!="L") {
+        // Version 1 Mac sessions used row zero when there was no light.
+        if !legacy || pin!=0 { return .None }
+        for f in result.flags { if f.starts_with("on") && flag_role(f)=="L" { return .None } }
+        result.reference=n
     }
     .Some(move result)
 }
@@ -193,7 +312,7 @@ pub fn unpack_edits(text: str, key: str) -> Option<Vec<Vec<str>>> {
         for j in 0..row.len() {
             let item = row[j]
             size += item.len()+1
-            if item.len() > 4096 || size > 32768 || item.contains("\n") || item.contains("\r") { return .None }
+            if !step_size_ok(item) || size > 32768 || item.contains("\n") || item.contains("\r") { return .None }
             if j == 0 { continue }
             let op = if item.starts_with("#~ ") { item[3..item.len()].clone() } else { item.clone() }
             if op.is_empty() || op.trim() != op || op.starts_with("#") || blocked.contains(op.split("=")[0]) { return .None }
@@ -300,7 +419,7 @@ test "session retains master settings across relinking" {
 pub fn across_nights(light: Vec<str>, other: Vec<str>, role: str) -> bool {
     if light.len() < 8 || other.len() < 8 || light[0].is_empty() || light[1].is_empty() { return false }
     if role != "L" { return matches_group(light,other,role) }
-    if other[1].is_empty() || light[6].is_empty() { return false }
+    if !valid_date(light[1]) || !valid_date(other[1]) || light[6].is_empty() { return false }
     for i in 0..8 { if i != 1 && light[i] != other[i] { return false } }
     true
 }
@@ -497,10 +616,110 @@ pub struct MatchUndo {
 
 pub fn match_warning(meta: Vec<str>, methods: Vec<str>, across: bool) -> Option<str> {
     if meta.len() < 8 || group_label(meta).is_empty() { return .Some("Choose a light with FITS metadata.") }
-    if meta[6].is_empty() { return .Some("Check conflicting binning or temperature settings.") }
+    if meta[6].is_empty() { return .Some("Check detector windows, binning and temperature settings.") }
     if across || methods.len() == 4 {
         if meta[0].is_empty() || !valid_date(meta[1]) { return .Some("Need a target and valid DATE-OBS.") }
         if by_night(methods) && master_day(meta,methods).is_empty() { return .Some("Need DATE-OBS with a UTC time.") }
     }
     .None
+}
+
+test "view records reject unsafe numbers, malformed locks, impossible references and mismatched versions" {
+    let p=Session {keys:["one","two"],flags:["on","off"],view:ReviewView {zoom:2.25,x:0.4,y:0.2,locked:true,black:-50.0,white:900.0,stretch:10.0}}
+    let text=session_text(p)
+    let .Some(s)=relink(text,["two","one"]) else { assert false; return }
+    assert s.view.zoom==2.25 && s.view.locked && s.view.black == -50.0 && s.view.stretch==10.0
+    let rows=std.json.decode<Vec<Vec<str>>>(text) ?? { assert false; return }
+    for bad in ["-3","0","NaN","inf","1e9999","65537","open=target.fit"] {
+        rows[3][1]=bad.clone()
+        assert relink(std.json.encode(rows),p.keys).is_none()
+    }
+    rows[3]=saved_view(p.view)
+    rows[3][2]="1.01"
+    assert relink(std.json.encode(rows),p.keys).is_none()
+    rows[3]=saved_view(p.view)
+    rows[3][5]="900"
+    assert relink(std.json.encode(rows),p.keys).is_none()
+    rows[3]=saved_view(p.view)
+    rows[3][7]="80,open"
+    assert relink(std.json.encode(rows),p.keys).is_none()
+    rows[3]=saved_view(p.view)
+    rows[0][4]="1"
+    assert relink(std.json.encode(rows),p.keys).is_none()
+    rows[0][4]="0"
+    rows[2][0]="onD"
+    assert relink(std.json.encode(rows),p.keys).is_none()
+    rows[0][0]="Blood Moon 1"
+    assert relink(std.json.encode(rows),p.keys).is_none()
+    let _=rows.pop() ?? { assert false; return }
+    let .Some(old)=relink(std.json.encode(rows),p.keys) else { assert false; return }
+    assert old.reference==2 && !old.view.locked && old.view.zoom==1.0
+    rows[2][0]="on"
+    let .Some(first)=relink(std.json.encode(rows),p.keys) else { assert false; return }
+    assert first.reference==0 && first.view.auto && first.view.x==0.5
+}
+
+test "verified relinking tolerates only an unambiguous loss of subsecond precision" {
+    let a="3:1700000000123:0:a:b.fit"
+    let b="3:1700000000000:0:a:b.fit"
+    let c="3:1700000000987:0:a:b.fit"
+    let digest=std.enc.hex_32(std.hash.Blake3.new().finish())
+    let p=Session {keys:[a.clone()],flags:["on"],digests:[digest.clone()]}
+    let exact=session_text(p)
+    assert relink(exact,[b.clone()],p.digests).is_some()
+    assert relink(exact,[b.clone()],["different"]).is_none()
+    assert relink(exact,[c.clone()],p.digests).is_none()
+    assert relink(exact,["3:1700000001000:0:a:b.fit"],p.digests).is_none()
+    assert relink(exact,["3:1700000000000:1:a:b.fit"],p.digests).is_none()
+    assert relink(exact,["2:1700000000000:0:a:b.fit"],p.digests).is_none()
+    p.keys[0]=b.clone()
+    assert relink(session_text(p),[a.clone()],p.digests).is_some()
+    p.keys.push(a.clone())
+    p.flags.push("off")
+    p.digests.push(digest.clone())
+    assert relink(session_text(p),[a.clone(),c.clone()],p.digests).is_none()
+    assert relink(session_text(p),[a.clone(),"unrelated"],p.digests).is_none()
+    assert relink(session_text(p),[a.clone(),b.clone()],p.digests).is_some()
+    let legacy=Session {keys:[a.clone()],flags:["on"]}
+    assert relink(session_text(legacy),[b.clone()]).is_none()
+}
+
+// Compare the calibration roles offered by the list with those actually
+// kept. Missing is actionable only if the list contained that role.
+pub fn match_report(offered:str, included:str) -> str {
+    let absent:Vec<str> = []
+    let totals:Vec<str> = []
+    for role in ["L","B","D","F"] {
+        let n:u64=0
+        for i in 0..included.len() { if included.byte(i)==role.byte(0) { n+=1 } }
+        let name=match role { "L"=>"light", "B"=>"bias", "D"=>"dark", _=>"flat" }
+        if n!=1 && role!="B" { name.push("s") }
+        if n>0 { totals.push("$n $name") }
+        else if role!="L" && offered.contains(role) { absent.push(name.clone()) }
+    }
+    let counts=std.text.join(totals," · ")
+    if absent.is_empty() { return counts }
+    "No matching ${std.text.join(absent,", ")} · $counts"
+}
+
+test "report absent master roles without suggesting unavailable calibrations" {
+    assert match_report("LLL","LL")=="2 lights"
+    assert match_report("LLBDF","LL")=="No matching bias, darks, flats · 2 lights"
+    assert match_report("LBFD","LBF")=="No matching darks · 1 light · 1 bias · 1 flat"
+    assert match_report("LLBBDF","LLBBDF")=="2 lights · 2 bias · 1 dark · 1 flat"
+}
+
+// Determine membership from the light rows first. A dark can precede
+// every light in the list. Only use time buckets that will be reduced.
+pub fn note_light_day(mut days:Set<str>,anchor:Vec<str>,row:Vec<str>,role:str,methods:Vec<str>) {
+    if methods.len()!=4 || role!="L" || !across_nights(anchor,row,role) { return }
+    let day=master_day(row,methods)
+    if valid_date(day) { let _=days.insert(move day) }
+}
+
+pub fn match_row(anchor:Vec<str>,row:Vec<str>,role:str,methods:Vec<str>,multiple:bool,days:Set<str>) -> bool {
+    if !multiple { return selected_group(anchor,row,role,methods) }
+    if !across_nights(anchor,row,role) { return false }
+    if methods.len()!=4 { return true }
+    valid_date(row[1]) && days.contains(master_day(row,methods))
 }

@@ -1,0 +1,69 @@
+namespace bloodmoon
+
+// Isolated AppKit smoke test. Never order the window on screen or post
+// global input. The recognizer is real. Magnification values are synthetic.
+priv extern service Probe {
+    @objc("target") fn target(recognizer: Native) -> Option<Native>
+    @objc("action") fn action(recognizer: Native) -> Option<Native>
+    @objc("bloodMoonMagnify:") fn invoke(observer: Native, recognizer: Native)
+}
+
+pub fn main() -> u8 {
+    provide { AppKit, Probe, std.mem.Arena, std.sys.Host } {
+        let app = AppKit.app(AppKit.application())
+        let win = AppKit.create(AppKit.window())
+        AppKit.auto_release(win,false)
+        AppKit.title(win,ns("Blood Moon"))
+        let view = AppKit.content(win)
+        let controller=Integration {target:win,window:win,clear:win}
+        window_inputs(app,mut controller)
+        let control=controller.pinch ?? { return 1 }
+        let owner = AppKit.owner(control.recognizer) ?? { return 2 }
+        if owner.raw != view.raw { return 3 }
+        let target = Probe.target(control.recognizer) ?? { return 4 }
+        if target.raw != control.observer.raw { return 5 }
+        let action = Probe.action(control.recognizer) ?? { return 6 }
+        if action.raw != AppKit.sel_register(std.ffi.cstr_static("bloodMoonMagnify:")).raw { return 7 }
+        Probe.invoke(target,control.recognizer)
+        let events = AppKit.event(target) ?? { return 8 }
+        if AppKit.length(events) != 0 { return 8 }
+        let f = blank(2048,1024,1)
+        let s = Studio {frame:move f,name:"Sky",measurements:stats([1.0]),tex:ui.ImageId.none(),hist:Vec.filled<u64>(192,0)}
+        let scene = ui.Scene.open<Msg>(1536,760.0,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance:7.0 }
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let id = ui.key("root").child("workspace").child("stage").child("lightbox").child("frame")
+        let rect = scene.rect_of(id) ?? { return 9 }
+        let x = (rect.x+0.25*rect.w).to_f64()
+        let y = (rect.y+0.75*rect.h).to_f64()
+        queue_pinch(target,1,x,y,0.0)
+        queue_pinch(target,2,x,y,0.5)
+        queue_pinch(target,3,x,y,1.0)
+        if !pinch_event(control,scene,mut s) || s.pinch.is_some() { return 10 }
+        if s.zoom != 2.0 || s.pan_x != 0.375 || s.pan_y != 0.625 { return 11 }
+        if pinch_event(control,scene,mut s) { return 12 }
+        queue_pinch(target,1,x,y,0.0)
+        if !pinch_event(control,scene,mut s) || s.pinch.is_none() { return 13 }
+        queue_pinch(target,2,x,y,1.0)
+        if !pinch_event(control,scene,mut s) || s.zoom != 4.0 { return 14 }
+        queue_pinch(target,4,x,y,0.0)
+        if !pinch_event(control,scene,mut s) || s.pinch.is_some() || s.zoom != 2.0 { return 15 }
+        // A second gesture must not consume the cancellation queued
+        // for its predecessor between two pumps of the event loop.
+        queue_pinch(target,1,x,y,0.5)
+        if !pinch_event(control,scene,mut s) || s.zoom != 3.0 { return 16 }
+        queue_pinch(target,4,x,y,0.0)
+        queue_pinch(target,1,x,y,0.0)
+        queue_pinch(target,3,x,y,0.5)
+        if !pinch_event(control,scene,mut s) || s.zoom != 3.0 || s.pinch.is_some() { return 17 }
+        queue_pinch(target,1,x,y,0.0)
+        queue_pinch(target,3,x,y,1.0)
+        queue_pinch(target,1,x,y,0.0)
+        queue_pinch(target,3,x,y,0.5)
+        if !pinch_event(control,scene,mut s) || s.zoom != 9.0 { return 18 }
+        release_pinch(control)
+        AppKit.release(win)
+        0
+    }
+}
