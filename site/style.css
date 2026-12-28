@@ -354,3 +354,13 @@ dialog .primary{width:100%;padding:11px}
  #reviewTabs{margin-bottom:2px}
 }
 #reviewTabs button[aria-pressed=true]:hover{color:var(--coral)}
+
+#dividerHandle{display:none}
+@media(max-width:730px) and (orientation:portrait){
+ .stage{position:relative}
+ #dividerHandle{display:grid;place-items:center;position:absolute;inset:auto 0 -11px;margin:auto;width:104px;height:24px;z-index:3;touch-action:none;cursor:row-resize}
+ #dividerHandle::before{content:"";width:47px;height:4px;border-radius:4px;background:#787887;box-shadow:0 0 0 2px var(--panel)}
+ #dividerHandle:active::before{background:var(--coral)}
+ #main[style*="--split"]{grid-template-rows:min(var(--split),100% - 185px) minmax(0,1fr)!important}
+ #main.stacking[style*="--split"]{grid-template-rows:min(var(--split),100% - 245px) minmax(0,1fr)!important}
+}

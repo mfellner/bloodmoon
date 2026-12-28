@@ -180,3 +180,35 @@ pub fn Editor.aim(mut s: Editor, e: Vec<str>) {
     s.viewport.point = true
     s.measure()
 }
+
+// Portrait uses a 40-point toolbar and caption. Use the same percentage
+// after the browser chrome changes height. The footer still offers presets.
+pub fn Editor.drag_divider(mut s: Editor, e: Vec<str>) {
+    if s.pane_height < 250.0 || s.busy { return }
+    let pointer = field(e,2)
+    if e[0] == "pointerdown" && s.divider.is_empty() {
+        s.divider = pointer.clone()
+        s.start_pointer = num(e,4)
+        s.start_height = s.viewport.height+80.0
+        return
+    }
+    if pointer != s.divider || pointer.is_empty() { return }
+    if e[0] == "pointercancel" {
+        s.divider = ""
+        s.cmd(["style","main","--split",s.split.clone()])
+        return
+    }
+    let minimum = std.num.min(140.0,0.3*s.pane_height)
+    let reserve = if s.reviewing { 245.0 } else { 185.0 }
+    let maximum = std.num.max(minimum,s.pane_height-reserve)
+    let height = std.num.clamp(s.start_height+num(e,4)-s.start_pointer,minimum,maximum)
+    let pct = height*100.0/s.pane_height
+    if e[0] == "pointerup" {
+        s.divider = ""
+        s.split = "$pct%"
+        s.sheet = 0
+        s.text("sheet","More image")
+        s.cmd(["attr","main","data-sheet","0"])
+    }
+    s.cmd(["style","main","--split","$pct%"])
+}

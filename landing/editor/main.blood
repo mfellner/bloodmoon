@@ -74,6 +74,11 @@ pub struct Editor {
     summary_text: str = ""
     result_text: str = ""
     sheet: u64 = 0
+    pane_height: f64 = 0.0
+    divider: str = ""
+    start_height: f64 = 0.0
+    start_pointer: f64 = 0.0
+    split: str = ""
     task: str = ""
     name: str = ""
     mime: str = ""
@@ -121,6 +126,10 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     } else if kind == "storage" {
         s.stretch = val != "off"
         s.flag("stretchPref","checked",s.stretch)
+    } else if kind == "resize" && id == "main" {
+        s.pane_height = num(e,3)
+    } else if id == "dividerHandle" && kind.starts_with("pointer") {
+        s.drag_divider(e)
     } else if kind == "resize" || kind == "wheel" || kind.starts_with("pointer") {
         s.gesture(e)
     } else if kind == "done" {
@@ -149,6 +158,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if kind == "click" && id == "catalogButton" { s.cmd(["click","catalogFile"]) }
     else if kind == "click" && id == "hideMarks" { s.cmd(["html","marks",""]); s.flag("hideMarks","hidden",true) }
     else if kind == "click" && id == "sheet" {
+        s.split = ""
+        s.cmd(["style","main","--split",""])
         s.sheet = (s.sheet+1)%3
         let next: Vec<str> = ["More image","More tools","Split view"]
         let label = next[s.sheet].clone()
