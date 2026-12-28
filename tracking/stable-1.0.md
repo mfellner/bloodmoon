@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.8 build 38
+## Current preview · 0.4.9 build 39
+
+[NGC 1365](lco-night.md) covers a strict cross-midnight match and detector-grid calibration. The browser handles the smaller subframes. Keep registration, calibrated color, end-to-end comparison, large browser files and a second independent night open.
+
+## Prior preview · 0.4.8 build 38
 
 [Landscape review and pinch zoom](web-ux.md#landscape-review-and-pinch-zoom) keep the photo, selection and reference visible on short screens. Verify small targets with assistive technology and repeat on physical phones.
 

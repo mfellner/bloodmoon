@@ -264,7 +264,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key == "read" {
         s.incoming = meta.clone()
         let ext = std.text.lower(std.path.extension(s.opening.name) ?? "")
-        s.screen = s.stretch && (ext == "fits" || ext == "fit" || ext == "fts")
+        s.screen = s.stretch && (ext == "fits" || ext == "fit" || ext == "fts" || ext == "fz")
         let recipe = if s.screen { "auto" } else { "" }
         let file = s.opening.clone()
         s.job("open","Preparing preview…",[move file],1,recipe,"mean,off",w*h)

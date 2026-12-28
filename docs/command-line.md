@@ -6,6 +6,20 @@ Run `bloodmoon --version` to identify your installed release and `bloodmoon --he
 
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
 
+### Read compressed FITS
+
+For a supported image in an empty working directory, use
+
+```sh
+bloodmoon info exposure.fits.fz
+bloodmoon process exposure.fits.fz linear.fits
+bloodmoon info linear.fits
+```
+
+`.fz` is an input extension only. `process` writes a new uncompressed float32 primary image. A batch pattern of `{name}.fits` removes both filename suffixes. Use a separate output directory. Stack and Calibrate can read supported compressed and ordinary FITS together. Confirm the same detector crop, binning, gain and filters. For a night across UTC midnight, see the [NGC 1365 procedure](../tracking/lco-night.md). The web limit is 12 MP per expanded frame. See [codec limits](../tracking/NOTES.md#compressed-fits).
+
+### Orion examples
+
 Run the Orion examples from the source directory in order. The first `process` command creates `orion.fits` for the later commands. The `gui` lines open the editor. If you already have your own FITS image, use its path instead.
 
 ```sh

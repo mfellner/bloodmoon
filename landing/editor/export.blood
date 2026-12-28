@@ -105,7 +105,7 @@ pub fn Editor.output(mut s: Editor, e: Vec<str>) {
         let ext: Vec<str> = ["txt","","png","jpg","fits","tif"]
         let mime: Vec<str> = ["text/plain","","image/png","image/jpeg","application/fits","image/tiff"]
         let name = e[4].trim().replace("/","-").replace("\\","-")
-        let known: Vec<str> = ["txt","fit","fits","fts","tif","tiff","png","jpg","jpeg"]
+        let known: Vec<str> = ["txt","fit","fits","fts","fz","tif","tiff","png","jpg","jpeg"]
         if known.contains(std.text.lower(std.path.extension(name) ?? "")) { name = stem(name) }
         if name.is_empty() { name = "bloodmoon" }
         s.name = "$name.${ext[mode]}"

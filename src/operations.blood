@@ -5,7 +5,7 @@ pub fn explain(e: Problem) -> str {
         .Read => "Could not read the input file."
         .Write => "Could not write the output file."
         .Header => "Malformed FITS header."
-        .Unsupported => "Expected a primary mono or RGB FITS image."
+        .Unsupported => "Unsupported FITS layout. Use a primary mono or RGB image or a 16-bit Rice image with one row per tile."
         .Truncated => "The FITS pixel array is incomplete."
         .NonFinite => "Image contains non-finite pixel values."
         .Size => "Invalid dimensions or crop bounds."

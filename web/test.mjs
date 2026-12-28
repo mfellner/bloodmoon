@@ -50,6 +50,44 @@ for (const mode of ['mean','median','sigma','trim','rejection','sum','min','max'
   assert.deepEqual(tiled.bytes,full.bytes,mode+' tiled FITS')
 }
 await assert.rejects(run([fitsFrames[0].slice(0,2882),fitsFrames[1]],4,'',6,'sigma,off'))
+// Three row descriptors from a CFITSIO RICE_1 fixture, including a signed
+// wrap, a constant row, and a final block shorter than 32 samples.
+const fzHeader = entries => {
+  const cards = Object.entries(entries).map(([k,v])=>
+    (k.padEnd(8)+'= '+String(v).padStart(20)).padEnd(80))
+  return Buffer.from((cards.join('')+'END').padEnd(2880))
+}
+const fzPrimary = fzHeader({SIMPLE:'T',BITPIX:8,NAXIS:0,EXTEND:'T'})
+const fzMeta = {XTENSION:"'BINTABLE'",BITPIX:8,NAXIS:2,NAXIS1:8,NAXIS2:3,
+  PCOUNT:29,GCOUNT:1,TFIELDS:1,TTYPE1:"'COMPRESSED_DATA'",TFORM1:"'1PB(19)'",
+  ZIMAGE:'T',ZBITPIX:16,ZNAXIS:2,ZNAXIS1:8,ZNAXIS2:3,ZTILE1:8,ZTILE2:1,ZCMPTYPE:"'RICE_1'",
+  ZNAME1:"'BLOCKSIZE'",ZVAL1:32,ZNAME2:"'BYTEPIX'",ZVAL2:2,
+  OBSTYPE:"'SKYFLAT'",CCDSUM:"'1 1'",CCDSTEMP:5,OBJECT:"'Field'",BZERO:32768}
+const fzTable = Buffer.alloc(2880)
+;[7,0,3,7,19,10].forEach((v,i)=>fzTable.writeUInt32BE(v,i*4))
+Buffer.from('000039bb398e308000007ffff0000ffffffffffffffffffffffffffff0','hex').copy(fzTable,24)
+const fz = new Blob([fzPrimary,fzHeader(fzMeta),fzTable])
+const unpacked = await run([fz],4,'',24)
+const science = Buffer.from(unpacked.bytes)
+assert.match(science.subarray(0,2880).toString(),/OBJECT\s*=\s+'Field'/)
+assert.doesNotMatch(science.subarray(0,2880).toString(),/ZIMAGE|TTYPE1|BZERO/)
+const stored = [0,1,-1,2,-2,3,-3,4,...Array(8).fill(-32768),...Array(4).fill([32767,-1]).flat()]
+for (const [i,v] of stored.entries()) assert.equal(science.readFloatBE(2880+4*i),32768+v)
+const mixed = await run([fz,new Blob([science])],4,'',24)
+assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
+await assert.rejects(run([fz.slice(0,5762)],0))
+await assert.rejects(run([new Blob([fzPrimary,fzHeader({...fzMeta,ZVAL2:4}),fzTable])],0))
+const defaultRows = {...fzMeta,ZNAME1:"'BYTEPIX'",ZVAL1:2}
+for (const key of ['ZTILE1','ZTILE2','ZNAME2','ZVAL2']) delete defaultRows[key]
+const implicit = new Blob([fzPrimary,fzHeader(defaultRows),fzTable])
+assert.deepEqual((await run([implicit],4,'',24)).bytes,unpacked.bytes)
+for (const invalid of [{...defaultRows,ZTILE2:1},{...fzMeta,ZVAL1:24},
+  {...fzMeta,ZNAME1:"'BYTEPIX'",ZVAL1:2},{...defaultRows,ZVAL1:4}]) {
+  await assert.rejects(run([new Blob([fzPrimary,fzHeader(invalid),fzTable])],0))
+}
+const fzCorrupt = Buffer.from(fzTable)
+fzCorrupt.writeUInt32BE(0xffffffff,12)
+await assert.rejects(run([new Blob([fzPrimary,fzHeader(fzMeta),fzCorrupt])],0))
 const raw = Buffer.alloc(166)
 raw.write('II')
 raw.writeUInt16LE(42,2)
@@ -249,7 +287,7 @@ function event(...parts) {
 const job = ops=>ops.find(c=>c[0]==='run')
 async function complete(ops) {
   const [,id,,symbol,keys,argument,mode,quality,header,capacity] = job(ops)
-  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(key=>key==='10'?star:a),symbol,argument,
+  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(key=>key==='10'?star:key==='96'?fz:a),symbol,argument,
     a:+mode,b:+quality,header:+header,capacity:+capacity})
   return {bytes,ops:event('done',id,'',message)}
 }
@@ -556,3 +594,12 @@ event('click','stack')
 assert.ok(event('fetched',late,'95','Orion.jpg','29','1').some(c=>c[0]==='release' && c[1]==='95'))
 assert.ok(!event('error',late).some(c=>c[1]==='status'))
 console.log('Cold-start priority tests passed')
+handle = w.ui_open()
+event('init')
+const compressedRead = await complete(event('files','pick','96','field.ha.FITS.FZ',String(fz.size),'1'))
+assert.match(job(compressedRead.ops)[5],/auto$/)
+await complete(compressedRead.ops)
+assert.ok(event('click','export').some(c=>c[1]==='filename' && c[3]==='field.ha-edited'))
+event('change','source','original')
+const compressedDownload = event('submit','exportForm','','true','manual.fit.fz','4','original','93')
+assert.ok((await complete(compressedDownload)).ops.some(c=>c[0]==='binary' && c[1]==='manual.fits'))

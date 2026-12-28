@@ -170,21 +170,68 @@ test "quality reports median sky under a star field" {
     assert q[0] == 1.0 && std.f64.abs(q[1]-5.0) < 0.01
 }
 
+// CCDSUM is X then Y. A complete pair can supply missing individual
+// cards. An explicit contradiction must never produce a matching group.
+priv fn camera_geometry(f: Frame) -> str {
+    let x = (wcs_card(f,"XBINNING") ?? "").replace("'","").trim()
+    let y = (wcs_card(f,"YBINNING") ?? "").replace("'","").trim()
+    if wcs_card(f,"CCDSUM") is .Some(raw) {
+        let pair: Vec<str> = []
+        for v in raw.replace("'","").split(" ") {
+            if !v.is_empty() { pair.push(v.clone()) }
+        }
+        if pair.len() != 2 { return "" }
+        if x.is_empty() { x = pair[0].clone() }
+        if y.is_empty() { y = pair[1].clone() }
+        if x != pair[0] || y != pair[1] { return "" }
+    }
+    if !x.is_empty() || !y.is_empty() {
+        if (std.num.parse_u64(x) ?? 0) == 0 || (std.num.parse_u64(y) ?? 0) == 0 { return "" }
+    }
+    "${f.w}x${f.h}x${f.planes}@$x,$y"
+}
+
+// Keep the diagnostic values visible, but invalidate the geometry key
+// if two settings could describe different acquisitions. The group matcher
+// already requires a valid geometry for both lights and calibration frames.
 priv fn observation(f: Frame) -> Vec<str> {
+    let keys: Vec<str> = ["OBJECT","DATE-OBS","TIME-OBS","TIMESYS","FILTER","INSTRUME","XBINNING","YBINNING","CCDSUM","GAIN","EXPTIME","EXPOSURE","SET-TEMP","CCDSTEMP"]
+    let seen: Vec<str> = []
+    let ambiguous = false
+    for card in f.cards {
+        if card.len() != 80 { continue }
+        let name = card[0..8].clone().trim()
+        if keys.contains(name) {
+            if seen.contains(name) { ambiguous = true }
+            seen.push(name.clone())
+        }
+    }
     let fields: Vec<str> = []
     for key in ["OBJECT","DATE-OBS","FILTER","EXPTIME","INSTRUME","GAIN","XBINNING","SET-TEMP"] {
         let v = (wcs_card(f,key) ?? "").replace("'","").trim()
-        if key == "EXPTIME" && v.is_empty() { v = (wcs_card(f,"EXPOSURE") ?? "").replace("'","").trim() }
         if key == "DATE-OBS" { v = v.split("T")[0].clone() }
         if key == "EXPTIME" || key == "GAIN" || key == "SET-TEMP" {
-            if (try number(v)) is .Ok(z) { v = "$z" }
+            if !v.is_empty() {
+                if (try number(v)) is .Ok(z) {
+                    if key == "EXPTIME" && z < 0.0 { ambiguous = true }
+                    v = "$z"
+                } else { ambiguous = true }
+            }
+            // CCDATEMP and CCD-TEMP are measurements, not set points.
+            let alias = if key == "EXPTIME" { "EXPOSURE" } else if key == "SET-TEMP" { "CCDSTEMP" } else { "" }
+            if !alias.is_empty() {
+                if wcs_card(f,alias) is .Some(raw) {
+                    if (try number(raw.replace("'","").trim())) is .Ok(z) {
+                        if (!v.is_empty() && v != "$z") || (key == "EXPTIME" && z < 0.0) { ambiguous = true }
+                        v = "$z"
+                    } else { ambiguous = true }
+                }
+            }
         }
-        if key == "XBINNING" {
-            let bin = wcs_card(f,"YBINNING") ?? ""
-            v = "${f.w}x${f.h}x${f.planes}@$v,$bin"
-        }
+        if key == "XBINNING" { v = camera_geometry(f) }
         fields.push(move v)
     }
+    if ambiguous { fields[6] = "" }
     let system = (wcs_card(f,"TIMESYS") ?? "UTC").replace("'","").trim()
     let stamp = (wcs_card(f,"DATE-OBS") ?? "").replace("'","").trim()
     // Some cameras split the UTC start across two cards. Never repair a
@@ -206,8 +253,8 @@ priv fn acquisition_role(f: Frame) -> str {
         return match v {
             "bias" | "bias frame" | "zero" => "B"
             "dark" | "dark frame" => "D"
-            "flat" | "flat frame" | "flat field" | "flatfield" | "sky flat" | "dome flat" => "F"
-            "light" | "light frame" | "science" | "object" => "L"
+            "flat" | "flat frame" | "flat field" | "flatfield" | "skyflat" | "sky flat" | "dome flat" => "F"
+            "light" | "light frame" | "science" | "object" | "expose" => "L"
             _ => ""
         }
     }
@@ -243,4 +290,67 @@ test "quality stays on the detection plane despite unrelated channel extremes" {
     assert measure_quality(rgb,.Some(stats(rgb.data))) == baseline
     let peaks = stars(rgb)
     assert peaks.len() == 1 && peaks[0].x == 20 && peaks[0].y == 20 && peaks[0].peak == 116.0
+}
+
+test "camera setup, calibration roles and split detector geometry across UTC midnight" {
+    let light = blank(16,12,1)
+    light.cards = [
+        sky_card("OBJECT","'NGC 1365'"),sky_card("OBSTYPE","'EXPOSE'"),
+        sky_card("DATE-OBS","'2026-12-06T01:01:19.178'"),sky_card("INSTRUME","'sq34'"),
+        sky_card("CCDSUM","'1 1'"),sky_card("CCDSTEMP","5.000"),sky_card("GAIN","0.77"),
+        sky_card("EXPTIME","300.0"),sky_card("FILTER","'H-Alpha'"),sky_card("TRIMSEC","'[1:15,2:12]'")
+    ]
+    let sky = light.clone()
+    sky.cards[1] = sky_card("OBSTYPE","'SKYFLAT'")
+    sky.cards[2] = sky_card("DATE-OBS","'2026-12-05T23:32:44.415'")
+    let dark = light.clone()
+    dark.cards[1] = sky_card("OBSTYPE","'DARK'")
+    dark.cards[4] = sky_card("XBINNING","1")
+    dark.cards[5] = sky_card("SET-TEMP","5")
+    dark.cards.push(sky_card("YBINNING","1"))
+    let m: Vec<str> = ["median","median","median","night"]
+    assert acquisition_role(light) == "L" && acquisition_role(sky) == "F"
+    let obs = observation(light)
+    assert selected_group(obs,observation(sky),"F",m)
+    assert selected_group(obs,observation(dark),"D",m)
+    assert observation(trim_sensor(light)?)[7] == obs[7]
+    assert observation(trim_sensor(light)?)[6] == observation(trim_sensor(dark)?)[6]
+    dark.cards.push(sky_card("CCDSUM","'1 2'"))
+    assert !selected_group(obs,observation(dark),"D",m)
+    dark.cards[11] = sky_card("CCDSUM","' 1  1  '")
+    assert selected_group(obs,observation(dark),"D",m)
+    dark.cards.push(sky_card("CCDSTEMP","-5"))
+    assert !selected_group(obs,observation(dark),"D",m)
+    dark.cards[12] = sky_card("CCDSTEMP","5")
+    dark.cards[5] = sky_card("CCDATEMP","8")
+    assert selected_group(obs,observation(dark),"D",m)
+    dark.cards[12] = sky_card("CCDATEMP","5")
+    assert !selected_group(obs,observation(dark),"D",m)
+}
+
+test "repeated invalid numeric values never make a strict calibration match" {
+    let light = blank(2,2,1)
+    light.cards = [
+        sky_card("OBJECT","'Cloud'"),sky_card("DATE-OBS","'2026-02-01T22:00:00'"),
+        sky_card("INSTRUME","'CCD'"),sky_card("GAIN","0.8"),sky_card("CCDSTEMP","-5.0"),
+        sky_card("CCDSUM","'1 1'"),sky_card("EXPTIME","60"),sky_card("FILTER","'R'")
+    ]
+    let m: Vec<str> = ["median","median","median","night"]
+    let obs = observation(light)
+    assert selected_group(obs,obs,"D",m)
+    for k in ["GAIN","EXPTIME","SET-TEMP"] {
+        let f = light.clone()
+        let i: u64 = if k == "GAIN" { 3 } else if k == "SET-TEMP" { 4 } else { 6 }
+        f.cards[i] = sky_card(k,"'Unknown'")
+        let broken = observation(f)
+        assert !selected_group(broken,broken,"D",m)
+        assert !selected_group(broken,broken,"L",m)
+    }
+    let wrong = light.clone()
+    wrong.cards.push(sky_card("EXPOSURE","59.99"))
+    assert !selected_group(obs,observation(wrong),"D",m)
+    wrong.cards[8] = sky_card("EXPOSURE","60.00")
+    assert selected_group(obs,observation(wrong),"D",m)
+    light.cards.push(sky_card("GAIN","1.2"))
+    assert !selected_group(obs,observation(light),"B",m)
 }

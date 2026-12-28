@@ -233,7 +233,7 @@ priv fn parse_preferences(line: str) -> Preferences {
 
 priv fn fits_preview(path: str, prefs: Preferences) -> bool {
     let ext = std.text.lower(std.path.extension(path) ?? "")
-    prefs.stretch && (ext == "fit" || ext == "fits" || ext == "fts")
+    prefs.stretch && (ext == "fit" || ext == "fits" || ext == "fts" || ext == "fz")
 }
 
 priv fn store_preferences(s: Studio) needs { std.sys.Fs } fails { Problem } {

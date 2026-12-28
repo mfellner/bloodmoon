@@ -183,3 +183,7 @@ Use the [Whirlpool comparison](bayer.md). Refuse mixed sensor phases and duplica
 ### Landscape review
 
 Run the [viewport and contact checks](web-ux.md#landscape-review-and-pinch-zoom), then test both orientations on a phone. Require an unobscured selected frame, reference and inclusion state. Verify that pinch, pan and rotation never create an aperture or change an exposure flag. Record any target smaller than 44 CSS pixels and confirm access with touch and assistive technology.
+
+### Lossless Rice rows and night calibration
+
+Repeat [the NGC 1365 trial](lco-night.md) on the identified inputs. SHA-256 must agree before and after the test. Require all 49 subframe controls rejected with no output. Check every retained detector sample, the calibrated mean, saturation counts, original and replay hashes, and negative output samples. Keep errors against the independent reference separate from differences against Siril. Check an incomplete heap, overlapping rows, wrong tile dimensions and out-of-range settings. Test the compressed image on phone and desktop within their pixel limits.

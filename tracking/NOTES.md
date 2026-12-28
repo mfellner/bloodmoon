@@ -6,7 +6,7 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 
 | Area | Available | Main gaps |
 | --- | --- | --- |
-| Data | Single primary FITS, SER frame access, PNG16, uncompressed TIFF, uncompressed and lossless JPEG Bayer DNG strips and tiles at even bit depths from 10–16, camera linearization tables, common 8-bit raster formats | Other RAW, compressed TIFF, XISF, compressed FITS, FITS sequences, extensions |
+| Data | Primary FITS, [16-bit Rice rows](#compressed-fits), SER frame access, PNG16, uncompressed TIFF, uncompressed and lossless JPEG Bayer DNG strips and tiles at even bit depths from 10–16, camera linearization tables, common 8-bit raster formats | Other RAW, compressed TIFF, XISF, other compressed FITS, FITS sequences, general extensions |
 | Calibration | Bias, dark, per-plane normalized flat, calendar and noon UTC observing-night groups, defect maps, four Bayer patterns | Dark optimization, X-Trans |
 | Alignment | Integer and subpixel translation, centroid-based rotation and uniform scale, target drift and centroid tracking | Joint distortion estimation, mosaics |
 | Integration | Mean, median, trimmed and robust means, sum, min, max, noise weighting, median sky matching, rejection map and similarity drizzle | Distorted fields, streaming output |
@@ -48,3 +48,9 @@ The [awesome-blood directory](https://github.com/hashgraph-online/awesome-blood)
 [Hubble’s sharpest view of the Orion Nebula](https://esahubble.org/images/heic0601a/) by NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team. The [screen JPEG](https://cdn.esahubble.org/archives/images/screen/heic0601a.jpg) is bundled unchanged under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [ESA/Hubble usage terms](https://esahubble.org/copyright/). Edited exports may change framing, color and brightness. Retain the credit and identify changes when sharing them.
 
 Night uses the complete UTC DATE-OBS when supplied. For a valid bare date only, it reads TIME-OBS as the clock with the same fractional-second and optional Z rules. Missing TIMESYS defaults to UTC. Explicit non-UTC times remain ineligible. TRIMSEC retains all three cards. This convention determines grouping only and does not change exposure durations.
+
+## Compressed FITS
+
+The [FITS tiled image convention](https://fits.gsfc.nasa.gov/registry/tilecompression/tilecompression2.3.pdf) permits many layouts. The current reader accepts an empty primary followed by one image table containing a single `1PB` column, contiguous full-width row tiles with no heap gap, `ZBITPIX=16` and `ZCMPTYPE=RICE_1`. Specify `BYTEPIX=2`. Block sizes 16 and 32 are supported. Missing block size means 32. Omit both tile sizes for the default one-row layout. Scaling uses BSCALE and BZERO. Integer blank sentinels, quantized floats, optional mask columns and multiple images are unsupported. Compression checksums are discarded. Verify the input digest independently.
+
+Use [the codec test](../tests/rice.py) with Astropy 8.0.3. It uses Astropy's internal C encoder to produce a 16-sample block fixture. The [field check](lco-night.md) compares raw detector counts, mixed-size rejection, calibration and resume. Native tiles read only the required heap rows after checking the complete descriptor table. Checkpoint input checks include the table. The GUI and web caps still apply to expanded pixels. All FITS output is uncompressed.

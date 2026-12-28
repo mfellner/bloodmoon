@@ -24,7 +24,12 @@ priv fn stem(path: str) -> str {
     let name = std.path.file_name(path) ?? "Image"
     let ext = std.path.extension(path) ?? ""
     if ext.is_empty() || ext.len()+1 >= name.len() { return name }
-    name[0..name.len()-ext.len()-1].clone()
+    let base = name[0..name.len()-ext.len()-1].clone()
+    if std.text.lower(ext) == "fz" && fits_name(base) {
+        let inner = std.path.extension(base) ?? ""
+        if base.len() > inner.len()+1 { return base[0..base.len()-inner.len()-1].clone() }
+    }
+    base
 }
 
 priv fn keyword(f: Frame, key: str, fallback: str) -> str {

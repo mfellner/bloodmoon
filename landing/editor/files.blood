@@ -3,7 +3,12 @@ namespace astro_editor
 pub fn stem(name: str) -> str {
     let parts = name.split(".")
     if parts.len() <= 1 { return name.clone() }
-    std.text.join(parts.slice(0,parts.len()-1),".")
+    let last = parts.len()-1
+    if last > 1 && std.text.lower(parts[last]) == "fz" {
+        let inner = std.text.lower(parts[last-1])
+        if inner == "fit" || inner == "fits" || inner == "fts" { last-=1 }
+    }
+    std.text.join(parts.slice(0,last),".")
 }
 
 pub fn Editor.fetch_sample(mut s: Editor) {

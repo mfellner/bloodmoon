@@ -5,10 +5,15 @@ priv fn fits_name(path: str) -> bool {
     ext == "fits" || ext == "fit" || ext == "fts"
 }
 
+priv fn fits_source(path: str) -> bool {
+    fits_name(path) || std.text.lower(path).ends_with(".fz")
+}
+
 priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Problem } {
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
     let header = std.bytes.Bytes.new()
+    let extension = false
     while header.len() <= 8000000 {
         let block = std.sys.Fs.read_exact_at(fd,header.len(),2880) ?? { fail .Truncated }
         for b in block { header.push_byte(b) }
@@ -17,9 +22,18 @@ priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Proble
             if block[at] == 69 && block[at+1] == 78 && block[at+2] == 68 {
                 let key = std.text.from_utf8_slice(block[at..at+8]) ?? { fail .Header }
                 if key.trim() == "END" {
+                    if !extension && empty_image_primary(header.view_of()) {
+                        extension = true
+                        break
+                    }
                     let layout = fits_layout(header.view_of(),67000000)?
                     let info = std.sys.Fs.stat(path) ?? { fail .Read }
-                    if layout.at+layout.stride*layout.w*layout.h*layout.planes > info.len { fail .Truncated }
+                    fits_extent(layout,info.len)?
+                    if layout.rice > 0 {
+                        let table = std.sys.Fs.read_exact_at(fd,layout.at,layout.h*8) ?? { fail .Truncated }
+                        let _ = rice_span(table,layout,0)?
+                        for b in table { header.push_byte(b) }
+                    }
                     layout.header_digest = std.enc.hex_32(std.hash.blake3(header.view_of()))
                     return layout
                 }
@@ -32,15 +46,31 @@ priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Proble
 priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
+    if n == 0 { return [] }
+    if index+n > a.w*a.h*a.planes { fail .Truncated }
+    if a.rice > 0 {
+        let first = index/a.w
+        let past = (index+n+a.w-1)/a.w
+        let (rows,skip) = disk_bytes(fd,a,a.at+8*first,a.at+8*past)?
+        let table = rows[skip..skip+8*(past-first)]
+        let (begin,end) = rice_span(table,a,first)?
+        let heap = a.at+8*a.h
+        let (bytes,at) = disk_bytes(fd,a,heap+begin,heap+end)?
+        return rice_piece(table,bytes[at..at+end-begin],a,index,n)?
+    }
     let begin = a.at+index*a.stride
-    let end = begin+n*a.stride
-    if a.blocks.is_empty() || n == 0 {
-        let data = std.sys.Fs.read_exact_at(fd,begin,end-begin) ?? { fail .Truncated }
-        return fits_samples(data,0,a,n)?
+    let (data,at) = disk_bytes(fd,a,begin,begin+n*a.stride)?
+    fits_samples(data,at,a,n)?
+}
+
+priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u8>,u64) needs { std.sys.Fs } fails { Problem } {
+    if a.blocks.is_empty() {
+        let bytes = std.sys.Fs.read_exact_at(fd,begin,end-begin) ?? { fail .Truncated }
+        return (move bytes,0)
     }
     // Read each touched block once. Decode from the same verified bytes.
     let first = begin/VERIFY_BYTES*VERIFY_BYTES
-    let last = std.num.min(a.at+a.w*a.h*a.planes*a.stride,(end+VERIFY_BYTES-1)/VERIFY_BYTES*VERIFY_BYTES)
+    let last = std.num.min(fits_end(a),(end+VERIFY_BYTES-1)/VERIFY_BYTES*VERIFY_BYTES)
     let data = std.sys.Fs.read_exact_at(fd,first,last-first) ?? { fail .Truncated }
     let at = first
     while at < last {
@@ -48,7 +78,7 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
         if at/VERIFY_BYTES >= a.blocks.len() || std.hash.crc32(data[at-first..next-first]) != a.blocks[at/VERIFY_BYTES] { fail .Mismatch }
         at = next
     }
-    fits_samples(data,begin-first,a,n)?
+    (move data,begin-first)
 }
 
 priv struct DiskStack {

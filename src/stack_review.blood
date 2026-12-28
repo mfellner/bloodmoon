@@ -73,7 +73,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
         for i in 0..n {
             if !keys.insert("$i:$path") { continue }
             let row = Exposure { path:path.clone(),index:i,role:role_hint(std.path.file_name(path) ?? "") }
-            if fits_name(path) {
+            if fits_source(path) {
                 if (try disk_layout(path)) is .Ok(a) {
                     let meta = Frame {w:a.w,h:a.h,planes:a.planes,data:[],cards:a.cards.clone()}
                     let role = acquisition_role(meta)
@@ -375,7 +375,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.order.push(i)
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
-        if !fits_name(row.path) { job.tiled = false }
+        if !fits_source(row.path) { job.tiled = false }
     }
     if palette(job.mode) {
         if job.order.len() != n { s.review.notice = "Use calibrated mono lights only."; return }

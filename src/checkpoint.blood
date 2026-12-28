@@ -72,15 +72,17 @@ priv fn scan_inputs(mut scan: InputScan, paths: [str], mode: str, size: u64, mut
 // Per-read checks also cover the case where a file is changed and put
 // back between scans, or a stack is interrupted before the final scan.
 priv fn record_blocks(mut scan: InputScan, mut a: FitsLayout, bytes: [u8]) fails { Problem } {
-    if scan.at < a.at {
-        let n = std.num.min(bytes.len(),a.at-scan.at)
+    // The compressed row descriptors select the data, just like the HDU.
+    let prefix = if a.rice > 0 { a.at+a.h*8 } else { a.at }
+    if scan.at < prefix {
+        let n = std.num.min(bytes.len(),prefix-scan.at)
         scan.header.update(bytes[0..n])
-        if scan.at+n == a.at {
+        if scan.at+n == prefix {
             if std.enc.hex_32(scan.header.finish()) != a.header_digest { fail .Mismatch }
             scan.header = std.hash.Blake3.new()
         }
     }
-    let end = a.at+a.w*a.h*a.planes*a.stride
+    let end = fits_end(a)
     if scan.length < end { fail .Truncated }
     if scan.at >= end { return }
     if scan.at == 0 { a.blocks = Vec.with_capacity<u32>((end+VERIFY_BYTES-1)/VERIFY_BYTES) }
@@ -193,7 +195,7 @@ test "restart from a partial tile set rejects stale inputs and corrupted pixels"
 priv fn checkpoint_eligible(s: Studio) -> bool {
     if !tile_mode(stack_mode(s.mode)) || included_count(s.review) < 2 { return false }
     for row in s.review.rows {
-        if row.included && !fits_name(row.path) { return false }
+        if row.included && !fits_source(row.path) { return false }
     }
     true
 }
