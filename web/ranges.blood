@@ -1,0 +1,238 @@
+namespace bloodmoon
+
+// Only these file ranges cross the host boundary. FITS headers, compressed
+// rows, master groups and each reduction stay inside the same Blood job.
+priv const INPUT_SPAN:u64 = 16777216
+priv const NEXT_READ:u32 = 4294967295
+
+priv enum RangePhase { Headers, Tables, Pixels }
+priv struct RangeRequest {
+    index:u64
+    at:u64
+    length:u64
+}
+
+priv struct RangeStack {
+    sizes:Vec<u64>=[]
+    phase:RangePhase=.Headers
+    prefix:u64=23040
+    requests:Vec<RangeRequest>=[]
+    next:u64=0
+    expected:u64=0
+    mode:str=""
+    plan:MasterTiles=MasterTiles {}
+    layouts:Vec<FitsLayout>=[]
+    obs:Vec<Vec<str>>=[]
+    sky:Vec<str>=[]
+    tables:Vec<Vec<u8>>=[]
+    table_bytes:u64=0
+    output:Frame=Frame {w:0,h:0,data:[]}
+    offset:u64=0
+    count:u64=0
+    pieces:Vec<Vec<f32>>=[]
+}
+
+priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Problem} {
+    if mode!=4 || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
+    if sizes.len()>512*4 { fail .Size }
+    for i in 0..sizes.len()/4 {
+        let n=std.bytes.load_u32_le(sizes,i*4).to_u64()
+        if n<2880 { fail .Truncated }
+        if n>160*1024*1024 { fail .Size }
+        s.sizes.push(n)
+    }
+    let text=std.text.from_utf8_slice(recipe) ?? { fail .Arguments }
+    let parts=text.trim().split(",")
+    if parts.len()<2 || parts.len()>4 || !tile_mode(parts[0]) || parts[1]!="off" { fail .Arguments }
+    s.mode=parts[0].clone()
+    if parts.len()>2 {
+        s.plan.roles=parts[2].clone()
+        if s.plan.roles.len()!=s.sizes.len() { fail .Arguments }
+    }
+    if parts.len()==4 { s.plan.methods=master_methods(parts[3]) ?? { fail .Arguments } }
+}
+
+priv fn table_indices(a:FitsLayout,start:u64,n:u64) -> (u64,u64) {
+    (start/a.w,(start+n+a.w-1)/a.w)
+}
+
+// Keep the entire row directory only for compressed inputs. Validate
+// every descriptor once, including rows crossing a later tile boundary.
+priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
+    if bytes.len()!=s.expected { fail .Truncated }
+    let pos=0u64
+    for request in s.requests {
+        let i=request.index
+        let end=pos+request.length
+        let data=bytes[pos..end]
+        pos=end
+        match s.phase {
+            .Headers=>{
+                let a=fits_layout(data,12000000) catch {
+                    e=>{
+                        if e==.Header && data.len()<s.sizes[i] && data.len()<8003520 {
+                            // A long header may need another block. Reissue
+                            // from this file without admitting any later one.
+                            s.prefix=std.num.min(8003520,data.len()*4)
+                            s.next=i
+                            return
+                        }
+                        fail e
+                    }
+                }
+                if a.w>32768 || a.h>32768 { fail .Size }
+                fits_extent(a,s.sizes[i])?
+                if s.plan.methods.len()==4 { s.obs.push(header_obs(a)) }
+                retain_phase(mut a,i,s.plan.roles,.Off,s.mode,mut s.sky)?
+                if a.rice>0 { s.table_bytes+=a.h*8 }
+                if s.table_bytes>2*INPUT_SPAN { fail .Size }
+                s.layouts.push(move a)
+                s.tables.push([])
+                s.prefix=std.num.min(s.prefix,92160)
+            }
+            .Tables=>{
+                let _=rice_span(data,s.layouts[i],0)?
+                let table=Vec.with_capacity<u8>(data.len())
+                for byte in data { table.push(byte) }
+                s.tables[i]=move table
+            }
+            .Pixels=>{
+                let a=s.layouts[i]
+                if a.rice==0 {
+                    s.pieces[i]=fits_samples(data,0,a,s.count)?
+                } else {
+                    let (first,past)=table_indices(a,s.offset,s.count)
+                    s.pieces[i]=rice_piece(s.tables[i][8*first..8*past],data,a,s.offset,s.count)?
+                }
+            }
+        }
+    }
+}
+
+priv fn range_for(s:RangeStack,i:u64) -> RangeRequest fails {Problem} {
+    if s.phase is .Headers {
+        return RangeRequest {index:i,at:0,length:std.num.min(s.prefix,s.sizes[i])}
+    }
+    let a=s.layouts[i]
+    if s.phase is .Tables {
+        return RangeRequest {index:i,at:a.at,length:if a.rice>0 { a.h*8 } else { 0 }}
+    }
+    if !needs_piece(s.plan,i) { return RangeRequest {index:i,at:0,length:0} }
+    if a.rice==0 {
+        return RangeRequest {index:i,at:a.at+s.offset*a.stride,length:s.count*a.stride}
+    }
+    let (first,past)=table_indices(a,s.offset,s.count)
+    let (start,end)=rice_span(s.tables[i][8*first..8*past],a,first)?
+    RangeRequest {index:i,at:a.at+8*a.h+start,length:end-start}
+}
+
+priv fn range_tile(mut s:RangeStack) {
+    let plane=s.output.w*s.output.h
+    // At most 4M float samples across the input slots of a tile.
+    let budget=std.num.min(131072,4194304/s.layouts.len())
+    s.count=std.num.min(budget,plane-s.offset%plane)
+    for _ in s.layouts { s.pieces.push([]) }
+}
+
+priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
+    let plane=s.output.w*s.output.h
+    let pieces=std.mem.replace(mut s.pieces,[])
+    let corrected=correct_tile(mut s.plan,move pieces,plane,s.offset,s.count)?
+    if s.plan.measuring {
+        finish_preparation(mut s.plan,s.count,s.output.data.len())
+        s.offset=s.plan.cursor
+    } else {
+        reduce_tile(mut s.output,s.offset,corrected,s.mode)
+        s.offset+=s.count
+    }
+    s.offset==s.output.data.len()
+}
+
+priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
+    let message=match s.phase {
+        .Headers=>"Reading headers · ${s.next} of ${s.sizes.len()}"
+        .Tables=>"Checking compressed rows…"
+        .Pixels=>{
+            let label=if s.plan.measuring { "Measuring flats" } else { "Stacking" }
+            "$label · ${100*s.offset/s.output.data.len()}%"
+        }
+    }
+    let b=std.bytes.Bytes.with_capacity(4+12*s.requests.len())
+    b.push_u32_le(s.requests.len().to_u32())
+    for r in s.requests {
+        b.push_u32_le(r.index.to_u32())
+        b.push_u32_le(r.at.to_u32())
+        b.push_u32_le(r.length.to_u32())
+    }
+    let n=put(b.view_of(),mut out,0)?
+    if n.to_u64()+message.len()>=HEADER { fail .Size }
+    let _=put(std.bytes.of_str(message),mut out,n.to_u64())?
+}
+
+priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 fails {Problem} {
+    if out.len()<HEADER { fail .Size }
+    if s.sizes.is_empty() { range_begin(mut s,data,recipe,mode)? }
+    else { range_receive(mut s,data)? }
+    s.requests.clear()
+    s.expected=0
+    while true {
+        while s.next<s.sizes.len() {
+            let r=range_for(s,s.next)?
+            if r.length>INPUT_SPAN { fail .Size }
+            if s.expected+r.length>INPUT_SPAN { break }
+            s.next+=1
+            if r.length==0 { continue }
+            if r.at+r.length>s.sizes[r.index] { fail .Truncated }
+            s.expected+=r.length
+            s.requests.push(r)
+            if (s.phase is .Headers) && s.prefix>92160 { break }
+        }
+        if !s.requests.is_empty() {
+            range_query(s,mut out)?
+            return NEXT_READ
+        }
+        s.next=0
+        match s.phase {
+            .Headers=>{
+                s.output=tiled_output(s.layouts,false,s.mode,s.plan.roles,s.sky)?
+                plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.output.planes,false)?
+                s.phase=.Tables
+            }
+            .Tables=>{
+                s.phase=.Pixels
+                range_tile(mut s)
+            }
+            .Pixels=>{
+                if range_reduce(mut s)? {
+                    let result=std.mem.replace(mut s.output,blank(1,1,1))
+                    return deliver(move result,["stack"],[],4,quality,mut out)?
+                }
+                range_tile(mut s)
+            }
+        }
+    }
+    fail .Read
+}
+
+@export("bm_ranges_open")
+fn bm_ranges_open() -> u64 { std.hot.box_new(RangeStack {}) }
+
+@export("bm_ranges")
+fn bm_ranges(handle:u64,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 {
+    let .Some(s)=std.hot.try_box_take<RangeStack>(handle) else { return 0 }
+    let n=range_step(mut s,data,recipe,mode,quality,mut out) catch {
+        err=>{
+            let message=match err {
+                .Size=>"Check file size and dimensions. Use up to 512 FITS files of 12 MP each."
+                .Arguments=>"Choose an unaligned FITS reduction and check calibration roles."
+                _=>explain(err)
+            }
+            let _=put(std.bytes.of_str(message),mut out,0) ?? 0
+            return 0
+        }
+    }
+    if n==NEXT_READ {
+        let _=std.hot.try_box_put<RangeStack>(handle,move s)
+    }
+    n
+}

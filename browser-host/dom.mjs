@@ -47,7 +47,12 @@ async function run(job) {
   }
   try {
     worker ??= new Worker(versioned('./task.mjs'), {type:'module'})
-    worker.onmessage = ({data})=>finish(data.error,data.message,data.bytes)
+    worker.onmessage = ({data})=>{
+      if (active !== ticket) return
+      if (data.progress !== undefined) {
+        if (!latest) send('progress',job.id,data.progress)
+      } else finish(data.error,data.message,data.bytes)
+    }
     worker.onerror = worker.onmessageerror = failed
     if (compiled?.url !== job.url) {
       const response = fetch(job.url,{signal:ticket.signal})
@@ -101,9 +106,9 @@ function perform([op,id,x,y,...p], bytes, event) {
       el.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes),+x,+y),0,0)
       break
     case 'run': {
-      const [keys,argument,a,b,header,capacity] = p
+      const [keys,argument,a,b,header,capacity,ranges=0] = p
       run({id,url:versioned(x),files:keys.split(',').map(k=>files.get(k)),symbol:y,argument,
-           a:+a,b:+b,header:+header,capacity:+capacity})
+           a:+a,b:+b,header:+header,capacity:+capacity,ranges:+ranges})
       break
     }
     case 'stop': stop(); break
@@ -137,8 +142,17 @@ function connect(w) {
     new Uint8Array(w.memory.buffer,addr,input.length).set(input)
     const n = w.ui_event(handle,addr,input.length,out,cap)
     w.blood_free(addr,input.length)
-    if (!n || n > cap) throw Error('Invalid command buffer')
-    const commands = JSON.parse(decoder.decode(new Uint8Array(w.memory.buffer,out,n)))
+    if (!n || n>8*1024*1024) throw Error('Invalid command buffer')
+    const result = n>cap ? w.blood_alloc(n,16) >>> 0 : out
+    let commands
+    try {
+      // Larger replies are already encoded. An empty input drains that
+      // reply without replaying the original event or its side effects.
+      if (n>cap && (!result || w.ui_event(handle,out,0,result,n)!==n)) throw Error('Incomplete command buffer')
+      commands = JSON.parse(decoder.decode(new Uint8Array(w.memory.buffer,result,n)))
+    } finally {
+      if (n>cap && result) w.blood_free(result,n)
+    }
     for (const c of commands) perform(c,bytes,event)
   }
   send = (...values)=>dispatch(null,...values)

@@ -23,7 +23,7 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 
 ## Local integration · 0.4.13 build 59
 
-[Builds 43–59](verification.md#local-development-phase) cover native controls, responsive reading, recoverable observing lists across all three hosts, atomic image export, detector identity, calibration matching, replay and plate geometry. These build numbers also identify development trials. Local test versions are independent of release tags. Next validate joint field registration on rotated images and integrate it across all three hosts.
+[Builds 43–59](verification.md#local-development-phase) cover native controls, responsive reading, recoverable observing lists across all three hosts, atomic image export, detector identity, calibration matching, replay and plate geometry. These build numbers also identify development trials. Local test versions are independent of release tags. Subsequent [local checks](verification.md) cover [solved field registration](omega-centauri.md), cancellable Mac registration and reports, guarded checkpoint publication and [large FITS stacks on the web](web-ux.md#large-fits-stacks). Finish safe full-night selection, test altered files and extend field registration to joint fits and unsolved inputs. Physical input, spoken feedback and distribution checks remain open.
 
 ## Local development · build 43
 

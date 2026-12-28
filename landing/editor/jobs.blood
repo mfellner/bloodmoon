@@ -13,21 +13,29 @@ priv fn Editor.lock(mut s: Editor, on: bool) {
 }
 
 pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, mode: u64,
-    recipe: str, options: str = "mean,off", pixels: u64 = 12000000, quality: u64 = 93) {
+    recipe: str, options: str = "mean,off", pixels: u64 = 12000000, quality: u64 = 93, ranges: bool = false) {
     let ids: Vec<str> = []
     let size: u64 = 0
     for f in files { ids.push(f.id.clone()); size += f.size+4 }
     s.task = key.clone()
-    if files.is_empty() || files.len() > 32 || size > 160*1024*1024 || recipe.len() > 32768 {
+    let invalid=if ranges {
+        key!="stack" || mode!=4 || files.len()>512 || files.len()<2 || files[0].meta.len()<3
+    } else { files.len()>32 || size>160*1024*1024 }
+    if files.is_empty() || invalid || recipe.len() > 32768 {
         s.cmd(["stop",""])
         s.finish(key,if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
         return
     }
-    let capacity: u64 = if mode == 8 { 8192 } else if mode == 0 || mode == 6 || mode == 9 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
+    let capacity: u64 = if ranges {
+        let m=files[0].meta
+        (m[0]*m[1]*m[2]).to_u64()*4+8*1024*1024
+    } else if mode == 8 { 8192 } else if mode == 0 || mode == 6 || mode == 9 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
     s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
     s.status(message)
     s.flag("cancel","hidden",false)
-    s.cmd(["run",key.clone(),"/engine.wasm","bm_run",std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity"])
+    let symbol=if ranges { "bm_ranges" } else { "bm_run" }
+    let buffer=if ranges { "16777216" } else { "0" }
+    s.cmd(["run",key.clone(),"/engine.wasm",symbol,std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity",buffer])
 }
 
 priv fn Editor.modes(mut s: Editor) {
@@ -75,6 +83,7 @@ pub fn Editor.cancel(mut s: Editor) {
     s.task = ""
     s.lock(false)
     s.flag("cancel","hidden",true)
+    if key=="validate" || key=="sourceKey" { s.recap() }
     s.status("Cancelled")
 }
 

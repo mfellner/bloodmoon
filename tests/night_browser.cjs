@@ -1,0 +1,168 @@
+// Run against generated public assets and the public observation manifests.
+// Browser and CLI must independently reopen and publish the same linear data.
+const {chromium,webkit}=require('playwright')
+const {createHash}=require('node:crypto')
+const assert=require('node:assert/strict')
+const fs=require('node:fs/promises')
+const os=require('node:os')
+const path=require('node:path')
+const {execFileSync}=require('node:child_process')
+const withSite=require('./site.cjs')
+const [which,root,binary,expected,engine='chrome',kind='desktop']=process.argv.slice(2)
+assert.ok(['ls-her','holomon'].includes(which))
+const her=which==='ls-her'
+const rows=her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
+  .map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : require('../tracking/holomon.json')
+const files=rows.map(([name])=>path.resolve(root,name))
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+const cli=path.resolve(binary)
+const mobile=kind==='phone'
+const portrait={width:390,height:844},landscape={width:844,height:390}
+const viewport=mobile?portrait:{width:1440,height:910}
+const sha=her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
+  '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'
+
+async function trial(base,page,dir){
+  page.setDefaultTimeout(20000)
+  const id=name=>page.locator('#'+name)
+  const row=name=>page.locator('[id^='+name+'-]')
+  const press=el=>mobile ? el.tap() : el.click()
+  const click=name=>press(id(name))
+  const ready=async()=>{
+    await id('cancel').waitFor({state:'hidden',timeout:240000})
+    await id('preview').waitFor()
+  }
+  const download=async key=>{
+    const [item]=await Promise.all([page.waitForEvent('download'),click(key)])
+    return fs.readFile(await item.path())
+  }
+  const add=async items=>{
+    const start=performance.now()
+    await click('stack')
+    await id('multi').setInputFiles(items,{timeout:90000})
+    assert.equal(await row('pickframe').count(),items.length)
+    await ready()
+    const invalid=await row('desc').evaluateAll(nodes=>nodes.filter(x=>/Pending|Problem/.test(x.textContent)).length)
+    assert.equal(invalid,0)
+    console.log(which,engine,kind,'reviewed',items.length,Math.round(performance.now()-start),'ms')
+  }
+  const failures=[]
+  const origin=new URL(base).origin
+  page.on('pageerror',err=>failures.push(err.message))
+  page.on('request',req=>{
+    if(req.method()!=='GET'||(!req.url().startsWith('blob:')&&new URL(req.url()).origin!==origin)) failures.push('unexpected request')
+  })
+  await page.goto(base+'/app/')
+  await add(files)
+  assert.match(await id('stackError').textContent(),/No alignment/)
+  const reference=her?1:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
+  assert.ok(reference>=0)
+  const selected=reference+1
+  await press(row('pin').nth(reference))
+  await press(row('pickframe').nth(selected))
+  await ready()
+  if(!mobile){
+    const latencies=[]
+    for(let i=0;i<20;i++){
+      const to=i%2===0 ? selected+1 : selected
+      const start=performance.now()
+      await page.keyboard.press(i%2===0 ? 'ArrowDown' : 'ArrowUp')
+      assert.equal(await id('frameName').textContent(),rows[to][0])
+      latencies.push(performance.now()-start)
+    }
+    const p95=latencies.sort((x,y)=>x-y)[18]
+    console.log('20 arrow keys p95',p95.toFixed(2),'ms, max',latencies[19].toFixed(2),'ms')
+    assert.ok(p95<=100)
+    await ready()
+  }
+  await click('plus')
+  if(!her){
+    const remove=rows.flatMap((r,i)=>r[2]==='Light Frame'&&r[5]!==60?[i]:[])
+    assert.equal(remove.length,52)
+    for(const i of remove) await press(row('include').nth(i))
+  }
+  await click('workspace-2')
+  await id('align').selectOption('off')
+  await id('method').selectOption('mean')
+  await id('groupByDate').selectOption('night')
+  if(!her){
+    assert.ok(await id('integrate').isDisabled())
+    assert.ok(await id('stackError').textContent())
+    await id('groupByDate').selectOption('all')
+  }
+  assert.equal(await id('stackError').textContent(),'')
+  assert.match(await id('stackCount').textContent(),her?/52 of 52/:/368 of 420/)
+  await click('workspace-0')
+  await press(page.locator('summary').filter({hasText:'Session'}))
+  const session=await download('saveList')
+  const saved=JSON.parse(session)
+  assert.deepEqual(saved[0].slice(0,5),['Blood Moon 3','off','mean',String(selected),String(reference)])
+  assert.equal(saved[4].length,rows.length)
+  const list=path.join(dir,'list.bmoon')
+  await fs.writeFile(list,session,{flag:'wx'})
+  console.log('Saved',session.length,'bytes, verifying CLI with reversed file order')
+  execFileSync(cli,['session','stack',list,'cli.fit',...files.toReversed()],{cwd:dir,timeout:150000})
+  assert.equal(hash(await fs.readFile(path.join(dir,'cli.fit'))),sha)
+  const frame=await id('frameName').textContent()
+  const scale=await id('preview').evaluate(el=>el.getBoundingClientRect().width)
+  if(mobile){
+    await page.setViewportSize(landscape)
+    assert.equal(await id('frameName').textContent(),frame)
+    await page.setViewportSize(portrait)
+  }
+  await page.reload()
+  await add(files.toReversed())
+  await id('manifest').setInputFiles(list)
+  await page.waitForFunction(value=>document.getElementById('frameName').textContent===value,frame)
+  await ready()
+  assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+  assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-scale)<1)
+  await click('workspace-2')
+  assert.equal(await id('stackError').textContent(),'')
+  await click('integrate')
+  await page.waitForFunction(()=>/Stacking · [1-9]/.test(document.getElementById('status').textContent),null,{timeout:60000})
+  const stop=performance.now()
+  await click('cancel')
+  await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
+  const elapsed=performance.now()-stop
+  console.log('Cancel',elapsed.toFixed(2),'ms')
+  assert.ok(elapsed<=500)
+  assert.equal(await id('frameName').textContent(),frame)
+  assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+  assert.match(await id('stackCount').textContent(),her?/52 of 52/:/368 of 420/)
+  const start=performance.now()
+  await click('integrate')
+  await id('saveMaster').waitFor({timeout:180000})
+  console.log('Retry',((performance.now()-start)/1000).toFixed(3),'s')
+  await click('saveMaster')
+  const master=await download('download')
+  assert.equal(hash(master),sha)
+  assert.ok(master.equals(await fs.readFile(expected)))
+  const out=path.join(dir,'download.fits')
+  await fs.writeFile(out,master,{flag:'wx'})
+  execFileSync(cli,['info',out],{cwd:dir,timeout:45000})
+  await page.reload()
+  await id('pick').setInputFiles(out)
+  await page.waitForFunction(()=>!document.getElementById('cancel').offsetHeight && document.body.textContent.includes('download.fits'))
+  assert.deepEqual(failures,[])
+  console.log('Fresh reopen, exact FITS',sha)
+}
+
+withSite(async base=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'night-web-'))
+  let browser,page
+  try {
+    assert.equal(hash(await fs.readFile(expected)),sha)
+    for(const [i,file] of files.entries()) assert.equal(hash(await fs.readFile(file)),rows[i][1])
+    browser=await (engine==='chrome'?chromium.launch({channel:'chrome'}):webkit.launch())
+    page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile})
+    console.log(engine,browser.version(),kind)
+    await trial(base,page,dir)
+  } catch(e) {
+    if(page&&!page.isClosed()) console.error(await page.evaluate(()=>['status','frameState','stackCount','stackError'].map(k=>document.getElementById(k)?.textContent)).catch(()=>[]))
+    throw e
+  } finally {
+    await browser?.close()
+    await fs.rm(dir,{recursive:true,force:true})
+  }
+}).catch(e=>{console.error(e.message.slice(0,450),e.stack.split('\n').filter(l=>l.includes('night_browser')).slice(0,2));process.exitCode=1})

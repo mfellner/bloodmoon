@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.13 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.11 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -32,13 +32,15 @@ To inspect a star, choose **Measure** and tap the image or enter pixel coordinat
 
 For a sequence, choose **Stack → Add frames**. Preview each exposure in the viewer, exclude poor shots and pin an alignment reference. **Lock stretch** keeps brightness comparable. Stack checks the dimensions and channels before enabling integration. **Develop** returns to the current image without losing the list. [Review and combine frames](https://bloodmoonastro.com/docs/#stack).
 
-The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. The browser can build calibration masters as part of a stack. Use the Mac app and CLI for larger sets, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
+For a [full night in the browser](docs/web.md#large-fits-stacks), add up to 512 FITS files of up to 12 megapixels each. For large sets choose **No alignment** and Mean, Median, Maximum, Sigma clipping, Trimmed mean or Rejection map. Include matching calibration frames if needed. The editor reads small parts of each file and shows progress. Cancel leaves your choices in place.
+
+The web app needs JavaScript and WebAssembly. Aligned stacks, mixed formats and other methods take up to 32 files, 24 megapixels combined and 160 MiB of input. Use the Mac app or CLI for larger aligned sets, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
 
 ## Install on macOS
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.13 (build 59) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+This checkout targets Blood Moon 0.4.13 (build 59), in local development. The download below installs [preview 0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) (build 41) from source. Both builds use local signatures. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -56,13 +58,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.13 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.13.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.11 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.11.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.13" &&
+cd "$HOME/Downloads/bloodmoon-0.4.11" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"

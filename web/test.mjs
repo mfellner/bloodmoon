@@ -97,6 +97,71 @@ const stored = [0,1,-1,2,-2,3,-3,4,...Array(8).fill(-32768),...Array(4).fill([32
 for (const [i,v] of stored.entries()) assert.equal(science.readFloatBE(2880+4*i),32768+v)
 const mixed = await run([fz,new Blob([science])],4,'',24)
 assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
+// This path must never materialize the complete input list. The wrappers
+// deliberately expose only size and range reads, as a file picker would.
+{
+  const read = []
+  const updates = []
+  const parts = file=>({size:file.size,slice(start,end) {
+    assert.ok(start>=0 && start<end && end<=file.size)
+    read.push(end-start)
+    return file.slice(start,end)
+  }})
+  async function streamed(files,settings='mean,off',pixels=24) {
+    return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\n',
+      ranges:16777216,a:4,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
+  }
+  for(const name of ['mean','median','sigma','trim','rejection','sum','min','max']) {
+    const settings=name+',off'
+    const result=await streamed(fitsFrames,settings)
+    assert.deepEqual(result.bytes,(await run(fitsFrames,4,'',6,settings)).bytes)
+  }
+  assert.deepEqual((await streamed([fz,new Blob([science])])).bytes,mixed.bytes)
+  await assert.rejects(streamed([fz.slice(0,5762),fz]))
+  await assert.rejects(streamed([fz,a]))
+  await assert.rejects(streamed([fz,fz],'mean,shift'))
+  await assert.rejects(streamed([fz,fz],'mean,off,LD'))
+  await assert.rejects(streamed([fz,fz],'mean,off,LLD'))
+  await assert.rejects(streamed([fz,fz],'mean,off,LLD,median:median:median:night'))
+  await assert.rejects(streamed(Array(513).fill(fz)))
+  const inputs = Array(420).fill(fz)
+  assert.deepEqual((await streamed(inputs)).bytes,(await run([fz,fz],4,'',24)).bytes)
+  assert.ok(updates.length && read.length>420)
+  const w=611,h=407,pixels=w*h
+  function plane(k) {
+    const bytes=Buffer.alloc(pixels*4)
+    for(let i=0;i<pixels;i++) bytes.writeFloatBE(k+i%17,4*i)
+    return new Blob([fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:w,NAXIS2:h}),bytes])
+  }
+  const five=[100,130,3,12,30].map(plane)
+  const plan='mean,off,LLBDF'
+  const corrected=await streamed(five,plan,pixels)
+  assert.deepEqual(corrected.bytes,(await run(five,4,'',pixels,plan)).bytes)
+  await assert.rejects(streamed([...five.slice(0,4),plane(-3)],plan,pixels))
+  // Cross the old file, input and pixel limits with a short final tile.
+  const large=await streamed(Array(175).fill(five[0]),'mean,off',pixels)
+  assert.deepEqual(large.bytes,(await run([five[0],five[0]],4,'',pixels)).bytes)
+  assert.ok(Math.max(...read)<five[0].size)
+  // A larger than usual header in the middle must not shift later
+  // entries or discard a calibration group already examined.
+  const medium=Buffer.from(await five[1].arrayBuffer())
+  const end=medium.indexOf('END'.padEnd(80))
+  assert.ok(end>=0)
+  const longer=new Blob([medium.subarray(0,end),Buffer.alloc(10*2880,32),medium.subarray(end)])
+  const longSet=[five[0],longer,...five.slice(2)]
+  assert.deepEqual((await streamed(longSet,plan,pixels)).bytes,corrected.bytes)
+  await assert.rejects(streamed([longer.slice(0,20000),five[0]]))
+  const broken={size:five[0].size,slice:(start,end)=>five[0].slice(start,end-1)}
+  await assert.rejects(streamed([broken,five[1]],'mean,off',pixels),/Incomplete file/)
+  const left=await streamed(five,plan,pixels)
+  assert.deepEqual(left.bytes,corrected.bytes)
+  const malformed={files:[fz,fz],symbol:'bm_ranges',argument:'mean,off',a:4,b:93,header:8192,capacity:8000}
+  for(const ranges of [1,800,16777217,2**32,-1])
+    await assert.rejects(execute(wasm,{...malformed,ranges}),RangeError)
+  await assert.rejects(execute(wasm,{...malformed,ranges:16777216,capacity:2**32-1}),RangeError)
+  await assert.rejects(execute(wasm,{...malformed,ranges:16777216,files:[fz,undefined]}),RangeError)
+  console.log('Range reads matched in-memory FITS, calibration and short tails')
+}
 await assert.rejects(run([fz.slice(0,5762)],0))
 await assert.rejects(run([new Blob([fzPrimary,fzHeader({...fzMeta,ZVAL2:4}),fzTable])],0))
 const defaultRows = {...fzMeta,ZNAME1:"'BYTEPIX'",ZVAL1:2}
@@ -387,8 +452,14 @@ function event(...parts) {
   new Uint8Array(w.memory.buffer,addr,input.length).set(input)
   const n = w.ui_event(handle,addr,input.length,out,cap)
   w.blood_free(addr,input.length)
-  assert.ok(n > 0 && n <= cap)
-  return JSON.parse(Buffer.from(w.memory.buffer,out,n).toString())
+  assert.ok(n > 0 && n <= 8*1024*1024)
+  if (n<=cap) return JSON.parse(Buffer.from(w.memory.buffer,out,n).toString())
+  const large=w.blood_alloc(n,16)
+  try {
+    assert.equal(w.ui_event(handle,out,0,large,n),n)
+    assert.equal(w.ui_event(handle,out,0,out,cap),0)
+    return JSON.parse(Buffer.from(w.memory.buffer,large,n).toString())
+  } finally { w.blood_free(large,n) }
 }
 const job = ops=>ops.find(c=>c[0]==='run')
 async function complete(ops,preview=a) {
@@ -835,3 +906,69 @@ assert.deepEqual(badRecord[2],['on','off'])
 assert.equal(badRecord[4].length,2)
 assert.notEqual(badRecord[4][1],badRecord[4][0])
 assert.equal(badRecord[4][1],'485216adbab98d719346a0c6755e88ff5f84bdae31063cd986ce730544374bcf')
+
+{
+// Preserve every row in a full-night list. Large jobs must go through the
+// bounded adapter only for explicitly supported operations, with no silent
+// switch to a different alignment method on retry.
+handle=w.ui_open()
+event('init')
+event('click','stack')
+const fullNight=Array.from({length:420},(_,i)=>[String(i+1),'light-'+i+'.fit','4354560',String(i+1)]).flat()
+let scan=event('files','multi',...fullNight)
+assert.equal(scan.filter(c=>c[0]==='release').length,0)
+let seen=0
+while(job(scan)){
+  const request=job(scan)
+  assert.equal(request[4],String(++seen))
+  const metadata='[1688,1288,1,1,2,0,1,0,1,1,4,0.2,0.5,0.3,1,1,0]'
+  scan=event('done',request[1],'',metadata+'\n[]\nL\n'+'a'.repeat(64))
+}
+assert.equal(seen,420)
+assert.ok(!job(event('click','integrate')))
+const unaligned=event('change','align','off')
+assert.ok(unaligned.some(c=>c[1]==='stackCount' && /420 of 420/.test(c[2])))
+assert.ok(unaligned.some(c=>c[1]==='integrate' && c[2]==='disabled' && c[3]==='false'))
+const largeStack=job(event('click','integrate'))
+assert.equal(largeStack[3],'bm_ranges')
+assert.equal(largeStack[4].split(',').length,420)
+assert.equal(+largeStack[10],16777216)
+assert.ok(event('progress','stack','Measuring flats · 30%').some(c=>c[1]==='status' && /30%/.test(c[2])))
+assert.ok(event('click','cancel').some(c=>c[0]==='stop'))
+assert.equal(event('progress','stack','Stale').length,0)
+assert.equal(job(event('click','integrate'))[4],largeStack[4])
+event('done','stack','Read failed','')
+event('change','method','drizzle')
+assert.ok(!job(event('click','integrate')))
+event('change','method','mean')
+assert.equal(job(event('click','integrate'))[4],largeStack[4])
+event('click','cancel')
+console.log('Full night roster, explicit alignment choice and retry passed')
+
+}
+
+// Session files from large rosters must fit through Restore as well as Save.
+{
+  handle=w.ui_open()
+  event('init')
+  event('click','stack')
+  const labels=Array.from({length:513},(_,i)=>[String(i+1),'camera-'+String(i)+'-'+
+    'calibration&night-'.repeat(11)+'.fits','3500000',String(i+1)]).flat()
+  let check=event('files','multi',...labels)
+  assert.equal(check.filter(c=>c[0]==='release').length,1)
+  let count=0
+  while(job(check)){
+    const command=job(check)
+    count++
+    check=event('done',command[1],'','[1200,1200,1,1,0,0,1,0,1,1]\n[]\nL\n'+'a'.repeat(64))
+  }
+  assert.equal(count,512)
+  const list=event('click','saveList').find(c=>c[0]==='download')[2]
+  assert.ok(list.length>65536)
+  const request=event('files','manifest','700','set.bmoon',String(list.length),'1')
+  assert.ok(request.some(c=>c[0]==='read'&&c[1]==='700'))
+  assert.ok(job(event('read','700',list)))
+  const oversize=event('files','manifest','701','too-big.bmoon','4194305','1')
+  assert.ok(oversize.some(c=>c[0]==='release'&&c[1]==='701'))
+  console.log('Long session restore passed',list.length)
+}

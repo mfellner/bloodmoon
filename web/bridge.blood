@@ -203,6 +203,10 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         return put(std.bytes.of_str(text),mut out,HEADER)?
     }
     let f = inputs(data,lines[0])?
+    deliver(move f,lines,data,mode,quality,mut out)?
+}
+
+priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 fails {Problem} {
     let tune: Option<Tune> = .None
     let auto_requested = false
     let start: u64 = if mode == 7 { 2 } else { 1 }

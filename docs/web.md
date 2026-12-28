@@ -27,7 +27,17 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 ## Limits
 
-Up to 12 million pixels per frame, 32,768 pixels per side, 32 files, 24 million combined pixels and under 160 MiB of source data. Float buffers, decoding and export need more memory than the source files. FITS stacks use tiles for mean, median, minimum, maximum, sum, trim, sigma and rejection across all supported alignment modes. This includes calibration. Flat normalization needs an extra pass and aligned calibration can keep two correction maps per group. Other modes, including drizzle, can hold every decoded frame in memory. The encoded files and output still need to fit. Smaller devices may need smaller images. Save `.bmoon` for stack choices and `.bmedits` for undo history before closing. Reopen the matching originals to restore them. The browser does not automatically persist a project. Files on disk, SER, batch processing and advanced export options are covered in the [Mac guide](editing.md) and [CLI guide](command-line.md).
+Allow up to 12 million pixels per frame, 32,768 pixels per side and under 160 MiB per file. Aligned stacks, mixed formats, color composition, noise weighting and drizzle take up to 32 files, 24 million pixels and 160 MiB combined. Drizzle needs additional space for the larger result. Decoding, registration, previews and export all need memory beyond the encoded file size.
+
+## Large FITS stacks
+
+1. Choose **Stack → Add frames** and select up to 512 FITS files, including supported Rice compressed FITS. Check the suggested roles, dimensions and exposure lengths. Exclude mismatches. Pin a reference if you want to keep it for later.
+2. Choose **No alignment** for exposures already on the same grid, calibration masters or trails. Use Mean, Median, Maximum, Sigma clipping, Trimmed mean or Rejection map. To register a larger sequence, use the Mac or CLI. The browser never changes alignment automatically.
+3. Include matching calibration frames for a corrected result. Choose **Night** for a UTC evening and the following morning. Check that the selected date, equipment and master groups really match. A shared master requires your own compatibility check.
+4. Save **Session** after the checks finish. Choose **Calibrate & stack** or **Stack**. The browser reads the required parts of each file in batches of at most 16 MiB. Measuring flats needs an extra pass. Keep the originals unchanged. The output, working arrays and compressed row directories still need memory. Some phones may require smaller groups.
+5. Choose **Cancel** to keep your list and previous image. Try again with the same selection or correct the reported problem. A retry starts the reduction again. Choose **Save master** for the linear float32 FITS before edits. Check the download before closing the page.
+
+Use `.bmoon` for stack choices and `.bmedits` for undo history. These files contain no exposures. Add the originals and choose **Restore** to reopen a list, even if file order changed. The browser checks contents including excluded frames. Session files up to 4 MiB can be restored. The browser does not automatically persist a project. See the [full-night checks](../tracking/web-ux.md#large-fits-stacks), [Mac guide](editing.md) and [CLI guide](command-line.md).
 
 ## Build identity
 

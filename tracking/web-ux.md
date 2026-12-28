@@ -138,3 +138,43 @@ The local candidate passed 48 revision checks and the caption, image size, touch
 ## Matching feedback
 
 The first Teide cutout run showed the right text in the DOM while the fixed stacking controls covered it in portrait and landscape WebKit. A generic reveal command scrolls just enough to show the report. Require visible top and bottom hit tests, a live status, preserved keyboard focus, the correct pin after Undo and exact B and V inclusion masks. [The field procedure](night-selection.md) distinguishes eight small real cutouts from the full-size Mac roster. Physical phone and assistive technology checks remain open.
+
+## Large FITS stacks
+
+At `2448f1964c1f37217d9559fc94445a29f84a36b9` adding 420 files released 388 of them. The original host failed when a test file exposed only size and range reads. The first large-list test also broke the 1 MiB command limit. Once the editor could transfer a large response, Restore rejected a 155,000-byte session created by Save.
+
+Require all 420 rows and exact ordering after reversed relink, p95 at most 100 ms for 20 desktop arrow events, cancellation within 500 ms, recovery of the selection, zoom and pin, and a byte-identical download that opens in both CLI and browser. Keep each file read batch at or below 16 MiB and each mono job below 256 MiB of Wasm linear memory. Include real uncompressed and compressed FITS. Require refusal on missing or truncated data, incorrect roles, invalid calibrations and unsupported alignment. A restart reruns integration. No browser checkpoint is implied.
+
+The [host](../browser-host/README.md#optional-file-ranges) transfers opaque byte ranges. [Blood](../web/ranges.blood) reads the FITS headers, checks the row directory for a compressed exposure, and uses the existing tile calibration and reduction code. Each tile holds at most 4,194,304 input samples. Row directories have a separate combined 32 MiB limit. Only unaligned FITS uses this extension. Other stack paths retain their earlier resource bounds. Long control replies are retrieved without dispatching the event twice. Restore accepts the shared 4 MiB session limit.
+
+To reproduce, build with `make web-test` and put the new CLI first on PATH. Use the [Holomon](holomon.md#reproduce-the-build-32-check) originals and the combined [LS Her](tenerife.md#ls-her-v-results) subset with their respective independent Python checks. Use the original local files, leaving their names and times intact. Node 22 or later with Playwright, Chrome and WebKit is needed for the browser checks. Run from the checkout.
+
+```sh
+python3 tests/holomon.py "$holomon" "$fresh"
+node tests/night_ranges.mjs holomon "$holomon" "$fresh/clean.fit"
+node tests/night_ranges.mjs ls-her "$lsher" "$combined/mean.fit"
+node tests/night_browser.cjs holomon "$holomon" "$cli" "$fresh/clean.fit" chrome desktop
+node tests/night_browser.cjs holomon "$holomon" "$cli" "$fresh/clean.fit" webkit phone
+node tests/night_browser.cjs ls-her "$lsher" "$cli" "$combined/mean.fit" chrome desktop
+node tests/night_browser.cjs ls-her "$lsher" "$cli" "$combined/mean.fit" webkit phone
+```
+
+The Node adapter tests used real disk-backed blobs and the linked module. Timings cover one local reduction each after source verification. Peak process RSS from `/usr/bin/time -l` includes Node, reads, hashes, decoded output and comparison. Wasm memory is the engine's peak allocated linear memory. Browser totals can differ.
+
+| Observation | Verified / included | Time | Wasm bytes | Peak process RSS | Largest batch | Total transferred |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LS Her | 52 / 52 | 3.931 s | 96,665,600 | 302,858,240 | 4,792,320 | 239,540,635 |
+| Holomon | 420 / 368 | 4.370 s | 61,079,552 | 289,013,760 | 8,478,720 | 1,652,131,584 |
+
+For LS Her the 8 V lights, 34 biases and 10 darks across UTC midnight used Night. No matching V flat is available. The Holomon trial selected 353 sixty-second lights, 5 biases, 5 darks and 5 flats. Night correctly refused the mismatched metadata. The test explicitly chose shared masters for the arithmetic comparison. It cannot certify field calibration. The old Holomon FITS lacked XBINNING, YBINNING, XORGSUBF and YORGSUBF. The new FITS retained 1, 1, 1224 and 224 from the originals. All 2,174,144 prior samples matched. Whole-file SHA-256 for the current CLI and web was `22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf`. LS Her matched `34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281`.
+
+The browser test serves the generated site on loopback. Reload and relink in reverse order. Save a session, replay through the CLI, cancel during real integration, retry and reopen the saved master. Desktop input time runs from the arrow key to reading the newly selected filename. It excludes later preview rendering. Cancellation includes dispatch and observation of the Cancelled status. WebKit phone emulation used touch at 390 × 844 and rotated to 844 × 390 and back. Only same-origin GET requests were observed, apart from local blob access. These timings do not establish physical-device performance.
+
+| Observation and local browser | Review / reversed review | Key p95 / max | Cancel | Retry and prepare |
+| --- | ---: | ---: | ---: | ---: |
+| LS Her · desktop Chrome 158.0.8127.108 | 5.410 / 5.368 s | 4.15 / 4.26 ms | 36.52 ms | 5.343 s |
+| LS Her · WebKit 27.2 phone emulation | 4.927 / 4.893 s | touch | 37.06 ms | 4.339 s |
+| Holomon · desktop Chrome 158.0.8127.108 | 8.511 / 8.441 s | 13.57 / 14.40 ms | 50.85 ms | 14.506 s |
+| Holomon · WebKit 27.2 phone emulation | 8.586 / 9.004 s | touch | 36.69 ms | 9.846 s |
+
+All four downloads matched both the saved-list CLI reduction and the independently checked reference. One trial per combination, run concurrently on one Mac. The fresh `tests/holomon.py` run took 3.390 s in the CLI with 39,911,424 bytes peak RSS. After interruption at one tile it resumed in 5.294 s with 45,678,592 bytes peak RSS. NumPy maximum absolute difference was zero. Keep the 52 manual exclusions, large aligned jobs, late file changes during reduction, physical phones and live release verification as separate work.

@@ -95,7 +95,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             if f.size > 32768 || !s.catalog_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one CSV under 32 KiB.",true) }
             else { s.csv_kind = e[1].clone(); s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "manifest" {
-            if f.size > 65536 || !s.manifest_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one session under 64 KiB.",true) }
+            if f.size > 4194304 || !s.manifest_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one session up to 4 MiB.",true) }
             else { s.manifest_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "recipe" {
             if f.size > 32768 { s.cmd(["release",f.id.clone()]); s.status("Choose a recipe under 32 KiB.",true) }
@@ -110,7 +110,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             for other in s.frames {
                 if f.name == other.name && f.size == other.size && f.modified == other.modified { duplicate = true }
             }
-            if duplicate || s.frames.len() >= 32 { skipped += 1; s.cmd(["release",f.id.clone()]) }
+            if duplicate || s.frames.len() >= 512 { skipped += 1; s.cmd(["release",f.id.clone()]) }
             else {
                 if first.is_empty() { first = f.id.clone() }
                 s.undo_match = MatchUndo {}
@@ -121,7 +121,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     if (many || e[1] == "folder") && !rejected {
         if !first.is_empty() { s.selected = first.clone() }
         s.review()
-        if skipped > 0 { s.status("Skipped $skipped unsupported, duplicate or excess files. Limit 32.") }
+        if skipped > 0 { s.status("Skipped $skipped unsupported, duplicate or excess files. Limit 512.") }
     }
 }
 

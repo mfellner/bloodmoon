@@ -827,7 +827,7 @@ priv fn docs_page() -> web.Document {
             v.text("A mean or median of matching Bayer FITS with no alignment keeps the raw pattern for later Debayer. Alignment and drizzle convert each light to RGB after calibration and before moving any pixels. All calibration frames must match the sensor pattern. Use a fresh checkpoint on Mac for aligned stacks from older versions. Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master opens a 32-bit FITS download of the integrated samples before edits. Develop result returns to Light. Review frames reopens the selection to refine it.")
         }
         v.el("p") { v =>
-            v.text("Use up to 32 files, under 160 MiB combined and 24 million pixels total. Smaller stacks work best on mobile. If the browser runs short of memory, try fewer frames or use the Mac app.")
+            v.text("For up to 512 FITS files, choose No alignment and Mean, Median, Maximum, Trimmed mean, Sigma clipping or Rejection map. Each file can have up to 12 million pixels. Keep your originals unchanged. Save the session before stacking. Cancel keeps your choices so you can start again. Other stacks take up to 32 files, 24 million pixels and 160 MiB combined. Use fewer frames on devices with limited memory.")
         }
         v.el("h2") { v =>
             v.text("Save your work")
@@ -1178,7 +1178,7 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                 v.button { v => v.id("showResiduals"); v.bool_attr("hidden",true); v.text("Show residuals") }
                 v.p { v => v.id("residualHint"); v.attr("role","status") }
                 v.button { v => v.id("alignmentReport"); v.text("Alignment report · CSV") }
-                v.p { v => v.text("32 files · 24 MP total · under 160 MiB. Check the suggested roles. Match raw darks to lights and use bias for flats.") }
+                v.p { v => v.text("Up to 512 FITS with No alignment and a tiled method. Other stacks use up to 32 files, 24 MP and 160 MiB combined. Check roles and match darks to lights.") }
                 v.a("/docs/#stack") { v => v.attr("target","_blank"); v.attr("rel","noopener"); v.text("Stacking guide ↗") }
             }
         }

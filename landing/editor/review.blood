@@ -7,6 +7,7 @@ priv struct Selection {
     pixels: u64 = 0
     lights: u64 = 0
     size: u64 = 0
+    ranges: bool = false
 }
 
 priv fn shape(f: File) -> str {
@@ -38,8 +39,21 @@ priv fn Editor.selection(s: Editor) -> Selection {
             if f.role == "L" && s.align != "off" && s.align != "track" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
         }
     }
-    if run.size > 160*1024*1024 { run.message = "Over 160 MiB. Exclude files or use the Mac app."; return run }
-    if run.pixels > 24000000 { run.message = "Over 24 MP. Exclude frames or use the Mac app."; return run }
+    run.ranges=run.files.len()>32 || run.size>160*1024*1024 || run.pixels>24000000
+    if run.ranges {
+        let available:Vec<str>=["mean","median","min","max","sum","trim","sigma","rejection"]
+        if s.align!="off" || !available.contains(s.method) {
+            run.message="For a large FITS stack, choose No alignment and a tiled method such as Mean or Sigma clipping."
+            return run
+        }
+        for f in run.files {
+            let ext=std.text.lower(std.path.extension(f.name) ?? "")
+            if ext!="fit" && ext!="fits" && ext!="fts" && ext!="fz" {
+                run.message="Large stacks need FITS. Exclude ${f.name} or use up to 32 files, 24 MP and 160 MiB."
+                return run
+            }
+        }
+    }
     let reference = ""
     for f in run.files {
         if !f.error.is_empty() { run.message = "${f.name} · ${f.error} Exclude this frame."; return run }
@@ -361,15 +375,18 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         s.job("sourceKey","Checking file identity…",[s.frames[i].clone()],0,"","source-key")
         return
     }
-    s.recap()
     for j in 0..s.frames.len() {
-        let f = s.frames[j].clone()
-        if f.meta.is_empty() && f.error.is_empty() {
+        if s.frames[j].meta.is_empty() && s.frames[j].error.is_empty() {
+            // A validation pass can contain hundreds of files. Refresh
+            // the plot in groups while still reporting each checked file.
+            if key!="validate" || s.frames.len()<=32 || j%16==0 { s.recap() }
+            let f = s.frames[j].clone()
             s.checking = f.id.clone()
             s.job("validate","Checking ${j+1} of ${s.frames.len()}…",[move f],0,"","inspect")
             return
         }
     }
+    s.recap()
     if s.shown.is_empty() { s.status("Cannot preview this frame. Choose a different exposure.",true) }
     else if s.legacy_session { s.status("Older session · check originals and save again for byte checks.") }
     else { s.status(if s.review_settings.locked { "One display stretch for all frames" } else if s.review_settings.auto { "Auto stretch per frame · preview only" } else { "Linear preview · per frame" }) }
@@ -400,7 +417,7 @@ pub fn Editor.integrate(mut s: Editor) {
         for f in run.files { settings.push(f.role) }
         if s.masters != ["median","median","median"] { settings.push(",${std.text.join(s.masters,":")}") }
     }
-    s.job("stack","Stacking $count frames…",move run.files,4,"",settings)
+    s.job("stack","Stacking $count frames…",move run.files,4,"",settings,12000000,93,run.ranges)
 }
 
 priv fn Editor.toggle(mut s: Editor, i: u64) {

@@ -38,6 +38,7 @@ pub struct History {
 
 pub struct Editor {
     commands: Vec<Vec<str>> = []
+    large_reply: str = ""
     current: File = File {}
     opening: File = File {}
     sample: bool = false
@@ -140,6 +141,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.drag_divider(e)
     } else if kind == "resize" || kind == "wheel" || kind.starts_with("pointer") {
         s.gesture(e)
+    } else if kind == "progress" {
+        if id==s.task && !id.is_empty() { s.status(val) }
     } else if kind == "done" {
         s.finish(id,val,field(e,3))
     } else if kind == "drag" { s.flag("drop","hidden",id != "over") }
@@ -240,13 +243,23 @@ pub fn ui_open() -> u64 { std.hot.box_new(Editor {}) }
 @export("ui_event")
 pub fn ui_event(handle: u64, input: [u8], mut out: [u8]) -> u32 {
     let .Some(s) = std.hot.try_box_take<Editor>(handle) else { return 0 }
-    let event = std.json.decode<Vec<str>>(std.text.from_utf8_lossy(input)) ?? []
-    dispatch(mut s,event)
-    if !s.current.id.is_empty() { s.cmd(["guard","",if s.dirty() { "on" } else { "off" }]) }
-    let encoded = std.json.encode(s.commands)
-    s.commands.clear()
-    let _ = std.hot.try_box_put<Editor>(handle,move s)
-    if encoded.len() > out.len() { return 0 }
+    // An empty input drains an already dispatched event. Never replay a
+    // click or file selection just to obtain a larger command buffer.
+    let encoded=std.mem.replace(mut s.large_reply,"")
+    if !input.is_empty() {
+        let event=std.json.decode<Vec<str>>(std.text.from_utf8_lossy(input)) ?? []
+        dispatch(mut s,event)
+        if !s.current.id.is_empty() { s.cmd(["guard","",if s.dirty() { "on" } else { "off" }]) }
+        encoded=std.json.encode(s.commands)
+        s.commands.clear()
+    }
+    if encoded.len()>out.len() {
+        let n=encoded.len().to_u32()
+        if n<=8388608 { s.large_reply=move encoded }
+        let _=std.hot.try_box_put<Editor>(handle,move s)
+        return n
+    }
+    let _=std.hot.try_box_put<Editor>(handle,move s)
     for i in 0..encoded.len() { out[i] = encoded.byte(i) }
     encoded.len().to_u32()
 }

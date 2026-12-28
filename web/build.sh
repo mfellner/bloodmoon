@@ -3,7 +3,7 @@ set -eu
 rm -rf build/site build/web/src
 mkdir -p build/web/src build/site
 cp web/package.blood web/package.lock build/web/
-cp web/bridge.blood build/web/src/
+cp web/bridge.blood web/ranges.blood build/web/src/
 for unit in frame rice process operations tone color alignment sequence detail delivery measure ser quality observing calibration integration sky sip sky_geometry detector field_fit joint masks running catalog tiles drops residuals correlation defect radial reject plate flatcheck psf dng cr2 lossless session master_tiles chart bands; do
     cp "src/$unit.blood" build/web/src/
 done

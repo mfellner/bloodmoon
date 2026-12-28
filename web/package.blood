@@ -2,6 +2,6 @@ Package {
     name: "bloodmoon_web"
     entry: "bloodmoon.main"
     deps: [ Dep { name: "image", source: .Blood } ]
-    ffi: Ffi { symbols: ["bm_run"] }
+    ffi: Ffi { symbols: ["bm_run","bm_ranges_open","bm_ranges"] }
     toolchain: "0.0.25"
 }
