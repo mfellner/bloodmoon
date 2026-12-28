@@ -12,9 +12,9 @@ import reader
 from stack_latency import build, digest
 
 
-def report(tool, cli, mode, paths):
+def report(tool, cli, mode, paths, roles=None):
     with tempfile.TemporaryDirectory() as work:
-        cmd=[tool,mode,*paths,'--headless-render','view.png','--frames','1000']
+        cmd=[tool,mode,*([roles] if roles else []),*paths,'--headless-render','view.png','--frames','1000']
         p=subprocess.run(cmd,cwd=work,capture_output=True,text=True,timeout=60)
         if p.returncode:
             raise RuntimeError([mode,p.stdout[-200:],p.stderr[:220]])
@@ -28,7 +28,8 @@ def report(tool, cli, mode, paths):
         assert len(times['Submit'])==2 and len(times['Cancel'])==len(times['Stopped'])==1
         assert max(times['Submit']+times['Paint'])<=100
         assert max(times['Cancel']+times['Stopped'])<=500
-        expected=subprocess.check_output([cli,'registration',mode,*paths],timeout=45)
+        options=['similarity','--roles='+roles] if roles else [mode]
+        expected=subprocess.check_output([cli,'registration',*options,*paths],timeout=45)
         csv=Path(work)/'alignment.csv'
         assert csv.read_bytes()==expected
         print('CSV matches CLI',mode,digest(csv))
@@ -110,6 +111,7 @@ def main():
     arg.add_argument('cli',type=Path)
     arg.add_argument('lco',type=Path)
     arg.add_argument('pairs',type=Path)
+    arg.add_argument('--holomon',type=Path)
     a=arg.parse_args()
     cli=a.cli.resolve()
     inputs=reader.verify(a.lco.resolve())[:2]
@@ -119,6 +121,19 @@ def main():
         root=Path(work)/'sample'
         build(root,reader.ROOT,False,'report.blood.in')
         tool=root/'sample'
+        if a.holomon:
+            from registered_nights import sources
+            groups=sources('holomon',a.holomon.resolve())
+            # Interleave a calibration with the selected lights, preserving
+            # the light order and testing the ambiguous exposure too.
+            files=[('L',groups['L'][0])]
+            files.extend((k,p) for k,v in groups.items() if k!='L' for p in v)
+            files.extend(('L',p) for p in groups['L'][1:])
+            assert len(files)==368
+            body=report(tool,cli,'corrected',[p for _,p in files],''.join(k for k,_ in files))
+            lines=body.decode().splitlines()
+            assert len(lines)==354 and lines[178].startswith('178,unmatched,')
+            assert sum(',unmatched,' in s for s in lines)==1
         conflict(tool,cli,'overlap',hst,'race-existing',None)
         report(tool,cli,'shift',inputs)
         expected=report(tool,cli,'field',hst)

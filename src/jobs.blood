@@ -36,7 +36,7 @@ priv struct StackJob {
 priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.display.pending { return j.display.label.clone() }
-    if !j.report.target.path.is_empty() { return "Checking alignment · light ${j.report.next+1} of ${j.lights}" }
+    if !j.report.target.path.is_empty() { return report_status(j) }
     if j.session.op!=0 { return "Checking source ${j.session.index+1} of ${j.paths.len()}" }
     if !j.result.is_empty() {
         if j.measured.is_none() { return "Measuring result · ${100*summary_count(j)/(2*j.result[0].data.len())}%" }
@@ -180,8 +180,10 @@ priv fn collect_result(mut j: StackJob) -> Frame fails { Problem } {
 priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, std.sys.Fs } fails { Problem } {
     let n = j.lights
     if !j.report.target.path.is_empty() {
+        if !report_current(s,j) { fail .ChangedInput }
         publish_sidecar(s,j.report.target,j.report.csv)?
-        s.review.notice="Saved alignment report · $n uncalibrated lights, reference first"
+        let state=if j.roles.is_empty() { "uncalibrated" } else { "calibrated" }
+        s.review.notice="Saved alignment report · $n $state lights, reference first"
         return
     }
     let f = j.result.pop() ?? { fail .Empty }
@@ -279,7 +281,7 @@ priv fn stack_turn(mut s: Studio) needs { FilePublication, std.sys.Fs, std.sys.C
 priv fn phase_fraction(j: StackJob) -> f32 {
     if j.display.pending { return j.display.amount }
     if j.session.op!=0 { return session_progress(j) }
-    if !j.report.target.path.is_empty() { return j.report.next.to_f32()/j.lights.to_f32() }
+    if !j.report.target.path.is_empty() { return report_progress(j) }
     if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
     if !j.result.is_empty() { return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32() }
     if j.times.len() < j.order.len() { return j.times.len().to_f32()/j.order.len().to_f32() }
@@ -335,10 +337,10 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
     }
 }
 
-priv fn alignment_dialog(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+priv fn alignment_dialog(mut s: Studio,corrected:bool=false) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let n = included_count(s.review)
     if n < 2 || s.review.reference >= s.review.rows.len() { fail .Empty }
-    let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some("Alignment.csv"),allowed_extensions:["csv"]}) ?? { fail .Write }
+    let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some(if corrected { "Calibrated alignment.csv" } else { "Alignment.csv" }),allowed_extensions:["csv"]}) ?? { fail .Write }
     let .Some(path) = result else { return }
-    begin_report(mut s,path)?
+    begin_report(mut s,path,corrected)?
 }

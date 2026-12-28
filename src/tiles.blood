@@ -198,7 +198,7 @@ priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset:
     while samples.len() < n {
         let end = std.num.min(a.w,x+n-samples.len())
         let py = y.to_f64()+t.dy-first.to_f64()
-        if py < -0.000001 || py > bottom+0.000001 {
+        if py < 0.0 || py > bottom {
             for _ in x..end { samples.push(missing) }
         } else {
             let sy = std.num.clamp(py,0.0,bottom)
@@ -207,7 +207,7 @@ priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset:
             let v = sy-sy.to_u64().to_f64()
             for j in x..end {
                 let px = j.to_f64()+t.dx
-                if px < -0.000001 || px > right+0.000001 { samples.push(missing); continue }
+                if px < 0.0 || px > right { samples.push(missing); continue }
                 let sx = std.num.clamp(px,0.0,right)
                 let l = sx.to_u64()
                 let r = std.num.min(l+1,a.w-1)

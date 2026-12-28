@@ -4,10 +4,12 @@ priv struct AlignmentReport {
     target:Sidecar=Sidecar {}
     next:u64=0
     csv:str=""
+    scan:InputScan=InputScan {}
+    guard:str=""
     reference:Vec<Frame>=[]
 }
 
-priv fn begin_report(mut s:Studio,path:str) needs {std.sys.Fs} fails {Problem} {
+priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.Fs} fails {Problem} {
     let first=s.review.reference
     let n=included_count(s.review)
     if s.job.active || n<2 || first>=s.review.rows.len() { fail .Empty }
@@ -18,7 +20,8 @@ priv fn begin_report(mut s:Studio,path:str) needs {std.sys.Fs} fails {Problem} {
     for k in 0..s.review.rows.len() {
         let i=if k==0 { first } else if k<=first { k-1 } else { k }
         let row=s.review.rows[i]
-        if !row.included || row.role!="L" { continue }
+        if !row.included || (!corrected && row.role!="L") { continue }
+        if corrected { j.roles.push(row.role) }
         let stat=std.sys.Fs.stat(row.path) ?? { fail .Read }
         j.order.push(i)
         j.paths.push(row.path.clone())
@@ -26,15 +29,40 @@ priv fn begin_report(mut s:Studio,path:str) needs {std.sys.Fs} fails {Problem} {
         j.times.push(stat.modified.ns)
         j.sizes.push(stat.len)
     }
+    if corrected { configure_report(mut j,s.review.masters)? }
     s.review.scanning=false
     s.job=move j
 }
 
-// Keep the uncalibrated reference and at most one working light. The worker
-// only builds the text. A stale reply must never reach the destination.
+// Check the live review at publication. The worker intentionally sees only
+// the submitted rows, so it cannot detect a change of pin, method or role.
+priv fn report_current(s:Studio,j:StackJob) -> bool {
+    if alignment_key(j.stream.alignment)!=alignment_key(s.align) { return false }
+    let corrected=!j.roles.is_empty()
+    if corrected && (s.review.masters!=j.masters || j.roles.len()!=j.order.len()) { return false }
+    let first=s.review.reference
+    if first>=s.review.rows.len() || !s.review.rows[first].included || s.review.rows[first].role!="L" { return false }
+    let n=0u64
+    for k in 0..s.review.rows.len() {
+        let i=if k==0 { first } else if k<=first { k-1 } else { k }
+        let row=s.review.rows[i]
+        if !row.included || (!corrected && row.role!="L") { continue }
+        if n>=j.order.len() || j.order[n]!=i { return false }
+        if corrected && row.role!=j.roles[n..n+1] { return false }
+        n+=1
+    }
+    n==j.order.len()
+}
+
+// The worker only builds the text. Keep a single reference and read one
+// other light at a time for raw reports and calibrated FITS reports.
 priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {std.sys.Fs} fails {Problem} {
+    if !j.roles.is_empty() {
+        if !corrected_report_step(mut j,stopped)? { return false }
+        originals_match(j,r)?
+        return true
+    }
     let k=j.report.next
-    let mode=j.stream.alignment
     if k>=j.order.len() || j.order[k]>=r.rows.len() { fail .Mismatch }
     let row=r.rows[j.order[k]]
     if row.path!=j.paths[k] || row.index!=j.indices[k] { fail .Mismatch }
@@ -42,6 +70,62 @@ priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {s
     if stopped() { fail .Read }
     prepare_light(mut f)?
     if stopped() { fail .Read }
+    add_measurement(mut j,move f)?
+    if j.report.next<j.order.len() { return false }
+    originals_match(j,r)?
+    true
+}
+
+priv fn configure_report(mut j:StackJob,methods:Vec<str>) fails {Problem} {
+    if j.roles.len()!=j.paths.len() || !uses_masters(j.roles) { fail .Arguments }
+    if master_methods(std.text.join(methods,":")).is_none() || master_warning(j.roles,methods).is_some() { fail .Arguments }
+    j.lights=0
+    j.tiled=true
+    for i in 0..j.paths.len() {
+        let c=j.roles.byte(i)
+        if c==76 { j.lights+=1 }
+        else if c!=66 && c!=68 && c!=70 { fail .Arguments }
+        if !fits_source(j.paths[i]) { j.tiled=false }
+    }
+    if j.lights<2 { fail .Arguments }
+    j.masters=methods.clone()
+    if j.tiled {
+        j.disk.align=j.stream.alignment
+        j.disk.plan=MasterTiles {roles:j.roles.clone(),methods:methods.clone()}
+    }
+}
+
+priv fn report_status(j:StackJob) -> str {
+    if !j.roles.is_empty() {
+        if j.tiled && j.disk.layouts.len()<j.paths.len() { return "Reading header ${j.disk.layouts.len()+1} of ${j.paths.len()}" }
+        if j.report.guard.is_empty() || j.report.next==j.lights {
+            let action=if j.report.guard.is_empty() { "Checking" } else { "Rechecking" }
+            return "$action source ${j.report.scan.index+1} of ${j.paths.len()}"
+        }
+        if !j.tiled && j.frames.len()<j.paths.len() { return "Reading frame ${j.frames.len()+1} of ${j.paths.len()}" }
+        if j.disk.plan.measuring || j.calibration.measuring { return "Measuring flats" }
+        if j.disk.plan.building || (!j.tiled && !j.calibrated) { return "Calibrating lights" }
+    }
+    "Checking alignment · light ${j.report.next+1} of ${j.lights}"
+}
+
+priv fn report_progress(j:StackJob) -> f32 {
+    if !j.roles.is_empty() {
+        let total=j.paths.len().to_f32()
+        if j.tiled && j.disk.layouts.len()<j.paths.len() { return j.disk.layouts.len().to_f32()/total }
+        if j.report.guard.is_empty() || j.report.next==j.lights { return j.report.scan.index.to_f32()/total }
+        if !j.tiled && j.frames.len()<j.paths.len() { return j.frames.len().to_f32()/total }
+        if j.disk.plan.measuring || j.disk.plan.building {
+            return j.disk.plan.cursor.to_f32()/detector_samples(j.disk.layouts[0]).to_f32()
+        }
+        if !j.tiled && !j.calibrated { return j.calibration.cursor.to_f32()/j.frames[0].data.len().to_f32() }
+    }
+    j.report.next.to_f32()/j.lights.to_f32()
+}
+
+priv fn add_measurement(mut j:StackJob,move f:Frame) fails {Problem} {
+    let k=j.report.next
+    let mode=j.stream.alignment
     if k==0 {
         j.report.csv="${registration_header(mode)}\n${registration_row(f,f,mode,1)?}\n"
         j.report.reference.push(move f)
@@ -49,8 +133,77 @@ priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {s
         j.report.csv.push("${registration_row(j.report.reference[0],f,mode,k+1)?}\n")
     }
     j.report.next+=1
-    if j.report.next<j.order.len() { return false }
-    j.report.reference.clear()
-    originals_match(j,r)?
-    true
+    if j.report.next==j.lights { j.report.reference.clear() }
+}
+
+// No output is published until a second complete byte scan agrees. FITS
+// also verifies each tile as it is read, including the master frames.
+priv fn corrected_report_step(mut j:StackJob,stopped:() -> bool) -> bool needs {std.sys.Fs} fails {Problem} {
+    if stopped() { fail .Read }
+    if j.tiled && !read_layouts(mut j.disk,j.paths,"mean")? { return false }
+    if j.report.guard.is_empty() {
+        let result=scan_inputs(mut j.report.scan,j.paths,"alignment",0,mut j.disk.layouts)?
+        if result is .Some(guard) {
+            j.report.guard=guard.clone()
+            if j.tiled {
+                j.disk.output=tiled_output(j.disk.layouts,true,"mean",j.roles,j.disk.sky,false)?
+                plan_tiles(mut j.disk.plan,j.disk.obs,j.paths.len(),j.disk.layouts[0].planes,true)?
+            }
+        }
+        return false
+    }
+    let k=j.report.next
+    if k==j.lights {
+        let empty:Vec<FitsLayout>=[]
+        let result=scan_inputs(mut j.report.scan,j.paths,"alignment",0,mut empty)?
+        if result is .Some(stamp) {
+            if stamp!=j.report.guard { fail .ChangedInput }
+            return true
+        }
+        return false
+    }
+    if j.tiled {
+        if j.disk.plan.measuring || j.disk.plan.building {
+            correction_step(mut j.disk,j.paths,std.num.min(131072,tile_limit(j.paths.len())),stopped)?
+            return false
+        }
+        let light=corrected_light(j.disk,j.paths,k,stopped)?
+        add_measurement(mut j,move light)?
+    } else {
+        if j.frames.len()<j.paths.len() {
+            let i=j.frames.len()
+            let row=Exposure {path:j.paths[i].clone(),index:j.indices[i]}
+            j.frames.push(read_selected(row,stopped)?)
+            return false
+        }
+        if !j.calibrated {
+            if j.calibration.roles.is_empty() { j.calibration=memory_masters(j.frames,j.roles,j.masters)? }
+            j.calibrated=calibrate_step(mut j.calibration,mut j.frames)?
+            return false
+        }
+        let light=std.mem.replace(mut j.frames[j.calibration.lights[k]],blank(1,1,1))
+        prepare_light(mut light)?
+        add_measurement(mut j,move light)?
+    }
+    false
+}
+
+priv fn cli_corrected_report(a:[str]) needs {std.sys.Fs,std.sys.Stdio} fails {Problem} {
+    let mode=report_method(a[1])?
+    let roles=a[2][8..a[2].len()].clone()
+    let j=StackJob {roles,stream:RunningMean {alignment:mode}}
+    let start=3u64
+    let methods:Vec<str>=["median","median","median"]
+    if a[start].starts_with("--masters=") {
+        methods=master_methods(a[start][10..a[start].len()].clone()) ?? { fail .Arguments }
+        start+=1
+    }
+    for i in start..a.len() {
+        if a[i].starts_with("--") { fail .Arguments }
+        j.paths.push(a[i].clone())
+        j.indices.push(0)
+    }
+    configure_report(mut j,methods)?
+    while !corrected_report_step(mut j,{ => false })? {}
+    std.sys.Stdio.write_out(j.report.csv) ?? { fail .Write }
 }

@@ -70,6 +70,7 @@ pub struct Editor {
     shown: str = ""
     pin: str = ""
     align: str = "shift"
+    corrected_report:bool = false
     motion: str = "0,0"
     anchor: str = ""
     method: str = "mean"

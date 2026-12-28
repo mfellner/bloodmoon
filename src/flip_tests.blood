@@ -99,3 +99,32 @@ test "failed guides identify the correct light including an empty reference" {
     assert guides(blank(0,0,1)).points.is_empty()
     assert guides(blank(1,8,1)).points.is_empty()
 }
+
+test "bilinear samples outside the detector never contribute to a mean" {
+    let a=FitsLayout {w:12,h:9,planes:1,at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
+    let f=blank(12,9,1)
+    f.data[0]=23.0
+    f.data[107]=73.0
+    let epsilon=5.860292731085792e-7f64
+    for side in 0..4 {
+        let t=Transform {}
+        if side==0 { t.dx=-epsilon }
+        if side==1 { t.dy=-epsilon }
+        if side==2 { t.dx=epsilon }
+        if side==3 { t.dy=epsilon }
+        let x=if side<2 { 0u64 } else { 11u64 }
+        let y=if side<2 { 0u64 } else { 8u64 }
+        assert interpolate(f,0,x,y,t) is .None
+        let band=registered_tile(f.data.clone(),a,0,0,108,t)
+        assert !std.f32.is_finite(band[y*12+x])
+        assert std.f32.is_finite(band[51])
+    }
+    let half=Transform {a:-1.0,dx:11.0,dy:8.0}
+    assert (interpolate(f,0,0,0,half) ?? 0.0)==73.0
+    half.dy+=epsilon
+    assert interpolate(f,0,0,0,half) is .None
+    assert !std.f32.is_finite(registered_tile(f.data.clone(),a,0,0,108,half)[0])
+    let output=blank(12,9,1)
+    reduce_tile(mut output,0,[f.data.clone(),registered_tile(f.data.clone(),a,0,0,108,half)],"mean")
+    assert output.data[0]==23.0
+}

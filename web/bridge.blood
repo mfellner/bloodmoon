@@ -109,6 +109,18 @@ priv fn web_alignment(name: str) -> Alignment fails { Problem } {
     report_method(name)?
 }
 
+priv fn report_options(mut plan:MasterTiles,options:str) -> Alignment fails {Problem} {
+    let parts=options.split(",")
+    if parts.is_empty() || parts.len()>3 { fail .Arguments }
+    if parts.len()>1 {
+        plan.roles=parts[1].clone()
+        if !uses_masters(plan.roles) { fail .Arguments }
+        if parts.len()==3 { plan.methods=master_methods(parts[2]) ?? { fail .Arguments } }
+        if master_warning(plan.roles,plan.methods).is_some() { fail .Arguments }
+    }
+    report_method(parts[0])?
+}
+
 priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let frames: Vec<Frame> = []
     let pos: u64 = 0
@@ -205,7 +217,10 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         }
     }
     if mode == 8 || mode == 9 {
-        let align = report_method(lines[0])?
+        let plan=MasterTiles {}
+        let align=report_options(mut plan,lines[0])?
+        if mode==9 && !plan.roles.is_empty() { fail .Arguments }
+        let frames:Vec<Frame>=[]
         let pos: u64 = 0
         let n: u64 = 0
         let pixels: u64 = 0
@@ -220,6 +235,11 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             if f.w > 32768 || f.h > 32768 { fail .Size }
             pixels += f.w*f.h
             n += 1
+            if !plan.roles.is_empty() {
+                frames.push(move f)
+                pos+=size
+                continue
+            }
             prepare_light(mut f)?
             if n == 1 { ref = f.clone() }
             if mode == 9 {
@@ -234,6 +254,18 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             pos += size
         }
         if n < 2 { fail .Empty }
+        if !plan.roles.is_empty() {
+            let calibration=memory_masters(frames,plan.roles,plan.methods)?
+            while !calibrate_step(mut calibration,mut frames)? {}
+            for k in 0..calibration.lights.len() {
+                let f=std.mem.replace(mut frames[calibration.lights[k]],blank(1,1,1))
+                prepare_light(mut f)?
+                if k==0 {
+                    text.push("${registration_row(f,f,align,1)?}\n")
+                    ref=move f
+                } else { text.push("${registration_row(ref,f,align,k+1)?}\n") }
+            }
+        }
         return put(std.bytes.of_str(text),mut out,HEADER)?
     }
     let f = inputs(data,lines[0])?

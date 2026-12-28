@@ -186,6 +186,20 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   assert.deepEqual(report.bytes,expectedReport.bytes)
   for(const bayer of [false,true]) {
     const set=[points(2,-2,bayer),calibration(3,bayer),points(0,0,bayer),calibration(45,bayer),calibration(1,bayer)]
+    const csvSpec='shift,LDLFB,mean:median:median'
+    const checkedCSV=await streamed(set,csvSpec,np,set,8)
+    const packedCSV=await execute(wasm,{files:set,symbol:'bm_run',argument:csvSpec,a:8,b:0,header:8192,capacity:16384})
+    assert.deepEqual(checkedCSV.bytes,packedCSV.bytes)
+    const rows=Buffer.from(checkedCSV.bytes).toString().trim().split('\n')
+    assert.equal(rows.length,3)
+    assert.match(rows[1],/^1,reference,/)
+    assert.match(rows[2],/^2,matched,.*,-2\.0,2\.0,$/)
+    for(const bad of ['shift,LDLL','shift,LDLFX','shift,LDLFB,mean:mad:median','off,LDLFB','shift,LLLLL']){
+      await assert.rejects(streamed(set,bad,np,set,8))
+      await assert.rejects(execute(wasm,{files:set,symbol:'bm_run',argument:bad,a:8,b:0,header:8192,capacity:16384}))
+    }
+    const alteredDark=swap(set[1],3,altered(await set[1].arrayBuffer(),6000))
+    await assert.rejects(streamed([set[0],alteredDark,...set.slice(2)],csvSpec,np,set,8),changed)
     const opts='median,shift,LDLFB'
     const result=await streamed(set,opts,3*np)
     assert.deepEqual(result.bytes,(await run(set,4,'',np,opts)).bytes)

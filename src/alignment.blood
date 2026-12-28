@@ -184,7 +184,10 @@ priv fn cubic_row(f:Frame,base:u64,x:u64,t:f64) -> f64 {
 priv fn sample_at(f: Frame, c: u64, p: Point, cubic:bool=false) -> Option<f32> {
     let right = (f.w-1).to_f64()
     let bottom = (f.h-1).to_f64()
-    if p.x < -0.000001 || p.y < -0.000001 || p.x > right+0.000001 || p.y > bottom+0.000001 { return .None }
+    // Even a tiny extrapolation changes the number of inputs to a mean.
+    // The WCS cubic sampler has its own numerical edge convention.
+    let margin=if cubic { 1.0e-6f64 } else { 0.0 }
+    if p.x < -margin || p.y < -margin || p.x > right+margin || p.y > bottom+margin { return .None }
     let sx = std.num.clamp(p.x,0.0,right)
     let sy = std.num.clamp(p.y,0.0,bottom)
     let x0 = sx.to_u64()

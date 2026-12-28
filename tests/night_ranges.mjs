@@ -103,4 +103,9 @@ if(registered) {
     ranges:16777216,a:8,b:0,header:8192,capacity:8192+lights.length*512})
   assert.ok(Buffer.from(csv.bytes).equals(await readFile(reportPath)))
   console.log('Exact CSV including reference',lights.length,'lights',csv.bytes.byteLength,'bytes')
+  const corrected=await execute(compiled,{files,symbol:'bm_ranges',argument:argument.slice('mean,'.length),
+    ranges:16777216,a:8,b:0,header:8192,capacity:8192+lights.length*512})
+  assert.ok(Buffer.from(corrected.bytes).equals(await readFile(expected.replace(/\.fit$/,'.csv'))))
+  assert.ok(!Buffer.from(corrected.bytes).equals(Buffer.from(csv.bytes)))
+  console.log('Exact calibrated CSV',lights.length,'lights',corrected.bytes.byteLength,'bytes')
 }

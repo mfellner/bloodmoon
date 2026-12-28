@@ -66,7 +66,8 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
     if lines.len()!=2 || !lines[1].starts_with("verify=") || lines[1].len()!=7+64*s.sizes.len() { fail .ChangedInput }
     s.wanted=lines[1].clone()
     if mode==8 {
-        s.align=report_method(lines[0])?
+        s.align=report_options(mut s.plan,lines[0])?
+        if !s.plan.roles.is_empty() && s.plan.roles.len()!=s.sizes.len() { fail .Arguments }
         s.csv=registration_header(s.align).clone()
         s.mode="mean"
         return
@@ -359,7 +360,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
             .Verify=>{ s.phase=.Headers }
             .Headers=>{
                 let aligned=!(s.align is .Off)
-                if s.csv.is_empty() {
+                if s.csv.is_empty() || !s.plan.roles.is_empty() {
                     s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!aligned)?
                     plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.layouts[0].planes,aligned)?
                     reserve_corrections(mut s.plan,detector_samples(s.layouts[0]))?

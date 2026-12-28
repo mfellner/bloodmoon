@@ -35,7 +35,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Refuse changed input between review and browser integration, including later tile reads](web-ux.md#check-the-reviewed-files-again)
 - [x] [Process aligned browser stacks within tested memory limits, with reports, cancel and retry](web-ux.md#large-aligned-nights)
 - [x] [Recognize a half turn on Holomon and review a failed light before retry](web-ux.md#review-a-failed-light).
-- [ ] [Report actual calibrated geometry](web-ux.md#the-holomon-flip), compare every output sample independently and check a different acquisition.
+- [x] [Report calibrated geometry and compare every registered mean sample to an external calculation](web-ux.md#calibrated-geometry).
+- [ ] Verify astrometric accuracy, corner residuals and image quality on an independent meridian flip.
 - [x] [Keep one light duration without changing calibration roles or earlier exclusions](holomon.md#filter-lights-by-duration)
 - [x] [Keep the selected exposure, reference and view while rotating a phone in emulation](web-ux.md#landscape-review-and-pinch-zoom)
 

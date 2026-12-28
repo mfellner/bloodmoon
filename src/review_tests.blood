@@ -1372,3 +1372,91 @@ test "failed registration follows pinned lights past calibrations and prior excl
         assert s.status.contains("Stacked 3") && s.frame.data[8687]>100.0
     }
 }
+
+test "calibrated alignment CSV uses the pinned sky and guards every input" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let pin=blank(128,96,1)
+        let light=blank(128,96,1)
+        let dark=blank(128,96,1)
+        for p in [2323u64,4037,4872,9011] {
+            pin.data[p]=56.0
+            light.data[p+2]=72.0
+        }
+        for p in [1413u64,2532,3136,4852,6700,6971,8501,9732] {
+            dark.data[p]=1600.0
+            pin.data[p]=1600.0
+            light.data[p]=1600.0
+        }
+        save("/light.fit",light,false)?
+        save("/dark.fit",dark,false)?
+        save("/ref.fit",pin,false)?
+        save("/ignore.fit",blank(12,21,1),false)?
+        add_exposures(mut s.review,["/light.fit","/dark.fit","/ref.fit","/ignore.fit"])?
+        s.align=.Shift
+        s.review.rows[1].role="D"
+        s.review.rows[3].included=false
+        s.review.reference=2
+        s.review.current=0
+        s.review.detail=true
+        s.review.detail_zoom=3.0
+        write_settings("/calibrated.csv","previous")?
+        for k in 0..3 {
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/calibrated.csv"))
+            action(mut s,.CalibratedReport)?
+            assert s.job.active && s.job.roles=="LLD"
+            while s.job.active && s.job.report.next<1 { tick_stack(mut s) }
+            assert s.job.active && s.job.report.next==1 && s.job.disk.output.data.is_empty()
+            let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+            tick_stack(mut s)
+            assert s.job.paused && s.job.report.next==1
+            if k==0 { let _=change(mut s,.StopStack,ui.Cmds.new<Msg>()) }
+            else {
+                if k==1 {
+                    dark.data[0]=10.0
+                    save("/dark.fit",dark,true)?
+                }
+                let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+                while s.job.active { tick_stack(mut s) }
+            }
+            let csv=std.sys.Fs.read_text("/calibrated.csv") ?? ""
+            if k<2 { assert csv=="previous" }
+            else {
+                assert csv.contains("2,matched,4,0.000000,1.0,0.0,2.0,0.0,")
+                assert csv.lines().len()==3 && s.review.notice.contains("2 calibrated lights")
+            }
+            assert !s.job.active && s.review.current==0 && s.review.reference==2
+            assert s.frame.data==old && s.review.detail && s.review.detail_zoom==3.0
+            if k==1 {
+                dark.data[0]=0.0
+                save("/dark.fit",dark,true)?
+            }
+        }
+    }
+}
+
+test "late changes to the chosen light or masters cannot publish an obsolete report" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        for p in ["/ref.fit","/view.fit","/dark.fit","/extra.fit"] { save(p,blank(32,32,1),false)? }
+        write_settings("/calibrated.csv","previous")?
+        for change in 0..5 {
+            let s=review_fixture()
+            add_exposures(mut s.review,["/ref.fit","/view.fit","/dark.fit","/extra.fit"])?
+            s.align=.Shift
+            s.review.rows[2].role="D"
+            s.review.rows[3].included=false
+            s.review.reference=0
+            begin_report(mut s,"/calibrated.csv",true)?
+            while s.job.active && s.job.report.next<2 { tick_stack(mut s) }
+            assert s.job.active
+            if change==0 { s.review.reference=1 }
+            if change==1 { s.review.rows[2].role="F" }
+            if change==2 { s.review.rows[3].included=true }
+            if change==3 { s.review.masters[1]="mean" }
+            if change==4 { s.align=.Similarity }
+            while s.job.active { tick_stack(mut s) }
+            assert (std.sys.Fs.read_text("/calibrated.csv") ?? "")=="previous"
+        }
+    }
+}

@@ -148,7 +148,9 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         label(mut v,"legend",if s.align is .Field { "Mint rings · check stars" } else { "Mint rings · matched stars" },11.0,MUTED,ui.FACE_MEDIUM)
                         label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
                     }
-                    button(mut v,"report","Alignment report…",.Report,false)
+                    let masters=for row in s.review.rows { if row.included && row.role!="L" { break true } } else { false }
+                    button(mut v,"report",if masters { "Raw alignment report…" } else { "Alignment report…" },.Report,false)
+                    if masters { button(mut v,"corrected","Calibrated report…",.CalibratedReport,false) }
                 }
                 rule(mut v,"line")
                 section(mut v,"combine","COMBINE PIXELS")

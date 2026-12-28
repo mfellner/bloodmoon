@@ -26,7 +26,7 @@ const viewport=mobile?portrait:{width:1440,height:910}
 const referenceHashes={
   'ls-her':'4bfabacdf34dc94ddfe2edc489d861820202c19e5dadcfe5ed26766f36527f72',
   'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
-  'holomon':'9d23230a063f762d23da3202be698fdc5ebc9c7ca7727ee438d34a9ec1099371'
+  'holomon':'994b500ae5104555231fb6a9cf7211e55939548bb6b3e2e38b1b95234332872b'
 }
 const sha=registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
   '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'
@@ -181,6 +181,23 @@ async function trial(base,page,dir){
     const report=await download('alignmentReport')
     assert.ok(report.equals(await fs.readFile(reportPath)))
     console.log('Exact report',report.length,'bytes')
+    if(hol){
+      await click('calibratedReport')
+      await page.waitForFunction(()=>/Registering · [2-9]/.test(document.getElementById('status').textContent),null,{timeout:60000})
+      const start=performance.now()
+      await click('cancel')
+      await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
+      const latency=performance.now()-start
+      console.log('Calibrated report cancel',latency.toFixed(2),'ms')
+      assert.ok(latency<=500)
+      assert.equal(await id('frameName').textContent(),frame)
+      assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+    }
+    const calibrated=await download('calibratedReport')
+    assert.ok(calibrated.equals(await fs.readFile(expected.replace(/\.fit$/,'.csv'))))
+    assert.ok(!calibrated.equals(report))
+    assert.match(await id('status').textContent(),/· calibrated lights/)
+    console.log('Exact calibrated report',calibrated.length,'bytes')
   }
   await click('integrate')
   await page.waitForFunction(aligned=>(aligned?/Registering · [2-9]/:/Stacking · [1-9]/)

@@ -258,6 +258,9 @@ pub fn Editor.recap(mut s: Editor) {
     s.text("residualHint",if check && !compare { "Select another included light to see alignment errors." } else { "" })
     s.flag("alignmentReport","hidden",s.align == "track" || s.align == "off")
     s.flag("alignmentReport","disabled",run.lights < 2 || !message.is_empty())
+    s.text("alignmentReport",if n>run.lights { "Raw alignment report · CSV" } else { "Alignment report · CSV" })
+    s.flag("calibratedReport","hidden",n==run.lights || s.align=="track" || s.align=="off")
+    s.flag("calibratedReport","disabled",run.lights<2 || !message.is_empty())
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
     s.flag("prev","disabled",index == 0 || index >= amount)
     s.flag("next","disabled",index+1 >= amount)
@@ -549,14 +552,23 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         let method = s.align.clone()
         s.job("vectors","Measuring star offsets…",move files,9,"",method,0)
     }
-    else if action == "alignmentReport" {
-        let run = s.selection()
-        if run.lights < 2 || !run.message.is_empty() { return true }
-        let lights: Vec<File> = []
-        for f in run.files { if f.role == "L" { lights.push(f.clone()) } }
+    else if action=="alignmentReport" || action=="calibratedReport" {
+        let run=s.selection()
+        if run.lights<2 || !run.message.is_empty() { return true }
         if !s.task.is_empty() { s.cancel() }
-        let method = s.align.clone()
-        s.job("report","Checking alignment…",move lights,8,"",method,0,93,run.ranges)
+        s.corrected_report=action=="calibratedReport"
+        let method=s.align.clone()
+        if s.corrected_report {
+            if run.files.len()==run.lights { return true }
+            method.push(",")
+            for f in run.files { method.push(f.role) }
+            method.push(",${std.text.join(s.masters,":")}")
+            s.job("report","Checking calibrated alignment…",move run.files,8,"",method,0,93,run.ranges)
+        } else {
+            let lights:Vec<File>=[]
+            for f in run.files { if f.role=="L" { lights.push(f.clone()) } }
+            s.job("report","Checking alignment…",move lights,8,"",method,0,93,run.ranges)
+        }
     }
     else if action == "applyLimit" {
         let v = quality_limit(s.metric,field(e,4)) ?? { s.text("limitStatus","Check the cutoff and try again."); return true }

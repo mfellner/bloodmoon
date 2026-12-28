@@ -1,11 +1,12 @@
-"""Verify aligned public FITS with Astropy, NumPy and SciPy, without invoking Blood.
+"""Check every sample of a registered mean against Astropy, SciPy and NumPy.
 
-The peak vote reproduces the specified integer shift estimator independently.
-A separate bandpass correlation checks whether the sky really shifted by
-that amount. Never use the original uncalibrated CSV as a calibrated truth.
+For current runs, read the matching calibrated report. This validates the
+sampler given measured coefficients. Use flip.py for independent sky checks.
+With --legacy-vote, reproduce the older peak vote and correlation experiment.
 """
 from pathlib import Path
 import collections
+import csv
 import hashlib
 import json
 import subprocess
@@ -14,7 +15,7 @@ import time
 
 from astropy.io import fits
 import numpy as np
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import affine_transform, gaussian_filter
 from scipy.signal import fftconvolve
 
 from bayer import reference
@@ -76,27 +77,41 @@ def sky(a):
     return gaussian_filter(limited,1.2)-gaussian_filter(limited,9)
 
 
-def check(kind, root, result, cli=None):
+def check(kind, root, result, cli=None, legacy=False):
     start=time.monotonic()
     files=sources(kind,root)
     assert len(files['L'])=={'ls-her':8,'holomon':353,'whirlpool':41}[kind]
 
+    rotated=kind=='holomon' and not legacy
+    if rotated:
+        assert files['L'][177].name=='hatp16b-275.fit'
+        del files['L'][177]
+    table=result.with_suffix('.csv')
     if cli is not None:
         # Keep the original file order within each role. All three groups
         # use the same calibration pixel statistics independent of ordering.
         dest=result.resolve()
         dest.parent.mkdir(parents=True,exist_ok=True)
-        csv=dest.with_suffix('.csv')
-        assert not dest.exists() and not csv.exists()
+        assert not dest.exists() and not table.exists()
         flags=['--masters=median:median:median:night'] if kind=='ls-her' else []
         roles=''.join(k*len(paths) for k,paths in files.items())
         paths=[p.resolve() for group in files.values() for p in group]
-        subprocess.run([cli,'calibrate',roles,'mean',dest,*flags,'--align',*paths],
+        subprocess.run([cli,'calibrate',roles,'mean',dest,*flags,
+                        '--similarity' if rotated else '--align',*paths],
                        cwd=dest.parent,check=True,timeout=420)
-        report=subprocess.run([cli,'registration','shift',*[f.resolve() for f in files['L']]],
+        inputs=[p.resolve() for p in files['L']] if legacy else ['--roles='+roles,*flags,*paths]
+        report=subprocess.run([cli,'registration','similarity' if rotated else 'shift',*inputs],
                               cwd=dest.parent,stdout=subprocess.PIPE,check=True,timeout=420)
-        with csv.open('xb') as out:
+        with table.open('xb') as out:
             out.write(report.stdout)
+    if not legacy:
+        with table.open() as f:
+            models=list(csv.DictReader(f))
+        assert len(models)==len(files['L'])
+        assert [int(r['light']) for r in models]==list(range(1,len(models)+1))
+        assert models[0]['status']=='reference'
+        assert all(r['status']=='matched' for r in models[1:])
+        assert all((float(r['a'])<0)==(rotated and i>=177) for i,r in enumerate(models))
     print('FITS SHA-256',hashlib.sha256(result.read_bytes()).hexdigest())
 
     def median(role):
@@ -124,6 +139,27 @@ def check(kind, root, result, cli=None):
         light=(data.astype('f4')-subtract)/scale
         if kind=='whirlpool':
             light=reference(light,header)
+        if not legacy:
+            r=models[k]
+            a,b,dx,dy=map(float,(r['a'],r['b'],r['dx_px'],r['dy_px']))
+            offsets.append((dy,dx))
+            if rotated:
+                assert light.ndim==2
+                moved=affine_transform(light,[[a,b],[-b,a]],offset=(dy,dx),
+                                       order=1,mode='constant',cval=np.nan,prefilter=False)
+                good=np.isfinite(moved)
+                total[good]+=moved[good]
+                counts[good]+=1
+            else:
+                assert a==1 and b==0 and dx.is_integer() and dy.is_integer()
+                dy,dx=int(dy),int(dx)
+                y0,y1=max(0,-dy),min(h,h-dy)
+                x0,x1=max(0,-dx),min(w,w-dx)
+                total[...,y0:y1,x0:x1]+=light[...,y0+dy:y1+dy,x0+dx:x1+dx]
+                counts[y0:y1,x0:x1]+=1
+            if (k+1)%50==0:
+                print('Independently resampled',k+1)
+            continue
         channel=light[1] if light.ndim==3 else light
         points=peaks(channel)
         patch=sky(channel)
@@ -145,17 +181,25 @@ def check(kind, root, result, cli=None):
     want=(total/counts).astype('f4')
     mismatch=np.count_nonzero(actual!=want)
     print(kind,'aligned',len(offsets),'observed range (dy,dx)',np.min(offsets,axis=0),np.max(offsets,axis=0))
-    print('Independent central correlation pixel discrepancy median p95 max',np.percentile(differences,[50,95,100]),
-          'within 1.5 px',np.count_nonzero(np.array(differences)<=1.5),'of',len(offsets))
+    if legacy:
+        print('Independent central correlation pixel discrepancy median p95 max',np.percentile(differences,[50,95,100]),
+              'within 1.5 px',np.count_nonzero(np.array(differences)<=1.5),'of',len(offsets))
     print('samples',actual.size,'unequal',mismatch,'max abs',np.max(np.abs(actual-want)),
           'elapsed s',round(time.monotonic()-start,3))
-    assert np.isfinite(actual).all() and actual.shape==want.shape and mismatch==0
+    assert np.isfinite(actual).all() and actual.shape==want.shape
+    if rotated:
+        np.testing.assert_array_max_ulp(actual.astype('f4'),want,maxulp=1)
+    else:
+        assert mismatch==0
 
 
 if __name__=='__main__':
     if not __debug__:
         raise RuntimeError('Assertions must be enabled')
+    legacy=sys.argv[-1]=='--legacy-vote'
+    if legacy:
+        sys.argv.pop()
     if len(sys.argv) not in (4,5) or sys.argv[1] not in ('ls-her','whirlpool','holomon'):
-        raise SystemExit('Usage: registered_nights.py FIELD ROOT RESULT.fit [CLI]')
+        raise SystemExit('Usage: registered_nights.py FIELD ROOT RESULT.fit [CLI] [--legacy-vote]')
     check(sys.argv[1],Path(sys.argv[2]),Path(sys.argv[3]),
-          Path(sys.argv[4]).resolve() if len(sys.argv)==5 else None)
+          Path(sys.argv[4]).resolve() if len(sys.argv)==5 else None,legacy)

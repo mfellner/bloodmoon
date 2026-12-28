@@ -180,7 +180,16 @@ The SER range is a zero-based starting index and a frame count. The example uses
 bloodmoon registration similarity reference.fit light02.fit light03.fit > alignment.csv
 ```
 
-Choose `shift`, `subpixel`, `correlation` or `similarity`. For faint fields use `bloodmoon stack mean master.fit --correlation light*.fits`. The report’s `field_score` is the normalized dot product at the integer peak before fractional refinement. The independent centroid counts can be low even when the fields agree. The app uses the same calculation with **Alignment report** in Stack. Only included light frames are measured, before calibration and without interpolation. Rows start at 1 with the reference, then follow the remaining light order. The transform maps reference pixel centers to source coordinates as `(a*x - b*y + dx, b*x + a*y + dy)`.
+Choose `shift`, `subpixel`, `correlation` or `similarity`. For faint fields use `bloodmoon stack mean master.fit --correlation light*.fits`. The report’s `field_score` is the normalized dot product at the integer peak before fractional refinement. The independent centroid counts can be low even when the fields agree. The app uses the same calculation with **Alignment report** in Stack. The command above measures the original lights without applying calibration or resampling. Rows start at 1 with the reference, then follow the remaining light order. The transform maps reference pixel centers to source coordinates as `(a*x - b*y + dx, b*x + a*y + dy)`.
+
+For a calibrated report, put `--roles=` after the method, followed by any `--masters=` settings and then the original inputs. Use exactly the same order, corrections and grouping as the integration. Here the first included light is the reference.
+
+```sh
+bloodmoon registration similarity --roles=DLLF --masters=median:median:median:night dark.fit ref.fit light.fit flat.fit > calibrated.csv
+bloodmoon calibrate DLLF mean master.fit --masters=median:median:median:night --similarity dark.fit ref.fit light.fit flat.fit
+```
+
+Choose a fresh CSV name. The shell opens it before the command starts. The CLI writes the report only after checking all selected bytes again. Each light has one row. Missing or rotated matches remain visible in the report so you can inspect them before committing to a stack. Use `shift`, `subpixel`, `similarity`, `correlation` or `field`. For `pairs` use the original or separately calibrated lights.
 
 For exposures on both sides of a meridian flip use `--similarity`. A `rotation` row means the star positions disagree with a simple shift. Inspect a frame reported as `unmatched` before changing your input list. Failed integration reports the one-based light number in processing order, with the reference first. Calibration exposures do not count toward that number. The command leaves the destination untouched. To inspect the candidate stars in zero-based coordinates, run `bloodmoon stars light02.fit --guides`. A `sparse` profile can include unresolved detector artifacts.
 
