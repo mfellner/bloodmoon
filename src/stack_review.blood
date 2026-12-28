@@ -8,6 +8,7 @@ priv struct Exposure {
     included: bool = true
     filtered: bool = false
     role: str = "L"
+    band: str = ""
     metrics: Vec<f64> = []
     flat: Vec<f64> = []
     obs: Vec<str> = []
@@ -98,7 +99,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), GroupDates, Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -123,6 +124,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     if event is .Role(_) { if r.current < r.rows.len() { r.rows[r.current].filtered = false } }
     let reload = false
     match event {
+        .Band(i) => {
+            let names: Vec<str> = ["","S","H","O","R","G","B"]
+            if r.current < r.rows.len() && i < names.len() { r.rows[r.current].band=names[i].clone() }
+        }
         .Target(mx,my) => {
             if r.current >= r.rows.len() || r.w == 0 || r.h == 0 { return }
             if !r.rows[r.current].included || r.rows[r.current].role != "L" { r.notice = "Choose an included light."; return }
@@ -300,6 +305,14 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
         if (row.role != "L" && !(align is .Off)) || !fits_name(row.path) { job.tiled = false }
+    }
+    if palette(job.mode) {
+        if job.order.len() != n { s.review.notice = "Use calibrated mono lights only."; return }
+        if align is .Track(_,_) { s.review.notice = "Choose star alignment or no alignment."; return }
+        let bands = ""
+        for i in job.order { bands.push(channel_code(s.review.rows[i].obs,s.review.rows[i].band)) }
+        if band_warning(job.mode,bands) is .Some(message) { s.review.notice = message.clone(); return }
+        job.mode.push(":$bands")
     }
     if !s.review.checkpoint.is_empty() {
         if !job.tiled { s.review.notice = "Disconnect the checkpoint or choose compatible FITS lights."; return }

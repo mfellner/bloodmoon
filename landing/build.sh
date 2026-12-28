@@ -8,6 +8,7 @@ cp -R landing/builder landing/editor landing/workspace.blood landing/home.css bu
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/chart.blood > build/landing/editor/chart.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/session.blood > build/landing/editor/session.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/migration.blood > build/landing/editor/migration.blood
+sed 's/^namespace bloodmoon$/namespace astro_editor/' src/bands.blood > build/landing/editor/bands.blood
 mkdir -p build/site/host
 cp browser-host/dom.mjs browser-host/task.mjs build/site/host/
 cd build/landing

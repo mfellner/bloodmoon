@@ -60,6 +60,16 @@ priv fn Editor.selection(s: Editor) -> Selection {
     }
     if master_warning(roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
     if s.align == "track" && !valid_motion(track_settings(s.motion,s.anchor)) { run.message = "Enter X,Y for the shift and optional first position."; return run }
+    if palette(s.method) && !run.files.is_empty() {
+        if run.lights != run.files.len() || run.files[0].meta[2] != 1.0 {
+            run.message = "Use calibrated mono lights only."
+            return run
+        }
+        if s.align == "track" { run.message = "Use star alignment or no alignment."; return run }
+        let bands = ""
+        for f in run.files { bands.push(channel_code(f.obs,f.band)) }
+        if band_warning(s.method,bands) is .Some(message) { run.message=message.clone(); return run }
+    }
     if s.method == "drizzle" && !run.files.is_empty() {
         let m = run.files[0].meta
         if m[0]*m[1] > 3000000.0 { run.message = "Drizzle supports inputs up to 3 MP."; return run }
@@ -142,6 +152,13 @@ pub fn Editor.recap(mut s: Editor) {
     }
     s.text("stackSummary","$alignment · ${s.method}  ›")
     s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
+    s.flag("bandRow","hidden",!palette(s.method) || index >= amount || s.frames[index].role != "L")
+    if palette(s.method) && index < amount {
+        let f = s.frames[index]
+        s.text("bandName","Filter · ${channel_code(f.obs,f.band)}")
+        s.value("band",f.band)
+        s.text("integrate","Compose ${std.text.upper(s.method)}")
+    }
     s.flag("role","disabled",index >= amount)
     if index < amount { s.value("role",s.frames[index].role) }
     let group = if index < amount { group_label(s.frames[index].obs) } else { "" }
@@ -205,6 +222,7 @@ pub fn Editor.recap(mut s: Editor) {
         "similarity" => "Rotation + scale matches a rotating star field."
         _ => "Use matching pixel positions for aligned shots or trails."
     }
+    if palette(s.method) { hint.push(" Set each filter in Frames. Matching exposures are averaged in each channel.") }
     if s.method == "rejection" { hint.push(" Counts rejected samples per pixel. Use at least 3 lights.") }
     if n == 2 && (s.method == "sigma" || s.method == "trim") { hint.push(" Two frames cannot reject outliers.") }
     s.text("settingsHint",hint)
@@ -231,7 +249,8 @@ pub fn Editor.recap(mut s: Editor) {
         s.flag("pin-$id","hidden",s.align == "track" || s.align == "off" || f.role != "L")
         s.flag("pin-$id","disabled",!f.on || f.meta.is_empty())
         s.text("pin-$id",if pin { "Unpin" } else { "Pin" })
-        s.text("desc-$id","${role_title(f.role)} · $status · ${shape(f)}")
+        let band = if palette(s.method) && f.role == "L" { " · ${channel_code(f.obs,f.band)}" } else { "" }
+        s.text("desc-$id","${role_title(f.role)}$band · $status · ${shape(f)}")
         s.press("pickframe-$id",viewing)
         s.press("pin-$id",pin)
     }
@@ -327,7 +346,12 @@ pub fn Editor.integrate(mut s: Editor) {
     }
     s.name = "stack-${run.lights}.fits"
     s.summary_text = "${run.lights} lights · ${count-run.lights} calibration · ${s.method} · ${s.align}"
-    let settings = "${s.method},${s.align}"
+    let mode = s.method.clone()
+    if palette(mode) {
+        mode.push(":")
+        for f in run.files { mode.push(channel_code(f.obs,f.band)) }
+    }
+    let settings = "$mode,${s.align}"
     if s.align == "track" { let delta = track_settings(s.motion,s.anchor).replace(",",":"); settings.push(":$delta") }
     if count > run.lights {
         if s.masters.len() == 4 { s.summary_text.push(" · per date") }
@@ -388,6 +412,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         else if id == "startTarget" { s.anchor = e[2].trim(); s.recap() }
         else if id == "motion" { s.motion = e[2].trim(); s.recap() }
         else if key == "include" { s.toggle(row) }
+        else if id == "band" && at < n { s.frames[at].band = e[2].clone(); s.recap() }
         else if id == "role" && at < n {
             s.frames[at].filtered = false
             s.frames[at].role = e[2].clone()

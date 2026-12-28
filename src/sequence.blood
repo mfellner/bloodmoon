@@ -134,7 +134,10 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
 pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { Problem } {
     if frames.is_empty() { fail .Empty }
     let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma","rejection","drizzle","weighted"]
-    if !modes.contains(mode) { fail .Arguments }
+    let spec = mode.split(":")
+    let compose = !spec.is_empty() && palette(spec[0])
+    if !modes.contains(mode) && !compose { fail .Arguments }
+    if compose && (spec.len() > 2 || (align is .Track(_,_)) || (align is .Follow(_,_,_,_))) { fail .Arguments }
     let w = frames[0].w
     let h = frames[0].h
     let planes = frames[0].planes
@@ -155,6 +158,7 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
         }
         models.push(t)
     }
+    if compose { return combine_filters(frames,models,spec,align is .Off)? }
     if mode == "drizzle" {
         return drizzle(frames,models)?
     }
@@ -281,4 +285,80 @@ test "derive a rate and carry an optional anchor with the session" {
     let (a,b) = track_fields(raw)
     assert a == rate && b == "178,701"
     assert track_settings(rate,"") == rate
+}
+
+priv fn combine_filters(frames: Vec<Frame>, models: Vec<Transform>, spec: Vec<str>, aligned: bool) -> Frame fails { Problem } {
+    let order = std.text.upper(spec[0])
+    let bands = ""
+    if spec.len() == 2 {
+        if spec[1].len() != frames.len() { fail .Arguments }
+        for i in 0..spec[1].len() { if spec[1].byte(i) > 127 { fail .Arguments } }
+    }
+    for i in 0..frames.len() {
+        let f = frames[i]
+        if f.planes != 1 || f.mosaic || wcs_card(f,"BAYERPAT").is_some() { fail .Mismatch }
+        let band = if spec.len() == 2 { spec[1][i..i+1].clone() } else { channel_code(observation(f),"") }
+        bands.push(band)
+    }
+    if band_warning(spec[0],bands).is_some() { fail .Arguments }
+    let w = frames[0].w
+    let h = frames[0].h
+    let out = blank(w,h,3)
+    out.cards.push(sky_card("BMPALET","'$order'"))
+    // Keep the reference grid and common attribution, never an individual
+    // filter or exposure time as metadata for a multi-filter product.
+    for card in frames[0].cards {
+        if card.len() != 80 { fail .Header }
+        let key = card[0..8].clone().trim()
+        if key == "ORIGIN" || key == "CPYRIGHT" || key == "OBJECT" || key == "BUNIT" {
+            let common = for f in frames { if !f.cards.contains(card) { break false } } else { true }
+            if common { out.cards.push(card.clone()) }
+            continue
+        }
+        for prefix in ["CRVAL","CRPIX","CTYPE","CDELT","CD1_","CD2_","PC1_","PC2_","CROTA","PV1_","PV2_","CUNIT","A_","B_","AP_","BP_","WCS","RADESYS","EQUINOX","LONPOLE","LATPOLE"] {
+            if key.starts_with(prefix) { out.cards.push(card.clone()); break }
+        }
+    }
+    let n = w*h
+    for c in 0..3 {
+        if c == 2 && order == "HOO" {
+            for j in 0..n { out.data[2*n+j]=out.data[n+j] }
+            break
+        }
+        let indices: Vec<u64> = []
+        for i in 0..frames.len() { if bands.byte(i) == order.byte(c) { indices.push(i) } }
+        for y in 0..h {
+            for x in 0..w {
+                let j = y*w+x
+                let sum: f64 = 0.0
+                let count: u64 = 0
+                for i in indices {
+                    let v = if i == 0 || aligned { frames[i].data[j] }
+                        else { interpolate(frames[i],0,x,y,models[i]) ?? { continue } }
+                    sum+=v.to_f64()
+                    count+=1
+                }
+                if count > 0 { out.data[c*n+j]=(sum/count.to_f64()).to_f32() }
+            }
+        }
+    }
+    out
+}
+
+test "SHO and HOO composition use filter names, retain physical units and require all bands" {
+    let frames: Vec<Frame> = []
+    let filters: Vec<str> = ["'OIII'","'Ha'","'SII'","'Ha'"]
+    for i in 0..4 {
+        let f = blank(2,1,1)
+        let v = i.to_f32()+1.0
+        f.data = [v,-v]
+        f.cards = [sky_card("FILTER",filters[i])]
+        frames.push(move f)
+    }
+    assert stack(frames,.Off,"sho")?.data == [3.0,-3.0,3.0,-3.0,1.0,-1.0]
+    assert stack(frames,.Off,"hoo:HHOO")?.data == [1.5,-1.5,3.5,-3.5,3.5,-3.5]
+    assert stack(frames,.Off,"rgb:BGGR")?.data == [4.0,-4.0,2.5,-2.5,1.0,-1.0]
+    assert (try stack(frames,.Off,"hoo")) is .Err(.Arguments)
+    assert (try stack(frames,.Off,"rgb:RRGG")) is .Err(.Arguments)
+    assert (try stack(frames,.Off,"sho:SHO")) is .Err(.Arguments)
 }

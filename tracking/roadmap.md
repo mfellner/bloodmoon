@@ -40,6 +40,7 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Manual tangent-plane fitting and WCS readout
 - [x] Reference-star color balance and catalog aperture reports with zero point and residuals
 - [x] Guided automatic plate identification from 5–24 local stars with parity and ambiguity checks
+- [x] [SHO, HOO and RGB composition](narrowband.md) with editable filter assignments and registered mono means
 - [x] TAN catalog color calibration using local standard flux ratios and a shared inlier set
 - [ ] Blind plate identification and distorted sky coordinates
 - [ ] Validate against independent photometric standards and real moving objects

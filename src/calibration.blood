@@ -1,6 +1,7 @@
 namespace bloodmoon
 
 pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: str, methods: Vec<str> = ["median","median","median"]) -> Frame fails { Problem } {
+    if mode.is_empty() || palette(mode.split(":")[0]) { fail .Arguments }
     if frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
     if master_methods(std.text.join(methods,":")).is_none() { fail .Arguments }
     let dated = methods.len() == 4

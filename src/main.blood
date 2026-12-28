@@ -28,6 +28,7 @@ bloodmoon frame FILE.ser INDEX OUTPUT
 bloodmoon rgb OUTPUT RED GREEN BLUE
 
 Modes    mean, median, trim, sigma, sum, min, max, weighted, rejection, drizzle
+Color    sho, hoo, rgb (mono FITS FILTER or explicit codes e.g. sho:SHHO)
 Operations run left to right
   bias=FILE dark=FILE flat=FILE debayer=auto|RGGB|BGGR|GRBG|GBRG background
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE

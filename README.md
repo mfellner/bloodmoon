@@ -133,6 +133,8 @@ On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps th
 
 Use **Alignment report** to check raw light frames before stacking. The CSV lists the reference first, then the remaining included lights. Look for weak matches, high residuals or an unexpected rotation. [How to read the report](docs/command-line.md#alignment-report).
 
+In **Stack → Setup** choose **SHO**, **HOO** or **RGB** to combine calibrated monochrome lights. Use **No alignment** for registered masters. Open **Frames** and check the filter for each image. On Mac, scan in **Quality** to read all FITS headers. Choose a filter manually when a label is missing. **SHO** assigns sulfur, hydrogen and oxygen to red, green and blue. **HOO** assigns hydrogen to red and oxygen to both green and blue. Matching exposures are averaged in each channel. Save a session to keep your assignments. [Try a narrowband example](tracking/narrowband.md).
+
 For a faint field where individual stars are difficult to identify, try **Field correlation**. It follows brightness patterns for translations up to 64 pixels per axis. [Try the five-exposure M13 example](tracking/m13.md).
 
 To inspect alignment, select an included light other than the reference and choose **Show residuals**. Mint rings identify matched stars. Coral strokes show the direction and relative size of the remaining error. Check how many stars were matched before trusting a low RMS. These guides stay out of exports.

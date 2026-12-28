@@ -361,3 +361,33 @@ test "Mac stack preview picks the two target positions in both layouts" {
         assert s.review.motion == "10.00000,5.00000"
     }
 }
+
+test "Mac composes mono filters after relink with a non-first reference" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let paths: Vec<str> = ["/one.fit","/two.fit","/three.fit"]
+        for i in 0..3 {
+            let f = blank(16,16,1)
+            f.data[3]=i.to_f32()+1.0
+            save(paths[i],f,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        s.align = .Off
+        s.mode = 8
+        action(mut s,.Integrate)?
+        assert !s.job.active && s.review.notice.contains("missing filters")
+        for i in 0..3 {
+            edit_selection(mut s.review,.Select(i))
+            edit_selection(mut s.review,.Band(i+1))
+        }
+        s.review.reference = 2
+        let text = selection_text(s)?
+        s.review.rows[0].band = ""
+        s.mode = 0
+        resume_session(mut s,text)?
+        assert s.mode == 8 && s.review.rows[0].band == "S"
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.planes == 3 && s.frame.data[3] == 1.0 && s.frame.data[259] == 2.0 && s.frame.data[515] == 3.0
+    }
+}

@@ -1,0 +1,51 @@
+namespace bloodmoon
+
+// A code belongs to a light, independent of file order or the reference.
+// Explicit assignments take precedence over standard FITS filter names.
+pub fn channel_code(meta: Vec<str>, manual: str) -> str {
+    if !manual.is_empty() { return manual.clone() }
+    if meta.len() < 3 { return "?" }
+    let raw = std.text.lower(meta[2].trim()).replace(" ","").replace("-","")
+    match raw {
+        "ha" | "hα" | "halpha" | "h_alpha" => "H"
+        "o3" | "oiii" | "[oiii]" => "O"
+        "s2" | "sii" | "[sii]" => "S"
+        "r" | "red" => "R"
+        "g" | "green" => "G"
+        "b" | "blue" => "B"
+        _ => "?"
+    }
+}
+
+pub fn palette(mode: str) -> bool {
+    mode == "sho" || mode == "hoo" || mode == "rgb"
+}
+
+pub fn band_warning(mode: str, bands: str) -> Option<str> {
+    if !palette(mode) { return .Some("Choose SHO, HOO or RGB.") }
+    let order = std.text.upper(mode)
+    if bands.contains("?") { return .Some("Choose missing filters in Frames.") }
+    for i in 0..bands.len() {
+        let b = bands[i..i+1].clone()
+        if !order.contains(b) { return .Some("Filter $b is outside $order.") }
+    }
+    for i in 0..3 {
+        let b = order[i..i+1].clone()
+        if !bands.contains(b) { return .Some("Missing $b · set filters in Frames.") }
+    }
+    .None
+}
+
+pub fn flag_band(flag: str) -> str {
+    let fields = flag.split(":")
+    if fields.len() == 2 { fields[1].clone() } else { "" }
+}
+
+test "filter aliases and missing or unexpected bands" {
+    assert channel_code(["","","H-alpha"],"") == "H"
+    assert channel_code(["","","O III"],"") == "O"
+    assert channel_code(["","","Ha"],"S") == "S"
+    assert band_warning("sho","SHHO").is_none()
+    assert band_warning("hoo","SHO").is_some()
+    assert band_warning("rgb","RG").is_some()
+}

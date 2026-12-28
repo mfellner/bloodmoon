@@ -30,7 +30,7 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
     if rows.len() != 3 || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
     let h = rows[0]
     let aligns: Vec<str> = ["off","shift","similarity","subpixel","correlation"]
-    let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle"]
+    let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle","sho","hoo","rgb"]
     if h[0] != "Blood Moon 1" || !methods.contains(h[2]) { return .None }
     if !aligns.contains(h[1]) {
         if !h[1].starts_with("track:") || !valid_motion(h[1][6..h[1].len()].clone()) { return .None }
@@ -51,7 +51,9 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
         if !seen.insert(rows[1][i].clone()) { return .None }
         let flag = rows[2][i]
         let flags: Vec<str> = ["on","off","onD","offD","onB","offB","onF","offF"]
-        if !flags.contains(flag) { return .None }
+        let parts = flag.split(":")
+        if parts.is_empty() || parts.len() > 2 || !flags.contains(parts[0]) { return .None }
+        if parts.len() == 2 && (parts[1].len() != 1 || !"SHORGB".contains(parts[1])) { return .None }
         result.keys.push("$j")
         result.flags.push(flag.clone())
     }
@@ -88,13 +90,15 @@ pub fn role_title(role: str) -> str {
     match role { "D" => "Dark", "F" => "Flat", "B" => "Bias", _ => "Light" }
 }
 
-pub fn saved_flag(on: bool, role: str) -> str {
+pub fn saved_flag(on: bool, role: str, band: str = "") -> str {
     let flag = if on { "on" } else { "off" }
     if role != "L" { flag.push(role) }
+    if !band.is_empty() { flag.push(":$band") }
     flag
 }
 
-pub fn flag_role(flag: str) -> str {
+pub fn flag_role(raw: str) -> str {
+    let flag = raw.split(":")[0].clone()
     if flag.ends_with("B") { "B" } else if flag.ends_with("D") { "D" } else if flag.ends_with("F") { "F" } else { "L" }
 }
 

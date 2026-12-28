@@ -29,6 +29,17 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                             button(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
                         }
                     }
+                    if row.role == "L" && s.mode >= 8 {
+                        let band = channel_code(row.obs,row.band)
+                        section(mut v,"band","FILTER · $band")
+                        let labels: Vec<str> = ["Auto","S","H","O","R","G","B"]
+                        v.row("filters",ui.Box {gap:3.0}) { v =>
+                            button(mut v,"auto","Auto",.Review(.Band(0)),row.band.is_empty())
+                            let start: u64 = if s.mode == 10 { 4 } else if s.mode == 9 { 2 } else { 1 }
+                            let end: u64 = if s.mode == 10 { 7 } else { 4 }
+                            for i in start..end { button(mut v,labels[i],labels[i],.Review(.Band(i)),row.band == labels[i]) }
+                        }
+                    }
                     if row.role == "F" && row.flat.len() == 3 {
                         label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
                         label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
@@ -123,8 +134,8 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 }
                 rule(mut v,"line")
                 section(mut v,"combine","COMBINE PIXELS")
-                let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×"]
-                let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Double resolution · 3 MP input limit."]
+                let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×","SHO · S II / Hα / O III","HOO · Hα / O III / O III","RGB · separate filters"]
+                let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Double resolution · 3 MP input limit.","Scan or assign S, H, O in Frames.","Scan or assign H, O in Frames.","Scan or assign R, G, B in Frames."]
                 for i in 0..methods.len() {
                     choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
                 }
@@ -178,7 +189,7 @@ priv fn exposure_label(row: Exposure, limit: u64) -> str {
     "${shorten(name,limit/2-2)}${name[at..name.len()].clone()}"
 }
 
-priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracking: bool) {
+priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracking: bool, composing: bool) {
     let n = r.rows.len()
     let size = std.num.clamp(((h-210.0)/34.0).to_u64(),6,32)
     let start = r.current/size*size
@@ -211,7 +222,8 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                     }
                     v.row("preview",ui.Box { h: .Fill, align: .Center, gap: 5.0 }) { v =>
                         v.on_click(.Review(.Select(i)))
-                        label(mut v,"name",exposure_label(row,22),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
+                        if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,CORAL,ui.FACE_MONO) }
+                        label(mut v,"name",exposure_label(row,if composing { 18 } else { 22 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
                         v.space()
                         if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
                         else if !tracking && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
@@ -257,7 +269,7 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                 label(mut v,"match","Use matching dimensions and color channels.",12.0,MUTED,ui.FACE_MEDIUM)
             }
         } else {
-            exposure_list(r,mut v,count,h,s.align is .Track(_,_))
+            exposure_list(r,mut v,count,h,s.align is .Track(_,_),s.mode >= 8)
             let width = w-528.0
             let current = r.rows[r.current]
             let strip = width >= 480.0 && h >= 580.0

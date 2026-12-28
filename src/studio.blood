@@ -351,7 +351,7 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
 }
 
 priv fn stack_mode(i: u64) -> str {
-    match i { 0 => "mean", 1 => "median", 2 => "trim", 3 => "sigma", 5 => "weighted", 6 => "rejection", 7 => "drizzle", _ => "max" }
+    match i { 0 => "mean", 1 => "median", 2 => "trim", 3 => "sigma", 5 => "weighted", 6 => "rejection", 7 => "drizzle", 8 => "sho", 9 => "hoo", 10 => "rgb", _ => "max" }
 }
 
 priv fn tool_name(i: u64) -> str {

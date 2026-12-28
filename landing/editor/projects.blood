@@ -5,7 +5,7 @@ priv fn Editor.manifest(s: Editor) -> Session {
     if s.align == "track" { p.align = "track:${track_settings(s.motion,s.anchor)}" }
     for f in s.frames {
         p.keys.push(identity(f.name,f.size,f.modified,0))
-        p.flags.push(saved_flag(f.on,f.role))
+        p.flags.push(saved_flag(f.on,f.role,f.band))
     }
     p
 }
@@ -33,6 +33,7 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
         f.filtered = false
         f.on = p.flags[i].starts_with("on")
         f.role = flag_role(p.flags[i])
+        f.band = flag_band(p.flags[i])
         frames.push(move f)
     }
     s.frames = move frames

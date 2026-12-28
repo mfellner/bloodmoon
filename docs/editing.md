@@ -83,3 +83,7 @@ For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selec
 ## Follow a compact moving target
 
 In **Stack → Setup** choose **Moving target**. Include equally spaced exposures in chronological order. Click the object on the first included light, then the last. X increases to the right, Y down. Step through intermediate frames to check the marker. The app looks for a compact peak within 12 pixels of the predicted position. For a diffuse comet, choose **Use constant drift** and enter a shift in pixels per included light. Check both marks again if you change the selected lights.
+
+## Compose a color image
+
+In **Stack → Setup** choose **SHO**, **HOO** or **RGB** to combine calibrated monochrome lights. Use **No alignment** for registered masters. Open **Frames** and check the filter for each image. On Mac, scan in **Quality** to read all FITS headers. Choose a filter manually when a label is missing. **SHO** assigns sulfur, hydrogen and oxygen to red, green and blue. **HOO** assigns hydrogen to red and oxygen to both green and blue. Matching exposures are averaged in each channel. Save a session to keep your assignments.

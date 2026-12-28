@@ -6,6 +6,10 @@ To follow a uniformly moving target, try `bloodmoon stack mean comet.fit --track
 
 For a compact target supply its approximate starting pixel after the shift. For example, `bloodmoon stack mean tracked.fit --track=12,9.66667,178,701 ah-demo-*.fits` predicts (178,701) in the first frame and refines the position in each image. The search uses the mono or green plane. The peak must be within 12 pixels of the prediction, above the local sky by six robust standard deviations and supported by neighboring pixels. Ambiguous, edge and empty regions can fail. The output follows the measured first centroid. Use a constant shift for diffuse targets. See the [exercise and measurements](../tracking/moving-target.md).
 
+## Combine monochrome exposures
+
+Use `bloodmoon stack sho orion.fit sulfur.fit hydrogen.fit oxygen.fit` with prealigned lights that contain FITS FILTER labels. Choose `hoo` for two filters or `rgb` for ordinary red, green and blue lights. To assign filters explicitly use `bloodmoon stack sho:SHHO out.fit s.fit ha1.fit ha2.fit o.fit`. Supply one uppercase letter per light, in file order. The example averages both hydrogen frames into green. For HOO the oxygen average is used twice. Inputs require equal dimensions, linear intensity and compatible units. Calibrate each group first. For shifted, unregistered fields supply a star alignment option after the output path. Moving target alignment is unavailable for color composition. See [measurements and limitations](../tracking/narrowband.md).
+
 ## Siril geometry import
 
 Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.

@@ -94,6 +94,42 @@ try {
     run(dir,cli,'stack','mean','bm'+scene+'.fit',...inputs)
     await compare(dir,scene,inputs,'mean,off\n')
   }
+  if (process.env.NARROWBAND_DIR) {
+    const dir=join(root,'narrowband')
+    mkdirSync(dir)
+    const inputs=['sii.fits','halpha.fits','oiii.fits']
+    const hashes=[
+      '1cfc02e6214385e6b96c3547a6090cb7b3d1fee66b5f2184dadd91d0a785c840',
+      '461b4402bc4596fbf75b23c8ad509e9564ddd69f04d6f3d35baad7b74d5c3d10',
+      '710577b1b1bcca22e1fe99f7cdbc12bcc3ac0822de8072fa77c4169a36f879ab'
+    ]
+    const files=inputs.map((name,i)=>{
+      const data=readFileSync(join(process.env.NARROWBAND_DIR,name))
+      assert.equal(createHash('sha256').update(data).digest('hex'),hashes[i])
+      writeFileSync(join(dir,name),data)
+      return new Blob([data])
+    })
+    reference(dir,'rgbcomp sii.fits halpha.fits oiii.fits -nosum -out=result')
+    const referencePixels=decode(readFileSync(join(dir,'result.fit')))
+    for (const [mode,start,order] of [['sho:SHO',0,[0,1,2]],['hoo:HO',1,[1,2,2]]]) {
+      const file=mode.slice(0,3)+'.fit'
+      run(dir,cli,'stack',mode,file,...inputs.slice(start))
+      const master=readFileSync(join(dir,file))
+      const native=decode(master)
+      const {bytes}=await execute(engine,{files:files.slice(start),symbol:'bm_run',argument:mode+',off\n',a:4,b:93,header:8192,capacity:4000000})
+      assert.ok(master.equals(Buffer.from(bytes)))
+      assert.deepEqual(native.shape,[512,512,3])
+      let delta=0,relative=0
+      for(let j=0;j<native.samples.length;j++){
+        const expected=referencePixels.samples[order[Math.floor(j/262144)]*262144+j%262144]*65535
+        const err=Math.abs(expected-native.samples[j])
+        delta=Math.max(delta,err)
+        relative=Math.max(relative,err/expected)
+      }
+      console.log(mode,'native and Wasm identical, Siril RGB channel max error',delta,'relative',relative)
+      assert.ok(relative<3e-7)
+    }
+  }
   if (process.env.ASTEROID_DIR) {
     const dir=join(root,'asteroid')
     mkdirSync(dir)

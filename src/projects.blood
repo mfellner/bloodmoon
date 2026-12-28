@@ -14,7 +14,7 @@ priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } 
     let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Track(_,_) | .Follow(_,_,_,_) => "track:${track_settings(s.review.motion,s.review.anchor)}" }
     let p = Session { keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,masters:s.review.masters.clone(),method:stack_mode(s.mode) }
-    for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role)) }
+    for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role,row.band)) }
     let text = session_text(p)
     if relink(text,p.keys).is_none() { fail .Mismatch }
     text
@@ -29,13 +29,14 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
         row.filtered = false
         row.included = p.flags[i].starts_with("on")
         row.role = flag_role(p.flags[i])
+        row.band = flag_band(p.flags[i])
         rows.push(move row)
     }
     s.review.rows = move rows
     s.review.current = p.selected
     s.review.reference = p.reference
     s.review.masters = p.masters.clone()
-    s.mode = match p.method { "mean" => 0,"median" => 1,"trim" => 2,"sigma" => 3,"weighted" => 5,"rejection" => 6,"drizzle" => 7,_ => 4 }
+    s.mode = match p.method { "mean" => 0,"median" => 1,"trim" => 2,"sigma" => 3,"weighted" => 5,"rejection" => 6,"drizzle" => 7,"sho" => 8,"hoo" => 9,"rgb" => 10,_ => 4 }
     if p.align.starts_with("track:") {
         let (rate,anchor) = track_fields(p.align[6..p.align.len()].clone())
         s.review.motion = rate
