@@ -9,7 +9,7 @@ pub fn stars(f: Frame) -> Vec<Star> {
     peaks_from_stats(f,base,stats(f.data[base..base+n]))
 }
 
-priv fn peaks_from_stats(f: Frame, base: u64, s: Stats) -> Vec<Star> {
+priv fn peaks_from_stats(f: Frame, base: u64, s: Stats, limit:u64=0) -> Vec<Star> {
     let threshold = s.median + 2.5*s.sigma.to_f32()
     let found: Vec<Star> = []
     for y in 1..f.h-1 {
@@ -23,6 +23,7 @@ priv fn peaks_from_stats(f: Frame, base: u64, s: Stats) -> Vec<Star> {
             }
             if peak {
                 found.push(Star { x: x.to_i64(), y: y.to_i64(), peak: v })
+                if limit>0 && found.len()==limit { return found }
             }
         }
     }
@@ -139,7 +140,7 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
 priv struct Reduction {
     models: Vec<Transform> = []
     grid: CommonGrid = CommonGrid {}
-    refs: Vec<Star> = []
+    refs: Guides = Guides {}
     sky: SkyScan = SkyScan {}
     levels: Vec<f64> = []
     noise: Vec<f64> = []
@@ -172,7 +173,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         if compose { r.order = std.text.upper(spec[0]) }
         if mode == "drizzle" && (align is .Field) { fail .Unsupported }
         if mode == "drizzle" && w*h > 3000000 { fail .Size }
-        if (align is .Shift) || (align is .Subpixel) { r.refs = stars(frames[0]) }
+        if (align is .Shift) || (align is .Subpixel) || (align is .Similarity) { r.refs = guides(frames[0]) }
         if align is .Off { collect_grid(mut r.grid,frames[0]) }
         r.models.push(Transform {})
         return false
@@ -184,13 +185,8 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             .Track(_,_) | .Follow(_,_,_,_) => tile_transform(frames[0],frames[i],align,i)?
             .Off => Transform {}
             .Correlation => correlate(frames[0],frames[i])?
-            .Similarity => similarity(frames[0],frames[i])?
             .Field => star_model(frames[0],frames[i],align)?
-            .Shift | .Subpixel => {
-                let o = register(r.refs,stars(frames[i]))?
-                if align is .Subpixel { fine_shift(frames[0],frames[i],o)? }
-                else { Transform { dx:o.x.to_f64(),dy:o.y.to_f64() } }
-            }
+            .Shift | .Subpixel | .Similarity => guide_light(r.refs,guides(frames[i]),align,i+1)?
         }
         if align is .Off { collect_grid(mut r.grid,frames[i]) }
         r.models.push(t)

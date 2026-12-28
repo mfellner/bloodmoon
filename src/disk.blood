@@ -117,6 +117,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned)?
     }
+    if (d.align is .Shift) || (d.align is .Subpixel) || (d.align is .Similarity) { key.push("/guides1") }
     if checkpoints {
         if d.cp.manifest.is_empty() {
             if !checkpoint_start(mut d.cp,paths,key,size,mut d.layouts)? { return false }

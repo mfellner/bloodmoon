@@ -7,7 +7,8 @@ Blood Moon 0.4.13  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
-bloodmoon info|stars|header IMAGE
+bloodmoon info|header IMAGE
+bloodmoon stars IMAGE [--guides]    Local peaks or guide positions used for star alignment
 bloodmoon quality IMAGE...
 bloodmoon noise IMAGE...
 bloodmoon flats [--bias=MASTER.fit] IMAGE...
@@ -339,6 +340,15 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             save(a[3],f,replace)?
         }
         "info" | "stars" | "header" => {
+            if n==3 && a[0]=="stars" && a[2]=="--guides" {
+                let frame=load(a[1])?
+                prepare_light(mut frame)?
+                let g=guides(frame)
+                print_line("x,y,profile")?
+                let label=if g.sparse.is_empty() { "resolved" } else { "sparse" }
+                for p in g.points { print_line("${p.x},${p.y},$label")? }
+                return
+            }
             if n != 2 { fail .Arguments }
             let f = load(a[1])?
             if a[0] == "stars" {

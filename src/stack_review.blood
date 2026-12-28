@@ -15,6 +15,7 @@ priv struct Exposure {
 }
 
 priv struct Review {
+    suspect:Option<u64> = .None
     undo_match: MatchUndo = MatchUndo {}
     rows: Vec<Exposure> = []
     current: u64 = 0
@@ -97,6 +98,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
 }
 
 priv fn update_review(mut r: Review, refresh_preview: bool) {
+    r.suspect = .None
     r.scanning = false
     r.confirm = false
     if r.rows.is_empty() {
@@ -455,5 +457,6 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     }
     job.incremental = job.mode == "mean" && job.order.len() == n
     s.job = move job
+    s.review.suspect = .None
     s.review.notice = "Preparing stack"
 }

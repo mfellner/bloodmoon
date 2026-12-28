@@ -1,0 +1,157 @@
+namespace bloodmoon
+
+// Broad stars on a ground-based camera can span more pixels than the
+// narrow profiles used for distortion fitting. Estimate a local sky and
+// require support on neighboring sites before matching any bright peak.
+priv fn guide_center(f:Frame,base:u64,x:u64,y:u64) -> Option<Point> {
+    if x<6 || y<6 || x+6>=f.w || y+6>=f.h { return .None }
+    let at=base+y*f.w+x
+    let peak=f.data[at].to_f64()
+    let ring=Vec.with_capacity<f64>(100)
+    for i in 0..169 {
+        let u=(i%13).to_f64()-6.0
+        let v=(i/13).to_f64()-6.0
+        let z=f.data[at-6*f.w-6+(i/13)*f.w+i%13].to_f64()
+        if u*u+v*v>=25.0 { ring.push(z) }
+        if i!=84 && z>=peak { return .None }
+    }
+    let sky=median(mut ring)
+    if peak<=sky { return .None }
+    let supported=0u64
+    let bright=0u64
+    for i in 0..9 {
+        let value=f.data[at-f.w-1+(i/3)*f.w+i%3].to_f64()
+        if i!=4 && value-sky>0.15*(peak-sky) { supported+=1 }
+        if i!=4 && value-sky>0.4*(peak-sky) { bright+=1 }
+    }
+    if supported<4 { return .None }
+    // A broad, bright core must continue past the central 3 × 3 pixels.
+    // Avoid rejecting undersampled stars with a narrow center.
+    if bright>=4 {
+        let wings=0u64
+        for i in 0..25 {
+            if i>=5 && i<20 && i%5!=0 && i%5!=4 { continue }
+            let z=f.data[at-2*f.w-2+(i/5)*f.w+i%5].to_f64()
+            if z-sky>0.01*(peak-sky) { wings+=1 }
+        }
+        if wings<2 { return .None }
+    }
+    // A broad profile needs a larger centroid aperture. Recenter the
+    // weights, keeping the local background and observed pixels fixed.
+    let cx=0.0
+    let cy=0.0
+    for _ in 0..6 {
+        let sx=0.0
+        let sy=0.0
+        let sum=0.0
+        for i in 0..121 {
+            let x0=(i%11).to_f64()-5.0
+            let y0=(i/11).to_f64()-5.0
+            let dx=x0-cx
+            let dy=y0-cy
+            let z=f.data[at-5*f.w-5+(i/11)*f.w+i%11].to_f64()-sky
+            if z<=0.0 { continue }
+            let w=z*std.f64.exp(-(dx*dx+dy*dy)/12.5)
+            sx+=x0*w
+            sy+=y0*w
+            sum+=w
+        }
+        if sum<=0.0 { return .None }
+        cx=sx/sum
+        cy=sy/sum
+    }
+    if cx*cx+cy*cy>4.0 { return .None }
+    .Some(Point {x:x.to_f64()+cx,y:y.to_f64()+cy})
+}
+
+priv struct Guides {
+    points:Vec<Point>=[]
+    sparse:Vec<Star>=[]
+}
+
+priv fn guides(f:Frame) -> Guides {
+    let n=f.w*f.h
+    let base=if f.planes==3 { n } else { 0 }
+    if f.w<3 || f.h<3 || f.data.len()<base+n { return Guides {} }
+    let stats=stats(f.data[base..base+n])
+    let sky=stats.median.to_f64()
+    let mad=Vec.with_capacity<f64>(4096)
+    for k in 0..std.num.min(n,4096) {
+        let i=k*n/std.num.min(n,4096)
+        mad.push(std.f64.abs(f.data[base+i].to_f64()-sky))
+    }
+    let threshold=(sky+std.num.max(8.0*median(mut mad),0.2*stats.sigma)).to_f32()
+    let peaks:Vec<Star>=if f.w<13 || f.h<13 { [] } else { field_peaks(f,base,threshold) }
+    peaks.sort_by { a,b => if a.peak>b.peak { .Less } else if a.peak<b.peak { .Greater } else { .Equal } }
+    let result=Guides {}
+    for p in peaks {
+        if p.peak<=threshold || result.points.len()==48 { break }
+        if guide_center(f,base,p.x.to_u64(),p.y.to_u64()) is .Some(center) {
+            result.points.push(center)
+        }
+    }
+    // Preserve the established sparse-point workflow on undersampled
+    // inputs. A whole map of unresolved detector impulses must fail.
+    if result.points.len()<3 {
+        let raw=peaks_from_stats(f,base,stats,9)
+        result.points.clear()
+        if !raw.is_empty() && raw.len()<=8 {
+            result.points=centroids_from(f,raw)
+            result.sparse=move raw
+        }
+    }
+    result
+}
+
+priv fn guide_model(refs:Guides,src:Guides,mode:Alignment) -> Transform fails {Problem} {
+    if refs.points.is_empty() || src.points.is_empty() { fail .NoStars }
+    if mode is .Similarity { return pair_similarity(refs.points,src.points)? }
+    if !refs.sparse.is_empty() && !src.sparse.is_empty() {
+        let vote=register(refs.sparse,src.sparse)?
+        if mode is .Subpixel { return fine_shift(refs.points,src.points,vote)? }
+        return Transform {dx:vote.x.to_f64(),dy:vote.y.to_f64()}
+    }
+    // An apparently stationary set of hot pixels must not authorize a
+    // translation across a field rotation. First test the sky geometry.
+    let model=pair_similarity(refs.points,src.points)?
+    if model.a<0.0 { fail .Rotation }
+    let dx:Vec<f64>=[]
+    let dy:Vec<f64>=[]
+    let used=0u64
+    for p in refs.points {
+        let q=project(model,p)
+        let (j,_)=nearest_star(src.points,q,used,1.0)
+        if j==src.points.len() { continue }
+        used=used | (1u64<<j)
+        dx.push(src.points[j].x-p.x)
+        dy.push(src.points[j].y-p.y)
+    }
+    if dx.len()<3 { fail .NoStars }
+    let x=median(mut dx)
+    let y=median(mut dy)
+    let spread=0.0
+    for i in 0..dx.len() {
+        let u=dx[i]-x
+        let v=dy[i]-y
+        spread+=u*u+v*v
+    }
+    if spread>dx.len().to_f64() { fail .Rotation }
+    if mode is .Subpixel { return Transform {dx:x,dy:y} }
+    Transform {dx:std.f64.round(x),dy:std.f64.round(y)}
+}
+
+
+// Preserve the original light ordinal through calibration, tiling and
+// async workers. The view maps it back to the ordered capture list.
+priv fn guide_light(refs:Guides,src:Guides,mode:Alignment,index:u64) -> Transform fails {Problem} {
+    match try guide_model(refs,src,mode) {
+        .Ok(model)=>model
+        .Err(.NoStars)=>{
+            if refs.points.is_empty() && src.points.is_empty() { fail .NoStars }
+            if refs.points.is_empty() { fail .Registration(1,false) }
+            fail .Registration(index,false)
+        }
+        .Err(.Rotation)=>{ fail .Registration(index,true) }
+        .Err(e)=>{ fail e }
+    }
+}

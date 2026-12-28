@@ -64,6 +64,7 @@ pub struct Editor {
     recovery: bool = false
     pending_history: History = History {}
     selected: str = ""
+    failed_id: str = ""
     reviewing: bool = false
     checking: str = ""
     shown: str = ""

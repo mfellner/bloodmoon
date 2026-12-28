@@ -2,9 +2,7 @@ namespace bloodmoon
 
 // Translation in source pixels. Use peak voting to get into the right
 // neighborhood, then take the median centroid displacement on each axis.
-priv fn fine_shift(reference: Frame, source: Frame, coarse: Offset) -> Transform fails { Problem } {
-    let a = centroids(reference)
-    let b = centroids(source)
+priv fn fine_shift(a:Vec<Point>, b:Vec<Point>, coarse: Offset) -> Transform fails { Problem } {
     let dx: Vec<f64> = []
     let dy: Vec<f64> = []
     for p in a {
@@ -155,7 +153,7 @@ test "fractional centroids, drizzle surface brightness, sky offsets and rejected
         b.data[i] = 6.0
         b.data[i+1] = 2.0
     }
-    let t = fine_shift(a,b,Offset {})?
+    let t = star_model(a,b,.Subpixel)?
     assert std.f64.abs(t.dx-0.25) < 0.00001
     let list: Vec<Frame> = [move a,move b]
     let big = stack(list,.Subpixel,"drizzle")?

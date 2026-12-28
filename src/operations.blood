@@ -16,6 +16,8 @@ pub fn explain(e: Problem) -> str {
         .Bayer => "No usable Bayer pattern. Choose the pattern at the first stored pixel or check the file header."
         .BadFlat => "Invalid divisor or non-positive flat sample."
         .NoStars => "No reliable star signal. Check alignment or aperture."
+        .Registration(i,rotation) => if rotation { "Light $i · The sky rotated or changed scale. Choose Rotation + scale or use --similarity." } else { "Light $i · No reliable star signal. Check this light or exclude it and retry." }
+        .Rotation => "The sky rotated or changed scale. Choose Rotation + scale or use --similarity."
         .Distortion => "Distortion fit rejected. Check star coverage and positions or use a linear fit."
         .Arguments => "Invalid arguments. Run bloodmoon --help."
         .Exists => "Output exists. Choose a new name."

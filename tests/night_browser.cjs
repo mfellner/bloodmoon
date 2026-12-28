@@ -11,9 +11,9 @@ const withSite=require('./site.cjs')
 const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
 assert.ok(['ls-her','holomon','whirlpool'].includes(which))
 const rgb=which==='whirlpool',hol=which==='holomon'
-const registered=align==='shift'
+const registered=align===(hol?'similarity':'shift')
 assert.ok(registered||(!rgb&&align==='off'))
-const counts=hol?/368 of 420/:rgb?/43 of 43/:/52 of 52/
+const counts=hol?(registered?/367 of 420/:/368 of 420/):rgb?/43 of 43/:/52 of 52/
 const her=which==='ls-her'
 const rows=her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
   .map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : require('../tracking/'+which+'.json')
@@ -26,7 +26,7 @@ const viewport=mobile?portrait:{width:1440,height:910}
 const referenceHashes={
   'ls-her':'4bfabacdf34dc94ddfe2edc489d861820202c19e5dadcfe5ed26766f36527f72',
   'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
-  'holomon':'8eb9ce83e29ec65f7c6632b400fb1fb22aafee8784cf06bdfc0e2394962e903f'
+  'holomon':'9d23230a063f762d23da3202be698fdc5ebc9c7ca7727ee438d34a9ec1099371'
 }
 const sha=registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
   '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'
@@ -117,6 +117,36 @@ async function trial(base,page,dir){
     assert.ok(await id('integrate').isDisabled())
     assert.ok(await id('stackError').textContent())
     await id('groupByDate').selectOption('all')
+    if(registered){
+      const lost=rows.findIndex(r=>r[0]==='hatp16b-275.fit')
+      assert.ok(lost>0)
+      const before=await id('frameName').textContent()
+      const zoom=await id('preview').evaluate(el=>el.getBoundingClientRect().width)
+      await click('integrate')
+      await ready()
+      assert.match(await id('stackError').textContent(),/hatp16b-275\.fit.*star signal/)
+      assert.equal(await id('frameName').textContent(),before)
+      assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+      assert.match(await id('stackCount').textContent(),/368 of 420/)
+      assert.equal(await id('inspectFailure').textContent(),'Review frame '+(lost+1))
+      await click('inspectFailure')
+      await ready()
+      assert.ok(await id('inspectFailure').isHidden())
+      assert.equal(await id('frameName').textContent(),rows[lost][0])
+      assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-zoom)<1)
+      if(mobile)await click('includeCurrent')
+      else await row('pickframe').nth(lost).press('Space')
+      assert.match(await id('stackCount').textContent(),counts)
+      await click('undoChoice')
+      assert.ok(await row('include').nth(lost).isChecked())
+      await click('includeCurrent')
+      assert.ok(!(await row('include').nth(lost).isChecked()))
+      await press(row('pickframe').nth(selected))
+      await ready()
+      assert.equal(await id('frameName').textContent(),before)
+      assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+      console.log('Recovered from failed light',lost+1,'after inspection, explicit exclusion, undo and repeat')
+    }
   }
   assert.equal(await id('stackError').textContent(),'')
   assert.match(await id('stackCount').textContent(),counts)

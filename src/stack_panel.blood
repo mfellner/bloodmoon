@@ -201,6 +201,9 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             else if s.review.confirm {
                 button(mut v,"replace","Replace & stack",.Integrate,true)
                 button(mut v,"cancel","Cancel",.Review(.Cancel),false)
+            } else if s.review.suspect is .Some(i) {
+                button(mut v,"review-failure","View ${i+1}",.Review(.Select(i)),true)
+                button(mut v,"retry","Retry",.Integrate,false)
             } else { button(mut v,"go",if calibration > 0 { "Calibrate & stack $count lights" } else { "Stack $count frames" },.Integrate,true) }
         }
     }

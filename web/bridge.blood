@@ -335,6 +335,16 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
     put(bytes,mut out,HEADER)?
 }
 
+// Return a light ordinal, never a path. Only the editor knows how the
+// current reference and exclusions map to original review rows.
+priv fn web_error(err:Problem) -> str {
+    if err is .Registration(number,turned) {
+        let reason=if turned { "Choose Rotation + scale." } else { "No reliable star signal. Check this light or exclude it and retry." }
+        return "registration=$number\n$reason"
+    }
+    explain(err)
+}
+
 @export("bm_run")
 fn bm_run(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 {
     run_job(data,recipe,mode,quality,mut out) catch {
@@ -342,7 +352,7 @@ fn bm_run(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u
             let message = match e {
                 .Size => "Check crop bounds or size. Limit 12 MP per file and 24 MP per stack."
                 .Arguments => "Check adjustment values and recipe operations."
-                _ => explain(e)
+                _ => web_error(e)
             }
             let _ = put(std.bytes.of_str(message),mut out,0) ?? 0
             0

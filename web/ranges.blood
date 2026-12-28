@@ -402,7 +402,7 @@ fn bm_ranges(handle:u64,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8])
             let message=match err {
                 .Size=>"Check file size and dimensions. Use up to 512 FITS files of 12 MP each."
                 .Arguments=>"Choose a tiled FITS reduction and check calibration roles."
-                _=>explain(err)
+                _=>web_error(err)
             }
             let _=put(std.bytes.of_str(message),mut out,0) ?? 0
             return 0

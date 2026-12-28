@@ -191,7 +191,9 @@ For a faint field where individual stars are difficult to identify, try **Field 
 
 To inspect alignment, select an included light other than the reference and choose **Show residuals**. Mint rings identify matched stars. Coral strokes show the direction and relative size of the remaining error. Check how many stars were matched before trusting a low RMS. These guides stay out of exports.
 
-For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** supports dithered translations and **Rotation + scale** with inputs up to 3 MP. Use at least three well-separated stars for rotating fields.
+For a night that crosses a meridian flip, choose **Rotation + scale**. Translation and Subpixel stop when the matched stars show a half turn or too much variation for a shift. On Mac choose **View** with the indicated frame number. In the browser choose **Review frame**. Check the image before changing alignment or excluding a failed exposure with **Space**. The first failure leaves your selection, pinned reference and previous result intact.
+
+For small shifts with at least three well-separated stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** supports dithered translations and **Rotation + scale** with inputs up to 3 MP. Use at least three well-separated stars for rotating fields.
 
 To remove poor exposures from the current selection, choose a metric and enter a minimum star count or maximum sky, FWHM or eccentricity. On the web open **Filter included lights**. Choose **Apply** after scanning. Unknown shape measurements stay included. **Undo filters** restores the filtered lights. Calibration rows and manual exclusions stay unchanged.
 

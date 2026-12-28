@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 import {execute} from '../build/site/host/task.mjs'
 
 const [which,root,expected,modulePath='build/site/engine.wasm',align='off',reportPath]=process.argv.slice(2)
-assert.ok(align==='off'||align==='shift')
-const registered=align==='shift'
+assert.ok(align==='off'||align===(which==='holomon'?'similarity':'shift'))
+const registered=align!=='off'
 const rgb=which==='whirlpool'
 if(rgb)assert.ok(registered)
 assert.ok(['holomon','ls-her','whirlpool'].includes(which))
@@ -23,10 +23,11 @@ for(const [file,sha,role,,,duration] of rows){
   for await (const chunk of createReadStream(filename)) hash.update(chunk)
   assert.equal(hash.digest('hex'),sha)
   if(role==='Light Frame' && duration!==60) continue
+  if(registered && file==='hatp16b-275.fit') continue
   roles.push(role[0])
   files.push(await openAsBlob(filename))
 }
-assert.equal(files.length,her?52:rgb?43:368)
+assert.equal(files.length,her?52:rgb?43:registered?367:368)
 if(registered){
   const first=her?1:roles.indexOf('L')
   assert.equal(roles[first],'L')

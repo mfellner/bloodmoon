@@ -182,7 +182,9 @@ bloodmoon registration similarity reference.fit light02.fit light03.fit > alignm
 
 Choose `shift`, `subpixel`, `correlation` or `similarity`. For faint fields use `bloodmoon stack mean master.fit --correlation light*.fits`. The report’s `field_score` is the normalized dot product at the integer peak before fractional refinement. The independent centroid counts can be low even when the fields agree. The app uses the same calculation with **Alignment report** in Stack. Only included light frames are measured, before calibration and without interpolation. Rows start at 1 with the reference, then follow the remaining light order. The transform maps reference pixel centers to source coordinates as `(a*x - b*y + dx, b*x + a*y + dy)`.
 
-`matched` counts unique pairs from at most 32 bright stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. This is a diagnostic on the same stars used for fitting, not an external accuracy estimate.
+For exposures on both sides of a meridian flip use `--similarity`. A `rotation` row means the star positions disagree with a simple shift. Inspect a frame reported as `unmatched` before changing your input list. Failed integration reports the one-based light number in processing order, with the reference first. Calibration exposures do not count toward that number. The command leaves the destination untouched. To inspect the candidate stars in zero-based coordinates, run `bloodmoon stars light02.fit --guides`. A `sparse` profile can include unresolved detector artifacts.
+
+`matched` counts unique pairs from at most 48 guide stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. Measure independent stars to estimate accuracy.
 
 ### Check distortion between solved exposures
 

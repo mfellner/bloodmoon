@@ -15,9 +15,7 @@ priv fn star_model(ref: Frame, f: Frame, mode: Alignment) -> Transform fails { P
     if mode is .Correlation { return correlate(ref,f)? }
     if mode is .Similarity { return similarity(ref,f)? }
     if !(mode is .Shift) && !(mode is .Subpixel) { fail .Arguments }
-    let shift = register(stars(ref),stars(f))?
-    if mode is .Subpixel { return fine_shift(ref,f,shift)? }
-    Transform {dx:shift.x.to_f64(),dy:shift.y.to_f64()}
+    guide_model(guides(ref),guides(f),mode)?
 }
 
 priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> str fails { Problem } {
@@ -30,13 +28,16 @@ priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> s
             .Err(e)=>{ fail e }
         }
     }
+    let refs=guides(ref)
+    let src=if index==1 { refs.clone() } else { guides(f) }
     let t = if index == 1 { Transform {} } else {
-        let model = try star_model(ref,f,mode)
+        let model = if mode is .Correlation { try correlate(ref,f) } else { try guide_model(refs,src,mode) }
         if model is .Err(.NoStars) { return "$index,unmatched,0,,,,,," }
+        if model is .Err(.Rotation) { return "$index,rotation,0,,,,,," }
         let .Ok(value) = model else { fail .Arguments }
         value
     }
-    let (n,error,_) = fit(t,centroids(ref),centroids(f),1.5)
+    let (n,error,_) = fit(t,refs.points,src.points,1.5)
     let rms = if n > 0 { std.text.fmt_f64_fixed(std.f64.sqrt(error/n.to_f64()),6) } else { "" }
     let score = if mode is .Correlation { std.text.fmt_f64_fixed(if index == 1 { 1.0 } else { t.score },6) } else { "" }
     let status = if index == 1 { "reference" } else if mode is .Correlation { "correlated" } else if n < 3 { "weak" } else { "matched" }
@@ -93,10 +94,10 @@ pub fn residual_vectors(ref: Frame, f: Frame, mode: Alignment) -> Vec<Vec<f64>> 
         return points
     }
     let model = star_model(ref,f,mode)?
-    let src = centroids(f)
+    let src = guides(f).points
     let used: u64 = 0
     let result: Vec<Vec<f64>> = []
-    for p in centroids(ref) {
+    for p in guides(ref).points {
         let q = project(model,p)
         let (j,_) = nearest_star(src,q,used,1.5)
         if j == src.len() { continue }

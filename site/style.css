@@ -321,6 +321,8 @@ dialog .primary{width:100%;padding:11px}
 #runStack>*{grid-column:1/-1;min-width:0;margin:0}
 #runStack #reference{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 #runStack #stackCount{font-size:11px}
+#runStack #inspectFailure{grid-column:1}
+#runStack #inspectFailure:not([hidden])+#integrate{grid-column:2}
 #stackSummary{font-size:12px;padding:4px 0;justify-content:start;background:transparent;color:var(--ink)}
 #stackSummary:hover{color:var(--coral)}
 #plot button{height:74px;min-width:34px;background:var(--sky);flex-direction:column;align-items:center;justify-content:end;gap:6px;border-radius:5px}
@@ -448,7 +450,7 @@ dialog .primary{width:100%;padding:11px}
  #review .heading button{min-height:44px;padding:5px 8px}
  #resultActions{gap:3px;width:100%}
  #resultActions button{flex:1;padding:2px 3px;font-size:11px;white-space:normal;line-height:1.15}
- #runStack #integrate{min-height:44px;padding:4px}
+ #runStack #integrate,#runStack #inspectFailure{min-height:44px;padding:4px}
 }
 @media(min-width:568px) and (max-height:460px) and (orientation:landscape){
  /* A finished stack uses the gap in the top bar for its three actions.

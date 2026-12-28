@@ -13,7 +13,10 @@ priv fn project(t: Transform, p: Point) -> Point {
 }
 
 priv fn centroids(f: Frame) -> Vec<Point> {
-    let peaks = stars(f)
+    centroids_from(f,stars(f))
+}
+
+priv fn centroids_from(f:Frame,peaks:Vec<Star>) -> Vec<Point> {
     let out: Vec<Point> = []
     let base = if f.planes == 3 { f.w*f.h } else { 0 }
     for i in 0..std.num.min(32,peaks.len()) {
@@ -91,10 +94,13 @@ priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> 
 }
 
 pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem } {
-    let refs = centroids(reference)
-    let src = centroids(source)
+    guide_model(guides(reference),guides(source),.Similarity)?
+}
+
+priv fn pair_similarity(refs:Vec<Point>,src:Vec<Point>) -> Transform fails {Problem} {
     let nr = std.num.min(refs.len(),12)
     let ns = std.num.min(src.len(),12)
+    let alternate=1.0e30f64
     let best = Transform {}
     let matches: u64 = 0
     let residual: f64 = 0.0
@@ -116,7 +122,19 @@ pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem 
                     let b = (v*x-u*y)/den
                     let trial = Transform { a, b, dx: src[k].x-a*refs[i].x+b*refs[i].y, dy: src[k].y-b*refs[i].x-a*refs[i].y }
                     let (n,err,model) = fit(trial,refs,src,1.5)
-                    if n > matches || (n == matches && err < residual) {
+                    if n<matches || n<3 { continue }
+                    // If the same stars support a geometrically different
+                    // solution just as well, the orientation is ambiguous.
+                    if n>matches { alternate=1.0e30 }
+                    else {
+                        for p in refs {
+                            if field_distance(project(model,p),project(best,p))>9.0 {
+                                alternate=std.num.min(alternate,std.num.max(err,residual))
+                                break
+                            }
+                        }
+                    }
+                    if n>matches || err<residual {
                         matches = n
                         residual = err
                         best = model
@@ -126,6 +144,9 @@ pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem 
         }
     }
     if matches < 3 { fail .NoStars }
+    // Refuse to choose between distinct solutions separated by less than
+    // five hundredths of a pixel RMS at the same inlier count.
+    if std.f64.sqrt(alternate/matches.to_f64())<=std.f64.sqrt(residual/matches.to_f64())+0.05 { fail .NoStars }
     let (n,_,final) = fit(best,refs,src,1.0)
     if n < std.num.max(3,std.num.min(refs.len(),src.len())/5) { fail .NoStars }
     final

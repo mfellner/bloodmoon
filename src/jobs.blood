@@ -203,6 +203,19 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, s
 }
 
 priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
+    if err is .Registration(number,turned) {
+        let light=0u64
+        for p in 0..j.order.len() {
+            if !j.roles.is_empty() && j.roles.byte(p)!=76 { continue }
+            light+=1
+            if light!=number { continue }
+            let i=j.order[p]
+            s.review.suspect=.Some(i)
+            s.review.notice=if turned { "Frame ${i+1} · Choose Rotation + scale." } else { "Frame ${i+1} · Check or exclude this light and retry." }
+            s.job=StackJob {}
+            return
+        }
+    }
     let k=if j.report.target.path.is_empty() { j.times.len() } else { j.report.next }
     let label = if k < j.order.len() {
         let i = j.order[k]+1

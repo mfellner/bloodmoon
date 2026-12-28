@@ -133,7 +133,32 @@ pub fn Editor.develop(mut s: Editor) {
     s.status("Ready")
 }
 
+pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
+    if !message.starts_with("registration=") { return false }
+    let parts=message.split("\n")
+    if parts.len()!=2 { return false }
+    let number=std.num.parse_u64(parts[0][13..parts[0].len()]) ?? 0
+    let run=s.selection()
+    let light=0u64
+    for f in run.files {
+        if f.role!="L" { continue }
+        light+=1
+        if light!=number { continue }
+        let row=s.position(f.id)+1
+        s.failed_id=f.id.clone()
+        s.text("stackError","${f.name} · ${parts[1]}")
+        s.status("Frame $row · ${parts[1]}",true)
+        s.text("inspectFailure","Review frame $row")
+        s.flag("inspectFailure","hidden",false)
+        s.text("integrate","Retry")
+        return true
+    }
+    false
+}
+
 pub fn Editor.recap(mut s: Editor) {
+    s.failed_id=""
+    s.flag("inspectFailure","hidden",true)
     let run = s.selection()
     let n = run.files.len()
     let amount = s.frames.len()
@@ -408,6 +433,7 @@ pub fn Editor.integrate(mut s: Editor) {
         s.prompt("the new stack")
         return
     }
+    if !s.failed_id.is_empty() { s.recap() }
     s.name = "stack-${run.lights}.fits"
     s.summary_text = "${run.lights} lights · ${count-run.lights} calibration · ${s.method} · ${s.align}"
     let mode = s.method.clone()
@@ -450,7 +476,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     let n = s.frames.len()
     if s.replace_stack { return true }
     let action = id.clone()
-    if kind == "click" && (key == "workspace" || id == "stackSummary") {
+    if kind == "click" && (key == "workspace" || id == "stackSummary" || id=="inspectFailure") {
         let pane = if id == "stackSummary" { 2u64 } else { std.num.parse_u64(field(parts,1)) ?? 0 }
         if pane > 2 { return true }
         for i in 0..3 {
@@ -458,6 +484,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             s.press("workspace-$i",i == pane)
         }
         s.cmd(["prop","reviewBody","scrollTop","0"])
+        if id=="inspectFailure" && s.position(s.failed_id)<n {
+            s.selected=s.failed_id.clone()
+            s.preview_frame()
+            s.cmd(["focus","pickframe-${s.selected}"])
+        }
         return true
     }
     if kind == "key" && key == "pickframe" {

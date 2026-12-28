@@ -208,6 +208,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key == "review" || key == "validate" || key=="sourceKey" { s.checked(key,error,header); return }
     if !error.is_empty() {
         s.recover(key)
+        if key=="stack" && s.reviewing && s.stack_problem(error) { return }
         if key == "vectors" {
             s.text("residualHint",if error.contains("changed after review") { error.clone() } else { "No reliable match. Try another light or alignment method." })
             s.status("Could not measure residuals.",true)

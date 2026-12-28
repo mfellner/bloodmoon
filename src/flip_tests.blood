@@ -1,0 +1,101 @@
+namespace bloodmoon
+
+// Artificial fixed detector defects are brighter than the resolved stars.
+// The sky rotates independently of the sensor.
+priv fn flip_chart(turned:bool,defects:bool,light:bool) -> Frame {
+    let f=blank(240,192,1)
+    if light {
+        for p in [8687u64,5179,12872,10864,27541,19751,37103,32808,38984,26909,30405,35928] {
+            let at=if turned { f.data.len()-1-p } else { p }
+            for k in 0..225 {
+                let x=(k%15).to_f64()-7.0
+                let y=(k/15).to_f64()-7.0
+                f.data[at+(k/15)*f.w+k%15-7*f.w-7]=((100.0+(p%71).to_f64())*std.f64.exp(-(x*x+y*y)/16.0)).to_f32()
+            }
+        }
+    }
+    if defects {
+        for j in 0..46 {
+            let x=(j*37+83)%222+9
+            let y=(j*79+41)%170+9
+            f.data[y*f.w+x]=1200.0+j.to_f32()
+        }
+    }
+    f
+}
+
+test "a half turn must not align the detector instead of the sky" {
+    let a=flip_chart(false,true,true)
+    let b=flip_chart(true,true,true)
+    let t=similarity(a,b)?
+    assert std.f64.abs(t.a+1.0)<0.001 && std.f64.abs(t.b)<0.001
+    assert std.f64.abs(t.dx-239.0)<0.1 && std.f64.abs(t.dy-191.0)<0.1
+    assert (try star_model(a,b,.Shift)) is .Err(_)
+    assert (try star_model(a,b,.Subpixel)) is .Err(_)
+    let inputs:Vec<Frame>=[a.clone(),b.clone()]
+    assert (try stack(inputs,.Shift,"median")) is .Err(_)
+    let signal=stack(inputs,.Similarity,"mean")?
+    assert signal.data[8687]>100.0
+    assert registration_row(a,b,.Similarity,2)?.starts_with("2,matched,")
+}
+
+test "a dense detector defect map is not an astronomical solution" {
+    let f=flip_chart(false,true,false)
+    assert (try star_model(f,f,.Shift)) is .Err(_)
+    assert (try star_model(f,f,.Similarity)) is .Err(_)
+}
+
+test "a sharp three peak field still admits a sparse shift" {
+    let a=blank(28,30,1)
+    let b=blank(28,30,1)
+    for i in [92u64,352,591] {
+        a.data[i]=17.0
+        b.data[i+2]=19.0
+    }
+    let t=star_model(a,b,.Shift)?
+    assert t.dx==2.0 && t.dy==0.0
+}
+
+test "repeated guide star geometry has no unique orientation" {
+    let a=blank(240,192,1)
+    for pt in [39u64,119,199] {
+        for row in [32u64,96,160] {
+            for j in 0..169 {
+                let u=(j%13).to_f64()-6.0
+                let v=(j/13).to_f64()-6.0
+                a.data[(row+j/13-6)*a.w+pt+j%13-6]=(100.0*std.f64.exp(-(u*u+v*v)/8.0)).to_f32()
+            }
+        }
+    }
+    assert (try star_model(a,a,.Similarity)) is .Err(.NoStars)
+}
+
+test "fixed three by three detector defects do not supply a solution" {
+    let a=flip_chart(false,true,false)
+    for j in 0..46 {
+        let x=(j*37+83)%222+9
+        let y=(j*79+41)%170+9
+        for i in 0..9 {
+            if i!=4 { a.data[(y+i/3-1)*a.w+x+i%3-1]=650.0 }
+        }
+    }
+    assert (try star_model(a,a,.Similarity)) is .Err(.NoStars)
+}
+
+test "small measurement noise does not resolve a symmetric field" {
+    let a:Vec<Point>=[]
+    for x in [30.0f64,94.0,158.0] {
+        for y in [25.0f64,89.0,153.0] { a.push(Point {x,y}) }
+    }
+    a[0].x+=0.041
+    assert (try pair_similarity(a,a)) is .Err(.NoStars)
+}
+
+test "failed guides identify the correct light including an empty reference" {
+    let a=flip_chart(false,false,true)
+    let b=blank(240,192,1)
+    assert (try tile_transform(b,a,.Shift,8)) is .Err(.Registration(1,false))
+    assert (try tile_transform(a,b,.Similarity,8)) is .Err(.Registration(9,false))
+    assert guides(blank(0,0,1)).points.is_empty()
+    assert guides(blank(1,8,1)).points.is_empty()
+}
