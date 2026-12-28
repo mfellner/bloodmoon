@@ -1,0 +1,90 @@
+[
+  {
+    "id": "ibcj03k7q",
+    "visit": 3,
+    "index": 1,
+    "split": "registration",
+    "mjd": 55178.83256296296,
+    "exposure": 252.937439,
+    "ra": 201.69827958337225,
+    "dec": -47.472228049036005,
+    "sha256": "0ae6e6db2a2927d8d19008253c4e1522b4b4fd9d42f1d505e3696ebbc4eb3dd4"
+  },
+  {
+    "id": "ibcj03kdq",
+    "visit": 3,
+    "index": 2,
+    "split": "registration",
+    "mjd": 55178.89105813657,
+    "exposure": 252.937439,
+    "ra": 201.70792824108474,
+    "dec": -47.47785116199006,
+    "sha256": "903d2bd5a2ed9edbea82717e31b9a2da6942ef94f1cbcabac4e6d7705285e1ac"
+  },
+  {
+    "id": "ibcj06z9q",
+    "visit": 6,
+    "index": 0,
+    "split": "registration",
+    "mjd": 55281.36224059028,
+    "exposure": 252.937439,
+    "ra": 201.70730902215774,
+    "dec": -47.470835122353435,
+    "sha256": "b8f72eb3838938e7454ec2c37de43b31e9cba54019cf073946762024e433cc6c"
+  },
+  {
+    "id": "ibcj06zjq",
+    "visit": 6,
+    "index": 1,
+    "split": "registration",
+    "mjd": 55281.426974305556,
+    "exposure": 252.937439,
+    "ra": 201.7043177924141,
+    "dec": -47.47920552220654,
+    "sha256": "f9f1f27c285425b964c1f717b3a84166b7db3da8bc7ce9bc8ed35524e92a44ba"
+  },
+  {
+    "id": "ibcj06zpq",
+    "visit": 6,
+    "index": 2,
+    "split": "registration",
+    "mjd": 55281.485515775465,
+    "exposure": 252.937439,
+    "ra": 201.701325623144,
+    "dec": -47.487575838880815,
+    "sha256": "b77b22cea0ef7aea1cd20440390b15ab563b7d6e8d3b1fbf20d6820190073fda"
+  },
+  {
+    "id": "ibcj08j0q",
+    "visit": 8,
+    "index": 0,
+    "split": "registration",
+    "mjd": 55433.08277642361,
+    "exposure": 252.937439,
+    "ra": 201.709655979557,
+    "dec": -47.480254405593286,
+    "sha256": "9d0b0a9db13f1a017320fef34f84d0d16878edc6e57e21a99ee1191b35cc7f6f"
+  },
+  {
+    "id": "ibcj07efq",
+    "visit": 7,
+    "index": 1,
+    "split": "registration",
+    "mjd": 55442.18922346065,
+    "exposure": 252.937439,
+    "ra": 201.69515766451053,
+    "dec": -47.472049462299395,
+    "sha256": "242ac21ea5bfc5dfcb67fda0c6535d7b390329c40dab2b65d00ad46156bc4efe"
+  },
+  {
+    "id": "ibcj01u3q",
+    "visit": 1,
+    "index": 1,
+    "split": "registration",
+    "mjd": 55175.83714568287,
+    "exposure": 252.937439,
+    "ra": 201.69880276173564,
+    "dec": -47.48500394662315,
+    "sha256": "d8ae1d95409dce4857fdeaf0d14ac5037423e21349735941b95ea3720b257ccc"
+  }
+]

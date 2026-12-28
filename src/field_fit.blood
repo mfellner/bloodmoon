@@ -2,8 +2,9 @@ namespace bloodmoon
 
 // Columns are 1, x, y, x², xy, y² about the first star in units of
 // the image dimensions. Fit both tangent coordinates with the same QR.
-priv fn quadratic(rows: Vec<Vec<f64>>) -> Vec<Vec<f64>> fails { Problem } {
+priv fn quadratic(rows: Vec<Vec<f64>>, affine: bool = false) -> Vec<Vec<f64>> fails { Problem } {
     let n = rows.len()
+    let terms: u64 = if affine { 3 } else { 6 }
     let a: Vec<Vec<f64>> = []
     let r: Vec<Vec<f64>> = []
     for j in 0..8 {
@@ -11,7 +12,7 @@ priv fn quadratic(rows: Vec<Vec<f64>>) -> Vec<Vec<f64>> fails { Problem } {
         for row in rows { v.push(row[j]) }
         a.push(move v)
     }
-    for i in 0..6 {
+    for i in 0..terms {
         let norm: f64 = 0.0
         for x in a[i] { norm+=x*x }
         norm = std.f64.sqrt(norm)
@@ -31,10 +32,10 @@ priv fn quadratic(rows: Vec<Vec<f64>>) -> Vec<Vec<f64>> fails { Problem } {
     let result: Vec<Vec<f64>> = []
     for j in 6..8 {
         let p = Vec.filled<f64>(6,0.0)
-        for k in 0..6 {
-            let i = 5-k
+        for k in 0..terms {
+            let i = terms-1-k
             let t = r[i][j]
-            for m in i+1..6 { t-=r[i][m]*p[m] }
+            for m in i+1..terms { t-=r[i][m]*p[m] }
             p[i] = t/r[i][i]
         }
         result.push(move p)

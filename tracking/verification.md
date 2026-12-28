@@ -248,3 +248,7 @@ The Whirlpool light had a valid celestial solution and the CLI matched 31 stars,
 ## Full precision in field tables · build 59
 
 All six full-precision development tables were refused. Preserve 256 floating-point coordinates through CSV processing, Undo, bypass, Redo and history import. Keep limits for other operations. Compare identical pixels and residuals using 48 fit stars, 16 checks and at least 500 additional stars, with ≤0.5 pixel RMS and no worse corner p95 on every held-out exposure. [Twelve Omega Centauri trials](omega-centauri.md) passed. Browser exports after a failed nine-pixel perturbation and restored history were identical to the CLI. This is a per-image fit with known correspondences. Next estimate differential field distortion using disjoint exposures.
+
+## Relative field registration · local 60
+
+Similarity failed all five development pairs. Add WCS-guided star matching in Blood, reject sparse fields, degenerate fits, bad guides and folds, then measure independent detector positions. [The frozen test](omega-centauri.md#relative-field-registration) met the 0.5 pixel RMS limit and improved RMS and all populated corner p95 values across six held-out pairs. All 223 Blood tests passed. Next use the same maps for sampling and test coverage, linear samples, flux and SNR independently.

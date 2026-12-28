@@ -1,0 +1,259 @@
+namespace bloodmoon
+
+// Map zero-based reference pixel centers onto one detector. The plate
+// headers seed the correspondence search. The fit uses only measured stars.
+pub struct FieldMap {
+    u0:f64=0.0, ux:f64=0.0, uy:f64=0.0, uxx:f64=0.0, uxy:f64=0.0, uyy:f64=0.0
+    v0:f64=0.0, vx:f64=0.0, vy:f64=0.0, vxx:f64=0.0, vxy:f64=0.0, vyy:f64=0.0
+}
+
+@derive(Copy)
+priv struct FieldPair { a:Point, b:Point }
+
+priv struct FieldFit {
+    map:FieldMap, curved:bool, rms:f64, check:f64, linear:f64
+}
+
+priv fn field_at(m:FieldMap,p:Point) -> Point {
+    Point {
+        x:m.u0+p.x*(m.ux+p.x*m.uxx+p.y*m.uxy)+p.y*(m.uy+p.y*m.uyy)
+        y:m.v0+p.x*(m.vx+p.x*m.vxx+p.y*m.vxy)+p.y*(m.vy+p.y*m.vyy)
+    }
+}
+
+priv fn field_distance(a:Point,b:Point) -> f64 {
+    let x=a.x-b.x
+    let y=a.y-b.y
+    x*x+y*y
+}
+
+// Precondition with the affine derivative at (0,0). The remaining
+// derivative is affine in x and y. A Frobenius norm bound at the corners
+// bounds it everywhere in the rectangle, excluding local and global folds.
+priv fn regular_field(m:FieldMap,w:u64,h:u64) -> bool {
+    for v in [m.u0,m.ux,m.uy,m.uxx,m.uxy,m.uyy,m.v0,m.vx,m.vy,m.vxx,m.vxy,m.vyy] {
+        if !std.f64.is_finite(v) { return false }
+    }
+    let det = m.ux*m.vy-m.uy*m.vx
+    let norm = m.ux*m.ux+m.uy*m.uy+m.vx*m.vx+m.vy*m.vy
+    if !std.f64.is_finite(norm) || std.f64.abs(det)<0.25 || std.f64.abs(det)>4.0 ||
+       norm>3.0*std.f64.abs(det) { return false }
+    for x in [0.0f64,w.to_f64()] {
+        for y in [0.0f64,h.to_f64()] {
+            let du=2.0*m.uxx*x+m.uxy*y
+            let dv=2.0*m.vxx*x+m.vxy*y
+            let eu=m.uxy*x+2.0*m.uyy*y
+            let ev=m.vxy*x+2.0*m.vyy*y
+            let a=(m.vy*du-m.uy*dv)/det
+            let b=(m.ux*dv-m.vx*du)/det
+            let c=(m.vy*eu-m.uy*ev)/det
+            let d=(m.ux*ev-m.vx*eu)/det
+            let q=a*a+b*b+c*c+d*d
+            if !std.f64.is_finite(q) || q>=0.25 { return false }
+        }
+    }
+    true
+}
+
+priv fn field_model(rows:Vec<Vec<f64>>,w:f64,h:f64,affine:bool) -> FieldMap fails { Problem } {
+    let fit=quadratic(rows,affine) ?? { fail .NoStars }
+    let u=fit[0]
+    let v=fit[1]
+    FieldMap {
+        u0:u[0],ux:u[1]/w,uy:u[2]/h,uxx:u[3]/(w*w),uxy:u[4]/(w*h),uyy:u[5]/(h*h)
+        v0:v[0],vx:v[1]/w,vy:v[2]/h,vxx:v[3]/(w*w),vxy:v[4]/(w*h),vyy:v[5]/(h*h)
+    }
+}
+
+priv fn field_rms(pairs:Vec<FieldPair>,m:FieldMap,check:bool) -> (f64,f64) {
+    let sum=0.0
+    let worst=0.0
+    let count:u64=0
+    for i in 0..pairs.len() {
+        if (i%4==3)!=check { continue }
+        let d=field_distance(field_at(m,pairs[i].a),pairs[i].b)
+        sum+=d
+        worst=std.num.max(worst,d)
+        count+=1
+    }
+    (std.f64.sqrt(sum/count.to_f64()),std.f64.sqrt(worst))
+}
+
+priv fn fit_pairs(pairs:Vec<FieldPair>,w:u64,h:u64) -> FieldFit fails { Problem } {
+    if pairs.len()<32 || w==0 || h==0 { fail .NoStars }
+    let rows:Vec<Vec<f64>>=[]
+    let width=w.to_f64()
+    let height=h.to_f64()
+    let occupied=Set.new<u64>()
+    let minx=1.0
+    let miny=1.0
+    let maxx=0.0
+    let maxy=0.0
+    for i in 0..pairs.len() {
+        if i%4==3 { continue }
+        let p=pairs[i]
+        let x=p.a.x/width
+        let y=p.a.y/height
+        if !std.f64.is_finite(x) || !std.f64.is_finite(y) || x<0.0 || y<0.0 || x>=1.0 || y>=1.0 { fail .NoStars }
+        let _=occupied.insert((4.0*x).to_u64()+4*(4.0*y).to_u64())
+        minx=std.num.min(minx,x)
+        miny=std.num.min(miny,y)
+        maxx=std.num.max(maxx,x)
+        maxy=std.num.max(maxy,y)
+        rows.push([1.0,x,y,x*x,x*y,y*y,p.b.x,p.b.y])
+    }
+    if maxx-minx<0.45 || maxy-miny<0.45 || occupied.len()<6 { fail .NoStars }
+    let linear=field_model(rows,width,height,true)?
+    let curve=field_model(rows,width,height,false)?
+    let (base,_)=field_rms(pairs,linear,true)
+    let (trial,_)=field_rms(pairs,curve,true)
+    let curved=trial<0.95*base && trial+0.001<base
+    let model=if curved {curve} else {linear}
+    if !regular_field(model,w,h) { fail .NoStars }
+    let (rms,max_fit)=field_rms(pairs,model,false)
+    let (check,max_check)=field_rms(pairs,model,true)
+    if !std.f64.is_finite(rms) || !std.f64.is_finite(check) || rms>0.5 || check>0.5 ||
+       max_fit>1.5 || max_check>1.5 { fail .NoStars }
+    FieldFit {map:model,curved,rms,check,linear:base}
+}
+
+// Retain at most eight isolated peaks per reference cell. This bounds
+// the matching work even on a large detector or a crowded Milky Way field.
+priv fn field_peaks(f:Frame,base:u64,threshold:f32) -> Vec<Star> {
+    let list=Vec.filled<Star>(800,Star {x:0,y:0,peak:threshold})
+    for y in 4..f.h-4 {
+        for x in 4..f.w-4 {
+            let at=base+y*f.w+x
+            let v=f.data[at]
+            if v<=threshold { continue }
+            let start=8*(10*x/f.w+10*(10*y/f.h))
+            if v<=list[start+7].peak { continue }
+            let peak=for j in 0..49 {
+                if j!=24 && f.data[at-3*f.w-3+(j/7)*f.w+j%7]>=v { break false }
+            } else { true }
+            if !peak { continue }
+            let i=start+7
+            while i>start && list[i-1].peak<v {
+                list[i]=list[i-1]
+                i-=1
+            }
+            list[i]=Star {x:x.to_i64(),y:y.to_i64(),peak:v}
+        }
+    }
+    list
+}
+
+// A local sky ring and an iterated Gaussian weight suppress neighboring
+// stars. Reject isolated single-pixel events, blends and clipped plateaus.
+priv fn field_center(f:Frame,base:u64,x:u64,y:u64) -> Option<Point> {
+    if x<4 || y<4 || x+4>=f.w || y+4>=f.h { return .None }
+    let at=base+y*f.w+x
+    let peak=f.data[at].to_f64()
+    let ring:Vec<f64>=[]
+    let samples:Vec<f64>=[]
+    for j in 0..81 {
+        let v=f.data[at-4*f.w-4+(j/9)*f.w+j%9].to_f64()
+        let dx=(j%9).to_f64()-4.0
+        let dy=(j/9).to_f64()-4.0
+        if dx*dx+dy*dy>=12.0 { ring.push(v) }
+        else {
+            if j!=40 && v>=peak { return .None }
+            samples.push(v)
+        }
+    }
+    let bg=median(mut ring)
+    if peak<=bg { return .None }
+    let sum=0.0
+    for i in 0..samples.len() {
+        let z=std.num.max(0.0,samples[i]-bg)
+        sum+=z
+        samples[i]=z
+    }
+    if sum<1.6*(peak-bg) || sum>16.0*(peak-bg) { return .None }
+    let cx=0.0
+    let cy=0.0
+    for _ in 0..8 {
+        let sx=0.0
+        let sy=0.0
+        let wt=0.0
+        let k:u64=0
+        for j in 0..81 {
+            let u=(j%9).to_f64()-4.0
+            let v=(j/9).to_f64()-4.0
+            if u*u+v*v>=12.0 { continue }
+            let dx=u-cx
+            let dy=v-cy
+            let weight=samples[k]*std.f64.exp(-(dx*dx+dy*dy)/2.42)
+            sx+=u*weight
+            sy+=v*weight
+            wt+=weight
+            k+=1
+        }
+        cx=sx/wt
+        cy=sy/wt
+    }
+    if !std.f64.is_finite(cx) || !std.f64.is_finite(cy) || cx*cx+cy*cy>1.21 { return .None }
+    .Some(Point {x:x.to_f64()+cx,y:y.to_f64()+cy})
+}
+
+priv fn field_near(f:Frame,base:u64,level:f32,p:Point) -> Option<Point> {
+    if !std.f64.is_finite(p.x) || !std.f64.is_finite(p.y) || p.x<4.0 || p.y<4.0 ||
+       p.x>=f.w.to_f64()-4.0 || p.y>=f.h.to_f64()-4.0 { return .None }
+    let x=(p.x+0.5).to_u64()
+    let y=(p.y+0.5).to_u64()
+    let loc=base+y*f.w+x
+    let best=level
+    let k:u64=0
+    for j in 0..25 {
+        let v=f.data[loc-2*f.w-2+(j/5)*f.w+j%5]
+        if v>best { best=v; k=j }
+    }
+    if best<=level { return .None }
+    let q=field_center(f,base,x-2+k%5,y-2+k/5) ?? { return .None }
+    if field_distance(q,p)>1.5625 { return .None }
+    .Some(q)
+}
+
+priv fn field_plate(f:Frame) -> Frame fails { Problem } {
+    Frame {w:f.w,h:f.h,planes:f.planes,data:[],cards:reorient_sky(f,"crop",0,0,f.w,f.h)?}
+}
+
+priv fn field_pairs(ref:Frame,f:Frame) -> Vec<FieldPair> fails { Problem } {
+    if !compatible(ref,f) { fail .Mismatch }
+    if ref.w<24 || ref.h<24 { fail .NoStars }
+    if (f.planes!=1 && f.planes!=3) || f.data.len()!=f.planes*f.w*f.h || ref.data.len()!=f.data.len() { fail .Size }
+    let a=field_plate(ref)?
+    let b=field_plate(f)?
+    let n=ref.w*ref.h
+    let base=if ref.planes==3 { n } else { 0 }
+    let first=stats(ref.data[base..base+n])
+    let second=stats(f.data[base..base+n])
+    let peaks=field_peaks(ref,base,first.median+2.5*first.sigma.to_f32())
+    let level=second.median+1.5*second.sigma.to_f32()
+    let pairs:Vec<FieldPair>=[]
+    let eligible:u64=0
+    for cell in 0..100 {
+        let taken:u64=0
+        // The brightest stars in a crowded field are often saturated.
+        // Prefer the next rank. Sparse cells still get all their candidates.
+        for j in 0..8 {
+            let r=peaks[8*cell+(j+3)%8]
+            if taken==4 { break }
+            if r.x==0 { continue }
+            let p=field_center(ref,base,r.x.to_u64(),r.y.to_u64()) ?? { continue }
+            let sky=sky_position(a,p.x,p.y)?
+            let approx=locate(b,sky.x,sky.y) ?? { continue }
+            if approx.x<4.0 || approx.y<4.0 || approx.x>=f.w.to_f64()-4.0 || approx.y>=f.h.to_f64()-4.0 { continue }
+            eligible+=1
+            let q=field_near(f,base,level,approx) ?? { continue }
+            let repeated=for prior in pairs {
+                if field_distance(prior.a,p)<=16.0 || field_distance(prior.b,q)<=16.0 { break true }
+            } else { false }
+            if repeated { continue }
+            pairs.push(FieldPair {a:p,b:q})
+            taken+=1
+        }
+    }
+    if pairs.len()<32 || 3*pairs.len()<eligible { fail .NoStars }
+    pairs
+}

@@ -43,3 +43,33 @@ The same local development CLI for 0.4.29 and the same numerical script ran on b
 All FITS data were identical to the native science arrays. No original changed. On the first development exposure, desktop Chrome and phone-sized WebKit accepted the 4,347-byte CSV, refused a nine-pixel change to a check star, kept the successful solution, and passed Undo and Redo. Export matched CLI bytes before and after restoring the full edit history in a fresh page. Run `node tests/omega.cjs "$RESULTS"` after the development trial, with Playwright available. Append the production origin to test a matching deployed build.
 
 Each plate was fitted independently. The six held-out exposures share sky with the development set. Joint registration, independent absolute coordinates, matched photometry and new targets need their own tests.
+
+## Relative field registration
+
+The differential test uses the same program, SCI extraction, catalogue, epoch correction and independently measured DQ-clean centroids as the plate test above. The eight [additional WFC3/IR exposures](omega-pairs.json) were excluded from the earlier work. Their SHA-256 manifest is `5ee5166366e0c0a9b1c5a9814979a9abdb5b78ea9570fc4908ae77e973a0b95a`. Freeze the following comparison before opening those eight pixel arrays. The [harness](../tests/field.py) specifies five development pairs and six validation pairs including a dither at the same roll and multiple rotations. The CLI receives both solved images, including all SCI samples. It receives no catalogue identifiers or external positions.
+
+Use at least 32 unique pairs on an adequately populated reference. Use the same fit stars for affine and quadratic registration. Keep every fourth pair for choosing the model, with a threshold of more than 5% and 0.001 pixel improvement over affine on those checks. Require RMS at most 0.5 pixel in both groups, no error above 1.5 pixels, a nonsingular affine and a bound below 0.5 on the norm of the relative derivative across the entire detector. Refuse missing plates, blank images, stale headers, deliberately shifted stars, sparse and degenerate fields and unstable maps. Wrong source pixels cannot be corrected by WCS alone.
+
+Compare the fitted coordinates and signed residuals to NumPy least squares within 1e-8 pixel. For external validation, intersect independent star IDs in the two exposures. Remove every star within four pixels of **any** model or check pair in either image. Require at least 250 external stars per pair, strictly lower RMS than the affine on those same stars, at most 0.5 pixel RMS and no worse p95 in every populated outer quarter by outer quarter corner of the reference. Require the central half by half and at least one populated corner per pair and coverage of all four corners across the experiment. Report empty regions explicitly. A successful dither cannot establish precision at a corner outside the overlap. Percentile intervals use 2,000 resamples of the accepted external stars with replacement and seed 42. Catalogue errors, spatial correlations and repeat observations limit the interpretation of these intervals.
+
+```sh
+python3 tests/field.py "$CLI" "$DATA" "$RESULTS" --split development --fetch
+python3 tests/field.py "$CLI" "$DATA" "$RESULTS" --split validation --fetch
+```
+
+On development, ranking the brightest four stars first gave RMS 0.073442 pixel on the dither. The brightest reference peaks had higher residuals. Selecting ranks four through eight first when present gave 0.057412 pixel on that pair and 0.080123–0.089570 on the four rotated pairs. The linear residuals were 0.083275 and 2.062168–3.981321 respectively. Independent corner counts were 90, 108, 163 and 150. All controls passed. Freeze the development CLI SHA-256 `baf201e4592cdee1a82f5464ea8ab563411edf1748fa91b91bd214539b721f99` and test SHA-256 `34a18a59ef135b2dd5aeb3b1f7d92b44eba49496a98f0be09766702bcba524c4`.
+
+### Held-out differential results
+
+The frozen CLI and harness above passed each pair. The table counts external star comparisons after exclusion. The corner column lists counts in low-x low-y, high-x low-y, low-x high-y and high-x high-y order. All values for RMS, its 95% resampling interval and the largest measured corner p95 are pixels.
+
+| Reference to source | Pairs | External | Affine RMS | Field RMS | Interval | Corner counts | Largest p95 |
+| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |
+| ibcj03k7q → ibcj03kdq | 301 | 830 | 0.075670 | 0.052123 | 0.050395–0.053982 | 0, 0, 62, 63 | 0.103002 |
+| ibcj03k7q → ibcj07efq | 331 | 915 | 3.998587 | 0.103237 | 0.094803–0.113096 | 53, 13, 15, 11 | 0.208550 |
+| ibcj03k7q → ibcj06z9q | 313 | 858 | 2.507236 | 0.090176 | 0.080857–0.100769 | 2, 43, 3, 58 | 0.131920 |
+| ibcj03kdq → ibcj08j0q | 331 | 890 | 4.107966 | 0.095895 | 0.088831–0.103941 | 22, 0, 36, 28 | 0.255936 |
+| ibcj01u3q → ibcj06zpq | 339 | 898 | 2.889216 | 0.090730 | 0.081934–0.102201 | 21, 7, 24, 61 | 0.188226 |
+| ibcj06zjq → ibcj08j0q | 346 | 967 | 5.078854 | 0.110766 | 0.102901–0.119794 | 39, 49, 26, 42 | 0.227502 |
+
+Across 5,358 external comparisons all 21 populated corners improved. Counts of two and three in two regions are weak evidence. Three corners had no qualifying measurements. External center counts were 292, 298, 301, 295, 297 and 300. One local run per pair measured 0.02–0.03 s through the CSV report and 18,939,904–19,185,664 bytes peak RSS with concurrent checks. These are solved fields from one detector. This test checks the coordinate model. Flux, noise, sampling and the end-to-end comparison with Siril need separate measurements.

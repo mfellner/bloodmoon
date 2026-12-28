@@ -1,0 +1,57 @@
+namespace bloodmoon
+
+test "field mapping chooses the lower degree for an affine and holds every fourth pair out" {
+    let rows: Vec<FieldPair> = []
+    for y in 1..10 {
+        for x in 1..10 {
+            let a = Point {x: x.to_f64()*10.0, y: y.to_f64()*10.0}
+            let b = Point {x: 103.2-a.y, y: a.x+1.25}
+            rows.push(FieldPair {a,b})
+        }
+    }
+    let flat = fit_pairs(rows,100,100)?
+    assert !flat.curved && flat.rms < 1.0e-8 && flat.check < 1.0e-8
+    for i in 0..rows.len() {
+        let p = rows[i].a
+        rows[i].b.x+=0.0007*p.x*p.y
+        rows[i].b.y-=0.0006*p.x*p.x
+    }
+    let fit = fit_pairs(rows,100,100)?
+    assert fit.curved && fit.rms < 1.0e-8 && fit.check < 1.0e-8
+    rows[3].b.y+=9.0
+    assert (try fit_pairs(rows,100,100)) is .Err(.NoStars)
+}
+
+test "field mapping refuses sparse, degenerate, concentrated and folded solutions" {
+    let rows: Vec<FieldPair> = []
+    assert (try fit_pairs(rows,100,100)) is .Err(.NoStars)
+    for i in 0..48 {
+        let a = Point {x:i.to_f64(),y:i.to_f64()+10.0}
+        rows.push(FieldPair {a,b:a})
+    }
+    assert (try fit_pairs(rows,100,100)) is .Err(.NoStars)
+    for i in 0..48 {
+        let p = Point {x:(i%8).to_f64()*2.0,y:(i/8).to_f64()*2.0}
+        rows[i] = FieldPair {a:p,b:p}
+    }
+    assert (try fit_pairs(rows,100,100)) is .Err(.NoStars)
+    assert !regular_field(FieldMap {ux:1.0,vy:1.0,uxx:-0.006},100,100)
+    assert !regular_field(FieldMap {ux:1.0,vy:1.0,vxy:-0.011},100,100)
+    assert regular_field(FieldMap {ux:-1.0,vy:1.0,u0:99.0},100,100)
+}
+
+test "registration confines sampling to valid neighborhoods and rejects invalid planes" {
+    let a=blank(48,48,1)
+    for x in [-0.5f64,0.0,1.9,3.8,44.0,48.0,1.0e120] {
+        assert field_near(a,0,0.0,Point {x,y:15.0}).is_none()
+    }
+    let b=Frame {w:48,h:48,planes:1,data:[]}
+    assert (try field_pairs(a,b)) is .Err(.Size)
+    assert !regular_field(FieldMap {ux:1.0,vy:1.0,vyy:1.0e300},100,100)
+    assert !regular_field(FieldMap {ux:1.0,vy:1.0,uyy:-0.008},100,100)
+}
+
+test "missing WCS cannot invent a field match" {
+    let a=blank(128,128,1)
+    assert (try field_pairs(a,a)) is .Err(.Header)
+}

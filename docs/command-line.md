@@ -168,6 +168,19 @@ Choose `shift`, `subpixel`, `correlation` or `similarity`. For faint fields use 
 
 `matched` counts unique pairs from at most 32 bright stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. This is a diagnostic on the same stars used for fitting, not an external accuracy estimate.
 
+### Check distortion between solved exposures
+
+Use `field` to measure a map between two or more images that already carry accurate TAN or TAN-SIP sky coordinates. The reference comes first. The same stored dimensions and channel count are required after conversion of Bayer lights. Keep the original solution on every file.
+
+```sh
+bloodmoon registration field reference.fit light02.fit light03.fit > models.csv
+bloodmoon registration pairs reference.fit light02.fit light03.fit > stars.csv
+```
+
+The guide must locate each candidate within 1.25 pixels. The fit uses measured star centers from the green or mono plane. It needs at least 32 unique pairs spread across the image. Every fourth pair is a check. `model` says whether the affine or the quadratic predicted those checks better by the required margin. `fit_rms_px` and `check_rms_px` use separate stars. `linear_check_px` is the baseline. `unmatched` means the field failed the coverage, accuracy or stability check. Inspect that row before using the result.
+
+The coefficients map reference pixel `x,y` to source pixel `u,v` with zero-based centers. Each row of six coefficients multiplies `1, x, y, x², xy, y²` in order. The pairs file reports the image number starting at 2, the role, both measured positions and the measured source minus the prediction in pixels. See the [Hubble comparison](../tracking/omega-centauri.md#relative-field-registration) for limits and independent checks.
+
 ## Background noise and apertures
 
 Run `bloodmoon noise light.fit master.fit` on linear files. For each plane, it samples horizontal and vertical second differences at up to 32,768 interior pixels. It reports 1.4826 × MAD / √6 in input units. A value of −1 means insufficient pixels. This estimates independent Gaussian noise. Correlated resampling, mosaics, compression and fine detail can bias it.
