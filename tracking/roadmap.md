@@ -21,6 +21,7 @@ The current source version is 0.4.0. Several later features are available for ea
 
 - [x] Subpixel translations, rotation and uniform scale, constant target drift
 - [x] Noise weighting, sky normalization, rejection maps and translation or similarity drizzle
+- [x] Field correlation and [five real M13 exposures](m13.md) checked against independent shifts
 - [x] Per-light star alignment CSV with match counts and inlier RMS
 - [ ] Distortion model and residual overlays
 - [ ] Compare residuals and SNR on dithered and rotated real fields

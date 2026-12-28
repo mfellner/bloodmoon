@@ -9,7 +9,7 @@ bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
-bloodmoon registration shift|subpixel|similarity REFERENCE LIGHT...
+bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
@@ -17,8 +17,8 @@ bloodmoon catalog IMAGE STARS.csv RADIUS
 bloodmoon migrate GEOMETRY.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--similarity|--track=DX,DY] [@recipe.txt] INPUT INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--similarity|--track=DX,DY] [@recipe.txt] --ser FILE FIRST COUNT
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY] [@recipe.txt] INPUT INPUT...
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY] [@recipe.txt] --ser FILE FIRST COUNT
 bloodmoon frame FILE.ser INDEX OUTPUT
 bloodmoon rgb OUTPUT RED GREEN BLUE
 
@@ -259,7 +259,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         }
         "stack" => {
             if n < 5 { fail .Arguments }
-            let align: Alignment = if a[3].starts_with("--track=") { motion(a[3][8..a[3].len()].clone())? } else { match a[3] { "--subpixel" => .Subpixel, "--align" => .Shift, "--similarity" => .Similarity, _ => .Off } }
+            let align: Alignment = if a[3].starts_with("--track=") { motion(a[3][8..a[3].len()].clone())? } else { match a[3] { "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--align" => .Shift, "--similarity" => .Similarity, _ => .Off } }
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
             let result = prepare(a,start,n,align,a[1])?

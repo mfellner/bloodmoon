@@ -1,4 +1,5 @@
 // Local integration tests only. Never included in the website.
+import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs'
 import {resolve, join} from 'node:path'
@@ -92,6 +93,58 @@ try {
     reference(dir,'convert seq -out=.\nstack seq rej 0 0 -nonorm -out=ref'+scene)
     run(dir,cli,'stack','mean','bm'+scene+'.fit',...inputs)
     await compare(dir,scene,inputs,'mean,off\n')
+  }
+  if (process.env.M13_DIR) {
+    const dir=join(root,'M13')
+    mkdirSync(dir)
+    const hashes=[
+      '431d16b0563597f5d669c45e7c5dcce7e25d068191f01e10350108d41916bfa8',
+      '6e74cadb7d8024b00ba818950cf2ec7971b09b611505f56146cc1221bf804491',
+      '80cd65880256125691d9efb96d202ef7038f1e016ec4b412c85766f3f1548aa6',
+      '46589acd85ca1000f19a560d78298d9c5d5b1a024b57fcfd4393c409db9e9459',
+      'ce67cbc02509866750a719651d6b890345ef64b3a2dcbb90aa905c4aef0e6fee'
+    ]
+    const names=hashes.map((hash,i)=>{
+      const name='M13_blue_000'+(i+1)+'.fits'
+      const data=readFileSync(join(process.env.M13_DIR,name))
+      assert.equal(createHash('sha256').update(data).digest('hex'),hash,name)
+      writeFileSync(join(dir,name),data)
+      return name
+    })
+    reference(dir,'convert seq -out=.\nstack seq rej 0 0 -nonorm -out=reference')
+    const files=names.map(name=>new Blob([readFileSync(join(dir,name))]))
+    const raw=decode(readFileSync(join(dir,'reference.fit')))
+    assert.deepEqual(raw.shape,[1392,1040,1])
+    const report=run(dir,cli,'registration','correlation',...names)
+    const rows=report.split('\n').slice(1).map(row=>row.split(','))
+    const expected=[[0,0],[-12,1],[-24,3],[-35,4],[-46,4]]
+    assert.equal(rows.length,5)
+    for (const [i,row] of rows.entries()) {
+      assert.ok(Number(row[8])>0.85)
+      for (let j=0;j<2;j++) assert.ok(Math.abs(Number(row[6+j])-expected[i][j])<0.7)
+    }
+    console.log(report)
+    for (const method of ['off','correlation']) {
+      const file=method+'.fit'
+      run(dir,cli,'stack','mean',file,...(method==='off'?[]:['--correlation']),...names)
+      const master=readFileSync(join(dir,file))
+      const {bytes}=await execute(engine,{files,symbol:'bm_run',argument:'mean,'+method+'\n',a:4,b:93,header:8192,capacity:8000000})
+      assert.ok(master.equals(Buffer.from(bytes)),method+' native/wasm M13 output mismatch')
+      const frame=decode(master)
+      assert.deepEqual(frame.shape,raw.shape)
+      if(method==='off') {
+        const differences=[]
+        for(let i=0;i<raw.samples.length;i++){
+          const delta=Math.abs(raw.samples[i]*65535-frame.samples[i])
+          if(delta>0.001) differences.push(i)
+        }
+        const idx=669*1392+1330
+        assert.deepEqual(differences,[idx])
+        assert.equal(frame.samples[idx],12)
+        assert.ok(Math.abs(raw.samples[idx]*65535-20)<0.001)
+      }
+      console.log('M13',method,master.length,'bytes, native and Wasm identical')
+    }
   }
 } finally {
   rmSync(root,{recursive:true,force:true})

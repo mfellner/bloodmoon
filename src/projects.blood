@@ -11,7 +11,7 @@ priv fn exposure_keys(r: Review) -> Vec<str> needs { std.sys.Fs } fails { Proble
 }
 
 priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } {
-    let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Similarity => "similarity", .Track(_,_) => "track:${s.review.motion}" }
+    let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Track(_,_) => "track:${s.review.motion}" }
     let p = Session { keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,method:stack_mode(s.mode) }
     for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role)) }
@@ -38,7 +38,7 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
     if p.align.starts_with("track:") {
         s.review.motion = p.align[6..p.align.len()].clone()
         s.align = .Track(0.0,0.0)
-    } else { s.align = match p.align { "off" => .Off,"shift" => .Shift,"subpixel" => .Subpixel,_ => .Similarity } }
+    } else { s.align = match p.align { "off" => .Off,"shift" => .Shift,"subpixel" => .Subpixel,"correlation" => .Correlation,_ => .Similarity } }
     update_review(mut s.review,true)
     s.review.notice = "Session restored"
 }

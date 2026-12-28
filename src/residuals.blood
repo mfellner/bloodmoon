@@ -1,9 +1,10 @@
 namespace bloodmoon
 
-priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_px"
+priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_px,field_score"
 
 priv fn star_model(ref: Frame, f: Frame, mode: Alignment) -> Transform fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
+    if mode is .Correlation { return correlate(ref,f)? }
     if mode is .Similarity { return similarity(ref,f)? }
     if !(mode is .Shift) && !(mode is .Subpixel) { fail .Arguments }
     let shift = register(stars(ref),stars(f))?
@@ -15,19 +16,21 @@ priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> s
     if !compatible(ref,f) { fail .Mismatch }
     let t = if index == 1 { Transform {} } else {
         let model = try star_model(ref,f,mode)
-        if model is .Err(.NoStars) { return "$index,unmatched,0,,,,," }
+        if model is .Err(.NoStars) { return "$index,unmatched,0,,,,,," }
         let .Ok(value) = model else { fail .Arguments }
         value
     }
     let (n,error,_) = fit(t,centroids(ref),centroids(f),1.5)
     let rms = if n > 0 { std.text.fmt_f64_fixed(std.f64.sqrt(error/n.to_f64()),6) } else { "" }
-    let status = if index == 1 { "reference" } else if n < 3 { "weak" } else { "matched" }
-    "$index,$status,$n,$rms,${t.a},${t.b},${t.dx},${t.dy}"
+    let score = if mode is .Correlation { std.text.fmt_f64_fixed(if index == 1 { 1.0 } else { t.score },6) } else { "" }
+    let status = if index == 1 { "reference" } else if mode is .Correlation { "correlated" } else if n < 3 { "weak" } else { "matched" }
+    "$index,$status,$n,$rms,${t.a},${t.b},${t.dx},${t.dy},$score"
 }
 
 priv fn report_method(name: str) -> Alignment fails { Problem } {
     match name {
         "shift" => .Shift
+        "correlation" => .Correlation
         "subpixel" => .Subpixel
         "similarity" => .Similarity
         _ => { fail .Arguments }

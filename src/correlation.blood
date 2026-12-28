@@ -1,0 +1,105 @@
+namespace bloodmoon
+
+// Suppress the sensor background before comparing diffuse fields. Avoid using
+// sky gradients and read noise as the dominant feature in a dot product.
+priv fn signal(f: Frame) -> Frame fails { Problem } {
+    let n = f.w*f.h
+    let base = if f.planes == 3 { n } else { 0 }
+    let mono = Frame {w:f.w,h:f.h,data:f.data.slice(base,base+n)}
+    let view = smooth(smooth(mono,1),2)
+    let s = stats(view.data)
+    let background = s.median.to_f64()+2.5*s.sigma
+    if s.sigma <= 0.0 || !std.f64.is_finite(s.sigma) { fail .NoStars }
+    for value in mut view.data {
+        value = std.num.max(0.0,(value.to_f64()-background)/s.sigma).to_f32()
+    }
+    view
+}
+
+@derive(Copy)
+priv struct SignalSample { x:i64,y:i64,v:f64 }
+
+priv fn dot_shift(samples: Vec<SignalSample>, image: Frame, dx: i64, dy: i64) -> f64 {
+    let dot: f64 = 0.0
+    for p in samples {
+        let x = p.x+dx
+        let y = p.y+dy
+        if x < 0 || y < 0 || x >= image.w.to_i64() || y >= image.h.to_i64() { continue }
+        dot += p.v*image.data[y.to_u64()*image.w+x.to_u64()].to_f64()
+    }
+    dot
+}
+
+priv fn peak_offset(left: f64, center: f64, right: f64) -> f64 {
+    let d = left+right-2.0*center
+    if d >= 0.0 { return 0.0 }
+    std.num.clamp(0.5*(left-right)/d,-0.5,0.5)
+}
+
+priv fn correlate(ref: Frame, other: Frame) -> Transform fails { Problem } {
+    if !compatible(ref,other) { fail .Mismatch }
+    let a = signal(ref)?
+    let b = signal(other)?
+    let aa: f64 = 0.0
+    let bb: f64 = 0.0
+    let count: u64 = 0
+    for i in 0..a.data.len() {
+        let x = a.data[i].to_f64()
+        let y = b.data[i].to_f64()
+        aa += x*x
+        bb += y*y
+        if x > 0.0 { count += 1 }
+    }
+    if aa <= 0.0 || bb <= 0.0 || count < 8 { fail .NoStars }
+    let samples: Vec<SignalSample> = []
+    let stride = 1+count/16000
+    let seen: u64 = 0
+    for i in 0..a.data.len() {
+        let x = a.data[i].to_f64()
+        if x == 0.0 { continue }
+        seen += 1
+        if seen%stride == 0 { samples.push(SignalSample {x:(i%a.w).to_i64(),y:(i/a.w).to_i64(),v:x}) }
+    }
+    let dx: i64 = 0
+    let dy: i64 = 0
+    let best: f64 = 0.0
+    for pass in 0..2 {
+        let r: u64 = if pass == 0 { 16 } else { 3 }
+        let step: i64 = if pass == 0 { 4 } else { 1 }
+        let ox = dx
+        let oy = dy
+        for j in 0..=2*r {
+            let y = oy+(j.to_i64()-r.to_i64())*step
+            for i in 0..=2*r {
+                let x = ox+(i.to_i64()-r.to_i64())*step
+                let score = dot_shift(samples,b,x,y)
+                if score > best { best = score; dx = x; dy = y }
+            }
+        }
+    }
+    // Recheck the winning peak over all pixels including edge coverage.
+    let product: f64 = 0.0
+    for i in 0..a.data.len() {
+        if a.data[i] <= 0.0 { continue }
+        let x = (i%a.w).to_i64()+dx
+        let y = (i/a.w).to_i64()+dy
+        if x < 0 || y < 0 || x >= a.w.to_i64() || y >= a.h.to_i64() { continue }
+        product += a.data[i].to_f64()*b.data[y.to_u64()*b.w+x.to_u64()].to_f64()
+    }
+    if product < 0.45*std.f64.sqrt(aa*bb) || dx < -64 || dx > 64 || dy < -64 || dy > 64 { fail .NoStars }
+    let x = peak_offset(dot_shift(samples,b,dx-1,dy),best,dot_shift(samples,b,dx+1,dy))
+    let y = peak_offset(dot_shift(samples,b,dx,dy-1),best,dot_shift(samples,b,dx,dy+1))
+    Transform {dx:dx.to_f64()+x,dy:dy.to_f64()+y,score:product/std.f64.sqrt(aa*bb)}
+}
+
+test "field correlation recovers a known shift despite a gain change" {
+    let a = blank(96,96,1)
+    let b = blank(96,96,1)
+    for i in [3700u64,4323,4913,5000] {
+        a.data[i] = 4.0
+        b.data[i-96*5+13] = 10.0
+    }
+    let model = correlate(a,b)?
+    assert std.f64.abs(model.dx-13.0) < 0.01 && std.f64.abs(model.dy+5.0) < 0.01
+    assert (try correlate(a,blank(96,96,1))) is .Err(.NoStars)
+}

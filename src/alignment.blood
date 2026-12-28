@@ -6,7 +6,7 @@ pub struct Point { x: f64, y: f64 }
 // The linear part is a complex product, which gives one rotation and uniform
 // scale without introducing shear. Map output pixel centers to input centers.
 @derive(Copy)
-pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0 }
+pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0, score: f64 = 0.0 }
 
 priv fn project(t: Transform, p: Point) -> Point {
     Point { x: t.a*p.x-t.b*p.y+t.dx, y: t.b*p.x+t.a*p.y+t.dy }
@@ -122,7 +122,7 @@ pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem 
     }
     if matches < 3 { fail .NoStars }
     let (n,_,final) = fit(best,refs,src,1.0)
-    if n < 3 { fail .NoStars }
+    if n < std.num.max(3,std.num.min(refs.len(),src.len())/5) { fail .NoStars }
     final
 }
 

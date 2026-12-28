@@ -50,6 +50,7 @@ pub fn register(refs: Vec<Star>, src: Vec<Star>) -> Offset fails { Problem } {
             }
         }
     }
+    if count < 5 && std.num.min(refs.len(),src.len()) >= 100 { fail .NoStars }
     if count == 0 || (count < 2 && refs.len()+src.len() > 2) { fail .NoStars }
     best
 }
@@ -111,7 +112,7 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Subpixel, Similarity, Track(f64,f64) }
+pub enum Alignment { Off, Shift, Subpixel, Similarity, Correlation, Track(f64,f64) }
 
 pub fn motion(raw: str) -> Alignment fails { Problem } {
     let parts = raw.split(",")
@@ -143,6 +144,7 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
         let t = match align {
             .Track(dx,dy) => target_shift(dx,dy,i,w,h)?
             .Off => Transform {}
+            .Correlation => correlate(frames[0],frames[i])?
             .Similarity => similarity(frames[0],frames[i])?
             .Shift | .Subpixel => {
                 let o = register(refs,stars(frames[i]))?

@@ -137,6 +137,7 @@ priv fn Editor.recap(mut s: Editor) {
         "track" => "Use equal time intervals in list order. X increases right and Y down."
         "subpixel" => "Refine translation with matched star centroids."
         "shift" => "Translation corrects small shifts between shots."
+        "correlation" => "Match field brightness for shifts up to 64 pixels. Check the alignment report."
         "similarity" => "Rotation + scale matches a rotating star field."
         _ => "Use matching pixel positions for aligned shots or trails."
     }

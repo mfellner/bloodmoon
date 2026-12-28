@@ -60,9 +60,9 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
             if tiled is .Some(f) { return f }
         }
     }
-    let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity")
+    let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity" || options == "mean,correlation")
     stream.alignment = match options {
-        "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,similarity" => .Similarity,_ => .Off
+        "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,correlation" => .Correlation,"mean,similarity" => .Similarity,_ => .Off
     }
     while pos < data.len() {
         if pos+4 > data.len() || frames.len()+stream.count >= 32 { fail .Size }
@@ -84,7 +84,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let align: Alignment = if parts[1].starts_with("track:") {
         motion(parts[1][6..parts[1].len()].clone().replace(":",","))?
     } else { match parts[1] {
-        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "off" => .Off, _ => { fail .Arguments }
+        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
     } }
     if parts.len() == 3 { return calibrated(move frames,parts[2],align,parts[0])? }
     stack(frames,align,parts[0])?
