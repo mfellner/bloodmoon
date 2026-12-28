@@ -462,3 +462,50 @@ test "Mac assigns FITS roles before integration and keeps manual overrides" {
         assert s.frame.data == Vec.filled<f32>(30,10.0)
     }
 }
+
+test "one-row reductions agree across drizzle, rejection, weighting and filter composition" {
+    let frames: Vec<Frame> = []
+    for k in 0..4 {
+        let f = blank(32,32,1)
+        for i in 0..1024 { f.data[i] = ((3*i+k)%11).to_f32() }
+        frames.push(move f)
+    }
+    for mode in ["drizzle","weighted","sigma","rejection","sho:SHOO","hoo:HOHO"] {
+        let align: Alignment = if mode.contains(":") { .Off } else { .Track(0.25,-0.5) }
+        let whole = stack(frames,align,mode)?
+        let r = Reduction {}
+        let steps: u64 = 0
+        while !reduction_step(mut r,frames,align,mode,1)? {
+            steps+=1
+            assert steps < 250
+        }
+        assert steps >= 32
+        assert r.output.data == whole.data && r.output.cards == whole.cards
+    }
+}
+
+test "Mac pause and cancel keep an unfinished in-memory drizzle separate from the document" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let original = s.frame.data.clone()
+        let f = blank(256,256,1)
+        f.data[0] = 9.0
+        save("/a.fit",f,false)?
+        save("/b.fit",f,false)?
+        add_exposures(mut s.review,["/a.fit","/b.fit"])?
+        s.align = .Off
+        s.mode = 7
+        action(mut s,.Integrate)?
+        for _ in 0..6 { tick_stack(mut s) }
+        let row = s.job.reduction.row
+        assert s.job.active && row > 0 && row < 256 && progress(s.job).contains("Drizzle")
+        let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        tick_stack(mut s)
+        assert s.job.paused && row == s.job.reduction.row
+        let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        assert s.frame.data == original && !s.job.active && s.job.reduction.output.data.is_empty()
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.w == 512 && s.frame.data[0] == 9.0
+    }
+}

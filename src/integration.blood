@@ -56,44 +56,33 @@ priv fn weights(frames: Vec<Frame>) -> (Vec<f64>,Vec<f64>) {
 }
 
 // Use axis-aligned overlaps for translations and polygon clipping for similarity.
-priv fn drizzle(frames: Vec<Frame>, models: Vec<Transform>) -> Frame fails { Problem } {
-    let w = frames[0].w*2
-    let h = frames[0].h*2
-    if w*h > 12000000 { fail .Size }
-    let out = blank(w,h,frames[0].planes)
-    let area = Vec.filled<f32>(w*h,0.0)
-    for k in 0..frames.len() {
-        let f = frames[k]
-        if models[k].a != 1.0 || models[k].b != 0.0 {
-            rotated_drops(f,models[k],mut out,mut area)?
-            continue
-        }
-        for y in 0..f.h {
-            let cy = (y.to_f64()+0.5-models[k].dy)*2.0
-            if cy <= -0.8 || cy >= h.to_f64()+0.8 { continue }
-            for x in 0..f.w {
-                let cx = (x.to_f64()+0.5-models[k].dx)*2.0
-                if cx <= -0.8 || cx >= w.to_f64()+0.8 { continue }
-                let left = std.num.max(0.0,cx-0.8).to_u64()
-                let top = std.num.max(0.0,cy-0.8).to_u64()
-                for j in top..std.num.min(top+3,h) {
-                    let wy = std.num.min(cy+0.8,j.to_f64()+1.0)-std.num.max(cy-0.8,j.to_f64())
-                    for i in left..std.num.min(left+3,w) {
-                        let wx = std.num.min(cx+0.8,i.to_f64()+1.0)-std.num.max(cx-0.8,i.to_f64())
-                        if wx <= 0.0 || wy <= 0.0 { continue }
-                        let weight = (wx*wy).to_f32()
-                        area[j*w+i] += weight
-                        for c in 0..f.planes { out.data[(c*h+j)*w+i] += weight*f.data[(c*f.h+y)*f.w+x] }
-                    }
+priv fn drop_rows(f: Frame, t: Transform, mut out: Frame, mut area: Vec<f32>, start: u64, end: u64) fails { Problem } {
+    if t.a != 1.0 || t.b != 0.0 {
+        rotated_drops(f,t,mut out,mut area,start,end)?
+        return
+    }
+    let w = out.w
+    let h = out.h
+    for y in start..end {
+        let cy = (y.to_f64()+0.5-t.dy)*2.0
+        if cy <= -0.8 || cy >= h.to_f64()+0.8 { continue }
+        for x in 0..f.w {
+            let cx = (x.to_f64()+0.5-t.dx)*2.0
+            if cx <= -0.8 || cx >= w.to_f64()+0.8 { continue }
+            let left = std.num.max(0.0,cx-0.8).to_u64()
+            let top = std.num.max(0.0,cy-0.8).to_u64()
+            for j in top..std.num.min(top+3,h) {
+                let wy = std.num.min(cy+0.8,j.to_f64()+1.0)-std.num.max(cy-0.8,j.to_f64())
+                for i in left..std.num.min(left+3,w) {
+                    let wx = std.num.min(cx+0.8,i.to_f64()+1.0)-std.num.max(cx-0.8,i.to_f64())
+                    if wx <= 0.0 || wy <= 0.0 { continue }
+                    let weight = (wx*wy).to_f32()
+                    area[j*w+i] += weight
+                    for c in 0..f.planes { out.data[(c*h+j)*w+i] += weight*f.data[(c*f.h+y)*f.w+x] }
                 }
             }
         }
     }
-    for i in 0..out.data.len() {
-        let total = area[i%(w*h)]
-        if total > 0.0 { out.data[i] /= total }
-    }
-    out
 }
 
 test "fractional centroids, drizzle surface brightness, sky offsets and rejected count" {

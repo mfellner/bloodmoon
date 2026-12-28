@@ -2,6 +2,7 @@ namespace bloodmoon
 
 // Clip a convex drop against one half-plane of the output pixel. Coordinates
 // are relative to its upper left corner to avoid subtracting large areas.
+@inline(always)
 priv fn cut(poly: Vec<Point>, mut result: Vec<Point>, vertical: bool, upper: bool) {
     result.clear()
     if poly.is_empty() { return }
@@ -21,16 +22,25 @@ priv fn cut(poly: Vec<Point>, mut result: Vec<Point>, vertical: bool, upper: boo
     }
 }
 
+@inline(always)
 priv fn overlap(x: f64, y: f64, u: f64, v: f64, mut p: Vec<Point>, mut q: Vec<Point>) -> f64 {
     p.clear()
     p.push(Point {x:x-u-v,y:y+v-u})
     p.push(Point {x:x+u-v,y:y-v-u})
     p.push(Point {x:x+u+v,y:y-v+u})
     p.push(Point {x:x-u+v,y:y+v+u})
-    cut(p,mut q,true,false)
-    cut(q,mut p,true,true)
-    cut(p,mut q,false,false)
-    cut(q,mut p,false,true)
+    // A corner pixel only intersects one boundary on each axis. Skip the
+    // other clips when the entire drop lies inside those half-planes.
+    let radius = std.f64.abs(u)+std.f64.abs(v)+1.0e-12
+    if (x >= radius || x <= 1.0-radius) && (y >= radius || y <= 1.0-radius) {
+        cut(p,mut q,true,x >= radius)
+        cut(q,mut p,false,y >= radius)
+    } else {
+        cut(p,mut q,true,false)
+        cut(q,mut p,true,true)
+        cut(p,mut q,false,false)
+        cut(q,mut p,false,true)
+    }
     if p.len() < 3 { return 0.0 }
     let prev = p[p.len()-1]
     let area: f64 = 0.0
@@ -41,7 +51,7 @@ priv fn overlap(x: f64, y: f64, u: f64, v: f64, mut p: Vec<Point>, mut q: Vec<Po
     std.f64.abs(area)*0.5
 }
 
-priv fn rotated_drops(f: Frame, t: Transform, mut out: Frame, mut area: Vec<f32>) fails { Problem } {
+priv fn rotated_drops(f: Frame, t: Transform, mut out: Frame, mut area: Vec<f32>, start: u64, end: u64) fails { Problem } {
     let det = t.a*t.a+t.b*t.b
     if !std.f64.is_finite(det) || det < 0.81-0.000001 || det > 1.21+0.000001 { fail .NoStars }
     let p = Vec.with_capacity<Point>(12)
@@ -51,7 +61,7 @@ priv fn rotated_drops(f: Frame, t: Transform, mut out: Frame, mut area: Vec<f32>
     let radius = std.f64.abs(u)+std.f64.abs(v)
     let w = out.w
     let h = out.h
-    for y in 0..f.h {
+    for y in start..end {
         let dy = y.to_f64()-t.dy
         for x in 0..f.w {
             // Invert the reference-to-source similarity, then map pixel

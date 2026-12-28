@@ -133,7 +133,7 @@ For restartable stacks on Mac, use FITS inputs. In **Setup** choose the alignmen
 
 For long sequences, **Mean** can read one light at a time. FITS lights without calibration use tiles for mean, median, min, max, sum, trim, sigma and rejection with all alignment modes. FITS calibration uses the same tiled methods. Flat normalization reads the flats and bias twice. When aligning calibrated frames, allow memory for one dark or bias and one normalized flat per group. Other methods can require the entire set in memory. Browser limits still apply.
 
-On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps the partial stack in memory until you quit. Cancellation takes effect between frames or tiles. The final combination can take time on large images.
+On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps the partial stack in memory until you quit. The app checks for cancellation between frames, calibration groups, disk tiles and blocks of output rows. Allow the current step to finish, especially while building calibration masters or estimating noise.
 
 Use **Alignment report** to check raw light frames before stacking. The CSV lists the reference first, then the remaining included lights. Look for weak matches, high residuals or an unexpected rotation. [How to read the report](docs/command-line.md#alignment-report).
 

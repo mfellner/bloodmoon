@@ -24,7 +24,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
 - [x] Resume simultaneous FITS calibration and alignment across all alignment modes
-- [ ] 0.4.3 · Interrupt long in-memory reductions
+- [x] 0.4.3 · Pause or cancel in-memory registration and [row-by-row integration](m13.md#interruptible-drizzle), including weighted, drizzle and filter composites
+- [ ] Bound latency within a single large calibration group and noise estimation pass
 
 ## 0.5 · Registration and integration
 

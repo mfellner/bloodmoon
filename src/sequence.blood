@@ -131,19 +131,47 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
     Transform { dx:x,dy:y }
 }
 
+// The interactive host yields between steps. CLI and Wasm drain the same
+// state machine in a tight loop so boundaries never change sample order.
+priv struct Reduction {
+    models: Vec<Transform> = []
+    refs: Vec<Star> = []
+    levels: Vec<f64> = []
+    noise: Vec<f64> = []
+    area: Vec<f32> = []
+    output: Frame = Frame {w:0,h:0,data:[]}
+    bands: str = ""
+    order: str = ""
+    row: u64 = 0
+    source: u64 = 0
+}
+
 pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { Problem } {
+    let r = Reduction {}
+    while !reduction_step(mut r,frames,align,mode)? {}
+    std.mem.replace(mut r.output,blank(1,1,1))
+}
+
+priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, mode: str, budget: u64 = 262144) -> bool fails { Problem } {
     if frames.is_empty() { fail .Empty }
-    let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma","rejection","drizzle","weighted"]
-    let spec = mode.split(":")
-    let compose = !spec.is_empty() && palette(spec[0])
-    if !modes.contains(mode) && !compose { fail .Arguments }
-    if compose && (spec.len() > 2 || (align is .Track(_,_)) || (align is .Follow(_,_,_,_))) { fail .Arguments }
     let w = frames[0].w
     let h = frames[0].h
     let planes = frames[0].planes
-    let models: Vec<Transform> = [Transform {}]
-    let refs = if (align is .Shift) || (align is .Subpixel) { stars(frames[0]) } else { [] }
-    for i in 1..frames.len() {
+    if w == 0 || h == 0 || planes == 0 { fail .Size }
+    if r.models.is_empty() {
+        let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma","rejection","drizzle","weighted"]
+        let spec = mode.split(":")
+        let compose = !spec.is_empty() && palette(spec[0])
+        if !modes.contains(mode) && !compose { fail .Arguments }
+        if compose && (spec.len() > 2 || (align is .Track(_,_)) || (align is .Follow(_,_,_,_))) { fail .Arguments }
+        if compose { r.order = std.text.upper(spec[0]) }
+        if mode == "drizzle" && w*h > 3000000 { fail .Size }
+        if (align is .Shift) || (align is .Subpixel) { r.refs = stars(frames[0]) }
+        r.models.push(Transform {})
+        return false
+    }
+    let i = r.models.len()
+    if i < frames.len() {
         if !compatible(frames[0], frames[i]) { fail .Mismatch }
         let t = match align {
             .Track(_,_) | .Follow(_,_,_,_) => tile_transform(frames[0],frames[i],align,i)?
@@ -151,21 +179,65 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
             .Correlation => correlate(frames[0],frames[i])?
             .Similarity => similarity(frames[0],frames[i])?
             .Shift | .Subpixel => {
-                let o = register(refs,stars(frames[i]))?
+                let o = register(r.refs,stars(frames[i]))?
                 if align is .Subpixel { fine_shift(frames[0],frames[i],o)? }
                 else { Transform { dx:o.x.to_f64(),dy:o.y.to_f64() } }
             }
         }
-        models.push(t)
+        r.models.push(t)
+        return false
     }
-    if compose { return combine_filters(frames,models,spec,align is .Off)? }
+    if r.output.data.is_empty() {
+        if !r.order.is_empty() {
+            let (out,bands) = filter_output(frames,mode.split(":"))?
+            r.output = move out
+            r.bands = move bands
+        } else if mode == "drizzle" {
+            r.output = blank(2*w,2*h,planes)
+            r.area = Vec.filled<f32>(4*w*h,0.0)
+        } else {
+            if mode == "weighted" {
+                let (levels,noise) = weights(frames)
+                r.levels = move levels
+                r.noise = move noise
+            }
+            r.output = blank(w,h,planes)
+        }
+        return false
+    }
     if mode == "drizzle" {
-        return drizzle(frames,models)?
+        if r.source < frames.len() {
+            let end = std.num.min(h,r.row+std.num.max(1,budget/(8*w*planes)))
+            drop_rows(frames[r.source],r.models[r.source],mut r.output,mut r.area,r.row,end)?
+            r.row = end
+            if end == h { r.source+=1; r.row=0 }
+            return false
+        }
+        let end = std.num.min(2*h,r.row+std.num.max(1,budget/(2*w*planes)))
+        for c in 0..planes {
+            for j in 2*w*r.row..2*w*end {
+                if r.area[j] > 0.0 { r.output.data[c*4*w*h+j] /= r.area[j] }
+            }
+        }
+        r.row = end
+        return end == 2*h
     }
-    let (levels,noise) = if mode == "weighted" { weights(frames) } else { let a: Vec<f64> = []; (a.clone(),a) }
-    let out = blank(w,h,planes)
+    let end = std.num.min(h,r.row+std.num.max(1,budget/(frames.len()*w*planes)))
+    if !r.order.is_empty() {
+        filter_rows(frames,r.models,r.order,r.bands,align is .Off,mut r.output,r.row,end)
+    } else {
+        integrate_rows(frames,r.models,align is .Off,mode,r.levels,r.noise,mut r.output,r.row,end)
+    }
+    r.row = end
+    end == h
+}
+
+priv fn integrate_rows(frames: Vec<Frame>, models: Vec<Transform>, aligned: bool, mode: str, levels: Vec<f64>, noise: Vec<f64>, mut out: Frame, start: u64, end: u64) {
+    let w = out.w
+    let h = out.h
+    let planes = out.planes
     let values = Vec.with_capacity<f32>(frames.len())
-    for y in 0..h {
+    for y in start..end {
         for x in 0..w {
             for c in 0..planes {
                 values.clear()
@@ -173,7 +245,7 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
                 let weight: f64 = 0.0
                 let index = (c*h+y)*w+x
                 for k in 0..frames.len() {
-                    let v = if k == 0 || (align is .Off) { frames[k].data[index] }
+                    let v = if k == 0 || (aligned) { frames[k].data[index] }
                         else { interpolate(frames[k],c,x,y,models[k]) ?? { continue } }
                     if mode == "weighted" {
                         let j = k*planes+c
@@ -185,7 +257,6 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
             }
         }
     }
-    out
 }
 
 test "register shifts and ignore uncovered borders" {
@@ -287,7 +358,7 @@ test "derive a rate and carry an optional anchor with the session" {
     assert track_settings(rate,"") == rate
 }
 
-priv fn combine_filters(frames: Vec<Frame>, models: Vec<Transform>, spec: Vec<str>, aligned: bool) -> Frame fails { Problem } {
+priv fn filter_output(frames: Vec<Frame>, spec: Vec<str>) -> (Frame,str) fails { Problem } {
     let order = std.text.upper(spec[0])
     let bands = ""
     if spec.len() == 2 {
@@ -319,15 +390,20 @@ priv fn combine_filters(frames: Vec<Frame>, models: Vec<Transform>, spec: Vec<st
             if key.starts_with(prefix) { out.cards.push(card.clone()); break }
         }
     }
-    let n = w*h
+    (out,bands)
+}
+
+priv fn filter_rows(frames: Vec<Frame>, models: Vec<Transform>, order: str, bands: str, aligned: bool, mut out: Frame, start: u64, end: u64) {
+    let w = out.w
+    let n = w*out.h
     for c in 0..3 {
         if c == 2 && order == "HOO" {
-            for j in 0..n { out.data[2*n+j]=out.data[n+j] }
+            for j in start*w..end*w { out.data[2*n+j]=out.data[n+j] }
             break
         }
         let indices: Vec<u64> = []
         for i in 0..frames.len() { if bands.byte(i) == order.byte(c) { indices.push(i) } }
-        for y in 0..h {
+        for y in start..end {
             for x in 0..w {
                 let j = y*w+x
                 let sum: f64 = 0.0
@@ -342,7 +418,6 @@ priv fn combine_filters(frames: Vec<Frame>, models: Vec<Transform>, spec: Vec<st
             }
         }
     }
-    out
 }
 
 test "SHO and HOO composition use filter names, retain physical units and require all bands" {

@@ -15,6 +15,12 @@ priv struct StackJob {
     paths: Vec<str> = []
     times: Vec<i64> = []
     frames: Vec<Frame> = []
+    reduction: Reduction = Reduction {}
+    dates: Vec<str> = []
+    groups: Vec<str> = []
+    group: u64 = 0
+    prepared: u64 = 0
+    calibrated_lights: Vec<Frame> = []
     disk: DiskStack = DiskStack {}
     stream: RunningMean = RunningMean {}
 }
@@ -28,6 +34,17 @@ priv fn progress(j: StackJob) -> str {
         if !j.disk.plan.maps.is_empty() && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
         if j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
         return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
+    }
+    if !j.tiled && !j.incremental {
+        if j.frames.len() > j.lights {
+            if j.group < j.groups.len() { return "Calibrating group ${j.group+1} of ${j.groups.len()}" }
+            return "Preparing calibrated lights"
+        }
+        let r = j.reduction
+        if r.models.len() < j.lights { return "Registering light ${r.models.len()+1} of ${j.lights}" }
+        if r.output.h == 0 { return if j.mode == "weighted" { "Measuring sky noise" } else { "Preparing output" } }
+        if j.mode == "drizzle" && r.source < j.lights { return "Drizzle · light ${r.source+1} of ${j.lights}" }
+        return "Combining pixels · ${100*r.row/r.output.h}%"
     }
     "Combining ${j.lights} lights"
 }
@@ -51,6 +68,33 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
         return false
     }
     if j.tiled && !disk_step(mut j.disk,j.paths,j.mode)? { return false }
+    if !j.tiled && !j.incremental {
+        if j.frames.len() > j.lights {
+            if j.groups.is_empty() {
+                let (dates,groups) = calibration_groups(j.frames,j.roles,j.masters)?
+                j.dates = move dates
+                j.groups = move groups
+            }
+            if j.group < j.groups.len() {
+                calibrate_group(mut j.frames,j.roles,j.dates,j.groups[j.group],j.masters)?
+                j.group+=1
+                return false
+            }
+            while j.prepared < j.frames.len() {
+                let index = j.prepared
+                j.prepared+=1
+                if j.roles.byte(index) != 76 { continue }
+                let light = std.mem.replace(mut j.frames[index],blank(1,1,1))
+                prepare_light(mut light)?
+                if j.mode == "mean" { j.stream.add(move light)? }
+                else { j.calibrated_lights.push(move light) }
+                return false
+            }
+            j.frames = std.mem.replace(mut j.calibrated_lights,[])
+            j.incremental = j.mode == "mean"
+        }
+        if !j.incremental && !reduction_step(mut j.reduction,j.frames,j.stream.alignment,j.mode)? { return false }
+    }
     for i in 0..j.paths.len() {
         let stat = std.sys.Fs.stat(j.paths[i]) ?? { fail .Read }
         if stat.modified.ns != j.times[i] { fail .Mismatch }
@@ -60,11 +104,9 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
 
 priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
     let n = j.lights
-    let align = j.stream.alignment
     let f = if j.tiled { std.mem.replace(mut j.disk.output,blank(1,1,1)) }
         else if j.incremental { RunningMean.finish(std.mem.replace(mut j.stream,RunningMean {}))? }
-        else if j.frames.len() == n { stack(j.frames,align,j.mode)? }
-        else { calibrated(std.mem.replace(mut j.frames,[]),j.roles,align,j.mode,j.masters)? }
+        else { std.mem.replace(mut j.reduction.output,blank(1,1,1)) }
     replace_frame(mut s,move f,"Stack · $n frames")
     for path in j.paths { let _ = s.stack_sources.insert(path.clone()) }
     s.receipt = "$n lights · ${j.mode}"
