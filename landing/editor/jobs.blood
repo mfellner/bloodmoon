@@ -17,8 +17,8 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
         s.finish(key,if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
         return
     }
-    let capacity: u64 = if mode == 8 { 8192 } else if mode == 0 || mode == 6 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
-    s.lock(key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
+    let capacity: u64 = if mode == 8 { 8192 } else if mode == 0 || mode == 6 || mode == 9 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
+    s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
     s.status(message)
     s.flag("cancel","hidden",false)
     s.cmd(["run",key.clone(),"/engine.wasm","bm_run",std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity"])
@@ -178,12 +178,43 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key == "review" || key == "validate" { s.checked(key,error,header); return }
     if !error.is_empty() {
         s.recover(key)
+        if key == "vectors" {
+            s.text("residualHint","No reliable match. Try another light or alignment method.")
+            s.status("Could not measure residuals.",true)
+            return
+        }
         if s.reviewing { s.text("stackError",error) }
         if key == "measure" { s.text("measureHint","No reliable signal. Try a brighter star or adjust the radius.") }
         s.status(if key == "catalog" { "Check TAN coordinates, CSV format, reference magnitudes and aperture edges." } else { error.clone() },true)
         return
     }
     s.status("Ready")
+    if key == "vectors" {
+        let points = std.json.decode<Vec<Vec<f64>>>(header) ?? []
+        let at = s.position(s.selected)
+        if !s.reviewing || at >= s.frames.len() || s.shown != s.selected { return }
+        if points.is_empty() { s.text("residualHint","No centroid matches within 1.5 px. Check field correlation in the CSV."); return }
+        let m = s.frames[at].meta.clone()
+        let v = web.View.new<web.NoMsg>()
+        let sum: f64 = 0.0
+        for p in points {
+            let x = 100.0*(p[0]+0.5)/m[0]
+            let y = 100.0*(p[1]+0.5)/m[1]
+            let d = p[2]*p[2]+p[3]*p[3]
+            sum += d
+            let length = 16.0*std.f64.sqrt(d)
+            let angle = std.f64.atan2(p[3],p[2])
+            v.span { v =>
+                v.attr("style","left:${x}%;top:${y}%;width:${length}px;transform:rotate(${angle}rad)")
+            }
+        }
+        let rms = std.text.fmt_f64_fixed(std.f64.sqrt(sum/points.len().to_f64()),3)
+        s.residuals = true
+        s.text("showResiduals","Hide residuals")
+        s.cmd(["html","residuals",v.render_html(.Static)])
+        s.text("residualHint","${points.len()} matches · $rms px RMS. Mint rings mark stars. Coral shows the error at 16 screen pixels per image pixel.")
+        return
+    }
     if key == "report" {
         s.cmd(["binary","Alignment.csv","text/csv"])
         s.status("Alignment report · uncalibrated lights, reference first")

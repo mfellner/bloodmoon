@@ -49,3 +49,34 @@ test "registration residual measures mismatch and reports blank frames" {
     assert registration_row(a,b,.Subpixel,2)?.starts_with("2,matched,4,0.000000,")
     assert registration_row(a,blank(32,32,1),.Similarity,3)?.starts_with("3,unmatched,0,,")
 }
+
+// One-to-one inliers in the selected light's coordinate system.
+// Each row holds the measured center and its signed error against the model.
+pub fn residual_vectors(ref: Frame, f: Frame, mode: Alignment) -> Vec<Vec<f64>> fails { Problem } {
+    let model = star_model(ref,f,mode)?
+    let src = centroids(f)
+    let used: u64 = 0
+    let result: Vec<Vec<f64>> = []
+    for p in centroids(ref) {
+        let q = project(model,p)
+        let (j,_) = nearest_star(src,q,used,1.5)
+        if j == src.len() { continue }
+        used = used | (1u64 << j)
+        result.push([src[j].x,src[j].y,src[j].x-q.x,src[j].y-q.y])
+    }
+    result
+}
+
+test "residual overlay direction and subpixel refinement" {
+    let a = blank(32,32,1)
+    let b = blank(32,32,1)
+    for i in [68u64,275,755,910] {
+        a.data[i] = 8.0
+        b.data[i+1] = 6.0
+        b.data[i+2] = 2.0
+    }
+    let raw = residual_vectors(a,b,.Shift)?
+    assert raw.len() == 4 && raw[0][2] == 0.25 && raw[0][3] == 0.0
+    let refined = residual_vectors(a,b,.Subpixel)?
+    assert refined.len() == 4 && refined[0][2] == 0.0
+}

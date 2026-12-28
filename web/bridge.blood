@@ -100,7 +100,7 @@ priv fn put(bytes: [u8], mut out: [u8], offset: u64) -> u32 fails { Problem } {
 priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 fails { Problem } {
     let lines = (std.text.from_utf8_slice(recipe) ?? { fail .Arguments }).lines()
     if lines.is_empty() || lines.len() > 68 { fail .Arguments }
-    if mode == 8 {
+    if mode == 8 || mode == 9 {
         let align = report_method(lines[0])?
         let pos: u64 = 0
         let n: u64 = 0
@@ -117,7 +117,15 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             pixels += f.w*f.h
             n += 1
             if n == 1 { ref = f.clone() }
-            text.push("${registration_row(ref,f,align,n)?}\n")
+            if mode == 9 {
+                if n == 2 {
+                    if pos+size != data.len() { fail .Arguments }
+                    let data = std.json.encode(residual_vectors(ref,f,align)?)
+                    if data.len() >= HEADER { fail .Size }
+                    let _ = put(std.bytes.of_str(data),mut out,0)?
+                    return 1
+                }
+            } else { text.push("${registration_row(ref,f,align,n)?}\n") }
             pos += size
         }
         if n < 2 { fail .Empty }

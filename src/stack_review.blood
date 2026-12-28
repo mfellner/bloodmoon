@@ -16,6 +16,8 @@ priv struct Review {
     rows: Vec<Exposure> = []
     current: u64 = 0
     reference: u64 = 0
+    vectors: bool = false
+    residual: str = ""
     preview: ui.ImageId = ui.ImageId.none()
     strip: Vec<ui.ImageId> = []
     strip_keys: Vec<str> = []
@@ -85,14 +87,14 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
                 break }
         }
     }
-    if refresh_preview { r.dirty = true
+    if refresh_preview || r.vectors || !r.residual.is_empty() { r.dirty = true
         r.w = 0 }
     r.notice = if included_count(r) < 2 { "Include at least two frames to stack." } else { "Only checked frames will be combined." }
 }
 
 @derive(Copy)
 priv enum ReviewAction {
-    Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Clear,
+    Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), Method(u64), Role(u64), Scan, Match, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -176,6 +178,7 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             r.reference = r.current
         }
         .Clear => r.rows.clear()
+        .Vectors => { r.vectors = !r.vectors; reload = true }
         .Stretch => { r.stretch = !r.stretch
             reload = true }
         .Master(i,j) => {
@@ -187,8 +190,9 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     update_review(mut r,reload)
 }
 
-priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
+priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
     r.dirty = false
+    r.residual = ""
     update_strip(mut r,mut sh)
     if r.current >= r.rows.len() { return }
     let f = exposure_frame(r.rows[r.current]) ?? { r.notice = "Cannot read frame ${r.current+1}. Exclude it or remove it."
@@ -200,6 +204,16 @@ priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.
     let rw = std.num.max(1,f.w*1800/span)
     let rh = std.num.max(1,f.h*1800/span)
     let im = proxy(f,1.0,0.5,0.5,rw,rh,if r.stretch { automatic(m) } else { initial(m) })
+    if r.vectors && !(align is .Off) && !(align is .Track(_,_)) && r.reference < r.rows.len() && r.rows[r.reference].role == "L" {
+        if r.current == r.reference || r.rows[r.current].role != "L" {
+            r.residual = "Select another light to compare"
+        } else {
+            r.residual = "No reliable alignment"
+            if (try exposure_frame(r.rows[r.reference])) is .Ok(ref) {
+                if (try residual_vectors(ref,f,align)) is .Ok(points) { r.residual = draw_residuals(mut im,f,points) }
+            }
+        }
+    }
     r.preview = sh.replace_image(r.preview,im.pixels,rw,rh)
     r.w = f.w
     r.h = f.h

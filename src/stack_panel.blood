@@ -78,6 +78,11 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             }
             label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
             if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
+                button(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { "Show residuals" },.Review(.Vectors),s.review.vectors)
+                if s.review.vectors {
+                    label(mut v,"legend","Mint rings · matched stars",11.0,MUTED,ui.FACE_MEDIUM)
+                    label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
+                }
                 button(mut v,"report","Alignment report…",.Report,false)
             }
             rule(mut v,"line")
@@ -207,7 +212,7 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                 }
                 if r.w > 0 {
                     let color = if r.channels == 3 { "RGB" } else { "Mono" }
-                    label(mut v,"size","${r.w} × ${r.h}   $color",11.0,MUTED,ui.FACE_MONO)
+                    label(mut v,"size",if r.residual.is_empty() { "${r.w} × ${r.h}   $color" } else { r.residual.clone() },11.0,MUTED,ui.FACE_MONO)
                 }
                 if strip { draw_strip(r,mut v) }
                 v.row("nav",ui.Box { justify: .Center, align: .Center, gap: 6.0 }) { v =>

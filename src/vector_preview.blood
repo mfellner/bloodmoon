@@ -1,0 +1,50 @@
+namespace bloodmoon
+
+// Draw on the disposable review proxy only. Scale the glyph to the proxy
+// dimensions so that zooming a high-resolution exposure out keeps it legible.
+priv fn preview_dot(mut im: image.Image, x: i64, y: i64, tip: bool) {
+    if x < 0 || y < 0 || x >= im.w.to_i64() || y >= im.h.to_i64() { return }
+    let at = (y.to_u64()*im.w.to_u64()+x.to_u64())*4
+    im.pixels[at] = if tip { 255 } else { 77 }
+    im.pixels[at+1] = if tip { 126 } else { 242 }
+    im.pixels[at+2] = if tip { 96 } else { 221 }
+}
+
+priv fn draw_residuals(mut im: image.Image, f: Frame, points: Vec<Vec<f64>>) -> str {
+    if points.is_empty() { return "No centroid matches within 1.5 px" }
+    let unit = std.num.max(0.35,im.w.to_f64()/550.0)
+    let sum: f64 = 0.0
+    for p in points {
+        let x = (p[0]+0.5)*im.w.to_f64()/f.w.to_f64()
+        let y = (p[1]+0.5)*im.h.to_f64()/f.h.to_f64()
+        sum += p[2]*p[2]+p[3]*p[3]
+        let r = (8.0*unit).to_i64()
+        for j in 0..=2*r {
+            for i in 0..=2*r {
+                let d = ((i-r)*(i-r)+(j-r)*(j-r)).to_f64()/(unit*unit)
+                if d >= 32.0 && d <= 56.0 { preview_dot(mut im,x.to_i64()+i-r,y.to_i64()+j-r,false) }
+            }
+        }
+        let count = (40.0*unit).to_u64()
+        for i in 0..=count {
+            let t = i.to_f64()*16.0*unit/count.to_f64()
+            let a = (x+p[2]*t).to_i64()
+            let b = (y+p[3]*t).to_i64()
+            let size = unit.to_i64()/2
+            for u in 0..=2*size {
+                for v in 0..=2*size { preview_dot(mut im,a+u-size,b+v-size,true) }
+            }
+        }
+    }
+    let rms = std.text.fmt_f64_fixed(std.f64.sqrt(sum/points.len().to_f64()),3)
+    "${points.len()} matches · $rms px RMS"
+}
+
+test "vector preview clips markers at the frame edge without changing the exposure" {
+    let f = blank(32,32,1)
+    let im = raster(f)
+    let report = draw_residuals(mut im,f,[[0.0,0.0,-0.5,-0.5],[31.0,31.0,0.5,0.5]])
+    assert report == "2 matches · 0.707 px RMS"
+    assert im.pixels[0] == 255 && im.pixels[4092] == 255
+    assert f.data[0] == 0.0
+}

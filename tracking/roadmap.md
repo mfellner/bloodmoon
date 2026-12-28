@@ -25,7 +25,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Field correlation and [five real M13 exposures](m13.md) checked against independent shifts
 - [x] Per-light star alignment CSV with match counts and inlier RMS
 - [x] Centered two-coefficient lens correction and isolated sensor pixel repair in both editors and CLI
-- [ ] Registration residual overlays and joint field distortion estimation
+- [x] Per-light alignment residual overlays on Mac and web
+- [ ] Joint field distortion estimation
 - [ ] Compare residuals and SNR on dithered and rotated real fields
 
 ## 0.6 · Astronomy

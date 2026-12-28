@@ -117,6 +117,8 @@ Use **Alignment report** to check raw light frames before stacking. The CSV list
 
 For a faint field where individual stars are difficult to identify, try **Field correlation**. It follows brightness patterns for translations up to 64 pixels per axis. [Try the five-exposure M13 example](tracking/m13.md).
 
+To inspect alignment, select an included light other than the reference and choose **Show residuals**. Mint rings identify matched stars. Coral strokes show the direction and relative size of the remaining error. Check how many stars were matched before trusting a low RMS. These guides stay out of exports.
+
 For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** supports dithered translations and **Rotation + scale** with inputs up to 3 MP. Use at least three well-separated stars for rotating fields.
 
 To remove poor exposures from the current selection, choose a metric and enter a minimum star count or maximum sky, FWHM or eccentricity. On the web open **Filter included lights**. Choose **Apply** after scanning. Unknown shape measurements stay included. **Undo filters** restores the filtered lights. Calibration rows and manual exclusions stay unchanged.

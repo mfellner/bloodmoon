@@ -54,6 +54,7 @@ pub struct Editor {
     script_id: str = ""
     catalog_id: str = ""
     identifying: bool = false
+    residuals: bool = false
     edits_id: str = ""
     recovery: bool = false
     pending_history: History = History {}

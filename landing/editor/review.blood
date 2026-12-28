@@ -129,6 +129,13 @@ priv fn Editor.recap(mut s: Editor) {
     s.flag("motionBox","hidden",s.align != "track")
     s.flag("bestRef","disabled",s.align == "track" || s.align == "off" || n < 2)
     s.plot()
+    s.residuals = false
+    s.cmd(["html","residuals",""])
+    let check = run.lights >= 2 && !run.reference.is_empty() && message.is_empty()
+    let compare = check && index < amount && s.selected != run.reference && s.frames[index].role == "L" && s.frames[index].on && s.shown == s.selected
+    s.flag("showResiduals","hidden",!compare)
+    s.text("showResiduals","Show residuals")
+    s.text("residualHint",if check && !compare { "Select another included light to see alignment errors." } else { "" })
     s.flag("alignmentReport","hidden",s.align == "track" || s.align == "off")
     s.flag("alignmentReport","disabled",run.lights < 2 || !message.is_empty())
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
@@ -344,6 +351,15 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     else if action == "stack" && s.task.is_empty() { s.preview_frame() }
     else if action == "develop" { s.develop() }
     else if action == "integrate" { s.integrate() }
+    else if action == "showResiduals" {
+        if s.residuals { s.recap(); return true }
+        let run = s.selection()
+        let ref = s.position(run.reference)
+        if ref >= n || at >= n || ref == at || !s.task.is_empty() || !run.message.is_empty() { return true }
+        let files: Vec<File> = [s.frames[ref].clone(),s.frames[at].clone()]
+        let method = s.align.clone()
+        s.job("vectors","Measuring star offsets…",move files,9,"",method,0)
+    }
     else if action == "alignmentReport" {
         let run = s.selection()
         if run.lights < 2 || !run.message.is_empty() { return true }
