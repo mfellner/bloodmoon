@@ -85,6 +85,7 @@ def measure(cli, root, name, args, expected=0):
     print(name, 'exit', proc.returncode, 'seconds', round(elapsed, 3), 'peak bytes', rss, flush=True)
     if proc.returncode != expected:
         raise RuntimeError(f'Check {name}.log')
+    return elapsed, rss
 
 
 def reduced_files(root, rows):

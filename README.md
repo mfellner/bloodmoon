@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.9 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.9) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.10 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.10) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -38,7 +38,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.9 (build 39) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.10 (build 40) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -56,13 +56,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.9 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.9.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.10 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.10.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.9" &&
+cd "$HOME/Downloads/bloodmoon-0.4.10" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -145,7 +145,7 @@ For FITS sequences, Blood Moon checks the acquisition type in the header before 
 
 **Match across nights** requires a target and date and ignores only the calendar date when comparing lights. Inspect the suggested calibration frames before integrating. Select a flat to check the corner-to-center brightness ratio and count of nonpositive samples. Ratios use the mono or green plane. Confirm that the sensor response is linear and unsaturated.
 
-When you include bias, dark or flat frames, choose how to build each master. **Median** is the default. **Mean** keeps every sample. **MAD** averages values within three robust standard deviations of the median and needs at least three frames of that type. Save a session to keep these choices.
+When you include bias, dark or flat frames, choose how to build each master. **Median** is the default. [Faster median processing](tracking/median-masters.md) applies automatically to groups of up to 64 calibration frames. **Mean** keeps every sample. **MAD** averages values within three robust standard deviations of the median and needs at least three frames of that type. Save a session to keep these choices.
 
 For multiple nights, scan in **Quality** on Mac, then open **Frames → Calibration groups**. On the web use **Setup → Calibration groups**. Choose **Shared** to pool all included calibration frames, **Date** to separate sets at midnight UTC or **Night** to separate them at noon UTC. Night keeps 23:00 and 01:00 together and requires a UTC timestamp in `DATE-OBS` or a date plus `TIME-OBS` for every frame. For Date or Night matching, select a light with a target and a valid date. A missing target leaves your selection intact. Pick a boundary outside your observing hours.
 

@@ -2,9 +2,11 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current preview is [v0.4.9](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.9), Mac build 39. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The current preview is [v0.4.10](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.10), Mac build 40. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
+
+- [x] [Compare median calibration on the same 62-frame H-alpha reduction](median-masters.md)
 
 - [x] [Decode 16-bit Rice rows and compare a full-resolution H-alpha calibration across UTC midnight](lco-night.md)
 

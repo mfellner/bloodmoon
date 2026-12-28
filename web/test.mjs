@@ -254,6 +254,31 @@ assert.deepEqual((await run(fitCal,4,'',2,'mean,off,LLDDDF,mean:mad:median')).by
 await assert.rejects(run(fitCal,4,'',2,'mean,off,LLDDDF,mean:mad:median:date'))
 await assert.rejects(run(fitCal,4,'',2,'mean,off,LLD'))
 await assert.rejects(run([...lights,pair(2,2)],4,'',2,'mean,off,LLD,median:mad:median'))
+// Exercise multiple 256-sample blocks and a partial block in each channel.
+// Compare both in-memory PPM and tiled FITS with an independent numeric sort.
+{
+  const width = 257
+  const frames = Array.from({length:32},(_,k)=>new Blob(['P6\n257 1\n255\n',
+    Uint8Array.from({length:width*3},(_,i)=>k<2 ? 80 : ((k*13+i*29)%23)*10)]))
+  const samples = await Promise.all(frames.map(async f=>(await run([f],4,'',width)).bytes))
+  const source = samples.map(b=>new DataView(b))
+  const converted = samples.map(b=>new Blob([b]))
+  for(const n of [3,4,15,16,29,30]) {
+    const options = 'mean,off,LL'+'B'.repeat(n)
+    const memory = await run(frames.slice(0,n+2),4,'',width,options)
+    const tiled = await run(converted.slice(0,n+2),4,'',width,options)
+    const expected = new DataView(memory.bytes)
+    const disk = new DataView(tiled.bytes)
+    for (let i=0;i<width*3;i++) {
+      const offset=2880+i*4
+      const values=source.slice(2,n+2).map(b=>b.getFloat32(offset)).sort((a,b)=>a-b)
+      const mid=Math.fround((values[(n-1)>>1]+values[n>>1])/2)
+      const corrected=Math.fround(source[0].getFloat32(offset)-mid)
+      assert.equal(expected.getFloat32(offset),corrected)
+      assert.equal(disk.getFloat32(offset),corrected)
+    }
+  }
+}
 const driftCal = 'mean,track:0.5:0,LLDDDF,mean:mad:median'
 const alignedCal = await run([...lights,pair(2,2),pair(2,2),pair(100,100),pair(1,3)],4,'',2,driftCal)
 assert.deepEqual((await run(fitCal,4,'',2,driftCal)).bytes,alignedCal.bytes)
