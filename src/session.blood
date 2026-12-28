@@ -44,7 +44,8 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
         let j = positions.get(rows[1][i]) ?? { return .None }
         if !seen.insert(rows[1][i].clone()) { return .None }
         let flag = rows[2][i]
-        if flag != "on" && flag != "off" { return .None }
+        let flags: Vec<str> = ["on","off","onD","offD","onB","offB","onF","offF"]
+        if !flags.contains(flag) { return .None }
         result.keys.push("$j")
         result.flags.push(flag.clone())
     }
@@ -55,6 +56,37 @@ pub fn importable(name: str) -> bool {
     let ext = std.text.lower(std.path.extension(name) ?? "")
     let formats: Vec<str> = ["fit","fits","fts","jpg","jpeg","png","tif","tiff","ppm"]
     !name.starts_with(".") && formats.contains(ext)
+}
+
+pub fn role_hint(name: str) -> str {
+    let tokens = std.text.lower(name).replace("-","_").replace(".","_").replace(" ","_").split("_")
+    for token in tokens {
+        if token == "dark" || token == "darks" { return "D" }
+        if token == "bias" || token == "biases" { return "B" }
+        if token == "flat" || token == "flats" { return "F" }
+    }
+    "L"
+}
+
+pub fn role_title(role: str) -> str {
+    match role { "D" => "Dark", "F" => "Flat", "B" => "Bias", _ => "Light" }
+}
+
+pub fn saved_flag(on: bool, role: str) -> str {
+    let flag = if on { "on" } else { "off" }
+    if role != "L" { flag.push(role) }
+    flag
+}
+
+pub fn flag_role(flag: str) -> str {
+    if flag.ends_with("B") { "B" } else if flag.ends_with("D") { "D" } else if flag.ends_with("F") { "F" } else { "L" }
+}
+
+pub fn quality_label(q: Vec<f64>) -> str {
+    if q.len() < 4 { return "" }
+    let width = if q[2] > 0.0 { std.text.fmt_f64_fixed(q[2],2) } else { "—" }
+    let ecc = if q[3] >= 0.0 { std.text.fmt_f64_fixed(q[3],2) } else { "—" }
+    "${q[0].to_u64()} stars · FWHM $width px · e $ecc"
 }
 
 test "session resolves shuffled files and rejects replaced and duplicate keys" {

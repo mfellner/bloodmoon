@@ -16,3 +16,9 @@ Follow the [roadmap](roadmap.md) and [editor scenarios](web-ux.md). Each increme
 | 1.0.0 | Signed release and reproducible Siril comparison | Published compatibility matrix and verified mobile experience | Complete DSLR, mono narrowband and moving-object datasets. Record SNR, FWHM, sky, color, photometric error, residuals, time, storage, crash recovery and manual actions. |
 
 Only mark a milestone complete when the evidence covers the whole row. A synthetic fixture can test a change without qualifying the release. Track real-device and accessibility checks separately from emulation.
+
+## Initial evidence
+
+- Session manifests restore stack choices in both apps. The live WebKit test restored 2 of 3 frames after adding them in reverse. Session files omit pixels and editing histories.
+- A 32 × 32 RGB pair with alternating values (12,22) and (14,24) divided by 255 matched Siril 1.4.6 using `stack seq rej 0 0 -nonorm` for all 3,072 float samples. Siril sum normalized the output while Blood Moon sum retained physical units.
+- With a constant dark of 2 and a flat alternating 1 and 3, CLI and Chromium masters both gave (22,14) divided by 255. Unknown shape metrics remain unavailable. Filename suggestions require review. Matching by sensor metadata, multi-night groups, recovery and resumable jobs remain open.

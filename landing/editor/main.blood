@@ -5,6 +5,7 @@ pub struct File {
     name: str = ""
     size: u64 = 0
     modified: str = ""
+    role: str = "L"
     meta: Vec<f64> = []
     error: str = ""
     on: bool = true

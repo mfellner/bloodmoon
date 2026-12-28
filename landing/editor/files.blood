@@ -40,6 +40,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             if f.size > 32768 { s.cmd(["release",f.id.clone()]); s.status("Choose a recipe under 32 KiB.",true) }
             else { s.cmd(["read",f.id.clone()]) }
         } else if many || e[1] == "folder" {
+            f.role = role_hint(f.name)
             if e[1] == "folder" && !importable(f.name) { s.cmd(["release",f.id.clone()]); skipped += 1; continue }
             let duplicate = false
             for other in s.frames {

@@ -89,6 +89,10 @@ In **Develop → Process**, select a rotation angle or flip an axis. Expand a to
 
 ## Stack exposures
 
+Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. A dash means insufficient signal. In the web editor each bar shows the detected star count. Select a bar to inspect its image.
+
+Check each role before stacking. Filenames with separate **dark**, **flat** or **bias** tokens get suggested roles. Combine matching raw darks with your lights. A dark already includes bias. When no dark is included, the bias is subtracted from the lights instead. Flats are bias-corrected if possible and normalized per channel. Leave already calibrated exposures as lights and omit calibration files.
+
 On Mac or the web, open **Stack** and add files or a folder. **Save** in Session downloads or writes a small `.bmoon` file with the list order, selection, exclusions, reference and integration settings. To resume, add the same exposures and choose **Restore**. Matching uses filename, size, modification time and frame index. Keep the originals and save developed images and recipes separately.
 
 1. Press **⌘2** and choose **Add frames…**. Select matching shots of the same target or a SER capture. If you already opened a file, **Use open file** adds its original exposures.

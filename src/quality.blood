@@ -1,0 +1,165 @@
+namespace bloodmoon
+
+// [star count, median sky, median FWHM, median eccentricity] from the green
+// plane (or the mono plane). Unknown FWHM/eccentricity are -1.
+pub fn frame_quality(f: Frame) -> Vec<f64> {
+    let n = f.w*f.h
+    if n == 0 || f.planes == 0 || f.data.len() < n*f.planes { return [0.0, 0.0, -1.0, -1.0] }
+    let base = if f.planes == 3 { n } else { 0 }
+    let s = stats(f.data[base..base+n])
+    let found = stars(f)
+    let count = found.len().to_f64()
+    let sky = s.median.to_f64()
+    if found.is_empty() || f.w < 9 || f.h < 9 { return [count, sky, -1.0, -1.0] }
+    let fwhms: Vec<f64> = []
+    let eccs: Vec<f64> = []
+    for k in 0..std.num.min(found.len(), 100) {
+        let x = found[k].x
+        let y = found[k].y
+        if x < 4 || y < 4 || x >= f.w.to_i64()-4 || y >= f.h.to_i64()-4 { continue }
+        let cx = x.to_u64()
+        let cy = y.to_u64()
+        let r = std.num.min(14,std.num.min(std.num.min(cx,cy),std.num.min(f.w-1-cx,f.h-1-cy)))
+        let edge: Vec<f64> = []
+        for i in 0..=2*r {
+            edge.push(f.data[base+(cy-r)*f.w+cx-r+i].to_f64())
+            edge.push(f.data[base+(cy+r)*f.w+cx-r+i].to_f64())
+            edge.push(f.data[base+(cy-r+i)*f.w+cx-r].to_f64())
+            edge.push(f.data[base+(cy-r+i)*f.w+cx+r].to_f64())
+        }
+        let local = median(mut edge)
+        let sum: f64 = 0.0
+        let mx: f64 = 0.0
+        let my: f64 = 0.0
+        let mxx: f64 = 0.0
+        let myy: f64 = 0.0
+        let mxy: f64 = 0.0
+        for j in cy-r..=cy+r {
+            for i in cx-r..=cx+r {
+                let dx = i.to_f64()-cx.to_f64()
+                let dy = j.to_f64()-cy.to_f64()
+                if dx*dx+dy*dy > (r*r).to_f64() { continue }
+                let v = f.data[base+j*f.w+i].to_f64()-local
+                sum += v
+                mx += dx*v
+                my += dy*v
+                mxx += dx*dx*v
+                myy += dy*dy*v
+                mxy += dx*dy*v
+            }
+        }
+        if sum <= 0.0 { continue }
+        let x0 = mx/sum
+        let y0 = my/sum
+        let cxx = mxx/sum-x0*x0
+        let cyy = myy/sum-y0*y0
+        let cxy = mxy/sum-x0*y0
+        let tr = cxx+cyy
+        let disc = (cxx-cyy)*(cxx-cyy)*0.25+cxy*cxy
+        if tr <= 0.0 || x0*x0+y0*y0 > 4.0 { continue }
+        let root = std.f64.sqrt(disc)
+        let l1 = tr*0.5+root
+        let l2 = tr*0.5-root
+        if l1 <= 0.0 || l2 < 0.0 { continue }
+        fwhms.push(2.354820045*std.f64.sqrt(l1))
+        eccs.push(std.f64.sqrt(1.0-l2/l1))
+    }
+    if fwhms.is_empty() { return [count, sky, -1.0, -1.0] }
+    [count, sky, median(mut fwhms), median(mut eccs)]
+}
+
+priv fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by { a,b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+    let n = v.len()
+    0.5*v[n/2]+0.5*v[(n-1)/2]
+}
+
+test "quality on blank sky reports no stars and unknown shape" {
+    let f = blank(32, 32, 1)
+    let q = frame_quality(f)
+    assert q.len() == 4 && q[0] == 0.0 && q[1] == 0.0 && q[2] == -1.0 && q[3] == -1.0
+}
+
+test "quality handles tiny and empty frames" {
+    let tiny = blank(3, 3, 1)
+    let q = frame_quality(tiny)
+    assert q[0] == 0.0 && q[2] == -1.0 && q[3] == -1.0
+    let empty = Frame { w: 0, h: 0, data: [] }
+    let e = frame_quality(empty)
+    assert e[0] == 0.0 && e[2] == -1.0
+}
+
+test "quality recovers a circular Gaussian PSF" {
+    let f = blank(41, 41, 1)
+    for y in 0..41 {
+        for x in 0..41 {
+            let dx = x.to_f64()-20.0
+            let dy = y.to_f64()-20.0
+            f.data[y*41+x] = (100.0*std.f64.exp(-(dx*dx+dy*dy)/(2.0*2.0*2.0))).to_f32()
+        }
+    }
+    let q = frame_quality(f)
+    assert q[0] == 1.0
+    assert std.f64.abs(q[1]) < 0.001
+    assert std.f64.abs(q[2]-2.354820045*2.0) < 0.05
+    assert q[3] < 0.05
+}
+
+test "quality measures elongation as eccentricity" {
+    let f = blank(41, 41, 1)
+    for y in 0..41 {
+        for x in 0..41 {
+            let dx = x.to_f64()-20.0
+            let dy = y.to_f64()-20.0
+            f.data[y*41+x] = (100.0*std.f64.exp(-(dx*dx/(2.0*4.0*4.0)+dy*dy/(2.0*1.0*1.0)))).to_f32()
+        }
+    }
+    let q = frame_quality(f)
+    assert q[0] == 1.0
+    assert std.f64.abs(q[2]-2.354820045*4.0) < 0.1
+    assert std.f64.abs(q[3]-std.f64.sqrt(1.0-1.0/16.0)) < 0.05
+}
+
+test "quality uses the green plane of a colour frame" {
+    let f = blank(41, 41, 3)
+    let n = 41*41
+    for y in 0..41 {
+        for x in 0..41 {
+            let dx = x.to_f64()-20.0
+            let dy = y.to_f64()-20.0
+            let v = (100.0*std.f64.exp(-(dx*dx+dy*dy)/(2.0*2.0*2.0))).to_f32()
+            f.data[y*41+x] = 0.0
+            f.data[n+y*41+x] = v
+            f.data[2*n+y*41+x] = 0.0
+        }
+    }
+    let q = frame_quality(f)
+    assert q[0] == 1.0 && std.f64.abs(q[2]-2.354820045*2.0) < 0.05
+}
+
+test "quality ignores peaks clipped by the frame edge" {
+    let f = blank(41, 41, 1)
+    for y in 0..41 {
+        for x in 0..41 {
+            let dx = x.to_f64()-1.0
+            let dy = y.to_f64()-1.0
+            f.data[y*41+x] = (100.0*std.f64.exp(-(dx*dx+dy*dy)/(2.0*2.0*2.0))).to_f32()
+        }
+    }
+    let q = frame_quality(f)
+    assert q[0] == 1.0 && q[2] == -1.0 && q[3] == -1.0
+}
+
+test "quality reports median sky under a star field" {
+    let f = blank(41, 41, 1)
+    for i in 0..f.data.len() { f.data[i] = 5.0 }
+    for y in 0..41 {
+        for x in 0..41 {
+            let dx = x.to_f64()-20.0
+            let dy = y.to_f64()-20.0
+            f.data[y*41+x] += (100.0*std.f64.exp(-(dx*dx+dy*dy)/(2.0*2.0*2.0))).to_f32()
+        }
+    }
+    let q = frame_quality(f)
+    assert q[0] == 1.0 && std.f64.abs(q[1]-5.0) < 0.01
+}

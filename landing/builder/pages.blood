@@ -730,6 +730,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
+        v.p { v => v.text("Select a bar to inspect an exposure. Height shows detected star count. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
         v.p { v => v.text("Open Session & folder import to add a folder or save your stack choices as a .bmoon file. To restore, add the same exposures first, then select Restore. Names, file sizes and modification times must match. A session contains no pixels or edits. Save masters and recipes separately.") }
         v.el("p") { v =>
             v.text("Choose ")
@@ -900,6 +901,18 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                     v.id("manifest"); v.type_attr("file"); v.attr("accept",".bmoon"); v.bool_attr("hidden",true)
                 }
             }
+            v.div { v => v.id("plot"); v.aria_label("Detected stars per frame") }
+            v.p { v => v.id("metrics") }
+            v.el("label") { v =>
+                v.text("Selected frame")
+                v.el("select") { v =>
+                    v.id("role")
+                    v.el("option") { v => v.attr("value","L"); v.text("Light") }
+                    v.el("option") { v => v.attr("value","D"); v.text("Dark") }
+                    v.el("option") { v => v.attr("value","B"); v.text("Bias") }
+                    v.el("option") { v => v.attr("value","F"); v.text("Flat") }
+                }
+            }
             v.div { v => v.id("rows") }
             v.p { v => v.id("reference"); v.attr("role","status") }
             v.button { v => v.id("undoChoice"); v.bool_attr("hidden",true); v.text("Undo exclusion") }
@@ -951,7 +964,7 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                 }
             }
             v.p { v => v.id("settingsHint") }
-            v.p { v => v.text("32 files · 24 MP total · under 160 MiB. Use calibrated frames. No dark or flat correction here.") }
+            v.p { v => v.text("32 files · 24 MP total · under 160 MiB. Check the suggested roles. Match raw darks to lights and use bias for flats.") }
             v.a("/docs/#stack") { v => v.attr("target","_blank"); v.attr("rel","noopener"); v.text("Stacking guide ↗") }
         }
         v.div { v =>

@@ -14,7 +14,7 @@ priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } 
     let align = match s.align { .Off => "off", .Shift => "shift", .Similarity => "similarity" }
     let p = Session { keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,method:stack_mode(s.mode) }
-    for row in s.review.rows { p.flags.push(if row.included { "on" } else { "off" }) }
+    for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role)) }
     let text = session_text(p)
     if relink(text,p.keys).is_none() { fail .Mismatch }
     text
@@ -26,7 +26,8 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
     for i in 0..p.keys.len() {
         let j = positive(p.keys[i])?
         let row = s.review.rows[j].clone()
-        row.included = p.flags[i] == "on"
+        row.included = p.flags[i].starts_with("on")
+        row.role = flag_role(p.flags[i])
         rows.push(move row)
     }
     s.review.rows = move rows

@@ -2,6 +2,10 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
+Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.
+
+Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat.fit` for prealigned exposures. Supply one role per file in order. L means light, B bias, D raw dark and F flat. Use at least two lights. Calibration groups combine by median. Confirm exposure, sensor, gain and temperature compatibility before running.
+
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
 
 Run the Orion examples from the source directory in order. The first `process` command creates `orion.fits` for the later commands. The `gui` lines open the editor. If you already have your own FITS image, use its path instead.

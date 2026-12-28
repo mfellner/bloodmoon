@@ -35,10 +35,11 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     if frames.is_empty() { fail .Empty }
     if frames.len() == 1 { return frames.pop() ?? { fail .Empty } }
     let parts = options.split(",")
-    if parts.len() != 2 { fail .Arguments }
+    if parts.len() != 2 && parts.len() != 3 { fail .Arguments }
     let align: Alignment = match parts[1] {
         "shift" => .Shift, "similarity" => .Similarity, "off" => .Off, _ => { fail .Arguments }
     }
+    if parts.len() == 3 { return calibrated(frames,parts[2],align,parts[0])? }
     stack(frames,align,parts[0])?
 }
 
@@ -67,6 +68,10 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         else { Tune { black: m.low, white: if m.high > m.low { m.high } else { m.low+1.0 } } }
     let auto = automatic(m)
     let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"
+    if lines[0] == "inspect" {
+        let q = frame_quality(f)
+        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]}]"
+    }
     if mode == 6 {
         let p = lines[0].split(",")
         if p.len() != 3 { fail .Arguments }

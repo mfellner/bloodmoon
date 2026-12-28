@@ -12,6 +12,21 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 }
             }
             rule(mut v,"sessionRule")
+            if !s.review.rows.is_empty() {
+                let row = s.review.rows[s.review.current]
+                section(mut v,"role","SELECTED FRAME")
+                v.row("roles",ui.Box { gap:3.0 }) { v =>
+                    let roles: Vec<str> = ["L","B","D","F"]
+                    for j in 0..4 {
+                        button(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
+                    }
+                }
+                label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM)
+                if row.metrics.len() >= 4 {
+                    label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)
+                }
+                rule(mut v,"roleRule")
+            }
             section(mut v,"registration","ALIGNMENT")
             choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
             choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
@@ -58,7 +73,7 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32) {
     let end = std.num.min(start+size,n)
     v.col("list",ui.Box { w: .Fixed(264.0), h: .Fill, gap: 9.0, style: fill(mut v,PANEL,12.0,14.0) }) { v =>
         v.row("summary",ui.Box { align: .Center }) { v =>
-            label(mut v,"count","$count of $n included",13.0,INK,ui.FACE_SEMIBOLD)
+            label(mut v,"count","$count lights · $n files",13.0,INK,ui.FACE_SEMIBOLD)
             v.space()
             button(mut v,"add","Add…",.Stack,false)
         }
@@ -86,7 +101,8 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32) {
                         v.on_click(.Review(.Select(i)))
                         label(mut v,"name",exposure_label(row,22),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
                         v.space()
-                        if i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
+                        if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
+                        else if i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
                     }
                 }
             }

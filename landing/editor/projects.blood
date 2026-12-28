@@ -4,7 +4,7 @@ priv fn Editor.manifest(s: Editor) -> Session {
     let p = Session { align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
     for f in s.frames {
         p.keys.push(identity(f.name,f.size,f.modified,0))
-        p.flags.push(if f.on { "on" } else { "off" })
+        p.flags.push(saved_flag(f.on,f.role))
     }
     p
 }
@@ -28,7 +28,8 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     for i in 0..p.keys.len() {
         let j = std.num.parse_u64(p.keys[i]) ?? { return }
         let f = s.frames[j].clone()
-        f.on = p.flags[i] == "on"
+        f.on = p.flags[i].starts_with("on")
+        f.role = flag_role(p.flags[i])
         frames.push(move f)
     }
     s.frames = move frames

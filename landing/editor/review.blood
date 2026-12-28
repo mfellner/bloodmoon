@@ -5,6 +5,7 @@ priv struct Selection {
     reference: str = ""
     message: str = ""
     pixels: u64 = 0
+    lights: u64 = 0
     size: u64 = 0
 }
 
@@ -30,10 +31,11 @@ priv fn Editor.selection(s: Editor) -> Selection {
     for f in s.frames {
         if !f.on { continue }
         run.files.push(f.clone())
+        if f.role == "L" { run.lights += 1 }
         run.size += f.size+4
         if !f.meta.is_empty() {
             run.pixels += (f.meta[0]*f.meta[1]).to_u64()
-            if s.align != "off" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
+            if f.role == "L" && s.align != "off" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
         }
     }
     if run.size > 160*1024*1024 { run.message = "Over 160 MiB. Exclude files or use the Mac app."; return run }
@@ -48,6 +50,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
             return run
         }
     }
+    if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
     if !run.reference.is_empty() {
         for i in 0..run.files.len() {
             if run.files[i].id == run.reference {
@@ -99,7 +102,10 @@ priv fn Editor.recap(mut s: Editor) {
     let message = run.message.clone()
     s.text("stackError",message)
     s.text("stackCount","$n of $amount included · ${std.text.fmt_f64_fixed(run.pixels.to_f64()/1000000.0,1)} MP")
-    s.text("integrate",if n < 2 { "Include at least 2 frames" } else { "Stack $n frames" })
+    s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
+    s.flag("role","disabled",index >= amount)
+    if index < amount { s.value("role",s.frames[index].role) }
+    s.plot()
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
     s.flag("prev","disabled",index == 0 || index >= amount)
     s.flag("next","disabled",index+1 >= amount)
@@ -142,10 +148,10 @@ priv fn Editor.recap(mut s: Editor) {
         let viewing = s.selected == id
         let status = if !f.on { "Excluded" } else if reference { "Reference" } else { "Included" }
         s.flag("include-$id","checked",f.on)
-        s.flag("pin-$id","hidden",s.align == "off")
+        s.flag("pin-$id","hidden",s.align == "off" || f.role != "L")
         s.flag("pin-$id","disabled",!f.on || f.meta.is_empty())
         s.text("pin-$id",if pin { "Unpin" } else { "Pin" })
-        s.text("desc-$id","$status · ${shape(f)}")
+        s.text("desc-$id","${role_title(f.role)} · $status · ${shape(f)}")
         s.press("pickframe-$id",viewing)
         s.press("pin-$id",pin)
     }
@@ -194,7 +200,7 @@ priv fn Editor.preview_frame(mut s: Editor) {
     let file = s.frames[i].clone()
     s.checking = file.id.clone()
     let recipe = if s.locked_tone.is_empty() { "auto" } else { s.locked_tone.clone() }
-    s.job("review","Previewing ${file.name}…",[move file],1,recipe)
+    s.job("review","Previewing ${file.name}…",[move file],1,recipe,"inspect")
 }
 
 pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
@@ -220,7 +226,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         let f = s.frames[j].clone()
         if f.meta.is_empty() && f.error.is_empty() {
             s.checking = f.id.clone()
-            s.job("validate","Checking ${j+1} of ${s.frames.len()}…",[move f],0,"")
+            s.job("validate","Checking ${j+1} of ${s.frames.len()}…",[move f],0,"","inspect")
             return
         }
     }
@@ -238,9 +244,13 @@ pub fn Editor.integrate(mut s: Editor) {
         s.prompt("the new stack")
         return
     }
-    s.name = "stack-$count.fits"
-    s.summary_text = "$count of ${s.frames.len()} · ${s.method} · ${s.align}"
+    s.name = "stack-${run.lights}.fits"
+    s.summary_text = "${run.lights} lights · ${count-run.lights} calibration · ${s.method} · ${s.align}"
     let settings = "${s.method},${s.align}"
+    if count > run.lights {
+        settings.push(",")
+        for f in run.files { settings.push(f.role) }
+    }
     s.job("stack","Stacking $count frames…",move run.files,4,"",settings)
 }
 
@@ -276,6 +286,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         s.cmd(["prevent",""])
     } else if kind == "change" {
         if key == "include" { s.toggle(row) }
+        else if id == "role" && at < n {
+            s.frames[at].role = e[2].clone()
+            if s.pin == s.selected { s.pin = "" }
+            s.recap()
+        }
         else if id == "align" { s.align = e[2].clone(); s.recap() }
         else if id == "method" { s.method = e[2].clone(); s.recap() }
         return true
@@ -330,7 +345,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     } else {
         let next = if action == "next" && at+1 < n { at+1 }
             else if action == "prev" && at > 0 { at-1 }
-            else if key == "pickframe" && row < n { row } else { return true }
+            else if (key == "pickframe" || key == "barframe") && row < n { row } else { return true }
         s.selected = s.frames[next].id.clone()
         s.preview_frame()
         if kind == "key" {
@@ -339,4 +354,30 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         }
     }
     true
+}
+
+priv fn Editor.plot(mut s: Editor) {
+    let v = web.View.new<web.NoMsg>()
+    let high: f64 = 1.0
+    for f in s.frames { if f.meta.len() >= 14 { high = std.num.max(high,f.meta[10]) } }
+    let note = ""
+    for f in s.frames {
+        let known = f.meta.len() >= 14
+        let count = if known { "${f.meta[10].to_u64()} stars" } else { "Pending" }
+        let height = if known { (4.0+30.0*f.meta[10]/high).to_u64() } else { 1u64 }
+        if f.id == s.selected && known {
+            note = quality_label(f.meta.slice(10,14))
+            note.push(" · Sky ${std.text.fmt_f64_fixed(f.meta[11],4)}")
+        }
+        v.button { v =>
+            v.id("barframe-${f.id}")
+            v.aria_label("${f.name} · $count")
+            v.attr("title","${f.name} · $count")
+            v.attr("aria-pressed","${s.selected == f.id}")
+            v.attr("data-on","${f.on}")
+            v.el("span") { v => v.attr("style","height:${height}px") }
+        }
+    }
+    s.cmd(["html","plot",v.render_html(.Static)])
+    s.text("metrics",note)
 }

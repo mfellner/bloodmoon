@@ -8,6 +8,8 @@ Blood Moon 0.3.2  /  Astrophotography on macOS
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
+bloodmoon quality IMAGE...
+bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
@@ -129,6 +131,19 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
     match a[0] {
         "--help" | "-h" | "help" => print_line(HELP)?
         "--version" => print_line("Blood Moon $VERSION")?
+        "quality" => {
+            if n < 2 { fail .Arguments }
+            print_line("frame,stars,sky,fwhm_px,eccentricity")?
+            for i in 1..n {
+                let q = frame_quality(load(a[i])?)
+                print_line("$i,${q[0]},${q[1]},${q[2]},${q[3]}")?
+            }
+        }
+        "calibrate" => {
+            if n < 6 { fail .Arguments }
+            let frames = read_many(a[4..n])?
+            save(a[3],calibrated(frames,a[1],.Off,a[2])?,force)?
+        }
         "frame" => {
             if n != 4 { fail .Arguments }
             let f = read_ser(a[1],sequence(a[1])?,positive(a[2])?)?

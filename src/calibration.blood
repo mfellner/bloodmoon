@@ -1,0 +1,95 @@
+namespace bloodmoon
+
+pub fn calibrated(frames: Vec<Frame>, roles: str, align: Alignment, mode: str) -> Frame fails { Problem } {
+    if frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
+    let lights: Vec<Frame> = []
+    let biases: Vec<Frame> = []
+    let darks: Vec<Frame> = []
+    let flats: Vec<Frame> = []
+    for i in 0..frames.len() {
+        let r = roles.byte(i)
+        match r {
+            76 => lights.push(frames[i].clone())
+            66 => biases.push(frames[i].clone())
+            68 => darks.push(frames[i].clone())
+            70 => flats.push(frames[i].clone())
+            _ => { fail .Arguments }
+        }
+    }
+    if lights.len() < 2 { fail .Arguments }
+    for f in lights { if !compatible(lights[0],f) { fail .Mismatch } }
+    for f in biases { if !compatible(lights[0],f) { fail .Mismatch } }
+    for f in darks { if !compatible(lights[0],f) { fail .Mismatch } }
+    for f in flats { if !compatible(lights[0],f) { fail .Mismatch } }
+    let bias: Option<Frame> = if biases.is_empty() { .None } else { .Some(stack(biases,.Off,"median")?) }
+    let dark: Option<Frame> = if darks.is_empty() { .None } else { .Some(stack(darks,.Off,"median")?) }
+    let flat: Option<Frame> = if flats.is_empty() { .None } else { .Some(master_flat(flats,bias)?) }
+    let out: Vec<Frame> = []
+    for f in lights {
+        let g = f.clone()
+        if dark is .Some(d) {
+            for i in 0..g.data.len() { g.data[i] -= d.data[i] }
+        } else if bias is .Some(b) {
+            for i in 0..g.data.len() { g.data[i] -= b.data[i] }
+        }
+        if flat is .Some(fl) {
+            for i in 0..g.data.len() {
+                if fl.data[i] <= 0.0 { fail .BadFlat }
+                g.data[i] /= fl.data[i]
+            }
+        }
+        for value in g.data { if !std.f32.is_finite(value) { fail .NonFinite } }
+        out.push(move g)
+    }
+    stack(out,align,mode)?
+}
+
+priv fn master_flat(flats: Vec<Frame>, bias: Option<Frame>) -> Frame fails { Problem } {
+    let raw = stack(flats,.Off,"median")?
+    let n = raw.w*raw.h
+    let out = raw.clone()
+    for c in 0..raw.planes {
+        let start = c*n
+        let sum: f64 = 0.0
+        for i in start..start+n {
+            let v = if bias is .Some(b) { raw.data[i]-b.data[i] } else { raw.data[i] }
+            out.data[i] = v
+            sum += v.to_f64()
+        }
+        let mean = sum/n.to_f64()
+        if mean <= 0.0 || !std.f64.is_finite(mean) { fail .BadFlat }
+        for i in start..start+n {
+            out.data[i] = (out.data[i].to_f64()/mean).to_f32()
+        }
+    }
+    out
+}
+
+test "calibrated subtracts dark and normalizes flat" {
+    let l1 = Frame { w: 2, h: 1, data: [12.0, 22.0] }
+    let l2 = Frame { w: 2, h: 1, data: [14.0, 24.0] }
+    let d = Frame { w: 2, h: 1, data: [2.0, 2.0] }
+    let f = Frame { w: 2, h: 1, data: [1.0, 3.0] }
+    let frames: Vec<Frame> = [l1,l2,d,f]
+    let out = calibrated(frames,"LLDF",.Off,"mean")?
+    assert out.data[0] == 22.0 && out.data[1] == 14.0
+}
+
+test "calibrated falls back to bias without dark" {
+    let l1 = Frame { w: 2, h: 1, data: [5.0, 9.0] }
+    let l2 = Frame { w: 2, h: 1, data: [7.0, 11.0] }
+    let b = Frame { w: 2, h: 1, data: [1.0, 1.0] }
+    let frames: Vec<Frame> = [l1,l2,b]
+    let out = calibrated(frames,"LLB",.Off,"mean")?
+    assert out.data[0] == 5.0 && out.data[1] == 9.0
+}
+
+test "calibrated rejects bad roles and flat" {
+    let l1 = Frame { w: 2, h: 1, data: [1.0, 1.0] }
+    let l2 = Frame { w: 2, h: 1, data: [1.0, 1.0] }
+    let frames: Vec<Frame> = [l1,l2]
+    assert (try calibrated(frames,"LX",.Off,"mean")) is .Err(.Arguments)
+    let bad = Frame { w: 2, h: 1, data: [0.0, 0.0] }
+    let fs: Vec<Frame> = [frames[0].clone(),frames[1].clone(),bad]
+    assert (try calibrated(fs,"LLF",.Off,"mean")) is .Err(.BadFlat)
+}

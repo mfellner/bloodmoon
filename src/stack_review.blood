@@ -6,6 +6,8 @@ priv struct Exposure {
     path: str
     index: u64 = 0
     included: bool = true
+    role: str = "L"
+    metrics: Vec<f64> = []
 }
 
 priv struct Review {
@@ -31,7 +33,7 @@ priv fn exposure_frame(row: Exposure) -> Frame needs { std.sys.Fs } fails { Prob
 
 priv fn included_count(r: Review) -> u64 {
     let count: u64 = 0
-    for row in r.rows { if row.included { count += 1 } }
+    for row in r.rows { if row.included && row.role == "L" { count += 1 } }
     count
 }
 
@@ -44,7 +46,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
         // Reject corrupt capture counts before allocating a row per exposure.
         if n > 100000 { fail .Size }
         for i in 0..n {
-            if keys.insert("$i:$path") { additions.push(Exposure { path: path.clone(), index: i }) }
+            if keys.insert("$i:$path") { additions.push(Exposure { path: path.clone(), index: i, role:role_hint(std.path.file_name(path) ?? "") }) }
         }
     }
     if additions.is_empty() { r.notice = "These frames are already in the list."
@@ -63,10 +65,10 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
         return
     }
     r.current = std.num.min(r.current,r.rows.len()-1)
-    if r.reference >= r.rows.len() || !r.rows[r.reference].included {
+    if r.reference >= r.rows.len() || !r.rows[r.reference].included || r.rows[r.reference].role != "L" {
         r.reference = 0
         for i in 0..r.rows.len() {
-            if r.rows[i].included { r.reference = i
+            if r.rows[i].included && r.rows[i].role == "L" { r.reference = i
                 break }
         }
     }
@@ -78,7 +80,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Clear,
-    Align(Alignment), Method(u64), Cancel
+    Align(Alignment), Method(u64), Role(u64), Cancel
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -99,7 +101,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             if r.current < r.reference { r.reference -= 1 }
             reload = true
         }
-        .Reference => if r.current < r.rows.len() {
+        .Role(i) => if r.current < r.rows.len() {
+            r.rows[r.current].role = match i { 1 => "B", 2 => "D", 3 => "F", _ => "L" }
+        }
+        .Reference => if r.current < r.rows.len() && r.rows[r.current].role == "L" {
             r.rows[r.current].included = true
             r.reference = r.current
         }
@@ -117,6 +122,7 @@ priv fn review_preview(mut r: Review, mut sh: ui.Window) needs { std.sys.Fs, ui.
     let f = exposure_frame(r.rows[r.current]) ?? { r.notice = "Cannot read frame ${r.current+1}. Exclude it or remove it."
         return }
     let m = stats(f.data)
+    if r.rows[r.current].metrics.is_empty() { r.rows[r.current].metrics = frame_quality(f) }
     let span = std.num.max(1800,std.num.max(f.w,f.h))
     let rw = std.num.max(1,f.w*1800/span)
     let rh = std.num.max(1,f.h*1800/span)
@@ -137,12 +143,14 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
     }
     s.review.confirm = false
     let frames: Vec<Frame> = []
+    let roles = ""
     // Registration always uses element zero. Preserve the visible list order.
     let first = s.review.reference
     for j in 0..s.review.rows.len() {
         let i = if j == 0 { first } else if j <= first { j-1 } else { j }
         let row = s.review.rows[i]
         if !row.included { continue }
+        roles.push(row.role)
         let f = exposure_frame(row) ?? {
             s.review.notice = "Cannot read frame ${i+1}. Exclude it or remove it."
             return
@@ -153,7 +161,8 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
         }
         frames.push(move f)
     }
-    let f = stack(frames,s.align,stack_mode(s.mode))?
+    let f = if frames.len() == n { stack(frames,s.align,stack_mode(s.mode))? }
+        else { calibrated(frames,roles,s.align,stack_mode(s.mode))? }
     replace_frame(mut s,move f,"Stack · $n frames")
     for row in s.review.rows {
         if row.included { let _ = s.stack_sources.insert(row.path.clone()) }
