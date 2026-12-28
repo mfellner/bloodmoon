@@ -17,8 +17,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Per-master combination and MAD rejection with portable session settings
 - [x] Cross-date light matching and flat sample and illumination checks
 - [ ] 0.4.2 · Per-night calibration before merging groups, sensor defect maps and real flat validation
-- [x] Opt-in restartable unaligned FITS reductions on Mac and CLI
-- [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibrated or aligned runs
+- [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
+- [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibrated runs
 
 ## 0.5 · Registration and integration
 
@@ -48,8 +48,8 @@ The current source version is 0.4.0. Several later features are available for ea
 
 ## 0.8 · Scale
 
-- [x] Stream plain mean stacks and tile unregistered FITS reductions from disk
-- [ ] Extend bounded working sets to aligned stacks, calibrated sequences and output
+- [x] Stream plain mean stacks and tile unregistered and translation-aligned FITS reductions from disk
+- [ ] Extend bounded working sets to rotation and scale, calibrated sequences and output
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

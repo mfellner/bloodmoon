@@ -119,9 +119,9 @@ For FITS sequences, **Scan** on Mac reads quality and headers one file at a time
 
 When you include bias, dark or flat frames, choose how to build each master. **Median** is the default. **Mean** keeps every sample. **MAD** averages values within three robust standard deviations of the median and needs at least three frames of that type. Save a session to keep these choices.
 
-For restartable stacks on Mac, choose **No alignment** with FITS lights only. Pick a supported method such as Sigma clipping, then **Restartable stack → New…**. Choose a new `.bmresume` file and stack. To recover after quitting, restore the same selection, order, reference and method, choose **Resume…** and stack again. Keep the `.tile.*` files beside the checkpoint. They contain processed pixels. Save your master before deleting them.
+For restartable stacks on Mac, use FITS lights only. In **Setup** choose no alignment or translation (including field correlation), then a supported method such as Sigma clipping, then **Restartable stack → New…**. Choose a new `.bmresume` file and stack. To recover after quitting, restore the same selection, order, reference and method, choose **Resume…** and stack again. Keep the `.tile.*` files beside the checkpoint. They contain processed pixels. Save your master before deleting them.
 
-For long sequences, **Mean** can read one light at a time. Unaligned FITS stacks with no calibration also use small tiles for median, trim, sigma, maximum and rejection. Aligned stacks with other methods and calibrated stacks can load the entire set in memory. Browser limits still apply.
+For long sequences, **Mean** can read one light at a time. FITS lights without calibration use small tiles for median, trim, sigma, maximum and rejection with translation or no alignment. Rotation, scale, other methods and calibration can require the entire set in memory. Browser limits still apply.
 
 On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps the partial stack in memory until you quit. Cancellation takes effect between frames or tiles. The final combination can take time on large images.
 

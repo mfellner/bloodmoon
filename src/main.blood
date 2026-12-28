@@ -11,7 +11,7 @@ bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
 bloodmoon flats IMAGE...
 bloodmoon psf IMAGE
-bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT FITS FITS...
+bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--track=DX,DY] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
@@ -92,9 +92,9 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) 
         first += 1
     }
     if first+2 > end { fail .Empty }
-    if (align is .Off) && ops.is_empty() && tile_mode(mode) {
+    if ops.is_empty() && translation_tiles(align,mode) {
         let tiled = for i in first..end { if !fits_name(a[i]) { break false } } else { true }
-        if tiled { return disk_stack(a[first..end],mode)? }
+        if tiled { return disk_stack(a[first..end],mode,131072,align)? }
     }
     let frames: Vec<Frame> = []
     let stream = RunningMean { alignment:align }
@@ -205,7 +205,13 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "resume" => {
             if n < 6 || force || !fits_name(a[3]) { fail .Arguments }
             if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
-            save(a[3],checkpoint_stack(a[4..n],a[1],a[2])?,false)?
+            let align: Alignment = match a[4] {
+                "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation
+                _ => if a[4].starts_with("--track=") { motion(a[4][8..a[4].len()].clone())? }
+                    else if a[4].starts_with("--") { fail .Arguments } else { .Off }
+            }
+            let start: u64 = if align is .Off { 4 } else { 5 }
+            save(a[3],checkpoint_stack(a[start..n],a[1],a[2],align)?,false)?
         }
         "calibrate" => {
             if n < 6 { fail .Arguments }

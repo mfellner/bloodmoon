@@ -16,7 +16,7 @@ priv fn distribution(rgba: [u8]) -> str {
     }
     std.json.encode(bins)
 }
-priv fn tiled_inputs(data: [u8], mode: str) -> Option<Frame> fails { Problem } {
+priv fn tiled_inputs(data: [u8], mode: str, align: Alignment) -> Option<Frame> fails { Problem } {
     let pos: u64 = 0
     let layouts: Vec<FitsLayout> = []
     let pixels: u64 = 0
@@ -35,12 +35,35 @@ priv fn tiled_inputs(data: [u8], mode: str) -> Option<Frame> fails { Problem } {
         layouts.push(move a)
         pos += size
     }
+    let models: Vec<Transform> = []
+    let aligned = !(align is .Off)
+    if aligned {
+        let ref = blank(1,1,1)
+        for i in 0..layouts.len() {
+            let a = layouts[i]
+            let f = Frame {w:a.w,h:a.h,planes:a.planes,data:fits_samples(data,a.at,a,a.w*a.h*a.planes)?}
+            if i == 0 { ref = move f; models.push(Transform {}) }
+            else { models.push(tile_transform(ref,f,align,i)?) }
+        }
+    }
     let output = tiled_output(layouts)?
+    let plane = output.w*output.h
     let offset: u64 = 0
     while offset < output.data.len() {
         let n = std.num.min(tile_limit(layouts.len()),output.data.len()-offset)
         let samples: Vec<Vec<f32>> = []
-        for a in layouts { samples.push(fits_samples(data,a.at+offset*a.stride,a,n)?) }
+        if aligned { n = std.num.min(n,plane-offset%plane) }
+        for i in 0..layouts.len() {
+            let a = layouts[i]
+            if !aligned || i == 0 { samples.push(fits_samples(data,a.at+offset*a.stride,a,n)?) }
+            else {
+                let t = models[i]
+                let (first,rows) = row_window(a,offset,n,t)
+                let start = (offset/plane)*plane+first*a.w
+                let piece = fits_samples(data,a.at+start*a.stride,a,rows*a.w)?
+                samples.push(translated_tile(move piece,a,first,offset,n,t))
+            }
+        }
         reduce_tile(mut output,offset,samples,mode)
         offset += n
     }
@@ -53,12 +76,16 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let pixels: u64 = 0
     let stream = RunningMean {}
     let multiple = data.len() >= 4 && std.bytes.load_u32_le(data,0).to_u64()+4 < data.len()
-    if multiple && options.ends_with(",off") {
-        let mode = options.split(",")[0].clone()
-        if tile_mode(mode) && options == "$mode,off" {
-            let tiled = tiled_inputs(data,mode)?
-            if tiled is .Some(f) { return f }
-        }
+    let parts: Vec<str> = if multiple { options.split(",") } else { "mean,off".split(",") }
+    if parts.len() < 2 || parts.len() > 4 { fail .Arguments }
+    let align: Alignment = if parts[1].starts_with("track:") {
+        motion(parts[1][6..parts[1].len()].clone().replace(":",","))?
+    } else { match parts[1] {
+        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
+    } }
+    if multiple && parts.len() == 2 && translation_tiles(align,parts[0]) {
+        let tiled = tiled_inputs(data,parts[0],align)?
+        if tiled is .Some(f) { return f }
     }
     let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity" || options == "mean,correlation")
     stream.alignment = match options {
@@ -80,13 +107,6 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     if incremental { return RunningMean.finish(move stream)? }
     if frames.is_empty() { fail .Empty }
     if frames.len() == 1 { return frames.pop() ?? { fail .Empty } }
-    let parts = options.split(",")
-    if parts.len() < 2 || parts.len() > 4 { fail .Arguments }
-    let align: Alignment = if parts[1].starts_with("track:") {
-        motion(parts[1][6..parts[1].len()].clone().replace(":",","))?
-    } else { match parts[1] {
-        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
-    } }
     if parts.len() == 4 { return calibrated(move frames,parts[2],align,parts[0],parts[3].split(":"))? }
     if parts.len() == 3 { return calibrated(move frames,parts[2],align,parts[0])? }
     stack(frames,align,parts[0])?

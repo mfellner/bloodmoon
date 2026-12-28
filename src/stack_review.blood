@@ -258,7 +258,8 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     let align = if s.align is .Track(_,_) { motion(s.review.motion)? } else { s.align }
     let first = if align is .Track(_,_) { 0u64 } else { s.review.reference }
     let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
-    job.tiled = (align is .Off) && tile_mode(job.mode)
+    job.tiled = translation_tiles(align,job.mode)
+    job.disk.align = align
     for j in 0..s.review.rows.len() {
         let i = if j == 0 { first } else if j <= first { j-1 } else { j }
         let row = s.review.rows[i]
@@ -269,7 +270,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         if row.role != "L" || !fits_name(row.path) { job.tiled = false }
     }
     if !s.review.checkpoint.is_empty() {
-        if !job.tiled { s.review.notice = "Disconnect the checkpoint or use unaligned FITS lights."; return }
+        if !job.tiled { s.review.notice = "Disconnect the checkpoint or choose compatible FITS lights."; return }
         job.disk.cp.path = s.review.checkpoint.clone()
     }
     job.masters = s.review.masters.clone()

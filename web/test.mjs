@@ -309,6 +309,10 @@ const report = await execute(wasm,{files:[refA,refB],symbol:'bm_run',argument:'s
 assert.match(Buffer.from(report.bytes).toString(),/2,matched,3,0\.000000,/)
 const vectors = await execute(wasm,{files:[refA,refB],symbol:'bm_run',argument:'shift\n',a:9,b:0,header:8192,capacity:0})
 assert.deepEqual(JSON.parse(vectors.message).map(p=>p.slice(2)),[[0,0],[0,0],[0,0]])
+const fpair=await Promise.all([refA,refB].map(async f=>new Blob([(await run([f],4,'',400)).bytes])))
+for (const opts of ['median,shift','sigma,subpixel','sum,track:0.25:-0.8','rejection,correlation']) {
+  assert.deepEqual((await run(fpair,4,'',400,opts)).bytes,(await run([refA,refB],4,'',400,opts)).bytes,opts)
+}
 const fieldMatch = await execute(wasm,{files:[refA,refA],symbol:'bm_run',argument:'correlation\n',a:8,b:0,header:8192,capacity:8192})
 assert.match(Buffer.from(fieldMatch.bytes).toString(),/2,correlated,3,0\.000000,.*1\.000000/)
 const moving = await run([refA,refB],4,'',400,'mean,track:1:-1')

@@ -74,3 +74,7 @@ The circular profile estimator measured 2.9786 px on the eight-star Astropy fixt
 ## DNG input check
 
 Independent tifffile fixtures used 80 × 60 uint16 samples in five-row strips, BGGR, both byte orders and both direct and preview-plus-SubIFD layouts. Astropy confirmed all 4,800 sample values and BAYERPAT for each of the four FITS outputs. Chromium opened the big-endian SubIFD, selected the file pattern, produced RGB and undid to the mosaic. Native tests reject compressed, truncated and oversized fixtures. Check a camera-produced negative separately. The [Library of Congress TIFF tag reference](https://www.loc.gov/preservation/digital/formats/content/tiff_tags.shtml) documents the directory fields.
+
+### Translated stacks
+
+The [M13 replay](m13.md#aligned-fits-tiles) now includes aligned sigma in both runtimes, restart from a saved tile and a paired memory comparison. Translations read row windows after fitting the transforms. Registration still needs a reference and one decoded light, and output stays resident. Rotation, calibration and drizzle need separate memory tests.

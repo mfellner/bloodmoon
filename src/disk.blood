@@ -37,6 +37,9 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
 
 priv struct DiskStack {
     cp: Checkpoint = Checkpoint {}
+    align: Alignment = .Off
+    reference: Frame = Frame {w:0,h:0,data:[]}
+    models: Vec<Transform> = []
     layouts: Vec<FitsLayout> = []
     output: Frame = Frame {w:0,h:0,data:[]}
     offset: u64 = 0
@@ -46,6 +49,17 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     if d.layouts.len() < paths.len() {
         let item = disk_layout(paths[d.layouts.len()])?
         item.cards = []
+        if !(d.align is .Off) {
+            let k = d.layouts.len()
+            let frame = Frame {w:item.w,h:item.h,planes:item.planes,data:disk_piece(paths[k],item,0,item.w*item.h*item.planes)?}
+            if k == 0 {
+                d.reference = move frame
+                d.models.push(Transform {})
+            } else {
+                d.models.push(tile_transform(d.reference,frame,d.align,k)?)
+                if k+1 == paths.len() { d.reference = blank(1,1,1) }
+            }
+        }
         d.layouts.push(move item)
         return false
     }
@@ -53,8 +67,12 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     let size = std.num.min(budget,tile_limit(paths.len()))
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let n = std.num.min(size,d.output.data.len()-d.offset)
+    let aligned = !d.models.is_empty()
+    let plane = d.output.w*d.output.h
+    if aligned { n = std.num.min(n,plane-d.offset%plane) }
     let checkpoints = !d.cp.path.is_empty()
-    if checkpoints && d.offset == 0 { checkpoint_start(mut d.cp,paths,mode,size)? }
+    let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
+    if checkpoints && d.offset == 0 { checkpoint_start(mut d.cp,paths,key,size)? }
     let path = resume_tile_path(d.cp.path,d.offset)
     if checkpoints && (std.sys.Fs.exists(path) ?? { fail .Read }) {
         let stat = std.sys.Fs.stat(path) ?? { fail .Read }
@@ -64,7 +82,17 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         d.cp.restored += n
     } else {
         let samples: Vec<Vec<f32>> = []
-        for i in 0..paths.len() { samples.push(disk_piece(paths[i],d.layouts[i],d.offset,n)?) }
+        for i in 0..paths.len() {
+            let a = d.layouts[i]
+            if !aligned || i == 0 { samples.push(disk_piece(paths[i],a,d.offset,n)?) }
+            else {
+                let t = d.models[i]
+                let (first,rows) = row_window(a,d.offset,n,t)
+                let start = (d.offset/plane)*plane+first*a.w
+                let piece = disk_piece(paths[i],a,start,rows*a.w)?
+                samples.push(translated_tile(move piece,a,first,d.offset,n,t))
+            }
+        }
         reduce_tile(mut d.output,d.offset,samples,mode)
         if checkpoints {
             let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag)
@@ -73,12 +101,12 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     }
     d.offset += n
     let done = d.offset == d.output.data.len()
-    if checkpoints && done && fingerprint(paths,mode,size)? != d.cp.manifest { fail .Mismatch }
+    if checkpoints && done && fingerprint(paths,key,size)? != d.cp.manifest { fail .Mismatch }
     done
 }
 
-priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072) -> Frame needs { std.sys.Fs } fails { Problem } {
-    let d = DiskStack {}
+priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072, align: Alignment = .Off) -> Frame needs { std.sys.Fs } fails { Problem } {
+    let d = DiskStack {align}
     while !disk_step(mut d,paths,mode,budget)? {}
     std.mem.replace(mut d.output,blank(1,1,1))
 }
@@ -101,5 +129,34 @@ test "disk tiles agree with in-memory reducers across RGB planes and a short tai
         assert (try disk_stack(paths,"mean")) is .Err(.Mismatch)
         std.sys.Fs.write(paths[0],[1u8,2])?
         assert (try disk_stack(paths,"mean")) is .Err(.Truncated)
+    }
+}
+
+priv fn alignment_key(align: Alignment) -> str {
+    match align {
+        .Off => "off",.Shift => "shift",.Subpixel => "subpixel",.Correlation => "correlation",
+        .Similarity => "similarity",.Track(x,y) => "track:$x:$y"
+    }
+}
+
+test "translated disk reductions cover RGB boundaries, missing borders and fractional shifts" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit","/three.fit"]
+        let frames: Vec<Frame> = []
+        for i in 0..paths.len() {
+            let f = blank(24,22,3)
+            for j in 0..f.data.len() { f.data[j] = (j%23).to_f32()-9.0 }
+            for c in 0..3 {
+                for j in [82u64,180,411,450] { f.data[c*528+j+i] = 900.0 }
+            }
+            save(paths[i],f,false)?
+            frames.push(move f)
+        }
+        for align in [Alignment.Shift,Alignment.Subpixel,Alignment.Track(-1.25,1.37),Alignment.Track(0.75,-1.7)] {
+            for mode in ["median","sum","min","max","trim","rejection","sigma"] {
+                let result = disk_stack(paths,mode,71,align)?
+                assert result.data == stack(frames,align,mode)?.data
+            }
+        }
     }
 }

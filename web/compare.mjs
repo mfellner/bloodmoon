@@ -124,11 +124,11 @@ try {
       for (let j=0;j<2;j++) assert.ok(Math.abs(Number(row[6+j])-expected[i][j])<0.7)
     }
     console.log(report)
-    for (const method of ['off','correlation']) {
-      const file=method+'.fit'
-      run(dir,cli,'stack','mean',file,...(method==='off'?[]:['--correlation']),...names)
+    for (const [mode,method] of [['mean','off'],['mean','correlation'],['sigma','correlation']]) {
+      const file=mode+'-'+method+'.fit'
+      run(dir,cli,'stack',mode,file,...(method==='off'?[]:['--correlation']),...names)
       const master=readFileSync(join(dir,file))
-      const {bytes}=await execute(engine,{files,symbol:'bm_run',argument:'mean,'+method+'\n',a:4,b:93,header:8192,capacity:8000000})
+      const {bytes}=await execute(engine,{files,symbol:'bm_run',argument:mode+','+method+'\n',a:4,b:93,header:8192,capacity:8000000})
       assert.ok(master.equals(Buffer.from(bytes)),method+' native/wasm M13 output mismatch')
       const frame=decode(master)
       assert.deepEqual(frame.shape,raw.shape)
@@ -143,7 +143,7 @@ try {
         assert.equal(frame.samples[idx],12)
         assert.ok(Math.abs(raw.samples[idx]*65535-20)<0.001)
       }
-      console.log('M13',method,master.length,'bytes, native and Wasm identical')
+      console.log('M13',mode,method,master.length,'bytes, native and Wasm identical')
     }
   }
 } finally {

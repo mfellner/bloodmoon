@@ -59,9 +59,9 @@ priv fn resume_tile_apply(mut f: Frame, bytes: [u8], offset: u64, n: u64, tag: u
     }
 }
 
-priv fn checkpoint_stack(paths: [str], mode: str, checkpoint: str) -> Frame needs { std.sys.Fs } fails { Problem } {
-    if paths.len() < 2 || checkpoint.is_empty() || !tile_mode(mode) { fail .Arguments }
-    let disk = DiskStack {cp:Checkpoint {path:checkpoint.clone()}}
+priv fn checkpoint_stack(paths: [str], mode: str, checkpoint: str, align: Alignment) -> Frame needs { std.sys.Fs } fails { Problem } {
+    if paths.len() < 2 || checkpoint.is_empty() || !translation_tiles(align,mode) { fail .Arguments }
+    let disk = DiskStack {align,cp:Checkpoint {path:checkpoint.clone()}}
     while !disk_step(mut disk,paths,mode)? {}
     std.mem.replace(mut disk.output,blank(1,1,1))
 }
@@ -95,7 +95,7 @@ test "restart from a partial tile set rejects stale inputs and corrupted pixels"
 }
 
 priv fn checkpoint_eligible(s: Studio) -> bool {
-    if !(s.align is .Off) || !tile_mode(stack_mode(s.mode)) || included_count(s.review) < 2 { return false }
+    if !translation_tiles(s.align,stack_mode(s.mode)) || included_count(s.review) < 2 { return false }
     for row in s.review.rows {
         if row.included && (row.role != "L" || !fits_name(row.path)) { return false }
     }
