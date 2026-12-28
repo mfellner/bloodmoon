@@ -1,0 +1,134 @@
+namespace bloodmoon
+
+// A small local catalog supplies a field hypothesis. Test both handednesses
+// and seed rotation, scale and shift with pairs of bright detections.
+priv fn catalog_center(catalog: Vec<Point>) -> Point fails { Problem } {
+    if catalog.len() < 5 || catalog.len() > 24 { fail .Arguments }
+    let rad = std.f64.PI/180.0
+    let sx: f64 = 0.0
+    let sy: f64 = 0.0
+    let sz: f64 = 0.0
+    for p in catalog {
+        if !std.f64.is_finite(p.x) || !std.f64.is_finite(p.y) { fail .NonFinite }
+        if p.x < 0.0 || p.x >= 360.0 || std.f64.abs(p.y) >= 90.0 { fail .Arguments }
+        let ra = p.x*rad
+        let dec = p.y*rad
+        sx += std.f64.cos(dec)*std.f64.cos(ra)
+        sy += std.f64.cos(dec)*std.f64.sin(ra)
+        sz += std.f64.sin(dec)
+    }
+    let norm = std.f64.sqrt(sx*sx+sy*sy+sz*sz)
+    if norm <= 1.0e-9 { fail .Arguments }
+    let dec = std.f64.asin(sz/norm)
+    let ra = std.f64.atan2(sy,sx)
+    Point { x: wcs_degrees(ra), y: dec*180.0/std.f64.PI }
+}
+
+priv fn catalog_plane(catalog: Vec<Point>, center: Point) -> Vec<Point> fails { Problem } {
+    let rad = std.f64.PI/180.0
+    let ra0 = center.x*rad
+    let dec0 = center.y*rad
+    let out: Vec<Point> = []
+    for p in catalog {
+        let d = p.y*rad
+        let dot = std.f64.sin(d)*std.f64.sin(dec0)+std.f64.cos(d)*std.f64.cos(dec0)*std.f64.cos(p.x*rad-ra0)
+        if dot < 0.99 { fail .Arguments }
+        let q = wcs_project(p,ra0,dec0)
+        if !std.f64.is_finite(q.x) || !std.f64.is_finite(q.y) { fail .Arguments }
+        out.push(Point { x: q.x/rad, y: q.y/rad })
+    }
+    out
+}
+
+priv fn plate_ties(t: Transform, plane: Vec<Point>, catalog: Vec<Point>, src: Vec<Point>) -> Vec<f64> {
+    let used: u64 = 0
+    let ties: Vec<f64> = []
+    for i in 0..plane.len() {
+        let (j,_) = nearest_star(src,project(t,plane[i]),used,1.0)
+        if j == src.len() { continue }
+        used = used | (1u64 << j)
+        ties.push(src[j].x)
+        ties.push(src[j].y)
+        ties.push(catalog[i].x)
+        ties.push(catalog[i].y)
+    }
+    ties
+}
+
+pub fn identify(mut f: Frame, catalog: Vec<Point>) -> f64 fails { Problem } {
+    let center = catalog_center(catalog)?
+    let plane = catalog_plane(catalog,center)?
+    let src = centroids(f)
+    let required = std.num.max(5,(catalog.len()+1)/2)
+    if src.len() < required { fail .NoStars }
+    let nr = std.num.min(plane.len(),12)
+    let ns = std.num.min(src.len(),12)
+    let best: Vec<f64> = []
+    let ambiguous = false
+    for parity in 0..2 {
+        if parity == 1 { for p in mut plane { p.y = -p.y } }
+        for i in 0..nr {
+            for j in i+1..nr {
+                let px = plane[j].x-plane[i].x
+                let py = plane[j].y-plane[i].y
+                let den = px*px+py*py
+                if den < 1.0e-14 { continue }
+                for k in 0..ns {
+                    for l in 0..ns {
+                        let qx = src[l].x-src[k].x
+                        let qy = src[l].y-src[k].y
+                        if qx*qx+qy*qy < 64.0 { continue }
+                        let a = (qx*px+qy*py)/den
+                        let b = (qy*px-qx*py)/den
+                        let trial = Transform {a,b,dx:src[k].x-a*plane[i].x+b*plane[i].y,dy:src[k].y-b*plane[i].x-a*plane[i].y}
+                        let (count,_,model) = fit(trial,plane,src,1.5)
+                        if count < required { continue }
+                        let (n,error,t) = fit(model,plane,src,1.0)
+                        if n < required || n*4 < best.len() || error > 0.25*n.to_f64() { continue }
+                        let ties = plate_ties(t,plane,catalog,src)
+                        if ties.len() < 4*required { continue }
+                        if ties.len() > best.len() {
+                            best = move ties
+                            ambiguous = false
+                        } else if ties.len() == best.len() && ties != best { ambiguous = true }
+                    }
+                }
+            }
+        }
+    }
+    if best.is_empty() || ambiguous { fail .NoStars }
+    let rms = solve_tan(mut f,best)?
+    f.cards.push(sky_card("BMSTARS","${best.len()/4}"))
+    rms
+}
+
+test "local plate identification handles mirrored rotation, reordered detections and wrap" {
+    let f = blank(96,96,1)
+    let cat: Vec<Point> = []
+    for pos in [1720u64,2234,3961,6838,7501,8128,6071] {
+        let x = (pos%96).to_f64()-48.0
+        let y = (pos/96).to_f64()-48.0
+        f.data[pos] = pos.to_f32()
+        cat.push(wcs_deproject(y*0.00001,x*0.00001,0.0,0.4))
+    }
+    f.data[1122] = 9000.0
+    cat.push(wcs_deproject(0.0002,0.0002,0.0,0.4))
+    assert identify(mut f,cat)? < 0.001
+    let p = sky_position(f,45.0,62.0)?
+    let truth = wcs_deproject(0.00014,-0.00003,0.0,0.4)
+    assert std.f64.abs(p.x-truth.x) < 0.000001 && std.f64.abs(p.y-truth.y) < 0.000001
+}
+
+test "symmetric catalog refuses ambiguous match without touching the old WCS" {
+    let f = blank(80,80,1)
+    let cat: Vec<Point> = []
+    for pos in [1620u64,1660,3240,4820,4860] {
+        let x = (pos%80).to_f64()-40.0
+        let y = (pos/80).to_f64()-40.0
+        f.data[pos] = 1.0
+        cat.push(wcs_deproject(x*0.00001,y*0.00001,0.0,0.0))
+    }
+    f.cards = [sky_card("CRPIX1","41")]
+    assert (try identify(mut f,cat)) is .Err(.NoStars)
+    assert f.cards == [sky_card("CRPIX1","41")]
+}

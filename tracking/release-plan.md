@@ -62,3 +62,7 @@ The moving fixture averages a shifting signal. It tests neither moving-object re
 - Session manifests restore stack choices in both apps. The live WebKit test restored 2 of 3 frames after adding them in reverse. Session files omit pixels and editing histories.
 - A 32 × 32 RGB pair with alternating values (12,22) and (14,24) divided by 255 matched Siril 1.4.6 using `stack seq rej 0 0 -nonorm` for all 3,072 float samples. Siril sum normalized the output while Blood Moon sum retained physical units.
 - With a constant dark of 2 and a flat alternating 1 and 3, CLI and Chromium masters both gave (22,14) divided by 255. Unknown shape metrics remain unavailable. Filename suggestions require review. Matching by sensor metadata, multi-night groups, recovery and resumable jobs remain open.
+
+## Guided identification check
+
+An independent Astropy TAN fixture at RA 359.999°, Dec 23.5° with CD rows (-0.0004, 0.0003) and (0.0003, 0.0004) produced seven matches in the Mac CLI and Chromium. On the 160 × 160 synthetic image, Astropy read the exported solution and located a withheld eighth star to 0.000030 pixels. A symmetric five-star pattern was rejected. Real catalog validation remains open.

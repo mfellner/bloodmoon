@@ -91,6 +91,7 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     let key = step_key(s.steps[i])
     let help = match key {
         "deconv" => "Iterations, optional FWHM · e.g. 3,2.5"
+        "identify" => "RA,Dec in degrees · 5–24 pairs"
         "cosmetic" => "3–30 σ · for raw Bayer enter 6,cfa"
         "lens" => "Calibrated k1,k2 · 0,0 leaves pixels intact"
         "stargain" => "Star brightness · 0 to 3",

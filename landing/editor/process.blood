@@ -9,6 +9,7 @@ priv struct Tool {
 
 priv fn tools() -> Vec<Tool> {
     [
+        Tool {key:"identify",label:"Identify field",hint:"5–24 RA,Dec pairs · or use CSV in Measure"},
         Tool {key:"solve",label:"Fit sky coordinates",hint:"Repeat X,Y,RA°,Dec° for 3+ stars, comma separated"},
         Tool {key:"starcolor",label:"Reference star color",hint:"X,Y,radius,expected R/G,expected B/G"},
         Tool {key:"background",label:"Remove gradient"}, Tool {key:"scnr",label:"Reduce green"},
@@ -47,7 +48,7 @@ pub fn Editor.tools(mut s: Editor) {
             v.attr("label",group)
             for t in list {
                 let category = match t.key {
-                    "solve" | "starcolor" | "background" | "scnr" | "mono" => "Sky & color"
+                    "identify" | "solve" | "starcolor" | "background" | "scnr" | "mono" => "Sky & color"
                     "cosmetic" | "debayer" | "lens" => "Calibration & optics"
                     "starmask" | "range" | "stars" | "starless" | "stargain" => "Stars & masks"
                     "crop" | "cropbottom" | "bin" => "Geometry"
@@ -103,6 +104,7 @@ pub fn Editor.panel(mut s: Editor) {
             let n = std.num.parse_u64(field(parts,1)) ?? 90
             if step.on { angle = n }
             label.push(" · $n°")
+        } else if t.key == "identify" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/2} catalog stars")
         } else if t.key == "crop" && parts.len() > 1 {
             let rect = parts[1].split(",")
             if rect.len() == 4 { label.push(" · ${rect[2]} × ${rect[3]}") }
@@ -131,7 +133,7 @@ pub fn Editor.panel(mut s: Editor) {
     s.press("flip",flip)
     s.cmd(["html","steps",v.render_html(.Static)])
 }
-priv fn Editor.set_step(mut s: Editor, name: str, op: str, toggle: bool = false) {
+pub fn Editor.set_step(mut s: Editor, name: str, op: str, toggle: bool = false) {
     for i in 0..s.history.edit.steps.len() {
         if s.history.edit.steps[i].op.split("=")[0] != name { continue }
         if op.is_empty() || (toggle && s.history.edit.steps[i].on) {

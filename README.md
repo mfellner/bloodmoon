@@ -89,6 +89,8 @@ You can try the editor without a telescope or a folder of exposures.
 
 In **Develop → Process**, select a rotation angle or flip an axis. Expand a tool group to try an adjustment. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
 
+Use **Measure → Identify field from CSV** for a small field with 5–24 bright stars of known RA and Dec. Put the brightest first in a [local catalog](docs/command-line.md#sky-coordinates-and-reference-color). The fit tries both image orientations and reports the number of matches and the RMS error. Check a star you left out before trusting the coordinates.
+
 Measure also reports sky coordinates on a supported TAN image. Use **Process → Fit sky coordinates** on the web or **Process → Advanced** on Mac with [known catalog stars](docs/command-line.md#sky-coordinates-and-reference-color). Export the processed FITS master to keep the solution.
 
 In **Process → Calibration & optics**, use **Hot & cold pixels** on individual exposures. Start at 6 sigma. Enter `6,cfa` on a raw Bayer mosaic before Debayer. Compare at 100% because unresolved stars can resemble defects. Use **Lens distortion** after Debayer and before sky fitting, with coefficients calibrated for your lens.

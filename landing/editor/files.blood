@@ -28,6 +28,12 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         } else if e[1] == s.catalog_id {
             s.catalog_id = ""
             if s.busy || s.reviewing || s.history.view == "original" || s.current.id.is_empty() { return }
+            if s.identifying {
+                let op = field_recipe(e[2]) ?? { s.status("Use a CSV of 5–24 bright stars with id,ra,dec,known_mag.",true); return }
+                s.set_step("identify",op)
+                s.change()
+                return
+            }
             let data = std.json.encode(e[2])
             let options = "${s.viewport.radius}\n$data"
             let recipe = s.recipe("pipeline")
@@ -58,9 +64,9 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         if e[1] == "editsFile" {
             if f.size > 262144 || !s.edits_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one history under 256 KiB.",true) }
             else { s.edits_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
-        } else if e[1] == "catalogFile" {
+        } else if e[1] == "catalogFile" || e[1] == "identifyFile" {
             if f.size > 32768 || !s.catalog_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one CSV under 32 KiB.",true) }
-            else { s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
+            else { s.identifying = e[1] == "identifyFile"; s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "manifest" {
             if f.size > 65536 || !s.manifest_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one session under 64 KiB.",true) }
             else { s.manifest_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }

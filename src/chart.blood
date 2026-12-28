@@ -1,0 +1,30 @@
+namespace bloodmoon
+
+// Only numeric coordinates enter a portable recipe. Never interpolate
+// free-form CSV fields or paths into an operation.
+pub fn field_recipe(data: str) -> Option<str> {
+    if data.len() > 32768 { return .None }
+    let lines = data.lines()
+    if lines.is_empty() || lines[0].trim() != "id,ra,dec,known_mag" { return .None }
+    let values: Vec<str> = []
+    for i in 1..lines.len() {
+        let line = lines[i].trim()
+        if line.is_empty() { continue }
+        let parts = line.split(",")
+        if parts.len() != 4 || values.len() >= 48 { return .None }
+        for j in 1..3 {
+            let v = std.num.parse_f64(parts[j].trim()) ?? { return .None }
+            if !std.f64.is_finite(v) { return .None }
+            values.push("$v")
+        }
+    }
+    if values.len() < 10 { return .None }
+    .Some("identify=${std.text.join(values,",")}")
+}
+
+test "field recipes contain only coordinates" {
+    let csv = "id,ra,dec,known_mag\nA,359.9,-1,?\nB,0.1,2,?\nC,0.2,0,?\nD,0.3,1,?\nE,0.4,2,?\n"
+    let op = field_recipe(csv) ?? ""
+    assert op.starts_with("identify=359.9,-1.")
+    assert field_recipe(csv.replace("0.3","mirror")) is .None
+}

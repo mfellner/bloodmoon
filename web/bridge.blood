@@ -155,6 +155,13 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         else { Tune { black: m.low, white: if m.high > m.low { m.high } else { m.low+1.0 } } }
     let auto = automatic(m)
     let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"
+    if mode == 1 {
+        if (try wcs_num(f,"BMSTARS")) is .Ok(matches) {
+            if (try wcs_num(f,"BMRMS")) is .Ok(error) {
+                info = "${info[0..info.len()-1].clone()},$matches,$error]"
+            }
+        }
+    }
     if mode == 0 && lines[0] != "inspect" { info = "${info[0..info.len()-1].clone()},${pixel_id(f)}]" }
     if lines[0] == "inspect" {
         let q = frame_quality(f)

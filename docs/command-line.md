@@ -33,6 +33,8 @@ Use `denoise=0.5` for two-scale soft thresholding based on the median absolute h
 
 ## Catalog photometry
 
+Use `bloodmoon identify image.fit field.csv solved.fit` to fit a TAN solution from a local catalog of **5–24 bright stars** in the field. Use the CSV format below, brightest first. Magnitudes are ignored for identification. The solver tests both orientations using pairs among the first 12 entries and brightest 12 detections. It scores up to 32 detections and requires at least five matches and half the catalog, with a matching RMS at most 0.5 pixel. Ambiguous equal-count matches are rejected. The output adds BMSTARS and BMRMS (fit RMS in arcseconds). Confirm against a withheld star. This assumes a small, low-distortion field and a local list of likely members. No online lookup is performed.
+
 Run `bloodmoon catalog solved.fit stars.csv 4 > measurements.csv` with a TAN solution and an aperture radius in pixels. Use up to 128 isolated sources in the same passband, with their ICRS coordinates in degrees. Replace these examples with positions from your own field.
 
 ```csv

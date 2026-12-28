@@ -38,6 +38,22 @@ priv fn centroids(f: Frame) -> Vec<Point> {
     out
 }
 
+priv fn nearest_star(src: Vec<Point>, target: Point, used: u64, tolerance: f64) -> (u64,f64) {
+    let nearest = src.len()
+    let best = tolerance*tolerance
+    for j in 0..src.len() {
+        if (used & (1u64 << j)) != 0 { continue }
+        let dx = src[j].x-target.x
+        let dy = src[j].y-target.y
+        let dist = dx*dx+dy*dy
+        if dist < best {
+            best = dist
+            nearest = j
+        }
+    }
+    (nearest,best)
+}
+
 priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> (u64, f64, Transform) {
     let n: u64 = 0
     let used: u64 = 0
@@ -51,18 +67,7 @@ priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> 
     let norm: f64 = 0.0
     for p in refs {
         let target = project(t,p)
-        let nearest = src.len()
-        let best = tolerance*tolerance
-        for j in 0..src.len() {
-            if (used & (1u64 << j)) != 0 { continue }
-            let dx = src[j].x-target.x
-            let dy = src[j].y-target.y
-            let dist = dx*dx+dy*dy
-            if dist < best {
-                best = dist
-                nearest = j
-            }
-        }
+        let (nearest,best) = nearest_star(src,target,used,tolerance)
         if nearest == src.len() { continue }
         used = used | (1u64 << nearest)
         let q = src[nearest]

@@ -211,7 +211,13 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
     slider(s,mut v,13)
     let c: u64 = if s.frame.planes == 3 { 1 } else { 0 }
     reading(mut v,"Source",if c == 1 { "Green" } else { "Mono" })
+    button(mut v,"solveField","Identify field from CSV…",.Identify,false)
+    label(mut v,"starsHint","5–24 bright stars · brightest first",11.0,MUTED,ui.FACE_MEDIUM)
     if (try sky_position(s.frame,0.0,0.0)) is .Ok(_) {
+        if wcs_card(s.frame,"BMSTARS") is .Some(matches) {
+            reading(mut v,"Matched stars",matches)
+            if (try wcs_num(s.frame,"BMRMS")) is .Ok(rms) { reading(mut v,"Fit RMS","${std.text.fmt_f64_fixed(rms,3)}″") }
+        }
         button(mut v,"catalog","Measure catalog CSV…",.Catalog,false)
     }
     if s.target is .Some(p) {

@@ -29,6 +29,7 @@ priv fn Editor.modes(mut s: Editor) {
     s.press("before",view == "original")
     s.flag("marks","hidden",view == "original")
     s.flag("catalogButton","disabled",view == "original")
+    s.flag("identifyButton","disabled",view == "original")
     s.press("screen",view == "screen")
     s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
     let custom = s.history.edit.tone != defaults(s.base).tone
@@ -253,6 +254,14 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let demo = if s.current.name == "Orion.jpg" && s.sample { " · JPEG demonstration" } else { "" }
         let before = s.history.view == "original"
         s.text("measureContext",if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" })
+        let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= 24.0
+        s.flag("solution","hidden",!solved)
+        if solved {
+            let count = meta[10].to_u64()
+            let detail = "Matched $count stars · fit RMS ${std.text.fmt_f64_fixed(meta[11],4)}″"
+            s.text("solution",detail)
+            if s.tab == "measure" { s.status(detail) }
+        } else { s.text("solution","") }
         s.flag("readings","hidden",before)
         if s.recovery && key == "preview" && s.history.saved.len() > 1 && s.history.edit == s.history.saved[s.history.cursor] {
             s.save_edits(true)

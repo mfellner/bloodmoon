@@ -13,6 +13,7 @@ bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
+bloodmoon identify IMAGE STARS.csv OUTPUT.fit
 bloodmoon catalog IMAGE STARS.csv RADIUS
 bloodmoon migrate GEOMETRY.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
@@ -215,6 +216,14 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "migrate" => {
             if n != 2 || !std.text.lower(a[1]).ends_with(".ssf") { fail .Arguments }
             print_line(recipe_text(a[1])?)?
+        }
+        "identify" => {
+            if n != 4 { fail .Arguments }
+            let f = load(a[1])?
+            let csv = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
+            let op = field_recipe(csv) ?? { fail .Arguments }
+            process_token(mut f,op)?
+            save(a[3],f,force)?
         }
         "catalog" => {
             if n != 4 { fail .Arguments }
