@@ -78,3 +78,7 @@ Independent tifffile fixtures used 80 × 60 uint16 samples in five-row strips, B
 ### Translated stacks
 
 The [M13 replay](m13.md#aligned-fits-tiles) now includes aligned sigma in both runtimes, restart from a saved tile and a paired memory comparison. Translations read row windows after fitting the transforms. Registration still needs a reference and one decoded light, and output stays resident. Rotation, calibration and drizzle need separate memory tests.
+
+### Per-date calibration
+
+Astropy fixture with three constant float lights (10, 33, 12) from dates A, B, A and two raw darks (19, 2) from dates B, A. Subtracting per date then averaging all three gives 32/3. Checked every pixel with NumPy and matched the entire downloaded FITS to the CLI. Verified the date-specific MAD warning blocks integration. Also test invalid calendar days, missing masters, orphan masters and session recall. Physical observing nights spanning midnight remain a separate validation case.

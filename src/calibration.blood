@@ -1,41 +1,64 @@
 namespace bloodmoon
 
 pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: str, methods: Vec<str> = ["median","median","median"]) -> Frame fails { Problem } {
-    if methods.len() != 3 || frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
-    for f in frames {
+    if frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
+    if master_methods(std.text.join(methods,":")).is_none() { fail .Arguments }
+    let dated = methods.len() == 4
+    let obs: Vec<Vec<str>> = []
+    let dates: Vec<str> = []
+    let groups: Vec<str> = []
+    let lights: u64 = 0
+    for i in 0..frames.len() {
+        let f = frames[i]
         if f.mosaic && frames[0].mosaic && wcs_ctype(f,"BAYERPAT")? != wcs_ctype(frames[0],"BAYERPAT")? { fail .Mismatch }
+        if !compatible(frames[0],f) { fail .Mismatch }
+        if roles.byte(i) == 76 { lights+=1 }
+        else if !"BDF".contains(roles[i..i+1].clone()) { fail .Arguments }
+        if dated { obs.push(observation(f)) }
+        let date = if dated { obs[i][1].clone() } else { "" }
+        if !groups.contains(date) { groups.push(date.clone()) }
+        dates.push(move date)
     }
-    let lights: Vec<Frame> = []
+    if lights < 2 { fail .Arguments }
+    if dated && date_warning(obs,roles,methods).is_some() { fail .Mismatch }
+    for day in groups { calibrate_group(mut frames,roles,dates,day,methods)? }
+    // Preserve the pinned reference and moving-target order across groups.
+    let out: Vec<Frame> = []
+    let stream = RunningMean {alignment:align}
+    for i in 0..frames.len() {
+        if roles.byte(i) != 76 { continue }
+        let g = std.mem.replace(mut frames[i],blank(1,1,1))
+        prepare_light(mut g)?
+        if mode == "mean" { stream.add(move g)? } else { out.push(move g) }
+    }
+    if mode == "mean" { return RunningMean.finish(move stream)? }
+    stack(out,align,mode)?
+}
+
+priv fn calibrate_group(mut frames: Vec<Frame>, roles: str, dates: Vec<str>, day: str, methods: Vec<str>) fails { Problem } {
     let biases: Vec<Frame> = []
     let darks: Vec<Frame> = []
     let flats: Vec<Frame> = []
-    // Pop in reverse so a second pop restores the input order of lights.
-    while !frames.is_empty() {
-        let r = roles.byte(frames.len()-1)
-        let item = frames.pop() ?? { fail .Empty }
-        match r {
-            76 => lights.push(move item)
+    for j in 0..frames.len() {
+        let i = frames.len()-1-j
+        if dates[i] != day || roles.byte(i) == 76 { continue }
+        let item = std.mem.replace(mut frames[i],blank(1,1,1))
+        match roles.byte(i) {
             66 => biases.push(move item)
             68 => darks.push(move item)
             70 => flats.push(move item)
             _ => { fail .Arguments }
         }
     }
-    if lights.len() < 2 { fail .Arguments }
-    for f in lights { if !compatible(lights[0],f) { fail .Mismatch } }
-    for f in biases { if !compatible(lights[0],f) { fail .Mismatch } }
-    for f in darks { if !compatible(lights[0],f) { fail .Mismatch } }
-    for f in flats { if !compatible(lights[0],f) { fail .Mismatch } }
     let bias: Option<Frame> = if biases.is_empty() { .None } else { .Some(calibration_master(biases,methods[0])?) }
     let dark: Option<Frame> = if darks.is_empty() { .None } else { .Some(calibration_master(darks,methods[1])?) }
     let flat: Option<Frame> = if flats.is_empty() { .None } else { .Some(master_flat(flats,bias,methods[2])?) }
     biases.clear()
     darks.clear()
     flats.clear()
-    let out: Vec<Frame> = []
-    let stream = RunningMean {alignment:align}
-    while !lights.is_empty() {
-        let g = lights.pop() ?? { fail .Empty }
+    for k in 0..frames.len() {
+        if dates[k] != day || roles.byte(k) != 76 { continue }
+        let g = std.mem.replace(mut frames[k],blank(1,1,1))
         if dark is .Some(d) {
             for i in 0..g.data.len() { g.data[i] -= d.data[i] }
         } else if bias is .Some(b) {
@@ -48,11 +71,8 @@ pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: s
             }
         }
         for value in g.data { if !std.f32.is_finite(value) { fail .NonFinite } }
-        prepare_light(mut g)?
-        if mode == "mean" { stream.add(move g)? } else { out.push(move g) }
+        frames[k] = move g
     }
-    if mode == "mean" { return RunningMean.finish(move stream)? }
-    stack(out,align,mode)?
 }
 
 priv fn master_flat(flats: Vec<Frame>, bias: Option<Frame>, method: str) -> Frame fails { Problem } {
@@ -113,4 +133,21 @@ test "calibration keeps first light as the reference when masters are interleave
         let result = calibrated(frames.clone(),"LDL",.Shift,mode)?
         assert result.data[45] == 7.0 && result.data[26] == 0.0
     }
+}
+
+test "per-date masters precede a single integration weighted by lights" {
+    let frames: Vec<Frame> = []
+    for i in 0..5 {
+        let f = blank(2,1,1)
+        let date = if i == 1 || i == 3 { "'2026-03-02'" } else { "'2026-03-01'" }
+        f.cards = [sky_card("OBJECT","'M42'"),sky_card("DATE-OBS",date),sky_card("INSTRUME","'camera'"),sky_card("GAIN","50"),sky_card("EXPTIME","60"),sky_card("SET-TEMP","-10")]
+        let values: Vec<f32> = [10.0,33.0,12.0,19.0,2.0]
+        f.data = [values[i],values[i]]
+        frames.push(move f)
+    }
+    let m: Vec<str> = ["median","mean","median","date"]
+    let out = calibrated(frames.clone(),"LLLDD",.Off,"mean",m)?
+    assert std.f32.abs(out.data[0]-32.0/3.0) < 0.00001
+    let single = calibrated(move frames,"LLLDD",.Off,"median",m)?
+    assert single.data[0] == 10.0
 }

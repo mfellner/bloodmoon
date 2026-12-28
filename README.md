@@ -119,6 +119,8 @@ For FITS sequences, **Scan** on Mac reads quality and headers one file at a time
 
 When you include bias, dark or flat frames, choose how to build each master. **Median** is the default. **Mean** keeps every sample. **MAD** averages values within three robust standard deviations of the median and needs at least three frames of that type. Save a session to keep these choices.
 
+Choose **Separate masters by FITS date** for observations spanning several UTC dates. On Mac, scan the frames in **Quality** first, then choose the option in **Frames**. On the web use **Setup → Calibration groups**. Each `DATE-OBS` calendar date needs the same calibration roles and enough inputs for its chosen methods. A night crossing midnight counts as two dates. Check the target, sensor, gain, exposure, filter and temperature tags. The app corrects each light with its own date’s masters, then combines all lights in order.
+
 For restartable stacks on Mac, use FITS lights only. In **Setup** choose no alignment or translation (including field correlation), then a supported method such as Sigma clipping, then **Restartable stack → New…**. Choose a new `.bmresume` file and stack. To recover after quitting, restore the same selection, order, reference and method, choose **Resume…** and stack again. Keep the `.tile.*` files beside the checkpoint. They contain processed pixels. Save your master before deleting them.
 
 For long sequences, **Mean** can read one light at a time. FITS lights without calibration use small tiles for median, trim, sigma, maximum and rejection with translation or no alignment. Rotation, scale, other methods and calibration can require the entire set in memory. Browser limits still apply.

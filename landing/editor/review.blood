@@ -53,6 +53,11 @@ priv fn Editor.selection(s: Editor) -> Selection {
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
     let roles = ""
     for f in run.files { roles.push(f.role) }
+    if s.masters.len() == 4 && run.files.len() > run.lights {
+        let obs: Vec<Vec<str>> = []
+        for f in run.files { obs.push(f.obs.clone()) }
+        if date_warning(obs,roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
+    }
     if master_warning(roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
     if s.align == "track" && !valid_motion(s.motion) { run.message = "Enter the shift as X,Y pixels per included light."; return run }
     if s.method == "drizzle" && !run.files.is_empty() {
@@ -111,6 +116,7 @@ priv fn Editor.recap(mut s: Editor) {
     let ids: Vec<str> = ["B","D","F"]
     let names: Vec<str> = ["Bias","Dark","Flat"]
     s.flag("masterBox","hidden",n == run.lights)
+    s.value("groupByDate",if s.masters.len() == 4 { "date" } else { "all" })
     for i in 0..3 {
         let total: u64 = 0
         for f in run.files { if f.role == ids[i] { total += 1 } }
@@ -309,6 +315,7 @@ pub fn Editor.integrate(mut s: Editor) {
     let settings = "${s.method},${s.align}"
     if s.align == "track" { let delta = s.motion.replace(",",":"); settings.push(":$delta") }
     if count > run.lights {
+        if s.masters.len() == 4 { s.summary_text.push(" · per date") }
         settings.push(",")
         for f in run.files { settings.push(f.role) }
         if s.masters != ["median","median","median"] { settings.push(",${std.text.join(s.masters,":")}") }
@@ -369,6 +376,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             s.frames[at].filtered = false
             s.frames[at].role = e[2].clone()
             if s.pin == s.selected { s.pin = "" }
+            s.recap()
+        }
+        else if id == "groupByDate" {
+            if s.masters.len() == 4 { let _ = s.masters.pop() ?? "" }
+            if e[2] == "date" { s.masters.push("date") }
             s.recap()
         }
         else if id == "master0" || id == "master1" || id == "master2" {

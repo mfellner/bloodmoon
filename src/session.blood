@@ -251,8 +251,9 @@ test "quality cutoffs preserve unmeasured shapes, accept signed sky and include 
 
 pub fn master_methods(value: str) -> Option<Vec<str>> {
     let parts = value.split(":")
-    if parts.len() != 3 { return .None }
-    for method in parts {
+    if parts.len() != 3 && (parts.len() != 4 || parts[3] != "date") { return .None }
+    for i in 0..3 {
+        let method = parts[i]
         if method != "mean" && method != "median" && method != "mad" { return .None }
     }
     .Some(move parts)
@@ -328,4 +329,72 @@ test "missing exposure time stays unknown and duration carries minutes" {
     assert duration_label(0.0).is_empty()
     assert duration_label(3599.8) == "1h 0m"
     assert duration_label(120.0) == "2m"
+}
+
+priv fn valid_date(t: str) -> bool {
+    if t.len() != 10 || t.byte(4) != 45 || t.byte(7) != 45 { return false }
+    for i in 0..10 {
+        if i != 4 && i != 7 && (t.byte(i) < 48 || t.byte(i) > 57) { return false }
+    }
+    let y = std.num.parse_u64(t[0..4].clone()) ?? 0
+    let m = std.num.parse_u64(t[5..7].clone()) ?? 0
+    let d = std.num.parse_u64(t[8..10].clone()) ?? 0
+    let leap = y%4 == 0 && (y%100 != 0 || y%400 == 0)
+    let days: u64 = match m {
+        4 | 6 | 9 | 11 => 30
+        2 => if leap { 29 } else { 28 }
+        _ => 31
+    }
+    y > 0 && m >= 1 && m <= 12 && d > 0 && d <= days
+}
+
+// Match by the UTC calendar date in DATE-OBS. Do not silently use
+// calibration from an adjacent night, even for an exposure near midnight.
+pub fn date_warning(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option<str> {
+    if obs.len() != roles.len() { return .Some("Check the frame roles.") }
+    let first = roles.find("L") ?? { return .Some("Include lights.") }
+    let days: Vec<str> = []
+    for row in obs {
+        if row.len() < 8 { return .Some("Scan FITS frames before grouping by date.") }
+        if !valid_date(row[1]) { return .Some("Each frame needs DATE-OBS.") }
+        if !days.contains(row[1]) { days.push(row[1].clone()) }
+    }
+    for day in days {
+        let group = ""
+        let ref = obs.len()
+        for i in 0..obs.len() {
+            if obs[i][1] != day { continue }
+            if roles.byte(i) == 76 { ref = i }
+            group.push(roles[i..i+1].clone())
+        }
+        if ref == obs.len() { return .Some("$day · no lights.") }
+        for kind in ["B","D","F"] {
+            if roles.contains(kind) && !group.contains(kind) { return .Some("$day · missing $kind frames.") }
+        }
+        if master_warning(group,methods) is .Some(message) { return .Some("$day · $message") }
+        for i in 0..obs.len() {
+            if obs[i][1] != day { continue }
+            let role = roles[i..i+1].clone()
+            if role == "L" {
+                if !across_nights(obs[first],obs[i],role) { return .Some("$day · check target and light settings.") }
+            } else if !matches_group(obs[ref],obs[i],role) { return .Some("$day · check $role metadata.") }
+        }
+    }
+    .None
+}
+
+test "strict date groups require matching metadata and complete per-date sets" {
+    let a: Vec<str> = ["M42","2024-02-29","Ha","30","camera","120","32x32","-10"]
+    let b = a.clone()
+    b[1] = "2024-03-01"
+    let m: Vec<str> = ["median","mean","median","date"]
+    assert date_warning([a.clone(),b.clone(),a.clone(),b.clone()],"LLDD",m).is_none()
+    assert date_warning([a.clone(),b.clone(),a.clone()],"LLD",m).is_some()
+    assert date_warning([a.clone(),a.clone(),a.clone(),b.clone()],"LLDD",m).is_some()
+    assert date_warning([a.clone(),b.clone(),a.clone(),b.clone()],"LLDD",["mean","mad","median","date"]).is_some()
+    b[1] = "2023-02-29"
+    assert date_warning([a.clone(),b.clone(),a.clone(),b.clone()],"LLDD",m).is_some()
+    let p = Session {keys:["a","b"],flags:["on","onD"],masters:m.clone()}
+    let q = relink(session_text(p),p.keys) ?? { assert false; return }
+    assert q.masters == m
 }

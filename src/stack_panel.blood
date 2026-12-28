@@ -36,6 +36,11 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     let tag = group_label(row.obs)
                     if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
                 }
+                let has_calibration = for item in s.review.rows { if item.included && item.role != "L" { break true } } else { false }
+                if has_calibration {
+                    choice_row(mut v,"groupByDate","Separate masters by FITS date",.Review(.GroupDates),s.review.masters.len() == 4,false)
+                    if s.review.masters.len() == 4 { label(mut v,"dateHint","Scan first · each date needs its own set.",11.0,MUTED,ui.FACE_MEDIUM) }
+                }
                 let names: Vec<str> = ["BIAS","DARK","FLAT"]
                 let codes: Vec<str> = ["B","D","F"]
                 let modes: Vec<str> = ["median","mean","mad"]
