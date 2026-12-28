@@ -151,6 +151,9 @@ assert.deepEqual((await run(fitCal,4,'',2,'mean,off,LLDDDF,mean:mad:median')).by
 await assert.rejects(run(fitCal,4,'',2,'mean,off,LLDDDF,mean:mad:median:date'))
 await assert.rejects(run(fitCal,4,'',2,'mean,off,LLD'))
 await assert.rejects(run([...lights,pair(2,2)],4,'',2,'mean,off,LLD,median:mad:median'))
+const driftCal = 'mean,track:0.5:0,LLDDDF,mean:mad:median'
+const alignedCal = await run([...lights,pair(2,2),pair(2,2),pair(100,100),pair(1,3)],4,'',2,driftCal)
+assert.deepEqual((await run(fitCal,4,'',2,driftCal)).bytes,alignedCal.bytes)
 const calibratedPixels = new DataView(calibrated.bytes)
 for(let i=0;i<6;i++) assert.ok(Math.abs(calibratedPixels.getFloat32(2880+4*i)-(i%2?14:22)/255)<1e-7)
 await assert.rejects(run([...lights,pair(0,0)],4,'',2,'mean,off,LLF'),/flat/)

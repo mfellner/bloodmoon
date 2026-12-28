@@ -304,7 +304,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.order.push(i)
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
-        if (row.role != "L" && !(align is .Off)) || !fits_name(row.path) { job.tiled = false }
+        if !fits_name(row.path) { job.tiled = false }
     }
     if palette(job.mode) {
         if job.order.len() != n { s.review.notice = "Use calibrated mono lights only."; return }

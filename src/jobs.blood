@@ -24,6 +24,8 @@ priv fn progress(j: StackJob) -> str {
     if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
     if j.tiled && !j.disk.output.data.is_empty() {
         if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
+        if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
+        if !j.disk.plan.maps.is_empty() && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
         if j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
         return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
     }

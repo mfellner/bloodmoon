@@ -13,7 +13,7 @@ bloodmoon flats IMAGE...
 bloodmoon psf IMAGE
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
-bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date]] [--checkpoint=PATH.bmresume] INPUT...    L light, B bias, D dark, F flat
+bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
@@ -85,6 +85,14 @@ priv fn recipe(path: str) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
         if !op.is_empty() && !op.starts_with("#") { ops.push(op) }
     }
     ops
+}
+
+priv fn alignment_option(value: str) -> Alignment fails { Problem } {
+    match value {
+        "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--similarity" => .Similarity
+        _ => if value.starts_with("--track=") { motion(value[8..value.len()].clone())? }
+            else if value.starts_with("--") { fail .Arguments } else { .Off }
+    }
 }
 
 priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) -> Frame needs { std.sys.Fs } fails { Problem } {
@@ -208,11 +216,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "resume" => {
             if n < 6 || force || !fits_name(a[3]) { fail .Arguments }
             if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
-            let align: Alignment = match a[4] {
-                "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--similarity" => .Similarity
-                _ => if a[4].starts_with("--track=") { motion(a[4][8..a[4].len()].clone())? }
-                    else if a[4].starts_with("--") { fail .Arguments } else { .Off }
-            }
+            let align = alignment_option(a[4])?
             let start: u64 = if align is .Off { 4 } else { 5 }
             save(a[3],checkpoint_stack(a[start..n],a[1],a[2],align)?,false)?
         }
@@ -227,17 +231,20 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
                 if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
                 start+=1
             }
+            if start+2 > n { fail .Arguments }
+            let align = alignment_option(a[start])?
+            if !(align is .Off) { start+=1 }
             if start+2 > n || a[1].len() != n-start { fail .Arguments }
             let tiled = tile_mode(a[2])
             for i in start..n { if !fits_name(a[i]) { tiled = false } }
             if tiled {
-                let d = DiskStack {plan:MasterTiles {roles:a[1].clone(),methods:methods.clone()},cp:Checkpoint {path:cp.clone()}}
+                let d = DiskStack {align,plan:MasterTiles {roles:a[1].clone(),methods:methods.clone()},cp:Checkpoint {path:cp.clone()}}
                 while !disk_step(mut d,a[start..n],a[2])? {}
                 save(a[3],d.output,force)?
             } else {
                 if !cp.is_empty() { fail .Arguments }
                 let frames = read_many(a[start..n])?
-                save(a[3],calibrated(move frames,a[1],.Off,a[2],methods)?,force)?
+                save(a[3],calibrated(move frames,a[1],align,a[2],methods)?,force)?
             }
         }
         "frame" => {

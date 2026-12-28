@@ -22,7 +22,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [ ] 0.4.2 · Check real flats, mixed nights spanning midnight and camera-specific headers
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
-- [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibration with simultaneous alignment
+- [x] Resume simultaneous FITS calibration and alignment across all alignment modes
+- [ ] 0.4.3 · Interrupt long in-memory reductions
 
 ## 0.5 · Registration and integration
 
@@ -57,7 +58,8 @@ The current source version is 0.4.0. Several later features are available for ea
 
 - [x] Stream plain mean stacks and tile unregistered and translation-aligned FITS reductions from disk
 - [x] [Rotation, scale and coverage-aware mean](m13.md#rotated-m13) in tiles with checkpoint support
-- [ ] Extend bounded working sets to simultaneous alignment and calibration, and output
+- [x] [Calibrate and register in one tiled pass](m13.md#calibrated-rotation) after preparing per-group maps
+- [ ] Stream output and bound retained maps for large numbers of nights
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

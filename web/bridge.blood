@@ -39,39 +39,59 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
     }
     let models: Vec<Transform> = []
     let aligned = !(align is .Off)
+    let output = tiled_output(layouts)?
+    plan_tiles(mut plan,obs,layouts.len(),output.planes,aligned)?
+    let plane = output.w*output.h
+    let size = tile_limit(layouts.len())
+    while plan.measuring || plan.building {
+        let start = plan.cursor
+        let n = std.num.min(size,plane-start%plane)
+        let raw: Vec<Vec<f32>> = []
+        for i in 0..layouts.len() {
+            let a = layouts[i]
+            if needs_piece(plan,i) { raw.push(fits_samples(data,a.at+start*a.stride,a,n)?) }
+            else { raw.push([]) }
+        }
+        let _ = correct_tile(mut plan,move raw,plane,start,n)?
+        finish_preparation(mut plan,n,output.data.len())
+    }
+    let mapped = !plan.maps.is_empty()
+    let count = if mapped { plan.lights.len() } else { layouts.len() }
     if aligned {
         let ref = blank(1,1,1)
-        for i in 0..layouts.len() {
+        for k in 0..count {
+            let i = if mapped { plan.lights[k] } else { k }
             let a = layouts[i]
             let f = Frame {w:a.w,h:a.h,planes:a.planes,data:fits_samples(data,a.at,a,a.w*a.h*a.planes)?}
-            if i == 0 { ref = move f; models.push(Transform {}) }
-            else { models.push(tile_transform(ref,f,align,i)?) }
+            apply_map(plan,i,0,mut f.data)?
+            if k == 0 { ref = move f; models.push(Transform {}) }
+            else { models.push(tile_transform(ref,f,align,k)?) }
         }
     }
-    let output = tiled_output(layouts)?
-    plan_tiles(mut plan,obs,layouts.len(),output.planes)?
-    let plane = output.w*output.h
     let offset: u64 = 0
     while offset < output.data.len() {
-        let n = std.num.min(tile_limit(layouts.len()),output.data.len()-offset)
+        let n = std.num.min(size,output.data.len()-offset)
         let samples: Vec<Vec<f32>> = []
         if aligned || !plan.roles.is_empty() { n = std.num.min(n,plane-offset%plane) }
-        for i in 0..layouts.len() {
+        for k in 0..count {
+            let i = if mapped { plan.lights[k] } else { k }
             let a = layouts[i]
-            if !needs_piece(plan,i) { samples.push([]); continue }
-            if !aligned || i == 0 { samples.push(fits_samples(data,a.at+offset*a.stride,a,n)?) }
-            else {
-                let t = models[i]
+            if !aligned || k == 0 {
+                let piece = fits_samples(data,a.at+offset*a.stride,a,n)?
+                apply_map(plan,i,offset,mut piece)?
+                samples.push(move piece)
+            } else {
+                let t = models[k]
                 let (first,rows) = row_window(a,offset,n,t)
                 let start = (offset/plane)*plane+first*a.w
                 let piece = fits_samples(data,a.at+start*a.stride,a,rows*a.w)?
+                apply_map(plan,i,start,mut piece)?
                 samples.push(registered_tile(move piece,a,first,offset,n,t))
             }
         }
-        let corrected = correct_tile(mut plan,move samples,plane,offset,n)?
-        if !plan.measuring { reduce_tile(mut output,offset,corrected,mode) }
+        let corrected = if mapped { move samples } else { correct_tile(mut plan,move samples,plane,offset,n)? }
+        reduce_tile(mut output,offset,corrected,mode)
         offset += n
-        if plan.measuring && offset == output.data.len() { offset=0; plan.measuring=false }
     }
     .Some(move output)
 }
@@ -89,7 +109,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     } else { match parts[1] {
         "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
     } }
-    if multiple && (parts.len() == 2 || (align is .Off)) && tile_mode(parts[0]) {
+    if multiple && tile_mode(parts[0]) {
         let plan = MasterTiles {}
         if parts.len() > 2 {
             if parts[2].is_empty() { fail .Arguments }

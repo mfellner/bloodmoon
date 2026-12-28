@@ -2,7 +2,19 @@ namespace bloodmoon
 
 // Flat normalization is global per plane and date. Accumulate in pixel
 // order first, then rebuild each local master while integrating lights.
+// Alignment needs the same calibration in detector coordinates during
+// registration and resampling. Retain one subtractor and one normalized
+// flat per group, independent of the number of source exposures.
+priv struct Correction {
+    subtract: Vec<f32> = []
+    flat: Vec<f32> = []
+}
+
 priv struct MasterTiles {
+    building: bool = false
+    maps: Vec<Correction> = []
+    lights: Vec<u64> = []
+    group_of: Vec<u64> = []
     roles: str = ""
     methods: Vec<str> = ["median","median","median"]
     groups: Vec<Vec<u64>> = []
@@ -15,7 +27,7 @@ priv fn header_obs(a: FitsLayout) -> Vec<str> {
     observation(Frame {w:a.w,h:a.h,planes:a.planes,data:[],cards:a.cards.clone()})
 }
 
-priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channels: u64) fails { Problem } {
+priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channels: u64, aligned: bool) fails { Problem } {
     if plan.roles.is_empty() { return }
     if master_methods(std.text.join(plan.methods,":")).is_none() || plan.roles.len() != count { fail .Arguments }
     let dated = plan.methods.len() == 4
@@ -23,21 +35,45 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
     let days: Vec<str> = []
     let lights: u64 = 0
     for i in 0..count {
-        if plan.roles.byte(i) == 76 { lights+=1 }
+        if plan.roles.byte(i) == 76 { lights+=1; plan.lights.push(i) }
         else if !"BDF".contains(plan.roles[i..i+1].clone()) { fail .Arguments }
         let day = if dated { obs[i][1].clone() } else { "" }
         let k: u64 = 0
         while k < days.len() && days[k] != day { k+=1 }
         if k == days.len() { days.push(move day); plan.groups.push([]) }
         plan.groups[k].push(i)
+        plan.group_of.push(k)
     }
     if lights < 2 { fail .Arguments }
     plan.measuring = plan.roles.contains("F")
+    if aligned {
+        plan.building = true
+        for _ in 0..days.len() { plan.maps.push(Correction {}) }
+    }
     plan.means = Vec.filled<f64>(channels*days.len(),0.0)
 }
 
 priv fn needs_piece(plan: MasterTiles, i: u64) -> bool {
-    !plan.measuring || plan.roles.byte(i) == 66 || plan.roles.byte(i) == 70
+    if plan.measuring { return plan.roles.byte(i) == 66 || plan.roles.byte(i) == 70 }
+    !plan.building || plan.roles.byte(i) != 76
+}
+
+priv fn finish_preparation(mut plan: MasterTiles, amount: u64, total: u64) {
+    plan.cursor+=amount
+    if plan.cursor == total {
+        if plan.measuring { plan.measuring=false } else { plan.building=false }
+        plan.cursor=0
+    }
+}
+
+priv fn apply_map(plan: MasterTiles, i: u64, start: u64, mut data: Vec<f32>) fails { Problem } {
+    if plan.maps.is_empty() { return }
+    let map = plan.maps[plan.group_of[i]]
+    for j in 0..data.len() {
+        if !map.subtract.is_empty() { data[j]-=map.subtract[start+j] }
+        if !map.flat.is_empty() { data[j]/=map.flat[start+j] }
+        if !std.f32.is_finite(data[j]) { fail .NonFinite }
+    }
 }
 
 priv fn tile_master(move frames: Vec<Frame>, method: str) -> Vec<f32> fails { Problem } {
@@ -84,6 +120,12 @@ priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64
             if plan.measuring && (offset+n)%plane == 0 { plan.means[idx]/=plane.to_f64() }
         }
         if plan.measuring { continue }
+        if plan.building {
+            if !dark.is_empty() { for x in dark { plan.maps[k].subtract.push(x) } }
+            else { for x in bias { plan.maps[k].subtract.push(x) } }
+            for x in flat { plan.maps[k].flat.push(x) }
+            continue
+        }
         for i in plan.groups[k] {
             if plan.roles.byte(i) != 76 { continue }
             for j in 0..n {
@@ -95,7 +137,7 @@ priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64
         }
     }
     let lights: Vec<Vec<f32>> = []
-    if !plan.measuring {
+    if !plan.measuring && !plan.building {
         for i in 0..data.len() {
             if plan.roles.byte(i) == 76 { lights.push(std.mem.replace(mut data[i],[])) }
         }
