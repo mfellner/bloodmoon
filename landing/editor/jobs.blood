@@ -26,6 +26,18 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
         s.finish(key,if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
         return
     }
+    let argument = "$options\n${recipe.trim()}"
+    if key=="stack" || key=="vectors" || key=="report" {
+        argument.push("verify=")
+        for f in files {
+            if f.digest.len()!=64 {
+                s.cmd(["stop",""])
+                s.finish(key,"Finish checking each selected file before stacking.","")
+                return
+            }
+            argument.push(f.digest)
+        }
+    }
     let capacity: u64 = if ranges {
         let m=files[0].meta
         (m[0]*m[1]*m[2]).to_u64()*4+8*1024*1024
@@ -35,7 +47,7 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
     s.flag("cancel","hidden",false)
     let symbol=if ranges { "bm_ranges" } else { "bm_run" }
     let buffer=if ranges { "16777216" } else { "0" }
-    s.cmd(["run",key.clone(),"/engine.wasm",symbol,std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity",buffer])
+    s.cmd(["run",key.clone(),"/engine.wasm",symbol,std.text.join(ids,","),move argument,"$mode","$quality","8192","$capacity",buffer])
 }
 
 priv fn Editor.modes(mut s: Editor) {
@@ -196,12 +208,12 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if !error.is_empty() {
         s.recover(key)
         if key == "vectors" {
-            s.text("residualHint","No reliable match. Try another light or alignment method.")
+            s.text("residualHint",if error.contains("changed after review") { error.clone() } else { "No reliable match. Try another light or alignment method." })
             s.status("Could not measure residuals.",true)
             return
         }
         if s.reviewing {
-            let message=if s.align=="field" && (key=="report" || key=="stack") {
+            let message=if s.align=="field" && (key=="report" || key=="stack") && !error.contains("changed after review") {
                 "$error Check TAN or TAN-SIP on each light and 32 common stars, or choose another alignment."
             } else { error.clone() }
             s.text("stackError",message)

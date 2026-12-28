@@ -24,8 +24,17 @@ for(const [file,sha,role,,,duration] of rows){
 }
 assert.equal(files.length,her?52:368)
 const pixels=her ? 2400*2400 : 1688*1288
-const argument='mean,off,'+roles.join('')+(her?',median:median:median:night':'')+'\n'
 const compiled=await WebAssembly.compile(await readFile(modulePath))
+// Equivalent to inspecting one file at a time in the editor. Measure
+// integration separately, including the second pass before reduction.
+const keys=[]
+for (const file of files) {
+  const inspected=await execute(compiled,{files:[file],symbol:'bm_run',argument:'source-key',
+    a:0,b:0,header:8192,capacity:0})
+  assert.match(inspected.message,/^[0-9a-f]{64}$/)
+  keys.push(inspected.message)
+}
+const argument='mean,off,'+roles.join('')+(her?',median:median:median:night':'')+'\nverify='+keys.join('')
 const start=performance.now()
 let memory,total=0,peakBatch=0,batches=0,largest=0,reads=0,limit=0
 // Observe the actual memory at the Wasm boundary without changing the engine.
@@ -67,6 +76,7 @@ const elapsed=(performance.now()-start)/1000
 const hash=createHash('sha256').update(new Uint8Array(result.bytes)).digest('hex')
 console.log({which,checked:rows.length,selected:files.length,elapsed,linear:memory.buffer.byteLength,
   rssKiB:process.resourceUsage().maxRSS,total,reads,batches,largest,peakBatch,sha256:hash})
+assert.ok(log.some(s=>s.includes('Checking originals')))
 assert.ok(log.some(s=>s.includes('Stacking')))
 if(!her)assert.ok(log.some(s=>s.includes('Measuring flats')))
 const ref=await readFile(expected)

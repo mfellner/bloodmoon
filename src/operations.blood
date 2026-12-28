@@ -10,6 +10,7 @@ pub fn explain(e: Problem) -> str {
         .NonFinite => "Image contains non-finite pixel values."
         .Size => "Invalid dimensions or crop bounds."
         .Format => "Unknown file format or codec error."
+        .ChangedInput => "An exposure changed after review. Restore the originals or select the files again."
         .Mismatch => "Check dimensions, detector windows, binning, channels, Bayer patterns and matching source pixels."
         .Negative => "Deconvolution requires non-negative samples."
         .Bayer => "No usable Bayer pattern. Choose the pattern at the first stored pixel or check the file header."

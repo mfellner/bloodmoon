@@ -107,9 +107,42 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
     read.push(end-start)
     return file.slice(start,end)
   }})
-  async function streamed(files,settings='mean,off',pixels=24) {
-    return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\n',
+  const keys=new WeakMap()
+  async function key(file) {
+    if(!keys.has(file)) keys.set(file,execute(wasm,{files:[file],symbol:'bm_run',
+      argument:'source-key',a:0,b:0,header:8192,capacity:0}).then(result=>result.message))
+    return keys.get(file)
+  }
+  async function streamed(files,settings='mean,off',pixels=24,reviewed=files) {
+    const wanted=(await Promise.all(reviewed.map(key))).join('')
+    return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\nverify='+wanted,
       ranges:16777216,a:4,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
+  }
+  // Identity must survive review, preflight, and later reads. A reader
+  // can return different bytes even with the same size, name and date.
+  function swap(file,after,other) {
+    let count=0
+    return {size:file.size,slice:(a,b)=>(++count===after?other:file).slice(a,b)}
+  }
+  function altered(data,at) {
+    const copy=Buffer.from(data)
+    copy[at]^=1
+    return new Blob([copy])
+  }
+  const changed=/changed after review/i
+  const riceBytes=Buffer.from(await fz.arrayBuffer())
+  for(const turn of [1,2,3,4]) {
+    const fake=swap(fz,turn,altered(riceBytes,turn===4?5760+24:5760))
+    await assert.rejects(streamed([fz,fake],'mean,off',24,[fz,fz]),changed)
+  }
+  await assert.rejects(streamed([fz,fz],'mean,off',24,[fz]))
+  await assert.rejects(streamed([fz,fz],'mean,off',24,[fz,fz,fz]))
+  const expectedKey=await key(fz)
+  for(const a of [4,8,9]){
+    const attempt=wanted=>execute(wasm,{files:[fz,fz],symbol:'bm_run',
+      argument:(a===4?'mean,off':'similarity')+'\nverify='+wanted,a,b:93,header:8192,capacity:16384})
+    for(const bad of ['',expectedKey,expectedKey.repeat(3),'a'.repeat(64)+expectedKey,expectedKey+'b'.repeat(64)])
+      await assert.rejects(attempt(bad),changed)
   }
   for(const name of ['mean','median','sigma','trim','rejection','sum','min','max']) {
     const settings=name+',off'
@@ -138,6 +171,14 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   const corrected=await streamed(five,plan,pixels)
   assert.deepEqual(corrected.bytes,(await run(five,4,'',pixels,plan)).bytes)
   await assert.rejects(streamed([...five.slice(0,4),plane(-3)],plan,pixels))
+  const flatBytes=Buffer.from(await five[4].arrayBuffer())
+  // The full scan uses two ranges. Check the first header, both
+  // normalisation reads and subsequent reuse during reduction.
+  for(const turn of [2,3,4,5,6,7]){
+    const at=turn===3?40:turn===2||turn===5||turn===7?flatBytes.length-1:2880
+    const fake=swap(five[4],turn,altered(flatBytes,at))
+    await assert.rejects(streamed([...five.slice(0,4),fake],plan,pixels,five),changed)
+  }
   // Cross the old file, input and pixel limits with a short final tile.
   const large=await streamed(Array(175).fill(five[0]),'mean,off',pixels)
   assert.deepEqual(large.bytes,(await run([five[0],five[0]],4,'',pixels)).bytes)
@@ -151,11 +192,24 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   const longSet=[five[0],longer,...five.slice(2)]
   assert.deepEqual((await streamed(longSet,plan,pixels)).bytes,corrected.bytes)
   await assert.rejects(streamed([longer.slice(0,20000),five[0]]))
+  // The verifier can finish at an exact 512 KiB boundary or split
+  // a file across requests. The final partial block includes padding.
+  const pad=(blob,n)=>new Blob([blob,Buffer.alloc(n-blob.size)])
+  const exact=pad(five[1],1048576)
+  const overflow=pad(five[2],20*1024*1024+8193)
+  const seams=[five[0],exact,overflow,...five.slice(3)]
+  assert.deepEqual((await streamed(seams,plan,pixels)).bytes,corrected.bytes)
+  const changedPadding=new Blob([overflow.slice(0,-1),new Uint8Array([33])])
+  await assert.rejects(streamed([five[0],exact,changedPadding,...five.slice(3)],plan,pixels,seams),changed)
+  const tiny=new Blob([fzHeader({SIMPLE:'T',BITPIX:8,NAXIS:2,NAXIS1:1,NAXIS2:1}),new Uint8Array([7])])
+  assert.deepEqual((await streamed(Array(512).fill(tiny))).bytes,(await run([tiny,tiny],4,'',1)).bytes)
   const broken={size:five[0].size,slice:(start,end)=>five[0].slice(start,end-1)}
-  await assert.rejects(streamed([broken,five[1]],'mean,off',pixels),/Incomplete file/)
+  await assert.rejects(streamed([broken,five[1]],'mean,off',pixels,five.slice(0,2)),/Incomplete file/)
   const left=await streamed(five,plan,pixels)
   assert.deepEqual(left.bytes,corrected.bytes)
   const malformed={files:[fz,fz],symbol:'bm_ranges',argument:'mean,off',a:4,b:93,header:8192,capacity:8000}
+  await assert.rejects(execute(wasm,{...malformed,ranges:16777216}),changed)
+  malformed.argument+='\nverify='+expectedKey.repeat(2)
   for(const ranges of [1,800,16777217,2**32,-1])
     await assert.rejects(execute(wasm,{...malformed,ranges}),RangeError)
   await assert.rejects(execute(wasm,{...malformed,ranges:16777216,capacity:2**32-1}),RangeError)
@@ -933,6 +987,7 @@ const largeStack=job(event('click','integrate'))
 assert.equal(largeStack[3],'bm_ranges')
 assert.equal(largeStack[4].split(',').length,420)
 assert.equal(+largeStack[10],16777216)
+assert.equal(largeStack[5],'mean,off\nverify='+'a'.repeat(64*420))
 assert.ok(event('progress','stack','Measuring flats · 30%').some(c=>c[1]==='status' && /30%/.test(c[2])))
 assert.ok(event('click','cancel').some(c=>c[0]==='stop'))
 assert.equal(event('progress','stack','Stale').length,0)

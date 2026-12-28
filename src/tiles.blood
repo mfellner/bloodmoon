@@ -1,5 +1,53 @@
 namespace bloodmoon
 
+// A full digest identifies the reviewed files. Record small block
+// checks during that same scan to validate the actual bytes decoded on
+// any later pass. Chunks start at a block boundary except at EOF.
+priv const VERIFY_BYTES: u64 = 8192
+
+priv fn append_checks(mut blocks: Vec<u32>, bytes: [u8]) {
+    let at = 0u64
+    while at < bytes.len() {
+        let next = std.num.min(at+VERIFY_BYTES,bytes.len())
+        blocks.push(std.hash.crc32(bytes[at..next]))
+        at = next
+    }
+}
+
+priv fn block_span(begin: u64, end: u64, limit: u64) -> (u64,u64) {
+    (begin/VERIFY_BYTES*VERIFY_BYTES,std.num.min(limit,(end+VERIFY_BYTES-1)/VERIFY_BYTES*VERIFY_BYTES))
+}
+
+priv fn matches_blocks(blocks: [u32], bytes: [u8], first: u64) -> bool {
+    if first%VERIFY_BYTES!=0 { return false }
+    let at = 0u64
+    while at < bytes.len() {
+        let next = std.num.min(at+VERIFY_BYTES,bytes.len())
+        let index = (first+at)/VERIFY_BYTES
+        if index>=blocks.len() || std.hash.crc32(bytes[at..next])!=blocks[index] { return false }
+        at = next
+    }
+    true
+}
+
+test "a shifted verified read needs its original blocks including the short tail" {
+    let raw = Vec.with_capacity<u8>(VERIFY_BYTES*2+10)
+    for i in 0..VERIFY_BYTES*2+10 { raw.push((i%73).to_u8()) }
+    let blocks: Vec<u32> = []
+    append_checks(mut blocks,raw[0..VERIFY_BYTES])
+    append_checks(mut blocks,raw[VERIFY_BYTES..raw.len()])
+    assert blocks.len()==3
+    let (a,b)=block_span(VERIFY_BYTES+3,VERIFY_BYTES*2+1,raw.len())
+    assert a==VERIFY_BYTES && b==raw.len()
+    assert matches_blocks(blocks,raw[a..b],a)
+    assert !matches_blocks(blocks,raw[a..b],0)
+    assert !matches_blocks(blocks,raw[a..b],a-1)
+    assert !matches_blocks(blocks,raw[a..b-1],a)
+    assert !matches_blocks(blocks[0..2],raw[a..b],a)
+    raw[b-1]=201u8
+    assert !matches_blocks(blocks,raw[a..b],a)
+}
+
 // Tiles are contiguous runs of planar samples. A boundary may cross a row
 // or a channel because each output sample is independent of its neighbours.
 priv fn tile_mode(mode: str) -> bool {

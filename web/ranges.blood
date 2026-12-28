@@ -5,16 +5,22 @@ namespace bloodmoon
 priv const INPUT_SPAN:u64 = 16777216
 priv const NEXT_READ:u32 = 4294967295
 
-priv enum RangePhase { Headers, Tables, Pixels }
+priv enum RangePhase { Verify, Headers, Tables, Pixels }
 priv struct RangeRequest {
     index:u64
     at:u64
     length:u64
+    skip:u64=0
+    used:u64=0
 }
 
 priv struct RangeStack {
     sizes:Vec<u64>=[]
-    phase:RangePhase=.Headers
+    phase:RangePhase=.Verify
+    wanted:str=""
+    hash:std.hash.Blake3=std.hash.Blake3.new()
+    verify_at:u64=0
+    checks:Vec<Vec<u32>>=[]
     prefix:u64=23040
     requests:Vec<RangeRequest>=[]
     next:u64=0
@@ -42,7 +48,10 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
         s.sizes.push(n)
     }
     let text=std.text.from_utf8_slice(recipe) ?? { fail .Arguments }
-    let parts=text.trim().split(",")
+    let lines=text.lines()
+    if lines.len()!=2 || !lines[1].starts_with("verify=") || lines[1].len()!=7+64*s.sizes.len() { fail .ChangedInput }
+    s.wanted=lines[1].clone()
+    let parts=lines[0].split(",")
     if parts.len()<2 || parts.len()>4 || !tile_mode(parts[0]) || parts[1]!="off" { fail .Arguments }
     s.mode=parts[0].clone()
     if parts.len()>2 {
@@ -64,9 +73,22 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
     for request in s.requests {
         let i=request.index
         let end=pos+request.length
-        let data=bytes[pos..end]
+        let raw=bytes[pos..end]
         pos=end
+        if s.phase is .Verify {
+            if request.at==0 { s.checks.push(Vec.with_capacity<u32>((s.sizes[i]+VERIFY_BYTES-1)/VERIFY_BYTES)) }
+            s.hash.update(raw)
+            append_checks(mut s.checks[i],raw)
+            if request.at+request.length==s.sizes[i] {
+                verify_digest(s.wanted,i,std.enc.hex_32(s.hash.finish()))?
+                s.hash=std.hash.Blake3.new()
+            }
+            continue
+        }
+        if !matches_blocks(s.checks[i],raw,request.at) { fail .ChangedInput }
+        let data=raw[request.skip..request.skip+request.used]
         match s.phase {
+            .Verify=>{ fail .Arguments }
             .Headers=>{
                 let a=fits_layout(data,12000000) catch {
                     e=>{
@@ -110,6 +132,10 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
 }
 
 priv fn range_for(s:RangeStack,i:u64) -> RangeRequest fails {Problem} {
+    if s.phase is .Verify {
+        let n=std.num.min(64*VERIFY_BYTES,s.sizes[i]-s.verify_at)
+        return RangeRequest {index:i,at:s.verify_at,length:n}
+    }
     if s.phase is .Headers {
         return RangeRequest {index:i,at:0,length:std.num.min(s.prefix,s.sizes[i])}
     }
@@ -150,6 +176,7 @@ priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
 
 priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
     let message=match s.phase {
+        .Verify=>"Checking originals · ${s.next} of ${s.sizes.len()}"
         .Headers=>"Reading headers · ${s.next} of ${s.sizes.len()}"
         .Tables=>"Checking compressed rows…"
         .Pixels=>{
@@ -176,13 +203,27 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
     s.requests.clear()
     s.expected=0
     while true {
-        while s.next<s.sizes.len() {
+        while s.next<s.sizes.len() && s.requests.len()<512 {
             let r=range_for(s,s.next)?
+            if r.length==0 { s.next+=1; continue }
+            let limit=s.sizes[r.index]
+            if r.at+r.length>limit { fail .Truncated }
+            if !(s.phase is .Verify) {
+                // Verify whole blocks, then use just the requested slice.
+                let (first,last)=block_span(r.at,r.at+r.length,limit)
+                r.skip=r.at-first
+                r.used=r.length
+                r.at=first
+                r.length=last-first
+            }
             if r.length>INPUT_SPAN { fail .Size }
             if s.expected+r.length>INPUT_SPAN { break }
-            s.next+=1
-            if r.length==0 { continue }
-            if r.at+r.length>s.sizes[r.index] { fail .Truncated }
+            if (s.phase is .Verify) && r.at+r.length<limit {
+                s.verify_at=r.at+r.length
+            } else {
+                s.verify_at=0
+                s.next+=1
+            }
             s.expected+=r.length
             s.requests.push(r)
             if (s.phase is .Headers) && s.prefix>92160 { break }
@@ -193,6 +234,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
         }
         s.next=0
         match s.phase {
+            .Verify=>{ s.phase=.Headers }
             .Headers=>{
                 s.output=tiled_output(s.layouts,false,s.mode,s.plan.roles,s.sky)?
                 plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.output.planes,false)?

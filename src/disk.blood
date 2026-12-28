@@ -74,15 +74,9 @@ priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u
         return (move bytes,0)
     }
     // Read each touched block once. Decode from the same verified bytes.
-    let first = begin/VERIFY_BYTES*VERIFY_BYTES
-    let last = std.num.min(fits_end(a),(end+VERIFY_BYTES-1)/VERIFY_BYTES*VERIFY_BYTES)
+    let (first,last) = block_span(begin,end,fits_end(a))
     let data = std.sys.Fs.read_exact_at(fd,first,last-first) ?? { fail .Truncated }
-    let at = first
-    while at < last {
-        let next = std.num.min(at+VERIFY_BYTES,last)
-        if at/VERIFY_BYTES >= a.blocks.len() || std.hash.crc32(data[at-first..next-first]) != a.blocks[at/VERIFY_BYTES] { fail .Mismatch }
-        at = next
-    }
+    if !matches_blocks(a.blocks,data,first) { fail .Mismatch }
     (move data,begin-first)
 }
 

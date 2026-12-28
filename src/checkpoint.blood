@@ -14,8 +14,6 @@ priv struct Checkpoint {
 // Stream file contents before trusting any tile, then again before publishing.
 // A short chunk or a few tiny files per turn keeps cancellation available.
 // The manifest records a digest only. Never read a path from another session.
-priv const VERIFY_BYTES: u64 = 8192
-
 priv struct InputScan {
     header: std.hash.Blake3 = std.hash.Blake3.new()
     hash: std.hash.Blake3 = std.hash.Blake3.new()
@@ -88,12 +86,7 @@ priv fn record_blocks(mut scan: InputScan, mut a: FitsLayout, bytes: [u8]) fails
     if scan.at >= end { return }
     if scan.at == 0 { a.blocks = Vec.with_capacity<u32>((end+VERIFY_BYTES-1)/VERIFY_BYTES) }
     let n = std.num.min(bytes.len(),end-scan.at)
-    let at: u64 = 0
-    while at < n {
-        let next = std.num.min(at+VERIFY_BYTES,n)
-        a.blocks.push(std.hash.crc32(bytes[at..next]))
-        at = next
-    }
+    append_checks(mut a.blocks,bytes[0..n])
 }
 
 // Keep reads bounded even if another writer replaces the path after stat.

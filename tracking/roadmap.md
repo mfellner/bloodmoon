@@ -32,7 +32,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Decode 16-bit Rice rows and compare a full-resolution H-alpha calibration across UTC midnight](lco-night.md)
 
 - [x] [Reopen and reduce 420-file and cross-midnight FITS sessions locally in the browser](web-ux.md#large-fits-stacks)
-- [ ] Detect changed original bytes during large browser reductions and support aligned nights within memory limits.
+- [x] [Refuse changed input between review and browser integration, including later tile reads](web-ux.md#check-the-reviewed-files-again)
+- [ ] Register large nights in the browser within measured memory limits, with reports and failure recovery.
 - [x] [Keep one light duration without changing calibration roles or earlier exclusions](holomon.md#filter-lights-by-duration)
 - [x] [Keep the selected exposure, reference and view while rotating a phone in emulation](web-ux.md#landscape-review-and-pinch-zoom)
 

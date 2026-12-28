@@ -182,3 +182,33 @@ All four downloads matched both the saved-list CLI reduction and the independent
 ### Local browser integration after the larger session limit
 
 At `bf64c199463c594e209d57fdfc7731cc29d74109` the loopback iOS 26.3.1 simulator run stopped on start 13 after 12 passed. It saw one page and one engine request, the sample, revision, measurement and stretch controls, and the token Ready. It did not find the precise accessibility text label within the observation window. That attempt failed. A diagnostic run logged only role, line length and exact label match, using the same build, device and 16-observation limit. All 30 new launches returned the exact text label and completed the stretch tap. Minimum, median and maximum times were 2.093, 2.148 and 2.274 seconds. The transient missing label remains unexplained. Require another 30 cold starts on the integrated revision and recheck the deployed site separately.
+
+### Check the reviewed files again
+
+The clean build at `e099ef70162c699a330e5fb6ce00db1ea518b6ab` passed 237 engine tests and the two local suites. Safari in the iOS simulator met the original cold-start gate 30 of 30 times, including the stretch tap. Minimum, median and maximum times were 2.108, 2.171 and 3.666 s. Retain the earlier observed failure above.
+
+In both Chrome and WebKit at that revision, replacing the second test light after inspection with a file of the same size, name and modification time silently changed the first output sample from 0.5 to 45 for two files and from 16 to 18.696969985961914 for 33. Require refusal in all four cases, preserved selection, a byte-exact retry and an unchanged previous master. Run `node tests/stale.cjs "$cli" chrome` and repeat with `webkit`. These trials only modify disposable synthetic inputs.
+
+The editor passes full BLAKE3 digests in selection order, including a reordered reference. For ordinary stacks, residuals and reports, Blood verifies the bytes it decodes. Large stacks compare a complete scan against review, record a CRC32 per 8192 bytes and check each touched block on every subsequent read. This detects accidental changes. It does not lock a file, protect against deliberate checksum collisions or observe edits made after the last read. A cancelled job rereads the selection from the beginning. No file or fingerprint is uploaded.
+
+Local 70 passed all four cases including the second failed replacement after a successful retry. The engine cases alter the first scan, headers, a compressed row directory and payload, flat measurement and reuse, and final padding past a 16 MiB boundary. They also cover missing and extra digests, exact 512 KiB boundaries, a short final block, 512 one-pixel inputs, reordered lights, and shortened reads.
+
+Repeat the large FITS tests above. These Node observations include rechecking the file contents in the integration time. The separate simulated review now also uses the engine to read each file once before timing. Maximum RSS from `/usr/bin/time -l` covers both phases. The changed harness affects comparisons to the older RSS values. One trial each on the same Mac, with other tests running.
+
+| Field | Integration | Wasm bytes | Peak process RSS bytes | Largest batch bytes | Total input bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LS Her | 5.461 s | 96,796,672 | 500,711,424 | 16,776,128 | 499,600,576 |
+| Holomon | 6.876 s | 62,324,736 | 413,581,312 | 16,733,696 | 3,845,779,968 |
+
+| Field and local browser | Arrow p95 | Cancel | Retry |
+| --- | ---: | ---: | ---: |
+| LS Her, Chrome desktop | 5.58 ms | 36.96 ms | 5.335 s |
+| LS Her, WebKit phone emulation | Touch | 35.95 ms | 4.830 s |
+| Holomon, Chrome desktop | 15.83 ms | 46.02 ms | 17.286 s |
+| Holomon, WebKit phone emulation | Touch | 38.83 ms | 12.348 s |
+
+Chrome 158.0.8127.108 and WebKit 27.2 both preserved session, zoom and pin after reversal and cancellation. Every FITS download matched the earlier independent reference and CLI output and reopened. Verification increases I/O and elapsed time. These results cover local unaligned transfers, without claiming physical phone memory or production performance.
+
+### Large aligned nights
+
+On local 70 an aligned selection over 32 FITS or 24 MP cannot start. Derive a detector calibration once per group, register one light at a time against the pinned reference and read verified source rows to fill each output tile. Reuse Blood registration, resampling, master and residual routines. Keep the 16 MiB transfer, 256 MiB mono Wasm, 100 ms p95 key and 500 ms cancellation gates. Test the 52-file LS Her subset and the 420-file Holomon roster. For the 41-light Whirlpool Bayer set require less than 512 MiB Wasm, calibration before demosaicing and three output planes. Require byte agreement with the current CLI on successful jobs and explicit failure on incompatible calibration, changed input, failed registration or an unsupported reduction. Include interruption during registration, recovery of the previous result, reference ordering, report consistency and an independent pixel check. Keep these criteria open until demonstrated.

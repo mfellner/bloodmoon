@@ -726,6 +726,7 @@ pub fn match_row(anchor:Vec<str>,row:Vec<str>,role:str,methods:Vec<str>,multiple
 
 // Narrow only the currently included lights. A sentinel at rows.len()
 // denotes an unpinned reference on the web or in a portable session.
+@derive(Copy)
 pub struct DurationRow {
     light:bool
     included:bool
