@@ -6,7 +6,7 @@ Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Com
 
 **100% of the application logic is written in [Blood](https://blood-lang.org/).** That includes the Mac app, CLI, web editor and all three page generators. The same image engine runs natively on your Mac and as WebAssembly in the browser. Tune a stretch on your phone, save the recipe and [apply it to a folder of exposures](docs/command-line.md#apply-one-recipe-to-a-folder) on your Mac.
 
-The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. [Blood Web generates the HTML](landing/builder/) and CSS handles the Orion magnifier. Opening the editor loads two Blood modules and a [reusable JavaScript adapter](browser-host/) for events, files, workers and the canvas.
+The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The published site loads Cloudflare Web Analytics to measure visits and page performance. [Blood Web generates the HTML](landing/builder/) and CSS handles the Orion magnifier. Opening the editor loads two Blood modules and a [reusable JavaScript adapter](browser-host/) for events, files, workers and the canvas.
 
 [Install](#install-on-macos) · [Try the Orion Nebula](#your-first-image) · [Stack exposures](#stack-exposures) · [Export](#choose-what-to-export) · [Command line](docs/command-line.md)
 

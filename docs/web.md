@@ -15,13 +15,14 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 ## Architecture
 
-- `landing/builder/main.blood` generates the homepage using [blood-web](https://github.com/anomalyco/blood-web/tree/c5a040364734a80a847bca44cd63f6c66fcfdd15). The first build fetches that pinned commit with Git. The static page uses no client scripts. The Orion magnifier uses CSS and an accessible checkbox. The app under `/app/` loads its worker separately.
+- `landing/builder/main.blood` generates the homepage using [blood-web](https://github.com/anomalyco/blood-web/tree/c5a040364734a80a847bca44cd63f6c66fcfdd15). The first build fetches that pinned commit with Git. The generated HTML works without JavaScript. The Orion magnifier uses CSS and an accessible checkbox. The app under `/app/` loads its worker separately.
 - Desktop uses the original README banner. The phone layout separates the moon and title using CSS over one optimized copy. To refresh it, run `bloodmoon process assets/banner.png site/cover-mobile.jpg bin=2 --quality=94 --force` after updating the artwork.
 
 - `web/build.sh` assembles an image-only package from shared sources in `src/` and the adapter in `web/bridge.blood`. The pinned web lock omits native UI permissions. `make web` recreates the generated `build/site/` directory.
-- `site/editor.mjs` handles local files, keyboard and touch events, canvas presentation, undo history, recipe exchange and Blob downloads. It stores only the automatic FITS preview preference in local storage.
-- `site/worker.mjs` compiles the module once. `site/engine.mjs` creates fresh WebAssembly memory for each operation. Files cross the boundary as length-prefixed byte arrays. The response has a 1024-byte metadata region followed by pixel or encoded bytes. Preview changes are coalesced. Cancel terminates the worker.
-- The Wasm module has no imports. Processing runs locally without a service, shared memory or GPU requirement. The smoke tests in `web/test.mjs` decode the bundled sample and check a synthetic sequence, exact pixels, format round trips and rejected input.
+- `landing/builder/pages.blood` generates the guide and editor markup with Blood Web. `landing/editor/` compiles to `editor.wasm`. Blood owns the controls, keyboard shortcuts, gestures, undo history, stack selection, recipes, measurements, histogram and export choices. Only the automatic FITS preview preference persists in local storage.
+- The [browser host](../browser-host/) is a reusable JavaScript adapter written for this project. It forwards events, applies Blood Web output, holds local file handles and sends binary jobs to a worker. CSS supplies styling. All application logic lives in Blood.
+- `host/task.mjs` compiles `engine.wasm` once per worker and instantiates it for each job. The engine reads length-prefixed files and writes an 8192-byte metadata region followed by pixel or encoded bytes. Rapid preview requests coalesce. Cancel terminates the worker.
+- Both Wasm modules have zero imports. The [web tests](../web/test.mjs) drive the compiled editor through the worker protocol, checking pixels, history, rotation, stack selection, failed edits and linear FITS values. They also check that the only shipped script modules in a local build are the two generic host files.
 - The transparent moon in `site/moon.png` comes from `blood run bloodmoon.icon.main` and `build/moon.png`. The Orion credit and redistribution links are in the guide. Keep `site/blood/` notices synchronized when updating Blood.
 
 ## Limits
@@ -29,6 +30,8 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 Up to 12 million pixels per frame, 32,768 pixels per side, 32 files, 24 million combined pixels and under 160 MiB of source data. Float buffers, decoding and export need more memory than the source files. Smaller devices may need smaller images. Projects, undo history and stack lists do not survive closing the tab. Files on disk, SER, batch processing and advanced export options are covered in the [Mac guide](editing.md) and [CLI guide](command-line.md).
 
 ## Deployment
+
+After `make web-test`, the Pages workflow runs `node web/analytics.mjs` to add Cloudflare Web Analytics to `/`, `/app/` and `/docs/`. Local builds omit the beacon. The homepage works with JavaScript disabled.
 
 The [Pages workflow](../.github/workflows/pages.yml) verifies the Blood archive checksum, installs LLD, builds and tests the WebAssembly package, and publishes only `build/site/` on pushes to main or manual dispatch. The deploy job has Pages and identity-token permissions. The domain lives in repository Pages settings. No CNAME file is necessary. DNS points the apex at GitHub Pages and `www` at `mfellner.github.io`.
 

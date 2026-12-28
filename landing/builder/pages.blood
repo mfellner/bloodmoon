@@ -801,6 +801,14 @@ priv fn docs_page() -> web.Document {
             v.text("Privacy and credits")
         }
         v.el("p") { v =>
+            v.text("On bloodmoonastro.com, we use ")
+            v.el("a") { v =>
+                v.attr("href","https://www.cloudflare.com/web-analytics/")
+                v.text("Cloudflare Web Analytics")
+            }
+            v.text(" to measure page visits and loading times without cookies. We don’t send image data, filenames or editing actions to Cloudflare.")
+        }
+        v.el("p") { v =>
             v.text("The site downloads the editor, WebAssembly engine and sample from GitHub Pages. Image processing and downloads happen locally. Only the automatic FITS preview preference is stored in this browser.")
         }
         v.el("p") { v =>

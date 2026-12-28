@@ -29,6 +29,8 @@ jobs:
           tar -xzf "$archive" -C toolchain
           echo "$RUNNER_TEMP/toolchain" >> "$GITHUB_PATH"
       - run: make web-test
+      - name: Add Cloudflare Web Analytics to published pages
+        run: node web/analytics.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/site

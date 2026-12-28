@@ -14,6 +14,11 @@ The goal is to complete an observing session from camera files to a scientifical
 
 [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)
 
+## Web research
+
+- [Publishing experiments](web-publishing-research.md) and [current deployment instructions](../docs/web.md)
+- [Editor UX research](../plans/blood-moon-ux.md) and [illustrated edition](../plans/blood-moon-ux.html) describe the original web editor at `eefe052`. The [Blood migration](web.md#blood-editor-migration--2026-12-28) changed the floating-point export default to Pipeline.
+
 ## Release gates
 
 - Run Blood tests, type checking and lint. Exercise the installed app and command line on Apple silicon.
