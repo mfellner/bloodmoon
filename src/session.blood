@@ -1,0 +1,68 @@
+namespace bloodmoon
+
+// The manifest can only refer to exposures the photographer has already opened.
+// Identity is independent of list order and doesn't contain an absolute path.
+pub struct Session {
+    keys: Vec<str> = []
+    flags: Vec<str> = []
+    selected: u64 = 0
+    reference: u64 = 0
+    align: str = "shift"
+    method: str = "mean"
+}
+
+pub fn identity(leaf: str, bytes: u64, modified: str, index: u64) -> str {
+    "$bytes:$modified:$index:$leaf"
+}
+
+pub fn session_text(p: Session) -> str {
+    let a: Vec<str> = ["Blood Moon 1",p.align.clone(),p.method.clone(),"${p.selected}","${p.reference}"]
+    let rows: Vec<Vec<str>> = [move a,p.keys.clone(),p.flags.clone()]
+    std.json.encode(rows)
+}
+
+pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
+    if text.len() > 4194304 || keys.is_empty() { return .None }
+    let rows = std.json.decode<Vec<Vec<str>>>(text) ?? { return .None }
+    let n = keys.len()
+    if rows.len() != 3 || rows[0].len() != 5 || rows[1].len() != n || rows[2].len() != n { return .None }
+    let h = rows[0]
+    let aligns: Vec<str> = ["off","shift","similarity"]
+    let methods: Vec<str> = ["mean","median","trim","sigma","max"]
+    if h[0] != "Blood Moon 1" || !aligns.contains(h[1]) || !methods.contains(h[2]) { return .None }
+    let at = std.num.parse_u64(h[3]) ?? n
+    let pin = std.num.parse_u64(h[4]) ?? n+1
+    if at >= n || pin > n { return .None }
+    let positions = Map.new<str,u64>()
+    for i in 0..n {
+        if (try positions.get(keys[i])) is .Ok(_) { return .None }
+        positions.insert(keys[i].clone(),i)
+    }
+    let result = Session { align:h[1].clone(),method:h[2].clone(),reference:pin,selected:at }
+    let seen = Set.new<str>()
+    for i in 0..n {
+        let j = positions.get(rows[1][i]) ?? { return .None }
+        if !seen.insert(rows[1][i].clone()) { return .None }
+        let flag = rows[2][i]
+        if flag != "on" && flag != "off" { return .None }
+        result.keys.push("$j")
+        result.flags.push(flag.clone())
+    }
+    .Some(move result)
+}
+
+pub fn importable(name: str) -> bool {
+    let ext = std.text.lower(std.path.extension(name) ?? "")
+    let formats: Vec<str> = ["fit","fits","fts","jpg","jpeg","png","tif","tiff","ppm"]
+    !name.starts_with(".") && formats.contains(ext)
+}
+
+test "session resolves shuffled files and rejects replaced and duplicate keys" {
+    let p = Session { keys:["a","b"],flags:["off","on"],selected:1,reference:1 }
+    let text = session_text(p)
+    let restored = relink(text,["b","a"]) ?? { assert false; return }
+    assert restored.keys == ["1","0"] && restored.flags == p.flags
+    assert relink(text,["b","b"]).is_none()
+    assert relink(text,["b","changed"]).is_none()
+    assert relink("[]",["a"]).is_none()
+}

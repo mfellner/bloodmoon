@@ -1,0 +1,70 @@
+namespace bloodmoon
+
+priv fn exposure_keys(r: Review) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
+    let keys: Vec<str> = []
+    for row in r.rows {
+        let stat = std.sys.Fs.stat(row.path) ?? { fail .Read }
+        let leaf = std.path.file_name(row.path) ?? { fail .Read }
+        keys.push(identity(leaf,stat.len,"${stat.modified.ns/1000000}",row.index))
+    }
+    keys
+}
+
+priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } {
+    let align = match s.align { .Off => "off", .Shift => "shift", .Similarity => "similarity" }
+    let p = Session { keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
+        align,method:stack_mode(s.mode) }
+    for row in s.review.rows { p.flags.push(if row.included { "on" } else { "off" }) }
+    let text = session_text(p)
+    if relink(text,p.keys).is_none() { fail .Mismatch }
+    text
+}
+
+priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Problem } {
+    let p = relink(text,exposure_keys(s.review)?) ?? { fail .Mismatch }
+    let rows: Vec<Exposure> = []
+    for i in 0..p.keys.len() {
+        let j = positive(p.keys[i])?
+        let row = s.review.rows[j].clone()
+        row.included = p.flags[i] == "on"
+        rows.push(move row)
+    }
+    s.review.rows = move rows
+    s.review.current = p.selected
+    s.review.reference = p.reference
+    s.mode = match p.method { "mean" => 0,"median" => 1,"trim" => 2,"sigma" => 3,_ => 4 }
+    s.align = match p.align { "off" => .Off,"shift" => .Shift,_ => .Similarity }
+    update_review(mut s.review,true)
+    s.status = "Session restored"
+}
+
+priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    if op == 0 {
+        let dirs = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Import exposures"),can_choose_files:false,can_choose_directories:true }) ?? { fail .Read }
+        let .Some(paths) = dirs else { return }
+        if paths.is_empty() { return }
+        let files: Vec<str> = []
+        let entries = std.sys.Fs.list(paths[0]) ?? { fail .Read }
+        for item in entries {
+            if (item.kind is .File) && importable(item.name) { files.push(std.path.join(paths[0],item.name)) }
+        }
+        files.sort()
+        if files.is_empty() { fail .Empty }
+        add_exposures(mut s.review,files)?
+    } else if op == 1 {
+        let text = selection_text(s)?
+        let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name:.Some("Session.bmoon"),allowed_extensions:["bmoon"] }) ?? { fail .Write }
+        let .Some(path) = result else { return }
+        if source_path(s,path) { fail .Exists }
+        write_settings(path,text)?
+        s.status = "Session saved · keep the source files"
+    } else {
+        let result = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Restore selection for these exposures") }) ?? { fail .Read }
+        let .Some(paths) = result else { return }
+        if paths.is_empty() { return }
+        let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
+        if stat.len > 4194304 { fail .Size }
+        let text = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
+        if (try resume_session(mut s,text)) is .Err(_) { s.status = "Open the same exposures before restoring a session." }
+    }
+}

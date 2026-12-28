@@ -730,6 +730,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
+        v.p { v => v.text("Open Session & folder import to add a folder or save your stack choices as a .bmoon file. To restore, add the same exposures first, then select Restore. Names, file sizes and modification times must match. A session contains no pixels or edits. Save masters and recipes separately.") }
         v.el("p") { v =>
             v.text("Choose ")
             v.el("strong") { v =>
@@ -883,6 +884,22 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
         }
         v.div { v =>
             v.id("reviewBody")
+            v.el("details") { v =>
+                v.el("summary") { v => v.text("Session & folder import") }
+                v.p { v => v.text("Restore order, exclusions, reference and stacking options. Add the same files first.") }
+                v.div { v =>
+                    v.class("pair")
+                    v.button { v => v.id("addFolder"); v.text("Folder…") }
+                    v.button { v => v.id("saveList"); v.text("Save") }
+                    v.button { v => v.id("restoreList"); v.text("Restore…") }
+                }
+                v.el("input") { v =>
+                    v.id("folder"); v.type_attr("file"); v.bool_attr("multiple",true); v.attr("webkitdirectory",""); v.bool_attr("hidden",true)
+                }
+                v.el("input") { v =>
+                    v.id("manifest"); v.type_attr("file"); v.attr("accept",".bmoon"); v.bool_attr("hidden",true)
+                }
+            }
             v.div { v => v.id("rows") }
             v.p { v => v.id("reference"); v.attr("role","status") }
             v.button { v => v.id("undoChoice"); v.bool_attr("hidden",true); v.text("Undo exclusion") }

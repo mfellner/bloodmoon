@@ -198,3 +198,22 @@ test "Process clicks set an angle and open an adjustment in both layouts" {
         }
     }
 }
+test "native selection restores reference, order, inclusion and settings atomically" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        for i in [2u64,4,99] { save("/$i.fit",Frame { w:1,h:1,data:[i.to_f32()] },false)? }
+        add_exposures(mut s.review,["/2.fit","/4.fit","/99.fit"])?
+        s.review.rows[2].included = false
+        s.review.reference = 1
+        s.mode = 3
+        let text = selection_text(s)?
+        s.review.rows.clear()
+        add_exposures(mut s.review,["/99.fit","/2.fit","/4.fit"])?
+        s.mode = 0
+        resume_session(mut s,text)?
+        assert s.review.rows[1].path == "/4.fit" && s.review.reference == 1
+        assert s.mode == 3 && !s.review.rows[2].included
+        assert (try resume_session(mut s,"[]")) is .Err(.Mismatch)
+        assert s.review.rows[1].path == "/4.fit"
+    }
+}

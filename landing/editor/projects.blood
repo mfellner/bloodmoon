@@ -1,0 +1,44 @@
+namespace astro_editor
+
+priv fn Editor.manifest(s: Editor) -> Session {
+    let p = Session { align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
+    for f in s.frames {
+        p.keys.push(identity(f.name,f.size,f.modified,0))
+        p.flags.push(if f.on { "on" } else { "off" })
+    }
+    p
+}
+
+pub fn Editor.session_action(mut s: Editor, id: str) {
+    if id == "addFolder" { s.cmd(["click","folder"]); return }
+    if s.frames.is_empty() { s.status("Add the original exposures first.",true); return }
+    if id == "restoreList" { s.cmd(["click","manifest"]); return }
+    let text = session_text(s.manifest())
+    s.cmd(["download","Session.bmoon",move text,"application/json"])
+    s.status("Session saved · keep the source files")
+}
+
+pub fn Editor.restore_list(mut s: Editor, text: str) {
+    if !s.reviewing || s.busy { return }
+    let .Some(p) = relink(text,s.manifest().keys) else {
+        s.status("Session mismatch. Add the same unmodified files first.",true)
+        return
+    }
+    let frames: Vec<File> = []
+    for i in 0..p.keys.len() {
+        let j = std.num.parse_u64(p.keys[i]) ?? { return }
+        let f = s.frames[j].clone()
+        f.on = p.flags[i] == "on"
+        frames.push(move f)
+    }
+    s.frames = move frames
+    s.align = p.align.clone()
+    s.method = p.method.clone()
+    s.value("align",p.align)
+    s.value("method",p.method)
+    s.pin = if p.reference == s.frames.len() { "" } else { s.frames[p.reference].id.clone() }
+    s.selected = s.frames[p.selected].id.clone()
+    s.undo_exclude = ""
+    s.locked_tone = ""
+    s.review()
+}

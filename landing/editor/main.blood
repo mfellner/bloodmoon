@@ -46,6 +46,7 @@ pub struct Editor {
     tab: str = "light"
     editing: u64 = 99
     frames: Vec<File> = []
+    manifest_id: str = ""
     selected: str = ""
     reviewing: bool = false
     checking: str = ""
@@ -119,6 +120,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.cmd(["attr","main","data-sheet","$size"])
     }
     else if kind == "click" && (id == "actual" || id == "centerStar") { s.pixel_view(id == "centerStar") }
+    else if s.reviewing && kind == "click" && (id == "saveList" || id == "restoreList" || id == "addFolder") { s.session_action(id) }
     else if s.reviewing && s.stack_event(e) { return }
     else if kind == "key" {
         let key = std.text.lower(val)

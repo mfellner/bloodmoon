@@ -5,6 +5,7 @@ rev=c5a040364734a80a847bca44cd63f6c66fcfdd15
 mkdir -p build/landing
 rm -rf build/landing/editor build/landing/builder
 cp -R landing/builder landing/editor landing/workspace.blood landing/home.css build/landing/
+sed 's/^namespace bloodmoon$/namespace astro_editor/' src/session.blood > build/landing/editor/session.blood
 mkdir -p build/site/host
 cp browser-host/dom.mjs browser-host/task.mjs build/site/host/
 cd build/landing

@@ -89,6 +89,8 @@ In **Develop → Process**, select a rotation angle or flip an axis. Expand a to
 
 ## Stack exposures
 
+On Mac or the web, open **Stack** and add files or a folder. **Save** in Session downloads or writes a small `.bmoon` file with the list order, selection, exclusions, reference and integration settings. To resume, add the same exposures and choose **Restore**. Matching uses filename, size, modification time and frame index. Keep the originals and save developed images and recipes separately.
+
 1. Press **⌘2** and choose **Add frames…**. Select matching shots of the same target or a SER capture. If you already opened a file, **Use open file** adds its original exposures.
 2. Click a filename to preview it. Use **↑** and **↓** to browse, **Space** to exclude or include a shot and **Set reference** to choose a sharp guide frame. **Remove** takes the selected frame out of the list and keeps the file on disk.
 3. Choose **Translation** for small shifts, **Rotation + scale** for a rotating star field or **No alignment** for registered frames. Start with **Mean** to reduce noise. Click **Stack** with the included frame count.

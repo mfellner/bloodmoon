@@ -14,7 +14,7 @@ priv fn shape(f: File) -> str {
     "${f.meta[0].to_u64()} × ${f.meta[1].to_u64()} $channels"
 }
 
-priv fn Editor.position(s: Editor, id: str) -> u64 {
+pub fn Editor.position(s: Editor, id: str) -> u64 {
     for i in 0..s.frames.len() { if s.frames[i].id == id { return i } }
     s.frames.len()
 }

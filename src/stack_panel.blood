@@ -3,6 +3,15 @@ namespace bloodmoon
 priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
     v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
         v.scroll("choices",ui.Box { h: .Fill, gap: 7.0 }) { v =>
+            section(mut v,"session","SESSION")
+            v.row("files",ui.Box { gap:5.0 }) { v =>
+                button(mut v,"folder","Folder…",.Session(0),false)
+                if !s.review.rows.is_empty() {
+                    button(mut v,"save","Save…",.Session(1),false)
+                    button(mut v,"load","Restore…",.Session(2),false)
+                }
+            }
+            rule(mut v,"sessionRule")
             section(mut v,"registration","ALIGNMENT")
             choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
             choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
