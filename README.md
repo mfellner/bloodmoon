@@ -109,7 +109,7 @@ With a solved FITS image open, **Measure → Catalog photometry** on the web or 
 
 ## Open a digital negative
 
-Blood Moon reads a limited subset of DNG files. The sensor image must use uncompressed 16-bit strips and a standard 2 × 2 Bayer pattern. Opening one image preserves the mosaic. Choose **Process → Debayer → Use file pattern** to see color. Stacking DNG lights converts each to RGB after calibration and before alignment. Use matching darks and flats. The reader skips the embedded preview and applies no camera color profile, white balance or black-level correction. For other RAW formats use an external converter.
+Blood Moon reads a limited subset of DNG files. The sensor image must use uncompressed 10-, 12-, 14- or 16-bit strips or tiles and a standard 2 × 2 Bayer pattern. Opening one image preserves the mosaic. Choose **Process → Debayer → Use file pattern** to see color. Stacking DNG lights converts each to RGB after calibration and before alignment. Use matching darks and flats. The reader skips the embedded preview and applies no camera color profile, white balance or black-level correction. For other RAW formats use an external converter.
 
 ## Stack exposures
 

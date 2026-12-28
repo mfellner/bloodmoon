@@ -72,6 +72,8 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     let raw = !pattern.is_empty()
     let n = tiff_number(b,at,true,le)?
     let values = Vec.filled<u64>(340,1)
+    let tiled = false
+    let seen = Vec.filled<bool>(340,false)
     let strips: Vec<u64> = []
     let lengths: Vec<u64> = []
     for i in 0..n {
@@ -79,8 +81,11 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
         let key = tiff_number(b,p,true,le)?
         match key {
             256 | 257 | 258 | 259 | 262 | 273 | 274 | 277 | 278 | 279 | 284 | 339 => {}
+            322 | 323 | 324 | 325 => { if !raw { fail .Format }; tiled = true }
             _ => { continue }
         }
+        if seen[key] { fail .Format }
+        seen[key] = true
         let kind = tiff_number(b,p+2,true,le)?
         let count = tiff_number(b,p+4,false,le)?
         if (kind != 3 && kind != 4) || count == 0 || count > 100000 { fail .Format }
@@ -88,8 +93,8 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
         let ptr = if stride*count <= 4 { p+8 } else { tiff_number(b,p+8,false,le)? }
         for j in 0..count {
             let x = tiff_number(b,ptr+j*stride,kind == 3,le)?
-            if key == 273 { strips.push(x) }
-            else if key == 279 { lengths.push(x) }
+            if key == 273 || key == 324 { strips.push(x) }
+            else if key == 279 || key == 325 { lengths.push(x) }
             else if j != 0 && values[key] != x { fail .Format }
             values[key] = x
         }
@@ -99,15 +104,18 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     let planes = values[277]
     let depth = values[258]
     if w == 0 || h == 0 || w > 100000 || h > 100000 || w*h > limit { fail .Size }
-    if values[259] != 1 || values[274] != 1 || values[284] != 1 { fail .Format }
+    if values[274] != 1 || values[284] != 1 { fail .Format }
     if raw {
-        if planes != 1 || depth != 16 || values[262] != 32803 { fail .Format }
-    } else if !((planes == 3 && values[262] == 2) || (planes == 1 && values[262] == 1)) { fail .Format }
+        if planes != 1 || values[262] != 32803 || values[339] != 1 { fail .Format }
+        if tiled && (seen[273] || seen[279] || seen[278] || !seen[322] || !seen[323]) { fail .Format }
+        if !seen[278] { values[278] = h }
+        return read_mosaic(b,le,w,h,depth,pattern,values[259],strips,lengths,if tiled { values[322] } else { w },if tiled { values[323] } else { std.num.min(h,values[278]) },tiled)?
+    }
+    if values[259] != 1 { fail .Format }
+    if !((planes == 3 && values[262] == 2) || (planes == 1 && values[262] == 1)) { fail .Format }
     if !((depth == 32 && values[339] == 3) || ((depth == 16 || depth == 8) && values[339] == 1)) { fail .Format }
     if strips.len() != lengths.len() || values[278] == 0 { fail .Format }
     let f = blank(w,h,planes)
-    f.mosaic = raw
-    if raw { f.cards.push(sky_card("BAYERPAT","'$pattern'")) }
     let row: u64 = 0
     for i in 0..strips.len() {
         let rows = std.num.min(h-row,values[278])
@@ -116,7 +124,6 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
         for j in 0..rows*w {
             for c in 0..planes {
                 let x = if depth == 8 { b[p].to_f32()/255.0 }
-                    else if raw { tiff_number(b,p,true,le)?.to_f32() }
                     else if depth == 16 { tiff_number(b,p,true,le)?.to_f32()/65535.0 }
                     else { std.f32.from_bits(tiff_number(b,p,false,le)?.to_u32()) }
                 if !std.f32.is_finite(x) { fail .NonFinite }

@@ -57,7 +57,7 @@ priv fn dng_directory(b: [u8], at: u64, le: bool) -> (u64,str) fails { Problem }
                 }
                 50710 => if kind != 1 || amount != 3 || b[p+8] != 0 || b[p+9] != 1 || b[p+10] != 2 { fail .Format }
                 266 | 317 | 50711 => if kind != 3 || amount != 1 || tiff_number(b,p+8,true,le)? != 1 { fail .Format }
-                322 | 323 | 324 | 325 | 50712 => { fail .Format }
+                50712 => { fail .Format }
                 _ => {}
             }
         }
@@ -65,6 +65,52 @@ priv fn dng_directory(b: [u8], at: u64, le: bool) -> (u64,str) fails { Problem }
     }
     if raw == 0 || (pattern != "RGGB" && pattern != "GBRG" && pattern != "GRBG" && pattern != "BGGR") { fail .Format }
     (raw,pattern)
+}
+
+// TIFF packs sub-word samples most significant bit first, regardless of
+// directory byte order. Each scan line starts on a new byte. Tiles include
+// padding outside the sensor rectangle, final strips do not.
+priv fn read_mosaic(b: [u8], le: bool, w: u64, h: u64, depth: u64, pattern: str, compression: u64,
+    offsets: Vec<u64>, lengths: Vec<u64>, tw: u64, th: u64, tiled: bool) -> Frame fails { Problem } {
+    if depth != 10 && depth != 12 && depth != 14 && depth != 16 { fail .Format }
+    if compression != 1 || tw == 0 || th == 0 || tw > 100000 || th > 100000 { fail .Format }
+    let across = (w+tw-1)/tw
+    if offsets.len() != lengths.len() || offsets.len() != across*((h+th-1)/th) { fail .Format }
+    let stride = (tw*depth+7)/8
+    let scale: Vec<u64> = [1,2,4,8,16,32,64,128]
+    let f = blank(w,h,1)
+    f.mosaic = true
+    f.cards.push(sky_card("BAYERPAT","'$pattern'"))
+    for i in 0..offsets.len() {
+        let start = offsets[i]
+        let x = i%across*tw
+        let y = i/across*th
+        let width = std.num.min(w-x,tw)
+        let rows = std.num.min(h-y,th)
+        let height = if tiled { th } else { rows }
+        if start < 8 || start+lengths[i] > b.len() || lengths[i] < stride*height { fail .Format }
+        for r in 0..rows {
+            let at = start+r*stride
+            let dst = (y+r)*w+x
+            let bits: u64 = 0
+            let buf: u64 = 0
+            for j in 0..width {
+                if depth == 16 {
+                    f.data[dst+j] = tiff_number(b,at+2*j,true,le)?.to_f32()
+                } else {
+                    while bits < depth {
+                        buf = buf*256+b[at].to_u64()
+                        at+=1
+                        bits+=8
+                    }
+                    bits-=depth
+                    f.data[dst+j] = (buf/scale[bits]).to_f32()
+                    buf%=scale[bits]
+                }
+            }
+        }
+    }
+    f
 }
 
 test "DNG keeps unsigned counts and CFA phase through FITS" {
@@ -113,4 +159,44 @@ test "DNG lights subtract the mosaic dark before demosaicing" {
     let frames: Vec<Frame> = [a.clone(),a,d]
     let out = calibrated(move frames,"LLD",.Off,"mean")?
     assert out.planes == 3 && out.data[0] == 18.0 && out.data[4] == 11.0 && out.data[8] == 3.0
+}
+
+test "packed DNG starts a new byte for each row and discards tile padding" {
+    let payloads: Vec<Vec<u8>> = [[0,127,240,15,3,192,145,135],[0,31,255,0,63,0,240,9,6,31],[0,7,255,240,0,255,0,60,0,144,24,127]]
+    let peaks: Vec<f32> = [1023.0,4095.0,16383.0]
+    for k in 0..3 {
+        for tiled in [false,true] {
+            let b = std.bytes.Bytes.new()
+            b.push_str("II")
+            b.push_u16_le(42)
+            b.push_u32_le(8)
+            b.push_u16_le(if tiled { 13 } else { 12 })
+            tag(mut b,256,4,1,if tiled { 2 } else { 3 })
+            tag(mut b,257,4,1,2)
+            tag(mut b,258,3,1,10+k*2)
+            tag(mut b,259,3,1,1)
+            tag(mut b,262,3,1,32803)
+            tag(mut b,277,3,1,1)
+            if tiled {
+                tag(mut b,322,4,1,3)
+                tag(mut b,323,4,1,2)
+                tag(mut b,324,4,1,170)
+                tag(mut b,325,4,1,payloads[k].len())
+            } else {
+                tag(mut b,273,4,1,158)
+                tag(mut b,278,4,1,2)
+                tag(mut b,279,4,1,payloads[k].len())
+            }
+            tag(mut b,33421,3,2,0x00020002)
+            tag(mut b,33422,1,4,0x00010102)
+            tag(mut b,50706,1,4,0x00000401)
+            b.push_u32_le(0)
+            b.push_bytes(payloads[k])
+            let bytes = std.bytes.Bytes.into_vec(move b)
+            let f = tiff_limited(bytes,6)?
+            if tiled { assert f.data == [1.0,peaks[k],15.0,9.0] }
+            else { assert f.data == [1.0,peaks[k],3.0,15.0,9.0,97.0] }
+            assert (try tiff_limited(bytes[0..bytes.len()-1],6)) is .Err(.Format)
+        }
+    }
 }

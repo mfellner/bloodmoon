@@ -73,7 +73,15 @@ The circular profile estimator measured 2.9786 px on the eight-star Astropy fixt
 
 ## DNG input check
 
-Independent tifffile fixtures used 80 × 60 uint16 samples in five-row strips, BGGR, both byte orders and both direct and preview-plus-SubIFD layouts. Astropy confirmed all 4,800 sample values and BAYERPAT for each of the four FITS outputs. Chromium opened the big-endian SubIFD, selected the file pattern, produced RGB and undid to the mosaic. Native tests reject compressed, truncated and oversized fixtures. Check a camera-produced negative separately. The [Library of Congress TIFF tag reference](https://www.loc.gov/preservation/digital/formats/content/tiff_tags.shtml) documents the directory fields.
+Independent tifffile fixtures used 80 × 60 uint16 samples in five-row strips, BGGR, both byte orders and both direct and preview-plus-SubIFD layouts. Astropy confirmed all 4,800 sample values and BAYERPAT for each of the four FITS outputs. Chromium opened the big-endian SubIFD, selected the file pattern, produced RGB and undid to the mosaic. Native tests reject compressed, truncated and oversized fixtures. The [Library of Congress TIFF tag reference](https://www.loc.gov/preservation/digital/formats/content/tiff_tags.shtml) documents the directory fields.
+
+Build 23 also reads packed 10-, 12- and 14-bit rows and padded tiles. Unit tests cover an odd width with nonzero padding bits and truncated data at all three depths. For a camera check, use the CC0 originals from [raw.pixls.us](https://raw.pixls.us/) by repository ID, verify the SHA-256 digest and run `bloodmoon process camera.dng mosaic.fit`. Compare the full FITS array without flipping or active-area cropping against rawpy's LibRaw `raw_image` and tifffile's raw CFA page with imagecodecs. Every sample matched both readers. The Pentax export from Chromium matched the native FITS byte for byte. The other two exceed the browser's 12 MP per-frame limit.
+
+| ID and camera | Storage | Shape and pattern | SHA-256 |
+| --- | --- | --- | --- |
+| 2768 Pentax K10D | 12-bit strip, big endian | 3936 × 2624 RGGB | `e7ea961edfea725ad2753f261d20da5e6addd5d641e5bcbc373999710f27941f` |
+| 4169 Raspberry Pi IMX477 | 12-bit tile, little endian | 4056 × 3040 BGGR | `57be25b3d1dc98a84a3e79ffb2486b06d2747d22d16fc6c9baac0262331d34b8` |
+| 1564 Lumia 950 XL | 10-bit strip, little endian | 4992 × 3744 GRBG | `b941427cea25c3e3b6136f143adfc514fede9854e5ab3f84a8ebacc95c4f1731` |
 
 ### Translated stacks
 
