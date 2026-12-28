@@ -244,9 +244,9 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         let p = lines[0].split(",")
         if p.len() != 3 { fail .Arguments }
         let a = measure(f,if f.planes == 3 { 1 } else { 0 },positive(p[0])?,positive(p[1])?,positive(p[2])?)?
-        info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude}]"
+        info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude},${a.sky_sigma},${a.sky_error},${a.sky_snr}]"
         if (try sky_position(f,a.x,a.y)) is .Ok(p) {
-            info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude},${p.x},${p.y}]"
+            info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude},${p.x},${p.y},${a.sky_sigma},${a.sky_error},${a.sky_snr}]"
         }
     }
     let _ = put(std.bytes.of_str(info),mut out,0)?

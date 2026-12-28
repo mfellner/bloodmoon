@@ -1,11 +1,12 @@
 namespace bloodmoon
 
-@derive(Copy, Show)
+@derive(Show)
 pub struct Measurement {
     x: f64, y: f64
     sky: f64, flux: f64
     pixels: u64, sky_pixels: u64
     magnitude: f64, fwhm: f64
+    sky_sigma: f64, sky_error: f64, sky_snr: f64
 }
 
 // Circular aperture with an annulus from 1.5r to 2r. Reject clipped apertures.
@@ -15,6 +16,8 @@ pub fn measure(f: Frame, channel: u64, x: u64, y: u64, r: u64) -> Measurement fa
     if x < 2*r || y < 2*r || x >= f.w-2*r || y >= f.h-2*r { fail .Size }
     let background_sum: f64 = 0.0
     let sky_pixels: u64 = 0
+    let mean: f64 = 0.0
+    let scatter: f64 = 0.0
     let total: f64 = 0.0
     let pixels: u64 = 0
     let mx: f64 = 0.0
@@ -38,6 +41,9 @@ pub fn measure(f: Frame, channel: u64, x: u64, y: u64, r: u64) -> Measurement fa
             } else if d2 >= 2.25*radius2 && d2 <= 4.0*radius2 {
                 background_sum += sample
                 sky_pixels += 1
+                let diff = sample-mean
+                mean+=diff/sky_pixels.to_f64()
+                scatter+=diff*(sample-mean)
             }
         }
     }
@@ -50,7 +56,13 @@ pub fn measure(f: Frame, channel: u64, x: u64, y: u64, r: u64) -> Measurement fa
     // On a steep background, sky subtraction can yield an impossible
     // centroid or a negative second moment even with positive net flux.
     if dx*dx+dy*dy > radius2 || moment < -0.000001 { fail .NoStars }
+    // Background-only variance of the aperture sum plus the independent
+    // uncertainty in the annulus mean multiplied by the aperture area.
+    let sigma = std.f64.sqrt(std.num.max(0.0,scatter/(sky_pixels-1).to_f64()))
+    let n = pixels.to_f64()
+    let error = sigma*std.f64.sqrt(n*(1.0+n/sky_pixels.to_f64()))
     Measurement {
+        sky_sigma:sigma, sky_error:error, sky_snr:if error > 0.0 { flux/error } else { -1.0 }
         x: x.to_f64()+dx, y: y.to_f64()+dy, sky, flux, pixels, sky_pixels
         magnitude: -2.5*std.f64.log10(flux)
         fwhm: 2.354820045*std.f64.sqrt(std.num.max(0.0,moment*0.5))
@@ -72,4 +84,54 @@ test "aperture subtracts constant sky and finds the centroid" {
     assert p.sky == 2.0 && p.flux == 100.0 && p.x == 8.25 && p.y == 8.0
     assert std.f64.abs(p.magnitude+5.0) < 0.00001
     assert (try measure(f,0,0,8,4)) is .Err(.Size)
+}
+
+// For independent Gaussian noise, second differences have variance 6σ².
+// Choose one interior pixel per stratum with a deterministic offset. Take
+// both axes at each point to avoid favouring one orientation.
+priv fn noise_estimate(f: Frame, c: u64) -> (f64,u64) {
+    if f.w < 3 || f.h < 3 || c >= f.planes { return (-1.0,0) }
+    let area = (f.w-2)*(f.h-2)
+    if area < 16 { return (-1.0,0) }
+    let count = std.num.min(area,32768)
+    let values = Vec.with_capacity<f64>(2*count)
+    let state: u64 = 9173
+    for i in 0..count {
+        let start = i*area/count
+        state = (state*48271)%2147483647
+        let j = start+state%((i+1)*area/count-start)
+        let k = (c*f.h+1+j/(f.w-2))*f.w+1+j%(f.w-2)
+        let center = 2.0*f.data[k].to_f64()
+        values.push(f.data[k-1].to_f64()+f.data[k+1].to_f64()-center)
+        values.push(f.data[k-f.w].to_f64()+f.data[k+f.w].to_f64()-center)
+    }
+    let mid = median(mut values)
+    for i in 0..values.len() { values[i] = std.f64.abs(values[i]-mid) }
+    (median(mut values)*1.4826022185/std.f64.sqrt(6.0),2*count)
+}
+
+test "background error includes sky estimation and avoids infinite SNR on flat fields" {
+    let f = blank(17,17,1)
+    f.data[8*17+8]=100.0
+    assert measure(f,0,8,8,2)?.sky_snr == -1.0
+    f.data[8*17+11]=3.0
+    f.data[8*17+5]=-3.0
+    let m = measure(f,0,8,8,2)?
+    assert m.sky == 0.0 && m.pixels == 13 && m.sky_pixels == 24
+    let expected = std.f64.sqrt((18.0/23.0)*13.0*(1.0+13.0/24.0))
+    assert std.f64.abs(m.sky_error-expected) < 1e-8
+    assert std.f64.abs(m.sky_snr-100.0/expected) < 1e-8
+}
+
+test "noise sampling rejects isolated peaks and cancels linear sky gradients" {
+    let f = blank(410,320,3)
+    let n = f.w*f.h
+    for i in 0..n {
+        f.data[i]=(i%f.w).to_f32()+2.0*(i/f.w).to_f32()
+        if i%177 == 0 { f.data[i]+=50000.0 }
+    }
+    let (sigma,count) = noise_estimate(f,0)
+    assert sigma == 0.0 && count == 65536
+    let (small,used) = noise_estimate(blank(2,2,1),0)
+    assert small < 0.0 && used == 0
 }

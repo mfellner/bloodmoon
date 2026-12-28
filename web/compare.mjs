@@ -163,7 +163,19 @@ try {
       const {bytes}=await execute(engine,{files,symbol:'bm_run',argument:mode+',track:'+rate.replaceAll(',',':')+'\n',a:4,b:93,header:8192,capacity:5000000})
       assert.ok(master.equals(Buffer.from(bytes)),name+' asteroid output mismatch')
       const row=run(dir,cli,'photometry',file,'178','701','6').split('\n')[1].split(',').map(Number)
-      console.log('Asteroid',name,'flux',row[4],'FWHM',row[8],'native and Wasm identical')
+      const pixels=decode(master).samples, aperture=[], sky=[]
+      for(let y=-12;y<=12;y++)for(let x=-12;x<=12;x++){
+        const d=x*x+y*y, value=pixels[(701+y)*1024+178+x]
+        if(d<=36) aperture.push(value)
+        else if(d>=81 && d<=144) sky.push(value)
+      }
+      const sum=values=>values.reduce((a,b)=>a+b,0)
+      const background=sum(sky)/sky.length
+      const sigma=Math.sqrt(sum(sky.map(x=>(x-background)**2))/(sky.length-1))
+      const flux=sum(aperture)-aperture.length*background
+      const error=sigma*Math.sqrt(aperture.length*(1+aperture.length/sky.length))
+      for(const [i,v] of [[4,flux],[9,sigma],[10,error],[11,flux/error]]) assert.ok(Math.abs(row[i]-v)<1e-8)
+      console.log('Asteroid',name,'flux',row[4],'FWHM',row[8],'sky-only SNR',row[11],'native and Wasm identical')
       measurements.push(row)
     }
     assert.ok(measurements[1][8]<measurements[0][8])

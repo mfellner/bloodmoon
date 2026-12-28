@@ -237,6 +237,11 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
             reading(mut v,"Centroid","${std.text.fmt_f64_fixed(m.x,2)}, ${std.text.fmt_f64_fixed(m.y,2)}")
             reading(mut v,"Sky",std.text.fmt_f64_fixed(m.sky,4))
             reading(mut v,"Flux",std.text.fmt_f64_fixed(m.flux,4))
+            reading(mut v,"Sky σ",std.text.fmt_f64_sci(m.sky_sigma,4))
+            if m.sky_snr > 0.0 {
+                reading(mut v,"Flux error · sky only",std.text.fmt_f64_sci(m.sky_error,4))
+                reading(mut v,"SNR · sky only",std.text.fmt_f64_fixed(m.sky_snr,2))
+            } else { reading(mut v,"SNR · sky only","Flat sky") }
             reading(mut v,"FWHM","${std.text.fmt_f64_fixed(m.fwhm,2)} px")
             reading(mut v,"Instrumental mag",std.text.fmt_f64_fixed(m.magnitude,3))
             if (try sky_position(s.frame,m.x,m.y)) is .Ok(sky) {

@@ -242,9 +242,13 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     let meta = std.json.decode<Vec<f64>>(field(fields,0)) ?? []
     if meta.len() < 6 { s.recover(key); s.status("Invalid engine response.",true); return }
     if key == "measure" {
-        s.text("measureHint","Aperture measured · magnitude is uncalibrated")
+        let noise = meta.len() == 9 || meta.len() == 11
+        let valid = noise && meta[meta.len()-1] > 0.0
+        s.text("measureHint",if valid { "Uncalibrated magnitude · SNR excludes source shot noise." } else { "Uncalibrated magnitude · sky variation too low for SNR." })
         let names: Vec<str> = ["Center X","Center Y","Flux","Sky","Est. FWHM · px","Instrumental mag"]
-        if meta.len() >= 8 { names.push("RA · °"); names.push("Dec · °") }
+        if meta.len() == 11 || meta.len() == 8 { names.push("RA · °"); names.push("Dec · °") }
+        if noise { names.push("Sky σ") }
+        if valid { names.push("Flux error · sky only"); names.push("SNR · sky only") }
         s.cmd(["html","readings",table(names,meta)])
         return
     }

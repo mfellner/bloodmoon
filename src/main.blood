@@ -9,6 +9,7 @@ bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
+bloodmoon noise IMAGE...
 bloodmoon flats IMAGE...
 bloodmoon psf IMAGE
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] FITS FITS...
@@ -205,6 +206,17 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
                 print_line("$i,${q[0]},${q[1]},${q[2].to_u64()}")?
             }
         }
+        "noise" => {
+            if n < 2 { fail .Arguments }
+            print_line("frame,plane,sigma,samples")?
+            for i in 1..n {
+                let f = load(a[i])?
+                for c in 0..f.planes {
+                    let (sigma,count) = noise_estimate(f,c)
+                    print_line("$i,${c+1},$sigma,$count")?
+                }
+            }
+        }
         "quality" => {
             if n < 2 { fail .Arguments }
             print_line("frame,stars,sky,fwhm_px,eccentricity")?
@@ -309,10 +321,10 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "photometry" => {
             if n != 5 { fail .Arguments }
             let f = load(a[1])?
-            print_line("plane,x,y,sky,flux,pixels,sky_pixels,instrumental_mag,fwhm_px")?
+            print_line("plane,x,y,sky,flux,pixels,sky_pixels,instrumental_mag,fwhm_px,sky_sigma,sky_flux_error,sky_snr")?
             for c in 0..f.planes {
                 let p = measure(f,c,positive(a[2])?,positive(a[3])?,positive(a[4])?)?
-                print_line("${c+1},${p.x},${p.y},${p.sky},${p.flux},${p.pixels},${p.sky_pixels},${p.magnitude},${p.fwhm}")?
+                print_line("${c+1},${p.x},${p.y},${p.sky},${p.flux},${p.pixels},${p.sky_pixels},${p.magnitude},${p.fwhm},${p.sky_sigma},${p.sky_error},${p.sky_snr}")?
             }
         }
         "process" => {

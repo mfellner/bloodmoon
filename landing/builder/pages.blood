@@ -790,7 +790,7 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Measure")
             }
-            v.text(", click an isolated star or enter X, Y and radius in pixels. Coordinates start at (0, 0) in the upper left. Watch the magnifier as you nudge the center one pixel at a time with the arrows. The solid aperture measures your target and the dashed ring samples the surrounding sky. Leave two radii of room on every side. Stripes indicate areas outside the image.")
+            v.text(", click an isolated star or enter X, Y and radius in pixels. Coordinates start at (0, 0) in the upper left. Watch the magnifier as you nudge the center one pixel at a time with the arrows. The solid aperture measures your target and the dashed ring samples the surrounding sky. Leave two radii of room on every side. Stripes indicate areas outside the image. Sky σ measures variation in the ring. Flux error includes sky variation under the star and uncertainty in the ring mean. SNR divides flux by this error. It excludes source shot noise and assumes independent pixels. Avoid nearby stars in the ring.")
         }
         v.el("p") { v =>
             v.text("The magnifier follows the preview. Flux, centroid, estimated FWHM and instrumental magnitude use the processed mono or green plane before Light adjustments. Choose Zoom to aperture to inspect the same region in the main viewer.")

@@ -92,3 +92,7 @@ Generate five 160 × 160 Gaussian stars with Astropy TAN positions spanning RA z
 ## Siril pixel math
 
 The offline comparison runner uses a 16 × 16 RGB float32 pattern and Siril 1.4.6 set32bits. Native, Wasm and Siril matched exactly for fmul 1.25, offset −655, threshlo 10000 and threshhi 50000. A second 11 × 7 mono ramp from −0.2 to 1.2 checked clipping and both signs of offset. In iPhone WebKit, loading the four commands as one .ssf exposed four editable steps and the processed master matched CLI bytes. The importer continues to reject unknown commands, paths and unsupported options.
+
+## Noise checks
+
+Test a 1024 × 768 synthetic RGB frame with NumPy default_rng(108), independent Gaussian noise σ 2, 4 and 8, a linear background, a Gaussian star and bright spikes every thirtieth row and column intersection. The second-difference estimates were 2.004, 4.021 and 8.048 over 65,536 differences per plane. At (518,375) with radius 6, NumPy reproduced the net flux, sky σ, sky contribution to flux error and ratio within 1e−10 relative on each plane. iPhone WebKit displayed 70.0978 on green and retained the measurement across a screen stretch. See also the [moving target caveat](moving-target.md#sky-contribution-to-aperture-error).

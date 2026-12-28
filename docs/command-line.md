@@ -42,6 +42,14 @@ Use `denoise=0.5` for two-scale soft thresholding based on the median absolute h
 
 `stars=1` and `starless=1` return complementary additive layers. Recombine **float FITS** layers using `add=stars.fit`. Integer output can clip negative residuals. Use `stargain=0.6` to adjust the estimated stars directly (0–3). `range=0.5` and `starmask=0.5` output soft masks. Inspect them for compact nonstellar structure.
 
+## Background noise and apertures
+
+Run `bloodmoon noise light.fit master.fit` on linear files. For each plane, it samples horizontal and vertical second differences at up to 32,768 interior pixels. It reports 1.4826 × MAD / √6 in input units. A value of −1 means insufficient pixels. This estimates independent Gaussian noise. Correlated resampling, mosaics, compression and fine detail can bias it.
+
+`bloodmoon photometry star.fit 518 375 6` measures each plane around column 518, row 375, with a six-pixel radius. The final three CSV columns report the standard deviation of pixels in the sky ring, sky-only error of the net flux and flux divided by that error. A flat sky returns −1 for the ratio. If the aperture contains A pixels and the ring contains B pixels, the error is σ × √(A + A²/B). The second term accounts for estimating the mean background. See the [NMSU aperture uncertainty notes](https://astronomy.nmsu.edu/holtz/a535/ppt/ASTR%20535%2003%20Uncertainties%20Videos.pdf#page=64).
+
+Use a clean ring between 1.5 and 2 aperture radii. The estimate assumes independent pixels and locally uniform background. It omits source photon noise, calibration uncertainty and covariance. Do not treat it as a complete uncertainty on calibrated magnitudes.
+
 ## Catalog photometry
 
 Use `bloodmoon identify image.fit field.csv solved.fit` to fit a TAN solution from a local catalog of **5–24 bright stars** in the field. Use the CSV format below, brightest first. Magnitudes are ignored for identification. The solver tests both orientations using pairs among the first 12 entries and brightest 12 detections. It scores up to 32 detections and requires at least five matches and half the catalog, with a matching RMS at most 0.5 pixel. Ambiguous equal-count matches are rejected. The output adds BMSTARS and BMRMS (fit RMS in arcseconds). Confirm against a withheld star. This assumes a small, low-distortion field and a local list of likely members. No online lookup is performed.

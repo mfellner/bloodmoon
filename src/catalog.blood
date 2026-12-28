@@ -73,7 +73,7 @@ pub fn catalog_photometry(f: Frame, catalog: str, radius: u64) -> str fails { Pr
             offsets.push(mag-m.magnitude)
             known = .Some(mag)
         }
-        entries.push(Source { id, predicted:p, result:m, known })
+        entries.push(Source { id, predicted:p, result:move m, known })
     }
     if offsets.is_empty() { fail .NoStars }
     let zero = median(mut offsets)
@@ -138,13 +138,13 @@ priv fn field_gains(f: Frame, radius: u64, standards: Vec<f64>) -> (f64,f64,u64)
         let r = measure(f,0,x,y,radius)?
         let g = measure(f,1,x,y,radius)?
         let b = measure(f,2,x,y,radius)?
+        let red = standards[i*4+2]*g.flux/r.flux
+        let blue = standards[i*4+3]*g.flux/b.flux
         for m in [r,g,b] {
             let dx = m.x-p.x
             let dy = m.y-p.y
             if dx*dx+dy*dy > 2.25 { fail .NoStars }
         }
-        let red = standards[i*4+2]*g.flux/r.flux
-        let blue = standards[i*4+3]*g.flux/b.flux
         for gain in [red,blue] {
             if gain <= 0.0 || !std.f64.is_finite(gain) { fail .Arguments }
         }
