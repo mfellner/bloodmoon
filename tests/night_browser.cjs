@@ -26,7 +26,7 @@ const viewport=mobile?portrait:{width:1440,height:910}
 const referenceHashes={
   'ls-her':'4bfabacdf34dc94ddfe2edc489d861820202c19e5dadcfe5ed26766f36527f72',
   'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
-  'holomon':'994b500ae5104555231fb6a9cf7211e55939548bb6b3e2e38b1b95234332872b'
+  'holomon':'d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e'
 }
 const sha=registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
   '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'

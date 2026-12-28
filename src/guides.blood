@@ -61,7 +61,85 @@ priv fn guide_center(f:Frame,base:u64,x:u64,y:u64) -> Option<Point> {
         cy=sy/sum
     }
     if cx*cx+cy*cy>4.0 { return .None }
-    .Some(Point {x:x.to_f64()+cx,y:y.to_f64()+cy})
+    let p=symmetry_center(f,base,x,y,peak-sky,Point {x:cx,y:cy})
+    .Some(Point {x:x.to_f64()+p.x,y:y.to_f64()+p.y})
+}
+
+// An isolated elliptical star is nearly invariant to a half turn about
+// its center. Fit the odd component to a displacement and a sky slope.
+// The two slope terms cancel a local linear gradient, even on broad stars.
+// Recompute the sampled differences after each small displacement.
+priv fn symmetry_center(f:Frame,base:u64,x:u64,y:u64,contrast:f64,initial:Point) -> Point {
+    if x<12 || y<12 || x+12>=f.w || y+12>=f.h { return initial }
+    let cx=initial.x
+    let cy=initial.y
+    let sx=0.0
+    let sy=0.0
+    let at=base+y*f.w+x
+    let row=Vec.filled<f64>(5,0.0)
+    for pass in 0..4 {
+        let a=Vec.filled<f64>(20,0.0)
+        let loss=0.0
+        let x0=(x.to_f64()+cx).to_u64()
+        let y0=(y.to_f64()+cy).to_u64()
+        let tx=x.to_f64()+cx-x0.to_f64()
+        let ty=y.to_f64()+cy-y0.to_f64()
+        let origin=base+y0*f.w+x0
+        for i in 0..144 {
+            let u=(i%17).to_f64()-8.0
+            let v=(i/17).to_f64()-8.0
+            if u*u+v*v>64.0 { continue }
+            let delta=(8-i/17)*f.w+8-i%17
+            let l=at-delta
+            let r=at+delta
+            // Negative half difference of the two gradients.
+            row[0]=(f.data[r+1].to_f64()-f.data[r-1].to_f64()-f.data[l+1].to_f64()+f.data[l-1].to_f64())/(4.0*contrast)
+            row[1]=(f.data[r+f.w].to_f64()-f.data[r-f.w].to_f64()-f.data[l+f.w].to_f64()+f.data[l-f.w].to_f64())/(4.0*contrast)
+            row[2]=u
+            row[3]=v
+            let left=guide_sample(f,origin-delta,tx,ty)
+            let right=guide_sample(f,origin+delta,tx,ty)
+            row[4]=(left-right)/(2.0*contrast)
+            let residual=row[4]-u*sx-v*sy
+            let weight=1.0/(1.0+400.0*residual*residual)
+            loss+=1.0-weight
+            for j in 0..4 {
+                let w=weight*row[j]
+                for k in 0..5 { a[5*j+k]+=w*row[k] }
+            }
+        }
+        if !psf_step(mut a,4) { return initial }
+        cx+=a[4]
+        cy+=a[9]
+        sx=a[14]
+        sy=a[19]
+        if !std.f64.is_finite(cx) || !std.f64.is_finite(cy) || cx*cx+cy*cy>4.0 { return initial }
+        // Each of the 98 opposing pairs costs at most one vote. When
+        // symmetry is unreliable, try a circular Gaussian with a fitted
+        // background and keep the original centroid if it fails.
+        if pass==3 || a[4]*a[4]+a[9]*a[9]<1.0e-9 {
+            if loss>8.0 {
+                let peak=Star {x:x.to_i64(),y:y.to_i64(),peak:f.data[at]}
+                let c=if base>0 { 1u64 } else { 0u64 }
+                if stellar_profile(f,c,peak,true) is .Some(result) {
+                    let (_,point)=result
+                    return point
+                }
+                return initial
+            }
+            break
+        }
+    }
+    Point {x:cx,y:cy}
+}
+
+priv fn guide_row_value(f:Frame,k:u64,x:f64) -> f64 {
+    cubic_value(f.data[k-1].to_f64(),f.data[k].to_f64(),f.data[k+1].to_f64(),f.data[k+2].to_f64(),x)
+}
+
+priv fn guide_sample(f:Frame,at:u64,x:f64,y:f64) -> f64 {
+    cubic_value(guide_row_value(f,at-f.w,x),guide_row_value(f,at,x),
+        guide_row_value(f,at+f.w,x),guide_row_value(f,at+2*f.w,x),y)
 }
 
 priv struct Guides {

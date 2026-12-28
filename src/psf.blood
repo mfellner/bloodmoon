@@ -1,24 +1,25 @@
 namespace bloodmoon
 
-// Solve the five normal equations for a normalized stellar profile. Pivot
-// the augmented matrix and discard ill-conditioned or non-finite updates.
-priv fn psf_step(mut a: Vec<f64>) -> bool {
-    for k in 0..5 {
+// Solve a small augmented system for an image profile. Pivot by column
+// and discard ill-conditioned or non-finite updates.
+priv fn psf_step(mut a: Vec<f64>,n:u64=5) -> bool {
+    let stride=n+1
+    for k in 0..n {
         let pivot = k
-        for i in k+1..5 {
-            if std.f64.abs(a[6*i+k]) > std.f64.abs(a[6*pivot+k]) { pivot = i }
+        for i in k+1..n {
+            if std.f64.abs(a[stride*i+k]) > std.f64.abs(a[stride*pivot+k]) { pivot = i }
         }
-        let d = a[6*pivot+k]
+        let d = a[stride*pivot+k]
         if !std.f64.is_finite(d) || std.f64.abs(d) < 1.0e-9 { return false }
-        for j in k..6 {
-            let swap = a[6*k+j]
-            a[6*k+j] = a[6*pivot+j]/d
-            if pivot != k { a[6*pivot+j] = swap }
+        for j in k..stride {
+            let swap = a[stride*k+j]
+            a[stride*k+j] = a[stride*pivot+j]/d
+            if pivot != k { a[stride*pivot+j] = swap }
         }
-        for i in 0..5 {
+        for i in 0..n {
             if i == k { continue }
-            let factor = a[6*i+k]
-            for j in k..6 { a[6*i+j] -= factor*a[6*k+j] }
+            let factor = a[stride*i+k]
+            for j in k..stride { a[stride*i+j] -= factor*a[stride*k+j] }
         }
     }
     true
@@ -27,6 +28,11 @@ priv fn psf_step(mut a: Vec<f64>) -> bool {
 // Fit a circular Gaussian and a constant sky jointly. The sky at the edge
 // initializes the fit but need not be free of signal from a broad profile.
 priv fn stellar_width(f: Frame, c: u64, p: Star) -> Option<f64> {
+    let (width,_)=stellar_profile(f,c,p) ?? { return .None }
+    .Some(width)
+}
+
+priv fn stellar_profile(f:Frame,c:u64,p:Star,align:bool=false) -> Option<(f64,Point)> {
     let x = p.x.to_u64()
     let y = p.y.to_u64()
     if x < 8 || y < 8 || x+8 >= f.w || y+8 >= f.h { return .None }
@@ -84,9 +90,12 @@ priv fn stellar_width(f: Frame, c: u64, p: Star) -> Option<f64> {
         if model[2] < 0.3 || model[2] > 7.0 || model[3] <= 0.0 { return .None }
         if update < 1.0e-10 {
             let width = model[2]*2.354820045
-            if width < 1.0 || width > 12.0 || std.f64.abs(model[0]) > 1.0 || std.f64.abs(model[1]) > 1.0 { return .None }
-            if std.f64.sqrt(error/patch.len().to_f64()) > model[3]*0.05 { return .None }
-            return .Some(width)
+            if align {
+                if width<2.0 || model[0]*model[0]+model[1]*model[1]>4.0 { return .None }
+            } else if width < 1.0 || width > 12.0 || std.f64.abs(model[0]) > 1.0 || std.f64.abs(model[1]) > 1.0 { return .None }
+            let tolerance=if align { 0.12 } else { 0.05 }
+            if std.f64.sqrt(error/patch.len().to_f64()) > model[3]*tolerance { return .None }
+            return .Some((width,Point {x:model[0],y:model[1]}))
         }
     }
     .None

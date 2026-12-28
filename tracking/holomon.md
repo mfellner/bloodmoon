@@ -200,3 +200,28 @@ Run `python3 tests/guide_cache.py RAW OLD_CLI NEW_CLI` to time the calibrated re
 Freeze the new centroid method on artificial stars and HAT-P-16b development data before inspecting its errors on two other [public observer datasets](https://www.exoworldsspies.com/en/observers/). Reserve [WASP-11b, Holomon, 2017-10-08](https://www.dropbox.com/sh/mvr5jpmtvlww20e/AAAwPdrRjCrSK3s3B3D_D1J0a?dl=1) and [HAT-P-36b, Nunki, 2018-04-21](https://www.dropbox.com/sh/8kp9mqa5h6gb9jy/AAA9G3lGmzcXIzjyiIXRRt2Ja?dl=1). Check provenance, per-file hashes, clocks, roles, exposure settings and coverage first. Record absent or incompatible calibration instead of inferring it. Label any night with no independent flip accordingly. If these cannot exercise a flip, keep the flip requirement open and seek another source.
 
 For the next local change, aim for ≤0.02 px centroid error on noise-free isolated elliptical sources with a linear sky, σ from 2 to 5 pixels, and ≤0.10 px with a single moderate outlier. Retain the sparse fallback, ambiguous-field rejection, geometry guard and reference order. Require all previous successful HAT-P-16b orientations, no added false accepts, a lower masked RMS and no worse corner p95 than the previous Blood Moon solution. Check both raw and calibrated transforms. Continue to report any gaps against Siril. The independent field gates in [verification](verification.md#decision-criteria) still apply. Neither a favorable development result nor a single successful comparison closes a milestone.
+
+### Profile refinement on the development night
+
+Keep the previous results above for comparison. The raw guide center initially missed an isolated artificial star by 0.051 px under a known linear sky gradient. An unconstrained symmetry fit fixed this but worsened the real masked RMS to 0.21908 px, also incorrectly reporting a rotation on upright light 176. A guard on the odd residuals restored the orientations. Adding a circular fit on noisy profiles helped the tail. Weighting by brightness rank worsened raw corner p95 to 0.30545 px. Discarded that variant. The retained model uses residuals for robust reweighting and keeps the original one-to-one pairs. See [the numerical conventions](NOTES.md).
+
+Use the same commands and fresh output folders. For a fixed comparison, confirm exact equality of both measured centers, the light indices and the corner flags across both `validation.csv` files. The full masked Siril comparison still exits with a coverage failure for the original four omissions. The guide-list exclusion checks passed on all common images. On the exact same measured positions the new results were as follows.
+
+| Input and region | Measurements | RMS px | p95 px | Maximum px |
+| --- | ---: | ---: | ---: | ---: |
+| Raw, all orientations | 3,224 | 0.185569 | 0.317438 | 1.722343 |
+| Raw, corners | 903 | 0.172095 | 0.286768 | 1.175597 |
+| Calibrated, shared | 3,186 | 0.176713 | 0.309473 | 1.498556 |
+| Siril 1.4.6, shared | 3,186 | 0.179444 | 0.312057 | 1.143860 |
+| Calibrated, shared corners | 893 | 0.162157 | 0.280400 | 0.604803 |
+| Siril, shared corners | 893 | 0.166949 | 0.285437 | 0.450669 |
+
+The same 176 upright and 175 turned targets were identified and 275 was still rejected. Raw and calibrated RMS and corner p95 improved relative to the preceding implementation. Maximum errors still exceed Siril's. Before the flip, p95 was 0.29651 px versus 0.29113 px in Siril. The small differences on one development field cannot establish superiority. The earlier paired time and flux numbers belong to the previous estimator.
+
+The tested CLI digest was `d0a4e99cb8f735d092c31cb7b86a14cb9a1b99b9a27a93e0590a7992f2da9aa1`. Its master SHA-256 was `d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e`. Astropy and SciPy predicted the entire 352-light output from the new calibrated report. One of 2,174,144 samples differed, by one float32 rounding step. The changed model requires a fresh registration checkpoint.
+
+### Reserved night inventory
+
+[WASP-11b](https://www.exoworldsspies.com/en/observers/) archive SHA-256 `693361fc2008bf6e88cd8951f5b6b8cc759c44bfe7f079529e248b18c8cedcd0` contains 333 FITS at 1057 × 654. All have distinct UTC starts on observing night 2017-10-08. There are 313 lights of 60 seconds between 20:34:47 and 02:16:30, five 60-second darks, five biases and two sets of five flats at 3.5 and 5 seconds. The target and filter headers do not identify a valid strict group. Preserve this failure and test the two flat sets separately.
+
+[HAT-P-36b](https://www.exoworldsspies.com/en/observers/) archive SHA-256 `53f272b92de6a2bb7fe98cfa567b37de0b2955b95f771ba3d7170f98d41d32ed` contains 193 exposures of 60 seconds at 4008 × 2672 between 20:57:03 and 01:59:46 on observing night 2018-04-21. The lights say Rc. The supplied dark, bias and flat are from 2013, 2014 and 2016, with a different filter label on the flat. Use as mismatch controls. Both inventories are header-only evidence. Keep these out of model tuning.

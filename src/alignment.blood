@@ -57,10 +57,11 @@ priv fn nearest_star(src: Vec<Point>, target: Point, used: u64, tolerance: f64) 
     (nearest,best)
 }
 
-priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> (u64, f64, Transform) {
+priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64, robust:bool=false) -> (u64, f64, Transform) {
     let n: u64 = 0
     let used: u64 = 0
     let error: f64 = 0.0
+    let count: f64 = 0.0
     let x: f64 = 0.0
     let y: f64 = 0.0
     let u: f64 = 0.0
@@ -76,16 +77,17 @@ priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> 
         let q = src[nearest]
         error += best
         n += 1
-        x += p.x
-        y += p.y
-        u += q.x
-        v += q.y
-        dot += p.x*q.x+p.y*q.y
-        cross += p.x*q.y-p.y*q.x
-        norm += p.x*p.x+p.y*p.y
+        let w=if robust { 1.0/(1.0+16.0*best) } else { 1.0 }
+        count+=w
+        x += w*p.x
+        y += w*p.y
+        u += w*q.x
+        v += w*q.y
+        dot += w*(p.x*q.x+p.y*q.y)
+        cross += w*(p.x*q.y-p.y*q.x)
+        norm += w*(p.x*p.x+p.y*p.y)
     }
     if n < 3 { return (n,error,t.clone()) }
-    let count = n.to_f64()
     let variance = norm-(x*x+y*y)/count
     if variance <= 0.0 { return (0,error,t.clone()) }
     let a = (dot-(x*u+y*v)/count)/variance
@@ -95,6 +97,19 @@ priv fn fit(t: Transform, refs: Vec<Point>, src: Vec<Point>, tolerance: f64) -> 
 
 pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem } {
     guide_model(guides(reference),guides(source),.Similarity)?
+}
+
+// A robust reweighting can move the best match to another nearby
+// source. Never trade away any of the winning one-to-one matches.
+priv fn same_pairs(t:Transform,u:Transform,refs:Vec<Point>,src:Vec<Point>) -> bool {
+    let used=0u64
+    for p in refs {
+        let (a,_)=nearest_star(src,project(t,p),used,1.0)
+        let (b,_)=nearest_star(src,project(u,p),used,1.0)
+        if a!=b { return false }
+        if a<src.len() { used=used | (1u64<<a) }
+    }
+    true
 }
 
 priv fn pair_similarity(refs:Vec<Point>,src:Vec<Point>) -> Transform fails {Problem} {
@@ -149,6 +164,16 @@ priv fn pair_similarity(refs:Vec<Point>,src:Vec<Point>) -> Transform fails {Prob
     if std.f64.sqrt(alternate/matches.to_f64())<=std.f64.sqrt(residual/matches.to_f64())+0.05 { fail .NoStars }
     let (n,_,final) = fit(best,refs,src,1.0)
     if n < std.num.max(3,std.num.min(refs.len(),src.len())/5) { fail .NoStars }
+    // Keep the search, ambiguity test and reported RMS unweighted.
+    // Once there is enough redundancy, downweight contaminated guides
+    // using a Cauchy scale of one quarter of the one-pixel fit radius.
+    if n>8 {
+        for _ in 0..3 {
+            let (m,_,next)=fit(final,refs,src,1.0,true)
+            if m<n || !same_pairs(final,next,refs,src) { break }
+            final=move next
+        }
+    }
     final
 }
 
