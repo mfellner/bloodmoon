@@ -289,7 +289,17 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let plane = if meta[2] == 3.0 { "Green" } else { "Mono" }
         let demo = if s.current.name == "Orion.jpg" && s.sample { " · JPEG demonstration" } else { "" }
         let before = s.history.view == "original"
-        s.text("measureContext",if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" })
+        let context = if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" }
+        if !before {
+            for step in s.history.edit.steps {
+                if step.on && affects_flux(step.op) {
+                    let name = tool(step.op.split("=")[0]).label
+                    context.push(" · $name can change flux. Use the linear master for photometry.")
+                    break
+                }
+            }
+        }
+        s.text("measureContext",context)
         let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= 24.0
         s.flag("colorControl","hidden",meta[2] != 3.0)
         s.flag("colorFit","hidden",before || meta.len() < 16)

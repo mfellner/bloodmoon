@@ -103,6 +103,8 @@ Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brig
 
 Both editors can import [nine Siril geometry and pixel math commands](docs/command-line.md#siril-recipe-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
 
+**Use a calibrated linear master for photometry.** Sharpening or removing stars changes the light inside a small aperture. In one [62-star check](tracking/feder.md#check-aperture-flux), three deconvolution iterations raised the median measured flux inside a six-pixel radius by 27%. Measure warns when an enabled adjustment can affect flux. Display stretch and Light controls leave these readings alone.
+
 For an isolated star, **Measure** shows the local sky variation, estimated flux error from the sky and a sky-only signal-to-noise ratio. These estimates omit source shot noise. Use [the CLI](docs/command-line.md#background-noise-and-apertures) for per-plane measurements.
 
 With a solved FITS image open, **Measure → Catalog photometry** on the web or **Measure catalog CSV** on Mac reads a [local list of reference and target stars](docs/command-line.md#catalog-photometry) and saves a calibrated CSV report. The web viewer also annotates the first 24 sources. Labels stay out of exported pixels.

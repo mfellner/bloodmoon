@@ -37,3 +37,15 @@ The original estimator discarded profiles wider than 6 px. It reported 5.8365 px
 Use `bloodmoon psf master.fit --csv` to select the same peaks for an independent calculation. For each of the 91 reported integer centers use a 21 × 21 patch, reduced to 17 × 17 if the larger patch would cross an edge. Fit a two-dimensional circular Gaussian plus constant by ordinary least squares with SciPy `least_squares`. Initialize (dx, dy, sigma, amplitude, sky) at (0, 0, 2.4, peak minus patch median, patch median). Bound each displacement at ±1 px, sigma at 0.3–7 px and amplitude above zero. Scale sigma by 2.354820045. The independent median was 7.245803 px and Blood Moon reported 7.2458 px. The maximum difference per accepted star was 0.000011 px. The middle half of the widths spanned 6.76–7.78 px. A single kernel cannot represent all field positions equally well.
 
 On `crop=1500,1500,1024,1024` from that master, the narrower field gave 8.0902 px. Chromium applied `deconv=3,auto`, undid, redid and exported a processed FITS master. All 1,048,576 float samples matched the CLI. This comparison checks the model fit and processing agreement. It does not measure a true atmospheric seeing profile, photometric flux preservation or performance on diffuse nebulosity.
+
+## Check aperture flux
+
+The full master includes 12 negative samples. Deconvolution correctly refused it. To avoid clipping, crop an all-positive region with `crop=0,2250,4095,1800`. The fitted width was 7.2610 px. Compare the input and `deconv=3,auto` at integer centers from the input PSF report. Reject positions within 32 pixels of an edge or within 40 pixels of another peak from `bloodmoon stars`. For the remaining 62 stars, subtract the median in a fixed ring of radii 24 to 32 pixels in each image. Sum all pixel centers within each aperture. Compute the percentage change for each star, then take percentiles.
+
+| Radius | 5th percentile | Median | 95th percentile |
+| --- | ---: | ---: | ---: |
+| 6 px | +22.36% | +27.23% | +29.44% |
+| 12 px | +2.59% | +3.39% | +4.13% |
+| 18 px | −0.87% | −0.21% | +1.08% |
+
+The full crop sum changed by +0.0045%. That can hide large changes inside small apertures. At 18 pixels, the median fraction of the original stellar flux captured by the approximate `stars=1` layer was only 13.1%. Adding this layer to `starless=1` reconstructed every sample to within 1.15 × 10⁻⁷ relative error. Recombination alone does not demonstrate successful separation. Measure on the calibrated linear input and use the star tools for presentation.

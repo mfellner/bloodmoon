@@ -57,7 +57,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Estimate a circular Gaussian PSF on isolated stars and apply it in the deconvolution recipe
 - [x] Per-plane noise estimates and local sky contribution to aperture flux uncertainty
 - [x] Compare [91 real stellar profiles](feder.md#check-automatic-stellar-width) against independent SciPy fits and export accepted peaks as CSV
-- [ ] Validate noise models, nebula contamination and star flux on real data
+- [x] [Measure changes in stellar flux](feder.md#check-aperture-flux) and warn about processing steps in both editors
+- [ ] Validate noise models, nebula contamination and field-dependent blur on more real data
 
 ## 0.8 · Scale
 

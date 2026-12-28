@@ -433,3 +433,22 @@ pub fn prediction(rate: str, anchor: str, k: u64) -> Option<(f64,f64)> {
     let y = (std.num.parse_f64(a[1]) ?? 0.0)+k.to_f64()*(std.num.parse_f64(d[1]) ?? 0.0)
     .Some((x,y))
 }
+
+// A display stretch is downstream of aperture measurements. Flag only
+// active processing steps that redistribute light or change the flux scale.
+pub fn affects_flux(op: str) -> bool {
+    if op.is_empty() || op.starts_with("#~ ") { return false }
+    match op.split("=")[0] {
+        "deconv" | "stargain" | "stars" | "starless" | "starmask" | "range" |
+        "sharpen" | "wavelet" | "median" | "denoise" | "threshhi" | "threshlo" |
+        "fmul" | "scnr" | "asinh" | "midtones" | "ghs" | "invert" | "develop" |
+        "auto" | "levels" | "exposure" | "saturation" | "curve" | "warmth" | "blur" => true
+        _ => false
+    }
+}
+
+test "flux warning follows enabled detail steps but not geometry or sky fits" {
+    assert affects_flux("deconv=3,auto") && affects_flux("stargain=0.4")
+    assert !affects_flux("#~ deconv=3,auto") && !affects_flux("crop=10,10,64,64")
+    assert !affects_flux("solve=1,2,3,4") && !affects_flux("")
+}
