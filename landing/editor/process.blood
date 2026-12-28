@@ -76,6 +76,9 @@ pub fn Editor.panel(mut s: Editor) {
             let n = std.num.parse_u64(field(parts,1)) ?? 90
             if step.on { angle = n }
             label.push(" · $n°")
+        } else if t.key == "crop" && parts.len() > 1 {
+            let rect = parts[1].split(",")
+            if rect.len() == 4 { label.push(" · ${rect[2]} × ${rect[3]}") }
         } else if parts.len() > 1 { label.push(" · ${parts[1]}") }
         if t.key == "mirror" { mirror = step.on }
         if t.key == "flip" { flip = step.on }
@@ -84,13 +87,13 @@ pub fn Editor.panel(mut s: Editor) {
                 v.id("toggle-$i")
                 v.type_attr("checkbox")
                 v.bool_attr("checked",step.on)
-                v.aria_label("Enable ${step.op}")
+                v.aria_label("Enable $label")
             }
             v.span { v =>
                 v.attr("title",step.op)
                 v.text(label)
             }
-            if !t.hint.is_empty() { button(mut v,"edit-$i","Edit") }
+            if !t.hint.is_empty() { button(mut v,"edit-$i","Edit","Edit $label") }
             if i > 0 { button(mut v,"up-$i","↑","Move up $label") }
             if i+1 < steps.len() { button(mut v,"down-$i","↓","Move down $label") }
             button(mut v,"remove-$i","×","Remove $label")

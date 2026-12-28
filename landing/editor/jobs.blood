@@ -27,7 +27,6 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
 priv fn Editor.modes(mut s: Editor) {
     let view = s.history.view.clone()
     s.press("before",view == "original")
-    s.flag("centerStar","hidden",view == "original" || !s.viewport.point)
     s.press("screen",view == "screen")
     s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
     let custom = s.history.edit.tone != defaults(s.base).tone
@@ -213,7 +212,6 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         if key == "open" { s.begin() }
         if key == "open" || s.displayed.edit.steps != s.history.edit.steps {
             s.viewport.point = false
-            s.flag("centerStar","hidden",true)
             s.text("readings","")
             s.text("measureHint","")
             s.value("coordX","${w/2}")
@@ -228,6 +226,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.flag("readings","hidden",before)
         s.displayed = s.history.clone()
         s.cmd(["paint","canvas","$w","$h"])
+        s.loupe()
         s.cmd(["html","hist",histogram(field(fields,1))])
         if !before { s.cmd(["html","stats",table(["Mean","Std. deviation"],meta.slice(3,5))]) }
         let planes = if meta[2] == 3.0 { "RGB" } else { "Mono" }

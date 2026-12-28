@@ -8,6 +8,8 @@ Load `dom.mjs` as a module. The first element with `data-module` supplies the Wa
 
 Use element IDs for delegated events. Controls provide their value, validity and optional extra values named by `data-read`. Opt in to live input with `data-live`, size changes with `data-resize`, pointer capture with `data-pointer` and wheel events with `data-wheel`. The client decides how to interpret coordinates, keyboard modifiers and form fields. Pass only trusted, escaped Blood Web output to the HTML command. Supply user text via text nodes or DOM properties.
 
+The generic `drawImage` command takes destination and source canvas IDs, x and y offsets, width and height. It clears and sizes the destination, then draws the source there at its native resolution. The caller chooses the region and display scale.
+
 ## Binary tasks
 
 The host retains picked files under opaque keys until release. A run command supplies a task ID, Wasm URL, exported symbol, comma-separated keys, UTF-8 request, two unsigned parameters, header size and maximum body size. The worker opens a fresh instance of the cached module. Its function receives the file slice (each file prefixed with a little-endian u32 size), request slice, two parameters and output slice. Validate sizes and resource budgets in the caller and module.

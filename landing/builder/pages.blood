@@ -440,7 +440,19 @@ priv fn app_page() -> web.Document {
                         }
                     }
                     v.p { v => v.id("measureHint"); v.attr("role","status") }
-                    v.button { v => v.id("centerStar"); v.bool_attr("hidden",true); v.text("Zoom to aperture") }
+                    v.div { v =>
+                        v.id("inspection")
+                        v.bool_attr("hidden",true)
+                        v.div { v =>
+                            v.id("detail")
+                            v.el("canvas") { v => v.id("loupe"); v.aria_label("Magnified preview centered on the aperture") }
+                            v.el("span") { v => v.id("detailRing") }
+                        }
+                        v.div { v =>
+                            v.p { v => v.id("fieldSize") }
+                            v.button { v => v.id("centerStar"); v.text("Zoom to aperture") }
+                        }
+                    }
                     v.el("dl") { v =>
                         v.id("readings")
                     }
@@ -709,7 +721,10 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Measure")
             }
-            v.text(", click an isolated star or enter X, Y and radius in pixels. Nudge the center with the arrow buttons. Coordinates start at (0, 0) in the upper left. The solid aperture measures your target and the dashed ring samples the surrounding sky. The sky annulus needs two radii of room on every side. Flux, centroid, FWHM and instrumental magnitude use the processed mono or green plane before tone adjustments.")
+            v.text(", click an isolated star or enter X, Y and radius in pixels. Coordinates start at (0, 0) in the upper left. Watch the magnifier as you nudge the center one pixel at a time with the arrows. The solid aperture measures your target and the dashed ring samples the surrounding sky. Leave two radii of room on every side. Stripes indicate areas outside the image.")
+        }
+        v.el("p") { v =>
+            v.text("The magnifier follows the preview. Flux, centroid, estimated FWHM and instrumental magnitude use the processed mono or green plane before Light adjustments. Choose Zoom to aperture to inspect the same region in the main viewer.")
         }
         v.el("h2") { v =>
             v.id("stack")

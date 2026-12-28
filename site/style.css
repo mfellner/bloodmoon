@@ -227,9 +227,14 @@ dialog .primary{width:100%;padding:11px}
 .nudges{grid-template-columns:repeat(4,1fr) 2fr;gap:4px}
 .nudges button{min-height:40px;padding:4px;font-size:16px}
 .nudges button.primary{font-size:12px;padding:4px 8px}
-#target{border:0;box-shadow:none;background:radial-gradient(circle closest-side,transparent 74%,#f6d18140 75% 100%)}
-#target:before,#target:after{content:"";position:absolute;inset:0;border:1px dashed #ffd899;border-radius:50%;box-shadow:0 0 0 1px #0006}
-#target:after{inset:25%;border:1px solid #6affdb}
+#inspection{display:grid;grid-template-columns: min(41%,140px) minmax(0,1fr);align-items:center;gap:12px;margin:12px 0}
+#fieldSize{font:12px/1.5 var(--mono);margin:0 0 8px}
+#detail{position:relative;aspect-ratio:1;border:1px solid #42434d;border-radius:8px;overflow:hidden;background:repeating-linear-gradient(45deg,#282930 0 5px,#353740 5px 10px)}
+#loupe{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#detailRing{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none}
+#target,#detailRing{border:0;box-shadow:none;background:radial-gradient(circle closest-side,transparent 74%,#f6d18140 75% 100%)}
+:is(#target,#detailRing):before,:is(#target,#detailRing):after{content:"";position:absolute;inset:0;border:1px dashed #ffd899;border-radius:50%;box-shadow:0 0 0 1px #0006}
+:is(#target,#detailRing):after{inset:25%;border:1px solid #6affdb}
 #cropBox{position:absolute;pointer-events:none;border:1px solid #ffbdad;outline:1px solid #0006;background:linear-gradient(90deg,transparent 33%,#fffc 33%,transparent 33.3%,transparent 66.6%,#fffc 66.6%,transparent 66.9%),linear-gradient(transparent 33%,#fffc 33%,transparent 33.3%,transparent 66.6%,#fffc 66.6%,transparent 66.9%)}
 .stacking #cropBox{display:none}
 @media(pointer:coarse){.nudges button,.coords input,#bounds input,#bayer{min-height:44px}}

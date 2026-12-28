@@ -22,7 +22,7 @@ The web editor asks before replacing edits or a new stack. **Keep current** pres
 
 Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. On a portrait phone, tap **More image** or **More tools** in the footer to change how much space each gets.
 
-To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them.
+To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Use the magnifier and arrows to center the star without changing your zoom. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them.
 
 For a sequence, choose **Stack → Add frames**. Preview each exposure in the viewer, exclude poor shots and pin an alignment reference. **Lock stretch** keeps brightness comparable. Stack checks the dimensions and channels before enabling integration. **Develop** returns to the current image without losing the list. [Review and combine frames](https://bloodmoonastro.com/docs/#stack).
 

@@ -65,6 +65,10 @@ function perform([op,id,x,y,...p], bytes, event) {
     case 'blur': el.blur(); break
     case 'click': el.click(); break
     case 'prevent': event?.preventDefault(); break
+    case 'drawImage':
+      el.width = +p[1]; el.height = +p[2]
+      el.getContext('2d').drawImage(by(x),+y,+p[0])
+      break
     case 'paint':
       el.width = +x; el.height = +y
       el.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes),+x,+y),0,0)

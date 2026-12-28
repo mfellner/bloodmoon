@@ -118,6 +118,21 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
     }
 }
 
+pub fn Editor.loupe(mut s: Editor) {
+    let active = s.history.view != "original" && s.viewport.point
+    s.flag("inspection","hidden",!active)
+    if !active { return }
+    let half = s.viewport.radius*3
+    let size = half*2+1
+    let x = half.to_f64()-s.viewport.px.to_f64()
+    let y = half.to_f64()-s.viewport.py.to_f64()
+    s.cmd(["drawImage","loupe","canvas","$x","$y","$size","$size"])
+    let width = s.viewport.radius.to_f64()*400.0/size.to_f64()
+    s.cmd(["style","detailRing","width","${width}%"])
+    s.cmd(["style","detailRing","height","${width}%"])
+    s.text("fieldSize","Preview · $size × $size px")
+}
+
 pub fn Editor.measure(mut s: Editor) {
     if !s.viewport.point || !s.task.is_empty() { return }
     let x = s.viewport.px
@@ -131,7 +146,7 @@ pub fn Editor.measure(mut s: Editor) {
     s.cmd(["style","target","width","${400.0*r.to_f64()/s.info[0]}%"])
     s.cmd(["style","target","height","${400.0*r.to_f64()/s.info[1]}%"])
     s.flag("target","hidden",false)
-    s.flag("centerStar","hidden",false)
+    s.loupe()
     s.text("readings","")
     if x < 2*r || y < 2*r || x+2*r >= s.info[0].to_u64() || y+2*r >= s.info[1].to_u64() {
         s.text("measureHint","Sky ring crosses the edge. Move inward or reduce the radius.")

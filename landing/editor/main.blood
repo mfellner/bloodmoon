@@ -154,7 +154,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         } else if kind == "change" && (id == "radius" || id == "coordX" || id == "coordY") {
             if id == "radius" && field(e,3) == "true" && val != "" { s.viewport.radius = num(e,2).to_u64() }
             s.viewport.point = false
-            s.flag("centerStar","hidden",true)
+            s.flag("inspection","hidden",true)
             s.flag("target","hidden",true)
             s.text("readings","")
             s.text("measureHint","Choose Measure star to update.")
