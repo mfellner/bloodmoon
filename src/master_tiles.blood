@@ -85,55 +85,66 @@ priv fn tile_master(move frames: Vec<Frame>, method: str) -> Vec<f32> fails { Pr
     std.mem.replace(mut f.data,[])
 }
 
+// Build the same detector correction for a disk piece or for a slice
+// of resident frames. The master order and global flat mean are shared.
+priv fn correction(mut plan: MasterTiles, mut data: Vec<Vec<f32>>, plane:u64, offset:u64, n:u64, k:u64) -> Correction fails { Problem } {
+    let c = offset/plane
+    let biases: Vec<Frame> = []
+    let darks: Vec<Frame> = []
+    let flats: Vec<Frame> = []
+    for j in 0..plan.groups[k].len() {
+        let i = plan.groups[k][plan.groups[k].len()-1-j]
+        if plan.roles.byte(i) == 76 || data[i].is_empty() { continue }
+        let f = Frame {w:n,h:1,data:std.mem.replace(mut data[i],[])}
+        match plan.roles.byte(i) {
+            66 => biases.push(move f)
+            68 => darks.push(move f)
+            70 => flats.push(move f)
+            _ => { fail .Arguments }
+        }
+    }
+    let bias = tile_master(move biases,plan.methods[0])?
+    let dark = tile_master(move darks,plan.methods[1])?
+    let flat = tile_master(move flats,plan.methods[2])?
+    if !flat.is_empty() {
+        let idx = c*plan.groups.len()+k
+        for j in 0..n {
+            if !bias.is_empty() { flat[j]-=bias[j] }
+            if flat[j] <= 0.0 || !std.f32.is_finite(flat[j]) { fail .BadFlat }
+            if plan.measuring { plan.means[idx]+=flat[j].to_f64() }
+            else {
+                flat[j]=(flat[j].to_f64()/plan.means[idx]).to_f32()
+                if flat[j] <= 0.0 { fail .BadFlat }
+            }
+        }
+        if plan.measuring && (offset+n)%plane == 0 { plan.means[idx]/=plane.to_f64() }
+    }
+    let subtract = if dark.is_empty() { move bias } else { move dark }
+    Correction {subtract:move subtract,flat:move flat}
+}
+
+priv fn correct_light(mut data: Vec<f32>, start:u64, n:u64, map:Correction) fails { Problem } {
+    if !map.subtract.is_empty() {
+        for j in 0..n { data[start+j]-=map.subtract[j] }
+    }
+    if !map.flat.is_empty() {
+        for j in 0..n { data[start+j]/=map.flat[j] }
+    }
+    for value in data[start..start+n] { if !std.f32.is_finite(value) { fail .NonFinite } }
+}
+
 priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64, offset: u64, n: u64) -> Vec<Vec<f32>> fails { Problem } {
     if plan.roles.is_empty() { return move data }
-    let c = offset/plane
     for k in 0..plan.groups.len() {
-        let biases: Vec<Frame> = []
-        let darks: Vec<Frame> = []
-        let flats: Vec<Frame> = []
-        for j in 0..plan.groups[k].len() {
-            let i = plan.groups[k][plan.groups[k].len()-1-j]
-            if plan.roles.byte(i) == 76 || data[i].is_empty() { continue }
-            let f = Frame {w:n,h:1,data:std.mem.replace(mut data[i],[])}
-            match plan.roles.byte(i) {
-                66 => biases.push(move f)
-                68 => darks.push(move f)
-                70 => flats.push(move f)
-                _ => { fail .Arguments }
-            }
-        }
-        let bias = tile_master(move biases,plan.methods[0])?
-        let dark = tile_master(move darks,plan.methods[1])?
-        let flat = tile_master(move flats,plan.methods[2])?
-        if !flat.is_empty() {
-            let idx = c*plan.groups.len()+k
-            for j in 0..n {
-                if !bias.is_empty() { flat[j]-=bias[j] }
-                if flat[j] <= 0.0 || !std.f32.is_finite(flat[j]) { fail .BadFlat }
-                if plan.measuring { plan.means[idx]+=flat[j].to_f64() }
-                else {
-                    flat[j]=(flat[j].to_f64()/plan.means[idx]).to_f32()
-                    if flat[j] <= 0.0 { fail .BadFlat }
-                }
-            }
-            if plan.measuring && (offset+n)%plane == 0 { plan.means[idx]/=plane.to_f64() }
-        }
+        let map = correction(mut plan,mut data,plane,offset,n,k)?
         if plan.measuring { continue }
         if plan.building {
-            if !dark.is_empty() { for x in dark { plan.maps[k].subtract.push(x) } }
-            else { for x in bias { plan.maps[k].subtract.push(x) } }
-            for x in flat { plan.maps[k].flat.push(x) }
+            for x in map.subtract { plan.maps[k].subtract.push(x) }
+            for x in map.flat { plan.maps[k].flat.push(x) }
             continue
         }
         for i in plan.groups[k] {
-            if plan.roles.byte(i) != 76 { continue }
-            for j in 0..n {
-                if !dark.is_empty() { data[i][j]-=dark[j] }
-                else if !bias.is_empty() { data[i][j]-=bias[j] }
-                if !flat.is_empty() { data[i][j]/=flat[j] }
-                if !std.f32.is_finite(data[i][j]) { fail .NonFinite }
-            }
+            if plan.roles.byte(i) == 76 { correct_light(mut data[i],0,n,map)? }
         }
     }
     let lights: Vec<Vec<f32>> = []

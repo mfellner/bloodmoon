@@ -1,6 +1,6 @@
 namespace bloodmoon
 
-// One decoded frame or one integration tile per event-loop turn. The active
+// One decoded frame or a short batch of tiles per event-loop turn. The active
 // document is untouched until the last step succeeds and sources still match.
 priv struct StackJob {
     active: bool = false
@@ -14,19 +14,29 @@ priv struct StackJob {
     order: Vec<u64> = []
     paths: Vec<str> = []
     times: Vec<i64> = []
+    sizes: Vec<u64> = []
+    indices: Vec<u64> = []
     frames: Vec<Frame> = []
     reduction: Reduction = Reduction {}
-    dates: Vec<str> = []
-    groups: Vec<str> = []
-    group: u64 = 0
+    calibration: MasterTiles = MasterTiles {}
+    calibrated: bool = false
     prepared: u64 = 0
     calibrated_lights: Vec<Frame> = []
     disk: DiskStack = DiskStack {}
     stream: RunningMean = RunningMean {}
+    result: Vec<Frame> = []
+    summary: StatsScan = StatsScan {}
+    measured: Option<Stats> = .None
+    preview: Vec<image.Image> = []
 }
 
 priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
+    if !j.result.is_empty() {
+        if j.measured.is_none() { return "Measuring result · ${100*summary_count(j)/(2*j.result[0].data.len())}%" }
+        if j.preview.is_empty() { return "Preparing preview" }
+        return "Checking originals"
+    }
     if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
     if j.tiled {
         if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
@@ -42,12 +52,21 @@ priv fn progress(j: StackJob) -> str {
     }
     if !j.tiled && !j.incremental {
         if j.frames.len() > j.lights {
-            if j.group < j.groups.len() { return "Calibrating group ${j.group+1} of ${j.groups.len()}" }
+            if !j.calibrated {
+                if j.calibration.roles.is_empty() { return "Checking calibration groups" }
+                let phase = if j.calibration.measuring { "Measuring flats" } else { "Calibrating lights" }
+                return "$phase · ${100*j.calibration.cursor/j.frames[0].data.len()}%"
+            }
             return "Preparing calibrated lights"
         }
         let r = j.reduction
         if r.models.len() < j.lights { return "Registering light ${r.models.len()+1} of ${j.lights}" }
-        if r.output.h == 0 { return if j.mode == "weighted" { "Measuring sky noise" } else { "Preparing output" } }
+        if r.output.h == 0 {
+            if j.mode == "weighted" && r.levels.len() < j.lights*j.frames[0].planes {
+                return "Measuring sky noise · light ${r.levels.len()/j.frames[0].planes+1} of ${j.lights}"
+            }
+            return "Preparing output"
+        }
         if j.mode == "drizzle" && r.source < j.lights { return "Drizzle · light ${r.source+1} of ${j.lights}" }
         return "Combining pixels · ${100*r.row/r.output.h}%"
     }
@@ -70,19 +89,15 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
             }
         }
         j.times.push(stat.modified.ns)
+        j.sizes.push(stat.len)
         return false
     }
     if j.tiled && !disk_step(mut j.disk,j.paths,j.mode)? { return false }
     if !j.tiled && !j.incremental {
         if j.frames.len() > j.lights {
-            if j.groups.is_empty() {
-                let (dates,groups) = calibration_groups(j.frames,j.roles,j.masters)?
-                j.dates = move dates
-                j.groups = move groups
-            }
-            if j.group < j.groups.len() {
-                calibrate_group(mut j.frames,j.roles,j.dates,j.groups[j.group],j.masters)?
-                j.group+=1
+            if !j.calibrated {
+                if j.calibration.roles.is_empty() { j.calibration = memory_masters(j.frames,j.roles,j.masters)? }
+                j.calibrated = calibrate_step(mut j.calibration,mut j.frames)?
                 return false
             }
             while j.prepared < j.frames.len() {
@@ -100,19 +115,57 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
         }
         if !j.incremental && !reduction_step(mut j.reduction,j.frames,j.stream.alignment,j.mode)? { return false }
     }
-    for i in 0..j.paths.len() {
-        let stat = std.sys.Fs.stat(j.paths[i]) ?? { fail .Read }
-        if stat.modified.ns != j.times[i] { fail .Mismatch }
-    }
+    originals_match(j,r)?
     true
+}
+
+priv fn originals_match(j: StackJob, r: Review) needs { std.sys.Fs } fails { Problem } {
+    let n=j.paths.len()
+    if j.order.len()!=n || j.times.len()!=n || j.indices.len()!=n || j.sizes.len()!=n { fail .Mismatch }
+    for i in 0..n {
+        let k=j.order[i]
+        if k>=r.rows.len() || r.rows[k].path!=j.paths[i] || r.rows[k].index!=j.indices[i] { fail .Mismatch }
+        let stat = std.sys.Fs.stat(j.paths[i]) ?? { fail .Read }
+        if stat.len!=j.sizes[i] || stat.modified.ns != j.times[i] { fail .Mismatch }
+    }
+}
+
+priv fn summary_count(j: StackJob) -> u64 {
+    j.summary.cursor + (if j.summary.hist.is_empty() { 0u64 } else { j.result[0].data.len() })
+}
+
+// Prepare display data privately. Cancel at any stage keeps the old document.
+// Do the final timestamp check after measuring, even on a paused result.
+priv fn prepare_result(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails { Problem } {
+    if !j.result.is_empty() {
+        if j.measured.is_none() {
+            if stats_step(mut j.summary,j.result[0].data,262144) { j.measured=.Some(stats_result(j.summary)) }
+            return false
+        }
+        if j.preview.is_empty() {
+            let .Some(m) = j.measured else { fail .Mismatch }
+            let f = j.result[0]
+            let (w,h) = display_size(f.w,f.h,2800)
+            j.preview.push(proxy(f,1.0,0.5,0.5,w,h,initial(m)))
+            return false
+        }
+        originals_match(j,r)?
+        return true
+    }
+    if !advance(mut j,r)? { return false }
+    let f = if j.tiled { std.mem.replace(mut j.disk.output,blank(1,1,1)) }
+        else if j.incremental { RunningMean.finish(std.mem.replace(mut j.stream,RunningMean {}))? }
+        else { std.mem.replace(mut j.reduction.output,blank(1,1,1)) }
+    let small = f.data.len() < 1048576
+    j.result.push(move f)
+    small
 }
 
 priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
     let n = j.lights
-    let f = if j.tiled { std.mem.replace(mut j.disk.output,blank(1,1,1)) }
-        else if j.incremental { RunningMean.finish(std.mem.replace(mut j.stream,RunningMean {}))? }
-        else { std.mem.replace(mut j.reduction.output,blank(1,1,1)) }
-    replace_frame(mut s,move f,"Stack · $n frames")
+    let f = j.result.pop() ?? { fail .Empty }
+    replace_frame(mut s,move f,"Stack · $n frames",j.measured)
+    s.first_preview=std.mem.replace(mut j.preview,[])
     for path in j.paths { let _ = s.stack_sources.insert(path.clone()) }
     let method = j.mode.split(":")[0]
     s.receipt = "$n lights · $method"
@@ -123,7 +176,7 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
 priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
     if !s.job.active || s.job.paused { return }
     let k = s.job.times.len()
-    let state = try advance(mut s.job,s.review)
+    let state = try prepare_result(mut s.job,s.review)
     if state is .Err(err) {
         let label = if k < s.job.order.len() {
             let i = s.job.order[k]+1
@@ -137,8 +190,37 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
     }
 }
 
+// A repaint can take longer than a small tile. Group only adjacent
+// in-memory chunks of the same phase. Never batch I/O or registrations.
+priv fn short_phase(j: StackJob) -> u64 {
+    if !j.active || j.paused { return 0 }
+    if !j.result.is_empty() { return if j.measured.is_none() { 5 } else { 0 } }
+    if j.tiled || j.incremental || j.times.len() < j.paths.len() { return 0 }
+    if j.frames.len() > j.lights {
+        if j.calibrated || j.calibration.roles.is_empty() { return 0 }
+        return if j.calibration.measuring { 1 } else { 2 }
+    }
+    let r = j.reduction
+    if r.models.len() < j.lights { return 0 }
+    if r.output.h > 0 { return 4 }
+    if j.mode == "weighted" && !j.frames.is_empty() && r.levels.len() < j.lights*j.frames[0].planes { return 3 }
+    0
+}
+
+priv fn stack_turn(mut s: Studio) needs { std.sys.Fs, std.sys.Clock } {
+    let phase = short_phase(s.job)
+    if phase == 0 { tick_stack(mut s); return }
+    let t = std.time.Timer.start()
+    for _ in 0..64 {
+        tick_stack(mut s)
+        if t.elapsed_ns() >= 8000000 || short_phase(s.job) != phase { break }
+    }
+}
+
 // Fraction within the named phase, never an estimated time remaining.
 priv fn phase_fraction(j: StackJob) -> f32 {
+    if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
+    if !j.result.is_empty() { return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32() }
     if j.times.len() < j.order.len() { return j.times.len().to_f32()/j.order.len().to_f32() }
     if j.tiled {
         if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
@@ -150,12 +232,18 @@ priv fn phase_fraction(j: StackJob) -> f32 {
         return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32()
     }
     if j.frames.len() > j.lights {
-        if j.group < j.groups.len() { return j.group.to_f32()/j.groups.len().to_f32() }
+        if !j.calibrated { return j.calibration.cursor.to_f32()/j.frames[0].data.len().to_f32() }
         return j.prepared.to_f32()/j.frames.len().to_f32()
     }
     let r = j.reduction
     if r.models.len() < j.lights { return r.models.len().to_f32()/j.lights.to_f32() }
-    if r.output.h == 0 { return 0.0 }
+    if r.output.h == 0 {
+        if j.mode != "weighted" || j.frames.is_empty() { return 0.0 }
+        let plane = j.frames[0].w*j.frames[0].h
+        let pass = if r.sky.hist.is_empty() { 0u64 } else { plane }
+        let done = 2*plane*r.levels.len()+pass+r.sky.cursor
+        return done.to_f32()/(2*plane*j.lights*j.frames[0].planes).to_f32()
+    }
     if j.mode == "drizzle" && r.source < j.lights {
         return (r.source.to_f32()+2.0*r.row.to_f32()/r.output.h.to_f32())/j.lights.to_f32()
     }

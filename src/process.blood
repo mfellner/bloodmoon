@@ -15,31 +15,74 @@ priv fn quantile(hist: Vec<u64>, rank: u64, lo: f32, hi: f32) -> f32 {
     hi
 }
 
-pub fn stats(data: [f32]) -> Stats {
-    let lo = data[0]
-    let hi = lo
-    let sum: f64 = 0.0
-    for x in data {
-        if x < lo { lo = x }
-        if x > hi { hi = x }
-        sum += x.to_f64()
-    }
+priv fn histogram_bin(x: f32, lo: f32, hi: f32) -> u64 {
+    if hi > lo { (clamp((x-lo)/(hi-lo))*65535.0+0.5).to_u64() } else { 0 }
+}
+
+// Keep addition order identical for a complete pass and for UI-sized slices.
+priv struct StatsScan {
+    low:f32 = 0.0
+    high:f32 = 0.0
+    sum:f64 = 0.0
+    ss:f64 = 0.0
+    cursor:u64 = 0
+    hist:Vec<u64> = []
+}
+
+priv fn stats_step(mut scan: StatsScan, data: [f32], budget: u64) -> bool {
     let n = data.len()
-    let mean = sum/n.to_f64()
-    let ss: f64 = 0.0
-    let hist = Vec.filled<u64>(65536, 0)
-    for x in data {
+    let end = std.num.min(n,scan.cursor+budget)
+    if scan.hist.is_empty() {
+        let lo = if scan.cursor == 0 { data[0] } else { scan.low }
+        let hi = if scan.cursor == 0 { data[0] } else { scan.high }
+        let sum = scan.sum
+        for x in data[scan.cursor..end] {
+            if x < lo { lo = x }
+            if x > hi { hi = x }
+            sum += x.to_f64()
+        }
+        scan.sum=sum
+        scan.low=lo
+        scan.high=hi
+        scan.cursor=end
+        if end == n {
+            scan.hist=Vec.filled<u64>(65536,0)
+            scan.cursor=0
+        }
+        return false
+    }
+    let mean = scan.sum/n.to_f64()
+    let ss = scan.ss
+    let lo = scan.low
+    let hi = scan.high
+    for x in data[scan.cursor..end] {
         let d = x.to_f64()-mean
         ss += d*d
-        let bin = if hi > lo { (clamp((x-lo)/(hi-lo))*65535.0+0.5).to_u64() } else { 0 }
-        hist[bin] += 1
+        let bin = histogram_bin(x,lo,hi)
+        scan.hist[bin]+=1
     }
+    scan.ss=ss
+    scan.cursor=end
+    end == n
+}
+
+priv fn stats_result(scan: StatsScan) -> Stats {
+    let n=scan.cursor
+    let lo=scan.low
+    let hi=scan.high
     Stats {
-        low: lo, high: hi, mean, sigma: std.f64.sqrt(ss/n.to_f64())
-        median: quantile(hist, n/2, lo, hi)
-        black: quantile(hist, n/1000, lo, hi)
-        white: quantile(hist, n-1-n/10000, lo, hi)
+        low:lo,high:hi,mean:scan.sum/n.to_f64(),sigma:std.f64.sqrt(scan.ss/n.to_f64())
+        median:quantile(scan.hist,n/2,lo,hi)
+        black:quantile(scan.hist,n/1000,lo,hi)
+        white:quantile(scan.hist,n-1-n/10000,lo,hi)
     }
+}
+
+pub fn stats(data: [f32]) -> Stats {
+    let scan = StatsScan {}
+    let _ = stats_step(mut scan,data,data.len())
+    let _ = stats_step(mut scan,data,data.len())
+    stats_result(scan)
 }
 
 @derive(Copy)
@@ -67,6 +110,12 @@ pub fn develop(f: Frame, t: Tune) -> Frame {
     out.cards = f.cards.clone()
     let g = hyperbola(t)
     let gain = std.f32.exp2(t.exposure)/std.num.max(1.0e-30f32, t.white-t.black)
+    // Linear mono displays need no per-pixel color or tone dispatch.
+    if f.planes == 1 && t.stretch == 0.0 && t.strength == 0.0 && t.mid == 0.5 &&
+       t.low == 0.25 && t.center == 0.5 && t.high == 0.75 {
+        for i in 0..n { out.data[i] = clamp((f.data[i]-t.black)*gain) }
+        return out
+    }
     let factor: f32 = if t.stretch > 0.0 { 1.0/arcsinh(t.stretch) } else { 1.0 }
     for i in 0..n {
         let gray: f32 = 0.0

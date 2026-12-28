@@ -105,3 +105,17 @@ With taller targets, the measured square at Fit was 176 CSS pixels at 874 × 296
 Repeat Develop, Stack and the integrated result in both engines at 320 × 568, 355 × 667, 375 × 667, 390 × 844 and 760 × 590 as well as the four landscape sizes. Include height changes using **More image**, **More tools** and **Split view**. Require 44 × 44 CSS pixels per tested button, visible text and a hit at its center. Long filenames may use an ellipsis with the complete original in the title and accessibility text. The release link uses the earlier 28-pixel minimum. Require at least 60 pixels of vertical space in the scrollable frame list, with a complete checkbox reachable after scrolling.
 
 The 320-pixel layout originally shrank **More image** into the status area during loading. **Lock stretch** overflowed its button. Keeping both buttons at their natural width and moving **1:1** beside the caption below 352 pixels made room for the label, status and Cancel. A first pass left only 17.77 pixels for the frame list when **More image** was selected. Reserving 245 pixels for review left 80 for the list. A second WebKit inspection found no clipped action labels in Develop, review or the result at the four widths checked. At 320 × 568 the square sample fits into 88 pixels during split review. Use **More image** or rotate to inspect a star. The final Chrome trial measured under 0.001 CSS pixel of pinch drift and 0.006 CSS pixel of center shift. Other tools in scrolling panels, browser page zoom, screen reader navigation and physical comfort still need checks.
+
+## Keep Cancel in one place
+
+The 390 × 844 WebKit check sometimes missed Cancel on a two-light integration. Recording the bounding box on three runs showed that each new progress message pushed the button sideways, by almost 18 CSS pixels on a job that finished in about 100 ms. A ten-file test caught a 23.03-pixel shift. The progress text now takes the remaining footer space to keep Cancel in one place.
+
+After `make mac-test web-test`, with Playwright, Chrome and WebKit available, run the following command using the [Holomon originals](holomon.md). Append the production origin to repeat it after deployment.
+
+```sh
+node tests/cancel.cjs /path/to/inputs build/BloodMoon.app/Contents/MacOS/bloodmoon
+```
+
+Check frames 309–317 and one dark, verifying all ten digests. Cancel, retry, save a named FITS and require the bytes to agree with the CLI. This tests the shared master mode. These exposures lack metadata needed to match a complete observing night. Sample more than one progress label during integration. Require at most one CSS pixel of movement between paints, a reachable center, at least 44 × 44 on touch and acknowledgement in 500 ms or less.
+
+Two trials each in emulated WebKit at 390 × 844 and 844 × 390, Chrome desktop at 1440 × 900 and Chrome phone emulation at 320 × 568 measured zero drift and 33–50 ms acknowledgement including automation. All eight exports matched. The first run used the installed build 40 as the reference. Repeat with the candidate CLI before release. Physical touch checks remain open.

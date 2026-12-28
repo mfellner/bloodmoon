@@ -269,5 +269,5 @@ test "trimsec resolves both odd offsets and rejects mismatched calibration phase
     let dark = trim_sensor(a,"0,1,1,0")?
     assert sensor_pattern(dark)? == "RGGB"
     let stack: Vec<Frame> = [g.clone(),g,dark]
-    assert (try calibration_groups(stack,"LLD",["median","median","median"])) is .Err(.Mismatch)
+    assert (try memory_masters(stack,"LLD",["median","median","median"])) is .Err(.Mismatch)
 }

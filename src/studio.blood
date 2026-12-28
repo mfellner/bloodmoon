@@ -17,6 +17,7 @@ pub struct Studio {
     other: ui.ImageId = ui.ImageId.none()
     logo: ui.ImageId = ui.ImageId.none()
     hist: Vec<u64> = []
+    first_preview: Vec<image.Image> = []
     tune: Tune = Tune {}
     base: Tune = Tune {}
     pixel_scale: f32 = 1.0
@@ -83,14 +84,15 @@ priv fn initial(s: Stats) -> Tune {
     Tune { black: s.low, white: if s.high > s.low { s.high } else { s.low+1.0 } }
 }
 
-priv fn replace_frame(mut s: Studio, move f: Frame, move name: str) {
+priv fn replace_frame(mut s: Studio, move f: Frame, move name: str, measured: Option<Stats> = .None) {
     stash(mut s)
     s.recovery = false
     s.checkpoint_pending = false
     s.source_id = ""
     s.frame = move f
     s.name = move name
-    s.measurements = stats(s.frame.data)
+    s.first_preview.clear()
+    s.measurements = measured ?? stats(s.frame.data)
     s.base = initial(s.measurements)
     s.tune = s.base
     s.original_tune = s.base
@@ -524,6 +526,7 @@ priv fn viewport(f: Frame, zoom: f32, px: f32, py: f32) -> (u64,u64,u64,u64) {
 
 priv fn proxy(f: Frame, z: f32, px: f32, py: f32, rw: u64, rh: u64, tune: Tune) -> image.Image {
     let (left,top,w,h) = viewport(f,z,px,py)
+    if w == rw && h == rh && w == f.w && h == f.h { return raster(develop(f,tune)) }
     let small = blank(rw,rh,f.planes)
     for c in 0..f.planes {
         for y in 0..rh {
@@ -534,15 +537,20 @@ priv fn proxy(f: Frame, z: f32, px: f32, py: f32, rw: u64, rh: u64, tune: Tune) 
     raster(develop(small,tune))
 }
 
+priv fn display_size(w:u64,h:u64,limit:u64) -> (u64,u64) {
+    let span = std.num.max(limit,std.num.max(w,h))
+    (std.num.max(1,w*limit/span),std.num.max(1,h*limit/span))
+}
+
 priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     let tune = if s.screen { automatic(s.measurements) } else { s.tune }
     let (left,top,pw,ph) = viewport(s.frame,s.zoom,s.pan_x,s.pan_y)
     let limit: u64 = if s.fast { 640 } else { 2800 }
-    let span = std.num.max(limit,std.num.max(pw,ph))
-    let rw = std.num.max(1,pw*limit/span)
-    let rh = std.num.max(1,ph*limit/span)
+    let (rw,rh) = display_size(pw,ph,limit)
     let step = pw.to_f32()/rw.to_f32()
-    let im = proxy(s.frame,s.zoom,s.pan_x,s.pan_y,rw,rh,tune)
+    // The first repaint after a successful stack runs before accepting input.
+    let im = s.first_preview.pop() ?? proxy(s.frame,s.zoom,s.pan_x,s.pan_y,rw,rh,tune)
+    if im.w.to_u64() != rw || im.h.to_u64() != rh { im=proxy(s.frame,s.zoom,s.pan_x,s.pan_y,rw,rh,tune) }
     if s.proof {
         // Proof the selected source after the same frame and channel transforms.
         // Keep the viewport proxy for the common full-frame edited case.
@@ -620,7 +628,7 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     s.dirty = false
 }
 
-pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
+pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
     {
         let path = if paths.is_empty() || panel == "stack" { "" } else { paths[0].clone() }
         let home = std.sys.Env.var("HOME") ?? ""
@@ -682,7 +690,7 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Fs, s
                 scene.invalidate()
             }
             if s.job.active && !s.job.paused {
-                tick_stack(mut s)
+                stack_turn(mut s)
                 scene.invalidate()
             } else if s.page == 1 && s.review.dirty {
                 review_preview(mut s.review,s.align,mut sh)

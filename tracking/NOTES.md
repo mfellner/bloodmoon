@@ -58,3 +58,11 @@ Use [the codec test](../tests/rice.py) with Astropy 8.0.3. It uses Astropy's int
 ### Calibration median
 
 For the bounded [comparison schedule](median-masters.md), discard an ascending compare only when either the upper input is implicit positive infinity or neither output reaches a requested median rank. Preserve finite float32 inputs through the comparisons and average the middle pair in float64. Validate shape, method, count and finiteness before selecting the fast path.
+
+## Bounded calibration and noise steps
+
+The in-memory path uses the same detector-group corrections as tiled FITS. Measure the bias-corrected flat in storage order with a float64 sum per plane, divide by the full-plane mean, round the divisor to float32 and apply it before registration. A step targets 262,144 input samples and stops at channel boundaries. Read the calibration arrays in the established reverse order within each group. Only the private light buffers change in place. Refuse nonpositive flat divisors and nonfinite samples.
+
+Weighted integration measures the same 65,536-bin median sky per plane. Sample the same absolute first differences as before. Select the upper middle rank by three-way partition. For an even count, also use the maximum of the lower half when the central ranks differ. Fall back to the full numerical sort after eight input lengths of partition work. Keep both middle values in float64. Source order, zero-noise handling and the weight floor are unchanged.
+
+On Mac, consecutive in-memory chunks of one phase can share one redraw. Check elapsed time after each chunk and yield after 8 ms or 64 chunks. A chunk can itself take longer. Reads and registrations stay separate. For a result with at least 1,048,576 samples, collect the same two statistics passes in pieces, prepare the first display image and recheck row paths, sequence indices, sizes and timestamps before publishing the frame. The [measured limits](holomon.md#pause-during-calibration-and-noise-estimation) apply to the stated fixture and hardware. The timestamp check alone cannot detect an edit that restores the prior timestamp. Use [checkpoint recovery](release-plan.md#content-checked-restart) for verified restart.

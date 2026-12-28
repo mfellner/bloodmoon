@@ -181,6 +181,16 @@ pub fn clamp(x: f32) -> f32 { std.num.clamp(x, 0.0, 1.0) }
 pub fn raster(f: Frame) -> image.Image {
     let n = f.w*f.h
     let pixels = Vec.with_capacity<u8>(n*4)
+    if f.planes == 1 {
+        for i in 0..n {
+            let code = (clamp(f.data[i])*255.0+0.5).to_u8()
+            pixels.push(code)
+            pixels.push(code)
+            pixels.push(code)
+            pixels.push(255)
+        }
+        return image.Image { w:f.w.to_u32(), h:f.h.to_u32(), pixels }
+    }
     for i in 0..n {
         for c in 0..3 {
             let v = f.data[i + (c%f.planes)*n]

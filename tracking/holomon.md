@@ -38,3 +38,29 @@ The two size options dispatch Down through the real scene and regenerate the pre
 | 760 × 590 | 419 | 41.114 ms | 45.165 ms | 95.512 ms |
 
 These are synthetic key events on physical Apple silicon with real files. Time ends at submission. OS input queues, display refresh, simultaneous jobs, filmstrip prefetch and spoken feedback still require live checks. Use the 100 ms p95 and 500 ms maximum cancel criteria in the [ledger](verification.md) for the full interactions.
+
+## Pause during calibration and noise estimation
+
+Select 16 public 60-second exposures centered on midnight, eight on each side, plus the 15 calibration frames in [manifest order](holomon.json). These are a display and arithmetic test with the default shared masters. Keep strict Night matching disabled for this trial because these headers cannot prove the required match. Use Weighted, alignment Off. The registration label includes preparation of identity transforms. It gives no evidence about fitting real star movements.
+
+On a Mac with Blood 0.0.25, set `raw` to the downloaded folder above. Keep the comparison checkout separate and run from the new checkout. The driver stages temporary copies of source code and verifies input hashes before and after each series.
+
+```sh
+git worktree add --detach build/previous v0.4.10
+python3 -u tests/turns.py "$raw" --baseline build/previous --pairs 5 --compact
+python3 -u tests/turns.py "$raw" --baseline build/previous --pairs 5
+git worktree remove build/previous
+```
+
+Warm up both sources, then alternate which runs first in five pairs per window. Each trial starts a fresh process. Times below span starting integration to submitting the result frame to offscreen Metal. They include reading, state changes and redraws. Disk caches are warm and other work ran on the machine. The separate retry trial pauses during each of three phases, checks a further step cannot advance, sends Escape via the scene, verifies selection, pin, detail center and previous image and then restarts. Cancellation timing includes the preceding work and repaint. Require every measured step to stay within 500 ms, nearest-rank p95 within 100 ms per phase per run and every output digest to agree. Times omit OS input dispatch, physical display refresh, import into the list and the final file write.
+
+| Window | Prior total ms, median (range) | Updated total ms, median (range) | Worst sky step before → after, ms | Worst cancel in retries, ms |
+| --- | ---: | ---: | ---: | ---: |
+| 760 × 590 | 642.799 (613.353–726.186) | 551.506 (539.728–583.082) | 167.784 → 11.362 | 9.732 |
+| 1170 × 800 | 683.933 (674.691–802.695) | 574.466 (569.217–594.589) | 170.626 → 11.916 | 11.267 |
+
+Across both sets of measured pairs the longest flat step was 12.001 ms, light correction 12.376 ms and identity registration 2.166 ms. The longest final timestamp check with repaint was 51.397 ms and 56.540 ms with retries included. Each trial produced `994717fddbc0934baee2acebc7d7425d88b31e95de02fdfcff2106d19b889c9e`. This checks equivalence to the prior CLI engine and UI integration, separate from the independent mean reference above.
+
+The first version redrew after every chunk and increased one compact trial from 699 to 1,487 ms. Batching helped, but under concurrent load the last combination and redraw still took 115.82 ms in one run. A simplified mono display path reduced typical time yet left outliers of 167.04 and 100.61 ms. Moving result statistics, preview preparation and final checks into successive stages fixed those failures on this set. A first staged trial still took 639 ms median against 576 ms in compact mode. Applying corrections in place and selecting the middle noise difference without sorting every sample gave the table above. Larger frames, real registration and live device interaction still require separate evidence.
+
+A later test swapped the selected input rows while the finished image was paused. A timestamp check on the original list alone allowed this artificial substitution. The release candidate now compares row paths, sequence indices and file sizes as well. A second five-pair run at each size used this guard. Compact elapsed time was 498.298 ms median (486.328–506.686) against 549.169 ms (545.435–563.714). Default was 514.046 ms (504.726–523.245) against 593.217 ms (590.366–601.687). The maximum cancellation was 10.287 ms. The output digest stayed identical.

@@ -373,6 +373,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         let row = s.review.rows[i]
         if !row.included { continue }
         job.order.push(i)
+        job.indices.push(row.index)
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
         if !fits_source(row.path) { job.tiled = false }

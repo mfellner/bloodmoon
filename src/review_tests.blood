@@ -564,3 +564,161 @@ test "night matching preserves compatible references and restores culling across
     edit_selection(mut r,.UndoMatch)
     assert !r.rows[1].included
 }
+
+test "Mac yields inside one calibration group and weighted sky pass, then cancels and retries" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let paths: Vec<str> = ["/one.fit","/two.fit","/dark.fit","/flat.fit"]
+        for i in 0..4 {
+            let f = blank(800,600,1)
+            let values: Vec<f32> = [10.0,14.0,2.0,3.0]
+            f.data = Vec.filled<f32>(480000,values[i])
+            save(paths[i],f,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        s.review.rows[2].role = "D"
+        s.review.rows[3].role = "F"
+        s.align = .Off
+        s.mode = 5
+        s.review.reference = 1
+        s.review.current = 1
+        s.review.detail = true
+        s.review.cx = 0.3
+        let old = s.frame.data.clone()
+        for phase in ["Measuring flats","Calibrating lights","Measuring sky noise"] {
+            action(mut s,.Integrate)?
+            let found = false
+            for _ in 0..200 {
+                tick_stack(mut s)
+                if !s.job.active { break }
+                let fraction = phase_fraction(s.job)
+                if progress(s.job).starts_with(phase) && fraction > 0.0 && fraction < 1.0 {
+                    found = true
+                    let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+                    tick_stack(mut s)
+                    assert s.job.paused && phase_fraction(s.job) == fraction
+                    let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+                    break
+                }
+            }
+            assert found && !s.job.active && s.frame.data == old
+            assert s.review.current == 1 && s.review.reference == 1 && s.review.detail && s.review.cx == 0.3
+        }
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.w == 800 && s.frame.h == 600
+        for v in s.frame.data { assert v == 12.0 }
+        assert load(paths[0])?.data[0] == 10.0
+    }
+}
+
+test "full resolution mono preview preserves raw samples and every tone control" {
+    let f = blank(513,127,1)
+    for i in 0..f.data.len() { f.data[i] = (i%617).to_f32()/512.0-0.09 }
+    let raw = f.data.clone()
+    for t in [Tune {},Tune {black:0.1,white:0.85,exposure:0.2},Tune {mid:0.42},Tune {stretch:10.0},Tune {low:0.24},Tune {high:0.88},Tune {center:0.4},Tune {strength:4.0}] {
+        let v = develop(f,t)
+        let im = proxy(f,1.0,0.5,0.5,f.w,f.h,t)
+        let g = hyperbola(t)
+        let gain = std.f32.exp2(t.exposure)/(t.white-t.black)
+        let factor: f32 = if t.stretch > 0.0 { 1.0/arcsinh(t.stretch) } else { 1.0 }
+        for i in 0..raw.len() {
+            let x = clamp((raw[i]-t.black)*gain)
+            let y = if t.stretch > 0.0 { arcsinh(x*t.stretch)*factor } else { x }
+            let value = tone(y,t,g)
+            assert v.data[i] == value
+            let code = (clamp(value)*255.0+0.5).to_u8()
+            for c in 0..3 { assert im.pixels[4*i+c] == code }
+            assert im.pixels[4*i+3] == 255
+        }
+        assert raw == f.data
+    }
+}
+
+test "batch stops at pause, a changed source, and the final nonweighted tile" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory, std.tasks.SimClock } {
+        let s = review_fixture()
+        let old = s.frame.data.clone()
+        let f = blank(256,256,1)
+        f.data[0] = 9.0
+        save("/a.fit",f,false)?
+        save("/b.fit",f,false)?
+        add_exposures(mut s.review,["/a.fit","/b.fit"])?
+        s.align = .Off
+        s.mode = 7
+        action(mut s,.Integrate)?
+        for _ in 0..6 { tick_stack(mut s) }
+        let row = s.job.reduction.row
+        assert short_phase(s.job) == 4 && row > 0
+        s.job.paused = true
+        stack_turn(mut s)
+        assert s.job.reduction.row == row && s.frame.data == old
+        s.job.paused = false
+        s.job.times[0]+=1
+        while s.job.active { stack_turn(mut s) }
+        assert s.frame.data == old && s.review.notice.contains("Integration")
+        action(mut s,.Integrate)?
+        while s.job.active { stack_turn(mut s) }
+        assert s.frame.w == 512 && s.frame.data[0] == 9.0
+        assert short_phase(s.job) == 0
+    }
+}
+
+test "large result remains private until its statistics, preview and source checks finish" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let old = s.frame.data.clone()
+        let f = blank(1161,913,1)
+        for i in 0..f.data.len() { f.data[i] = (i%37).to_f32()-5.0 }
+        save("/input.fit",f,false)?
+        save("/second.fit",f,false)?
+        add_exposures(mut s.review,["/input.fit","/second.fit"])?
+        s.align = .Off
+        for phase in ["Measuring result","Preparing preview","Checking originals","Finish"] {
+            action(mut s,.Integrate)?
+            let found = false
+            while s.job.active {
+                if progress(s.job).starts_with(phase) {
+                    found = true
+                    if phase == "Checking originals" {
+                        s.job.times[0]+=1
+                    } else {
+                        let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+                        break
+                    }
+                }
+                tick_stack(mut s)
+            }
+            if phase == "Finish" {
+                assert s.frame.data == f.data && s.measurements.sigma == stats(f.data).sigma
+                assert s.measurements.mean == stats(f.data).mean
+                assert s.measurements.black == stats(f.data).black
+            } else {
+                assert found && s.frame.data == old && s.review.reference == 0
+            }
+        }
+    }
+}
+
+test "a paused private result cannot replace the document after a same-time row substitution" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        assert phase_fraction(s.job)==0.0
+        save("/one.fit",blank(1024,1024,1),false)?
+        save("/two.fit",blank(1024,1024,1),false)?
+        add_exposures(mut s.review,["/one.fit","/two.fit"])?
+        s.align=.Off
+        action(mut s,.Integrate)?
+        while s.job.active && progress(s.job)!="Checking originals" { tick_stack(mut s) }
+        assert s.job.active && !s.job.preview.is_empty()
+        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        s.review.rows.swap(0,1)
+        tick_stack(mut s)
+        assert s.job.paused && s.frame.data==old
+        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        tick_stack(mut s)
+        assert !s.job.active && s.frame.data==old && s.first_preview.is_empty()
+        assert s.review.notice.contains("Integration")
+    }
+}

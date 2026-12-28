@@ -139,6 +139,7 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
 priv struct Reduction {
     models: Vec<Transform> = []
     refs: Vec<Star> = []
+    sky: SkyScan = SkyScan {}
     levels: Vec<f64> = []
     noise: Vec<f64> = []
     area: Vec<f32> = []
@@ -199,10 +200,15 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             r.output = blank(2*w,2*h,planes)
             r.area = Vec.filled<f32>(4*w*h,0.0)
         } else {
-            if mode == "weighted" {
-                let (levels,noise) = weights(frames)
-                r.levels = move levels
-                r.noise = move noise
+            if mode == "weighted" && r.levels.len() < frames.len()*planes {
+                let k = r.levels.len()
+                if sky_step(mut r.sky,frames[k/planes],k%planes) is .Some(pair) {
+                    let (level,scale) = pair
+                    r.levels.push(level)
+                    r.noise.push(scale)
+                    if r.levels.len() == frames.len()*planes { normalize_weights(mut r.noise) }
+                }
+                return false
             }
             r.output = blank(w,h,planes)
             if align is .Off {

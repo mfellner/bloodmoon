@@ -507,6 +507,9 @@ dialog .primary{width:100%;padding:11px}
    the action itself. Preserve the full label while loading or pinned. */
 .caption #match,footer button{flex:none}
 footer #status{min-width:0;overflow-wrap:anywhere}
+/* Keep Cancel still while the worker reports each stage. */
+footer:has(#cancel:not([hidden])) #status{flex:1}
+footer:has(#cancel:not([hidden])) .spacer{display:none}
 @media(max-width:730px) and (orientation:portrait){
  footer{height:calc(46px + env(safe-area-inset-bottom))}
  footer #sheet{min-height:44px}

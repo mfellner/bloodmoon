@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.10 build 40
+## Current preview · 0.4.11 build 41
+
+The [31-frame trial](holomon.md#pause-during-calibration-and-noise-estimation) covers cancellation within calibration and noise estimation. The [mobile Cancel check](web-ux.md#keep-cancel-in-one-place) covers a ten-file stack, retry and byte-identical download. Measure the complete night, real registration and 61 MP browsing before closing the responsiveness target.
+
+## Prior preview · 0.4.10 build 40
 
 [Median calibration](median-masters.md) reduces the time to form bias, dark and flat masters on trimmed images. Keep end-to-end comparisons with Siril and interactive latency checks separate.
 
