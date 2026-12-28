@@ -16,7 +16,8 @@ priv fn distribution(rgba: [u8]) -> str {
     }
     std.json.encode(bins)
 }
-priv fn tiled_inputs(data: [u8], mode: str, align: Alignment) -> Option<Frame> fails { Problem } {
+priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterTiles) -> Option<Frame> fails { Problem } {
+    let obs: Vec<Vec<str>> = []
     let pos: u64 = 0
     let layouts: Vec<FitsLayout> = []
     let pixels: u64 = 0
@@ -30,6 +31,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment) -> Option<Frame> f
         pixels += a.w*a.h
         if pixels > 24000000 || a.w > 32768 || a.h > 32768 { fail .Size }
         if a.at+a.w*a.h*a.planes*a.stride > size { fail .Truncated }
+        if plan.methods.len() == 4 { obs.push(header_obs(a)) }
         a.at += pos
         a.cards = []
         layouts.push(move a)
@@ -47,14 +49,16 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment) -> Option<Frame> f
         }
     }
     let output = tiled_output(layouts)?
+    plan_tiles(mut plan,obs,layouts.len(),output.planes)?
     let plane = output.w*output.h
     let offset: u64 = 0
     while offset < output.data.len() {
         let n = std.num.min(tile_limit(layouts.len()),output.data.len()-offset)
         let samples: Vec<Vec<f32>> = []
-        if aligned { n = std.num.min(n,plane-offset%plane) }
+        if aligned || !plan.roles.is_empty() { n = std.num.min(n,plane-offset%plane) }
         for i in 0..layouts.len() {
             let a = layouts[i]
+            if !needs_piece(plan,i) { samples.push([]); continue }
             if !aligned || i == 0 { samples.push(fits_samples(data,a.at+offset*a.stride,a,n)?) }
             else {
                 let t = models[i]
@@ -64,8 +68,10 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment) -> Option<Frame> f
                 samples.push(translated_tile(move piece,a,first,offset,n,t))
             }
         }
-        reduce_tile(mut output,offset,samples,mode)
+        let corrected = correct_tile(mut plan,move samples,plane,offset,n)?
+        if !plan.measuring { reduce_tile(mut output,offset,corrected,mode) }
         offset += n
+        if plan.measuring && offset == output.data.len() { offset=0; plan.measuring=false }
     }
     .Some(move output)
 }
@@ -83,8 +89,14 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     } else { match parts[1] {
         "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
     } }
-    if multiple && parts.len() == 2 && translation_tiles(align,parts[0]) {
-        let tiled = tiled_inputs(data,parts[0],align)?
+    if multiple && (parts.len() == 2 || (align is .Off)) && translation_tiles(align,parts[0]) {
+        let plan = MasterTiles {}
+        if parts.len() > 2 {
+            if parts[2].is_empty() { fail .Arguments }
+            plan.roles = parts[2].clone()
+        }
+        if parts.len() == 4 { plan.methods = master_methods(parts[3]) ?? { fail .Arguments } }
+        let tiled = tiled_inputs(data,parts[0],align,move plan)?
         if tiled is .Some(f) { return f }
     }
     let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity" || options == "mean,correlation")

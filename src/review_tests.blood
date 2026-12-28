@@ -305,3 +305,34 @@ test "cancel and reopen a native stack with a completed tile" {
         assert s.frame.w == 400 && s.frame.h == 400 && !s.job.active
     }
 }
+
+test "Mac date grouping blocks incomplete masters and completes the scanned job" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let paths: Vec<str> = ["/light_a.fit","/light_b.fit","/light_c.fit","/dark_b.fit","/dark_a.fit"]
+        for i in 0..5 {
+            let f = blank(32,32,1)
+            let date = if i == 1 || i == 3 { "'2026-03-02'" } else { "'2026-03-01'" }
+            f.cards = [sky_card("OBJECT","'M42'"),sky_card("DATE-OBS",date),sky_card("INSTRUME","'camera'"),sky_card("GAIN","50"),sky_card("EXPTIME","60"),sky_card("SET-TEMP","-10")]
+            let values: Vec<f32> = [10.0,33.0,12.0,19.0,2.0]
+            f.data = Vec.filled<f32>(1024,values[i])
+            save(paths[i],f,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        s.align = .Off
+        edit_selection(mut s.review,.Scan)
+        while s.review.scanning { scan_next(mut s.review) }
+        edit_selection(mut s.review,.Nights)
+        edit_selection(mut s.review,.GroupDates)
+        edit_selection(mut s.review,.Master(1,2))
+        action(mut s,.Integrate)?
+        assert !s.job.active && s.review.notice.contains("2026-03-01")
+        edit_selection(mut s.review,.Master(1,1))
+        assert checkpoint_eligible(s)
+        s.review.checkpoint = "/group.bmresume"
+        action(mut s,.Integrate)?
+        assert s.job.tiled
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.w == 32 && std.f32.abs(s.frame.data[0]-32.0/3.0) < 0.00001
+    }
+}

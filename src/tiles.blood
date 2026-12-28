@@ -21,6 +21,18 @@ priv fn tiled_output(layouts: Vec<FitsLayout>) -> Frame fails { Problem } {
 }
 
 priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str) {
+    // The aligned mean has its own coverage-aware stream. Every sample
+    // of an unaligned tile has already passed a finiteness check.
+    if mode == "mean" {
+        let n = samples[0].len()
+        let sums = Vec.filled<f64>(n,0.0)
+        for row in samples {
+            for i in 0..n { sums[i]+=row[i].to_f64() }
+        }
+        let count = samples.len().to_f64()
+        for i in 0..n { f.data[offset+i]=(sums[i]/count).to_f32() }
+        return
+    }
     let values = Vec.with_capacity<f32>(samples.len())
     for i in 0..samples[0].len() {
         values.clear()

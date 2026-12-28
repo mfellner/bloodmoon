@@ -20,7 +20,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Opt-in separate calibration masters for each UTC date, then integrate lights in original order
 - [ ] 0.4.2 · Check real flats, mixed nights spanning midnight and camera-specific headers
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
-- [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibrated runs
+- [x] Resume prealigned FITS calibration with role, estimator and date settings verified
+- [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibration with simultaneous alignment
 
 ## 0.5 · Registration and integration
 
@@ -51,7 +52,7 @@ The current source version is 0.4.0. Several later features are available for ea
 ## 0.8 · Scale
 
 - [x] Stream plain mean stacks and tile unregistered and translation-aligned FITS reductions from disk
-- [ ] Extend bounded working sets to rotation and scale, calibrated sequences and output
+- [ ] Extend bounded working sets to rotation and scale, simultaneous alignment and calibration, and output
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

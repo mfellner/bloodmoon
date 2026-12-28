@@ -36,6 +36,8 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
 }
 
 priv struct DiskStack {
+    plan: MasterTiles = MasterTiles {}
+    obs: Vec<Vec<str>> = []
     cp: Checkpoint = Checkpoint {}
     align: Alignment = .Off
     reference: Frame = Frame {w:0,h:0,data:[]}
@@ -48,6 +50,7 @@ priv struct DiskStack {
 priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 131072) -> bool needs { std.sys.Fs } fails { Problem } {
     if d.layouts.len() < paths.len() {
         let item = disk_layout(paths[d.layouts.len()])?
+        if d.plan.methods.len() == 4 { d.obs.push(header_obs(item)) }
         item.cards = []
         if !(d.align is .Off) {
             let k = d.layouts.len()
@@ -63,16 +66,33 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         d.layouts.push(move item)
         return false
     }
-    if d.offset == 0 { d.output = tiled_output(d.layouts)? }
+    if d.output.data.is_empty() {
+        d.output = tiled_output(d.layouts)?
+        plan_tiles(mut d.plan,d.obs,paths.len(),d.output.planes)?
+    }
     let size = std.num.min(budget,tile_limit(paths.len()))
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let n = std.num.min(size,d.output.data.len()-d.offset)
     let aligned = !d.models.is_empty()
     let plane = d.output.w*d.output.h
-    if aligned { n = std.num.min(n,plane-d.offset%plane) }
+    if aligned || !d.plan.roles.is_empty() { n = std.num.min(n,plane-d.offset%plane) }
     let checkpoints = !d.cp.path.is_empty()
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
-    if checkpoints && d.offset == 0 { checkpoint_start(mut d.cp,paths,key,size)? }
+    if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
+    if checkpoints && d.cp.manifest.is_empty() { checkpoint_start(mut d.cp,paths,key,size)? }
+    if d.plan.measuring {
+        let start = d.plan.cursor
+        let amount = std.num.min(size,plane-start%plane)
+        let raw: Vec<Vec<f32>> = []
+        for i in 0..paths.len() {
+            if needs_piece(d.plan,i) { raw.push(disk_piece(paths[i],d.layouts[i],start,amount)?) }
+            else { raw.push([]) }
+        }
+        let _ = correct_tile(mut d.plan,move raw,plane,start,amount)?
+        d.plan.cursor+=amount
+        d.plan.measuring = d.plan.cursor < d.output.data.len()
+        return false
+    }
     let path = resume_tile_path(d.cp.path,d.offset)
     if checkpoints && (std.sys.Fs.exists(path) ?? { fail .Read }) {
         let stat = std.sys.Fs.stat(path) ?? { fail .Read }
@@ -93,7 +113,8 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
                 samples.push(translated_tile(move piece,a,first,d.offset,n,t))
             }
         }
-        reduce_tile(mut d.output,d.offset,samples,mode)
+        let corrected = correct_tile(mut d.plan,move samples,plane,d.offset,n)?
+        reduce_tile(mut d.output,d.offset,corrected,mode)
         if checkpoints {
             let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag)
             std.sys.Fs.write_atomic(path,bytes) ?? { fail .Write }
@@ -158,5 +179,32 @@ test "translated disk reductions cover RGB boundaries, missing borders and fract
                 assert result.data == stack(frames,align,mode)?.data
             }
         }
+    }
+}
+
+test "calibrated RGB tiles normalize each full plane and refuse changed masters" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/l1.fit","/d1.fit","/l2.fit","/b.fit","/d2.fit","/f.fit","/d3.fit"]
+        let frames: Vec<Frame> = []
+        let roles = "LDLBDFD"
+        let methods: Vec<str> = ["mean","mad","median"]
+        for i in 0..paths.len() {
+            let f = blank(7,5,3)
+            for j in 0..f.data.len() {
+                let v = (1+j).to_f32()
+                f.data[j] = match i { 0 => v+5.0, 2 => v+8.0, 3 => 1.0, 5 => 12.0+v/3.0, 6 => 800.0, _ => 5.0 }
+            }
+            save(paths[i],f,false)?
+            frames.push(move f)
+        }
+        for mode in ["mean","median","sigma","rejection","trim","min","max","sum"] {
+            let expected = calibrated(frames.clone(),roles,.Off,mode,methods)?
+            let d = DiskStack {plan:MasterTiles {roles:roles.clone(),methods:methods.clone()},cp:Checkpoint {path:"/$mode.bmresume"}}
+            while !disk_step(mut d,paths,mode,16)? {}
+            assert d.output.data == expected.data
+        }
+        let d = DiskStack {plan:MasterTiles {roles:roles.clone()},cp:Checkpoint {path:"/mean.bmresume"}}
+        for i in 0..paths.len() { assert !disk_step(mut d,paths,"mean",16)? }
+        assert (try disk_step(mut d,paths,"mean",16)) is .Err(.Mismatch)
     }
 }

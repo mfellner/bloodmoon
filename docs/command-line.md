@@ -78,6 +78,8 @@ Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat
 
 Append `:date` to the three master settings to build separate sets for each UTC calendar date. For example, `bloodmoon calibrate LLLDD mean out.fit --masters=median:mean:median:date a1.fit b1.fit a2.fit dark-b.fit dark-a.fit` corrects three prealigned lights from dates A and B. The input dates come from DATE-OBS. Provide matching OBJECT, INSTRUME, GAIN, binning and light settings. Darks require matching EXPTIME and SET-TEMP, flats require matching FILTER. Each date needs at least one light and every calibration role used elsewhere. The app rejects incomplete groups and applies MAD limits per date. A midnight boundary splits a night.
 
+To resume a prealigned FITS calibration use `bloodmoon calibrate LLDF mean master.fit --checkpoint=night.bmresume a.fit b.fit dark.fit flat.fit`. Put `--masters=...` before the checkpoint option if needed. Repeat with the same inputs, roles, settings and order. The flat normalization pass repeats and saved integration tiles are verified before reuse. Choose a new output name if you already have a master.
+
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
 
 Run the Orion examples from the source directory in order. The first `process` command creates `orion.fits` for the later commands. The `gui` lines open the editor. If you already have your own FITS image, use its path instead.

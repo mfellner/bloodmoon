@@ -27,7 +27,7 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 ## Limits
 
-Up to 12 million pixels per frame, 32,768 pixels per side, 32 files, 24 million combined pixels and under 160 MiB of source data. Float buffers, decoding and export need more memory than the source files. FITS lights without calibration use tiles for median, trim, sigma, max and rejection with translation or no alignment. Unaligned mean also uses tiles. The encoded files and output still need to fit. Smaller devices may need smaller images. Save `.bmoon` for stack choices and `.bmedits` for undo history before closing. Reopen the matching originals to restore them. The browser does not automatically persist a project. Files on disk, SER, batch processing and advanced export options are covered in the [Mac guide](editing.md) and [CLI guide](command-line.md).
+Up to 12 million pixels per frame, 32,768 pixels per side, 32 files, 24 million combined pixels and under 160 MiB of source data. Float buffers, decoding and export need more memory than the source files. FITS lights without calibration use tiles for median, trim, sigma, max and rejection with translation or no alignment. Unaligned mean also uses tiles. Unaligned calibration with FITS inputs uses the same tiled methods, with an extra pass to measure flats. The encoded files and output still need to fit. Smaller devices may need smaller images. Save `.bmoon` for stack choices and `.bmedits` for undo history before closing. Reopen the matching originals to restore them. The browser does not automatically persist a project. Files on disk, SER, batch processing and advanced export options are covered in the [Mac guide](editing.md) and [CLI guide](command-line.md).
 
 ## Deployment
 

@@ -1,0 +1,104 @@
+namespace bloodmoon
+
+// Flat normalization is global per plane and date. Accumulate in pixel
+// order first, then rebuild each local master while integrating lights.
+priv struct MasterTiles {
+    roles: str = ""
+    methods: Vec<str> = ["median","median","median"]
+    groups: Vec<Vec<u64>> = []
+    means: Vec<f64> = []
+    measuring: bool = false
+    cursor: u64 = 0
+}
+
+priv fn header_obs(a: FitsLayout) -> Vec<str> {
+    observation(Frame {w:a.w,h:a.h,planes:a.planes,data:[],cards:a.cards.clone()})
+}
+
+priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channels: u64) fails { Problem } {
+    if plan.roles.is_empty() { return }
+    if master_methods(std.text.join(plan.methods,":")).is_none() || plan.roles.len() != count { fail .Arguments }
+    let dated = plan.methods.len() == 4
+    if dated && date_warning(obs,plan.roles,plan.methods).is_some() { fail .Mismatch }
+    let days: Vec<str> = []
+    let lights: u64 = 0
+    for i in 0..count {
+        if plan.roles.byte(i) == 76 { lights+=1 }
+        else if !"BDF".contains(plan.roles[i..i+1].clone()) { fail .Arguments }
+        let day = if dated { obs[i][1].clone() } else { "" }
+        let k: u64 = 0
+        while k < days.len() && days[k] != day { k+=1 }
+        if k == days.len() { days.push(move day); plan.groups.push([]) }
+        plan.groups[k].push(i)
+    }
+    if lights < 2 { fail .Arguments }
+    plan.measuring = plan.roles.contains("F")
+    plan.means = Vec.filled<f64>(channels*days.len(),0.0)
+}
+
+priv fn needs_piece(plan: MasterTiles, i: u64) -> bool {
+    !plan.measuring || plan.roles.byte(i) == 66 || plan.roles.byte(i) == 70
+}
+
+priv fn tile_master(move frames: Vec<Frame>, method: str) -> Vec<f32> fails { Problem } {
+    if frames.is_empty() { return [] }
+    if frames.len() == 1 && method != "mad" {
+        return std.mem.replace(mut frames[0].data,[])
+    }
+    let f = calibration_master(frames,method)?
+    std.mem.replace(mut f.data,[])
+}
+
+priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64, offset: u64, n: u64) -> Vec<Vec<f32>> fails { Problem } {
+    if plan.roles.is_empty() { return move data }
+    let c = offset/plane
+    for k in 0..plan.groups.len() {
+        let biases: Vec<Frame> = []
+        let darks: Vec<Frame> = []
+        let flats: Vec<Frame> = []
+        for j in 0..plan.groups[k].len() {
+            let i = plan.groups[k][plan.groups[k].len()-1-j]
+            if plan.roles.byte(i) == 76 || data[i].is_empty() { continue }
+            let f = Frame {w:n,h:1,data:std.mem.replace(mut data[i],[])}
+            match plan.roles.byte(i) {
+                66 => biases.push(move f)
+                68 => darks.push(move f)
+                70 => flats.push(move f)
+                _ => { fail .Arguments }
+            }
+        }
+        let bias = tile_master(move biases,plan.methods[0])?
+        let dark = tile_master(move darks,plan.methods[1])?
+        let flat = tile_master(move flats,plan.methods[2])?
+        if !flat.is_empty() {
+            let idx = c*plan.groups.len()+k
+            for j in 0..n {
+                if !bias.is_empty() { flat[j]-=bias[j] }
+                if flat[j] <= 0.0 || !std.f32.is_finite(flat[j]) { fail .BadFlat }
+                if plan.measuring { plan.means[idx]+=flat[j].to_f64() }
+                else {
+                    flat[j]=(flat[j].to_f64()/plan.means[idx]).to_f32()
+                    if flat[j] <= 0.0 { fail .BadFlat }
+                }
+            }
+            if plan.measuring && (offset+n)%plane == 0 { plan.means[idx]/=plane.to_f64() }
+        }
+        if plan.measuring { continue }
+        for i in plan.groups[k] {
+            if plan.roles.byte(i) != 76 { continue }
+            for j in 0..n {
+                if !dark.is_empty() { data[i][j]-=dark[j] }
+                else if !bias.is_empty() { data[i][j]-=bias[j] }
+                if !flat.is_empty() { data[i][j]/=flat[j] }
+                if !std.f32.is_finite(data[i][j]) { fail .NonFinite }
+            }
+        }
+    }
+    let lights: Vec<Vec<f32>> = []
+    if !plan.measuring {
+        for i in 0..data.len() {
+            if plan.roles.byte(i) == 76 { lights.push(std.mem.replace(mut data[i],[])) }
+        }
+    }
+    lights
+}

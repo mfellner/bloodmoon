@@ -23,6 +23,7 @@ priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
     if j.tiled && !j.disk.output.data.is_empty() {
+        if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
         if j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
         return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
     }

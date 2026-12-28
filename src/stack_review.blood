@@ -270,7 +270,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.order.push(i)
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
-        if row.role != "L" || !fits_name(row.path) { job.tiled = false }
+        if (row.role != "L" && !(align is .Off)) || !fits_name(row.path) { job.tiled = false }
     }
     if !s.review.checkpoint.is_empty() {
         if !job.tiled { s.review.notice = "Disconnect the checkpoint or choose compatible FITS lights."; return }
@@ -288,6 +288,9 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     if master_warning(job.roles,job.masters) is .Some(message) {
         s.review.notice = message.clone()
         return
+    }
+    if job.tiled && job.order.len() > n {
+        job.disk.plan = MasterTiles {roles:job.roles.clone(),methods:job.masters.clone()}
     }
     job.incremental = job.mode == "mean" && job.order.len() == n
     s.job = move job

@@ -97,7 +97,7 @@ test "restart from a partial tile set rejects stale inputs and corrupted pixels"
 priv fn checkpoint_eligible(s: Studio) -> bool {
     if !translation_tiles(s.align,stack_mode(s.mode)) || included_count(s.review) < 2 { return false }
     for row in s.review.rows {
-        if row.included && (row.role != "L" || !fits_name(row.path)) { return false }
+        if row.included && ((row.role != "L" && !(s.align is .Off)) || !fits_name(row.path)) { return false }
     }
     true
 }

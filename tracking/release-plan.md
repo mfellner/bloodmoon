@@ -82,3 +82,5 @@ The [M13 replay](m13.md#aligned-fits-tiles) now includes aligned sigma in both r
 ### Per-date calibration
 
 Astropy fixture with three constant float lights (10, 33, 12) from dates A, B, A and two raw darks (19, 2) from dates B, A. Subtracting per date then averaging all three gives 32/3. Checked every pixel with NumPy and matched the entire downloaded FITS to the CLI. Verified the date-specific MAD warning blocks integration. Also test invalid calendar days, missing masters, orphan masters and session recall. Physical observing nights spanning midnight remain a separate validation case.
+
+The native window was exercised using an isolated bundle identifier. Scan, Match across nights, Separate masters by FITS date and MAD showed the missing-count warning for March 1. Selecting Mean and retrying produced 10.6667 with zero scatter. The public iPhone WebKit emulation matched the CLI FITS byte for byte. The Mac job test repeats this path with a checkpoint. See the [prealigned calibration memory test](m13.md#prealigned-calibration-memory-check) for recovery evidence.
