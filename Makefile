@@ -39,3 +39,7 @@ web:
 
 web-test: web
 	node web/test.mjs
+
+.PHONY: mac-test
+mac-test: test app
+	sh tests/mac.sh

@@ -6,7 +6,7 @@ Blood Moon shares a Blood engine across the Apple silicon app, headless CLI and 
 
 - Use the toolchain pinned in `package.blood` and the matching [Blood skill](https://github.com/anomalyco/blood/blob/v0.0.25/skills/blood/SKILL.md) when editing Blood. The official installer also puts it at `~/.blood/toolchains/v0.0.25/share/skill/SKILL.md`. Run `blood pkg fetch` on a fresh checkout. Keep `package.lock` intact unless changing dependencies.
 - From the repository root, run `blood test` while iterating. It only checks reachable code. Run `make test` for tests, checking and lint, and `make app` to compile the entry point, sign the bundle and check the version.
-- Test the built binary directly. `make install` replaces the user's app and CLI link. Use it when installation is part of the task. Keep build products, user images and preferences out of Git.
+- Run `make mac-test` on Apple silicon for a relocated bundle check, CLI round trip, overwrite rejection and two headless workspace renders. Test the built binary directly. `make install` replaces the user's app and CLI link. Use it when installation is part of the task. Keep build products, user images and preferences out of Git.
 
 ```sh
 bin=build/BloodMoon.app/Contents/MacOS/bloodmoon
