@@ -63,7 +63,14 @@ async function check(p,base,mobile,files) {
   await click('saveMaster')
   await by('filename').fill('bias-pair.fits.fz')
   const master = await save('bias-pair.fits')
-  assert.equal(sha(master),'38ef529ebee0bc258b713cf7a6f6757f305e742760049601fce3932e8506e8a5')
+  // Both source headers agree. Check metadata separately from the independent
+  // big-endian float32 NumPy mean of the two Astropy-decoded detector planes.
+  const cards = master.subarray(0,2880).toString('ascii')
+  assert.ok(cards.includes("CCDSEC  = '[1:9600,1:6422]'"))
+  assert.ok(cards.includes("CCDSUM  = '1 1     '"))
+  assert.ok(cards.includes("DETSEC  = 'UNKNOWN '"))
+  assert.equal(sha(master.subarray(2880)),'cdc7844558ae5e3f714a2a0a439a6cf0bbcc01618af38b6925a780e9ae6ca36b')
+  assert.equal(sha(master),'2d2b4e47c3a332fc30ab8b86a708a7f535e39c7f1ef8c9d5b95d3004ce8ff6ca')
 }
 
 withSite(async base=>{

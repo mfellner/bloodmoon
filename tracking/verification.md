@@ -252,3 +252,9 @@ All six full-precision development tables were refused. Preserve 256 floating-po
 ## Relative field registration · local 60
 
 Similarity failed all five development pairs. Add WCS-guided star matching in Blood, reject sparse fields, degenerate fits, bad guides and folds, then measure independent detector positions. [The frozen test](omega-centauri.md#relative-field-registration) met the 0.5 pixel RMS limit and improved RMS and all populated corner p95 values across six held-out pairs. All 223 Blood tests passed. Next use the same maps for sampling and test coverage, linear samples, flux and SNR independently.
+
+## Integrated recovery and browser checks
+
+At 2445c89b911d49b04eb303f3739d282c0246924a, 219 tests and both local suites passed. Scientific medians for Orion, Asteroid and M13 were 7.58, 23.09 and 210.61 ms. The extended compressed FITS check caught a stale mean digest. Independent Astropy and NumPy comparisons against both builds found all 5,760,000 samples identical. Only the matching CCDSEC, CCDSUM and DETSEC source fields had been added. Check those exact cards, the independent pixel digest and the complete file separately. Chrome and mobile WebKit passed the updated test. The four live interactions with the local Cancel control took 34, 34, 34 and 49 ms with zero drift. Safari in the iPhone simulator completed 30 of 30 cold launches, median 2.138 s and maximum 4.969 s. No production or physical device result is implied.
+
+Both offscreen layouts and both CLI paths replayed the 420-file session. The compact and default key p95 were 2.598 and 8.123 ms. Photo p95 was 43.744 and 66.929 ms with a 129.415 ms maximum during concurrent large-file testing. Cancel took 3.178 and 4.059 ms. Recovery was byte-identical across 2,174,144 samples. The slowest full save and restore took 3.576 s and 3.455 s in total. Individual verification turns peaked at 6.312 ms. Continue measuring input-to-photo and foreground latency under load.
