@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- The three-star manual TAN fixture crosses 360° RA. At (8.25, 8) the CLI gave 359.99083333°, 0°. Astropy read the same position and passed strict FITS verification. The browser displayed 359.9908°, 0°. Automatic identification, catalogs, distorted fields and independent photometric standards remain open.
+
 - Fractional shift testing recovered 0.25 px from asymmetric stars. Chromium and the CLI produced a 64 × 64 RGB drizzle from 32 × 32 exposures. Subpixel translation, median sky normalization, noise weighting and rejection maps are available. Rotation-aware drizzle, distortion correction and comparisons across real fields remain open.
 
 - Session manifests restore stack choices in both apps. The live WebKit test restored 2 of 3 frames after adding them in reverse. Session files omit pixels and editing histories.

@@ -11,6 +11,7 @@ bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
 bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
+bloodmoon sky IMAGE X Y
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
 bloodmoon stack MODE OUTPUT [--align|--subpixel|--similarity] [@recipe.txt] INPUT INPUT...
@@ -25,6 +26,7 @@ Operations run left to right
   crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
   median blur sharpen mono red green blue scnr
   wavelet=G1,G2,... (finest first) deconv=ITERATIONS
+  solve=X,Y,RA,DEC,... (3+ stars, degrees) starcolor=X,Y,RADIUS,R/G,B/G
   auto levels=BLACK,WHITE asinh=N exposure=EV saturation=N invert
   ghs=D,B,SP midtones=M curve=Y25,Y50,Y75 warmth=N
   --quality=1..100 (JPEG) --depth=8|16 (PNG) or 16|32 (TIFF)
@@ -169,6 +171,12 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
                     print_line("plane ${c+1}  min ${s.low}  max ${s.high}  mean ${s.mean}  median ~${s.median}  sigma ${s.sigma}")?
                 }
             }
+        }
+        "sky" => {
+            if n != 4 { fail .Arguments }
+            let f = load(a[1])?
+            let p = sky_position(f,number(a[2])?,number(a[3])?)?
+            print_line("ra_deg,dec_deg\n${p.x},${p.y}")?
         }
         "photometry" => {
             if n != 5 { fail .Arguments }

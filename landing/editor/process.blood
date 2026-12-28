@@ -9,6 +9,8 @@ priv struct Tool {
 
 priv fn tools() -> Vec<Tool> {
     [
+        Tool {key:"solve",label:"Fit sky coordinates",hint:"Repeat X,Y,RA°,Dec° for 3+ stars, comma separated"},
+        Tool {key:"starcolor",label:"Reference star color",hint:"X,Y,radius,expected R/G,expected B/G"},
         Tool {key:"background",label:"Remove gradient"}, Tool {key:"scnr",label:"Reduce green"},
         Tool {key:"mono",label:"Monochrome"}, Tool {key:"median",label:"Median denoise"},
         Tool {key:"sharpen",label:"Sharpen"}, Tool {key:"blur",label:"Blur"},

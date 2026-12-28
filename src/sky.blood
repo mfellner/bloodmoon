@@ -1,0 +1,192 @@
+namespace bloodmoon
+
+// TAN plate fit and WCS mapping. Standard FITS RA---TAN / DEC--TAN with a CD
+// matrix. Pixel coordinates are zero based. RA is in degrees and wraps.
+
+priv fn wcs_card(f: Frame, key: str) -> Option<str> {
+    for c in f.cards {
+        if c.len() == 80 && c[0..8].clone().trim() == key {
+            let parts = c[10..80].clone().split("/")
+            return .Some(parts[0].trim().clone())
+        }
+    }
+    .None
+}
+
+priv fn wcs_num(f: Frame, key: str) -> f64 fails { Problem } {
+    let v = wcs_card(f,key) ?? { fail .Header }
+    number(v)?
+}
+
+priv fn wcs_ctype(f: Frame, key: str) -> str fails { Problem } {
+    let v = wcs_card(f,key) ?? { fail .Header }
+    v.replace("'", "").trim().clone()
+}
+
+priv fn wcs_degrees(rad: f64) -> f64 {
+    let d = rad*180.0/std.f64.PI
+    if d < 0.0 { d + 360.0 } else if d >= 360.0 { d-360.0 } else { d }
+}
+
+// Gnomonic projection of a tangent plane offset (radians) to sky degrees.
+priv fn wcs_deproject(xi: f64, eta: f64, ra0: f64, dec0: f64) -> Point {
+    let rho = std.f64.sqrt(xi*xi+eta*eta)
+    let (ra, dec) = if rho == 0.0 {
+        (ra0, dec0)
+    } else {
+        let c = std.f64.atan(rho)
+        let s = std.f64.sin(c)
+        let co = std.f64.cos(c)
+        let sd = std.f64.sin(dec0)
+        let cd = std.f64.cos(dec0)
+        let dec = std.f64.asin(co*sd + eta*s*cd/rho)
+        let ra = ra0 + std.f64.atan2(xi*s, rho*cd*co - eta*sd*s)
+        (ra, dec)
+    }
+    Point { x: wcs_degrees(ra), y: dec*180.0/std.f64.PI }
+}
+
+// Gnomonic projection of sky degrees to tangent plane offsets (radians).
+priv fn wcs_project(p: Point, ra0: f64, dec0: f64) -> Point {
+    let ra = p.x*std.f64.PI/180.0
+    let dec = p.y*std.f64.PI/180.0
+    let dra = ra-ra0
+    let sd = std.f64.sin(dec)
+    let cd = std.f64.cos(dec)
+    let sd0 = std.f64.sin(dec0)
+    let cd0 = std.f64.cos(dec0)
+    let den = sd*sd0 + cd*cd0*std.f64.cos(dra)
+    Point { x: cd*std.f64.sin(dra)/den, y: (sd*cd0 - cd*sd0*std.f64.cos(dra))/den }
+}
+
+pub fn sky_position(f: Frame, x: f64, y: f64) -> Point fails { Problem } {
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) { fail .NonFinite }
+    if wcs_ctype(f,"CTYPE1")? != "RA---TAN" || wcs_ctype(f,"CTYPE2")? != "DEC--TAN" { fail .Unsupported }
+    for key in ["CUNIT1","CUNIT2"] {
+        if wcs_card(f,key).is_some() && wcs_ctype(f,key)? != "deg" { fail .Unsupported }
+    }
+    for key in ["A_ORDER","B_ORDER","PV1_0","PV2_0","PV1_1","PV2_1"] {
+        if wcs_card(f,key).is_some() { fail .Unsupported }
+    }
+    let ra0 = wcs_num(f,"CRVAL1")?*std.f64.PI/180.0
+    let dec0 = wcs_num(f,"CRVAL2")?*std.f64.PI/180.0
+    if ra0 < 0.0 || ra0 >= 2.0*std.f64.PI || dec0 <= -std.f64.PI/2.0 || dec0 >= std.f64.PI/2.0 { fail .Header }
+    let crpix1 = wcs_num(f,"CRPIX1")?
+    let crpix2 = wcs_num(f,"CRPIX2")?
+    let cd1 = wcs_num(f,"CD1_1")?
+    let cd2 = wcs_num(f,"CD1_2")?
+    let cd3 = wcs_num(f,"CD2_1")?
+    let cd4 = wcs_num(f,"CD2_2")?
+    let det = cd1*cd4-cd2*cd3
+    if det == 0.0 || !std.f64.is_finite(det) { fail .Header }
+    let dx = x+1.0-crpix1
+    let dy = y+1.0-crpix2
+    let xi = (cd1*dx+cd2*dy)*std.f64.PI/180.0
+    let eta = (cd3*dx+cd4*dy)*std.f64.PI/180.0
+    let rho = std.f64.sqrt(xi*xi+eta*eta)
+    if !std.f64.is_finite(rho) || rho >= std.f64.PI/2.0 { fail .Arguments }
+    wcs_deproject(xi,eta,ra0,dec0)
+}
+
+
+priv fn sky_card(key: str, value: str) -> str {
+    let line = key.clone()
+    line.push(std.text.repeat(" ",8-key.len()))
+    line.push("= ")
+    if value.len() < 20 && !value.starts_with("'") { line.push(std.text.repeat(" ",20-value.len())) }
+    line.push(value)
+    line.push(std.text.repeat(" ",80-line.len()))
+    line
+}
+
+// Least squares in the tangent plane of the first supplied catalog star.
+// Solve the affine coefficients after centering to reduce cancellation.
+pub fn solve_tan(mut f: Frame, ties: Vec<f64>) -> f64 fails { Problem } {
+    if ties.len() < 12 || ties.len()%4 != 0 || ties.len() > 4096 { fail .Arguments }
+    for v in ties { if !std.f64.is_finite(v) { fail .Arguments } }
+    let n = ties.len()/4
+    let rad = std.f64.PI/180.0
+    let ra = ties[2]*rad
+    let dec = ties[3]*rad
+    let means = Vec.filled<f64>(4,0.0)
+    let rows: Vec<Vec<f64>> = []
+    for i in 0..n {
+        let x = ties[i*4]
+        let y = ties[i*4+1]
+        let a = ties[i*4+2]
+        let d = ties[i*4+3]
+        if x < 0.0 || y < 0.0 || x >= f.w.to_f64() || y >= f.h.to_f64() || a < 0.0 || a >= 360.0 || std.f64.abs(d) >= 90.0 { fail .Arguments }
+        if std.f64.sin(d*rad)*std.f64.sin(dec)+std.f64.cos(d*rad)*std.f64.cos(dec)*std.f64.cos(a*rad-ra) < 0.8 { fail .Arguments }
+        let p = wcs_project(Point { x:a,y:d },ra,dec)
+        let row: Vec<f64> = [x,y,p.x/rad,p.y/rad]
+        for j in 0..4 { means[j] += row[j]/n.to_f64() }
+        rows.push(move row)
+    }
+    let xx: f64 = 0.0
+    let yy: f64 = 0.0
+    let xy: f64 = 0.0
+    let sums = Vec.filled<f64>(4,0.0)
+    for r in rows {
+        let x = r[0]-means[0]
+        let y = r[1]-means[1]
+        xx += x*x
+        xy += x*y
+        yy += y*y
+        for j in 0..2 {
+            sums[j*2] += x*(r[j+2]-means[j+2])
+            sums[j*2+1] += y*(r[j+2]-means[j+2])
+        }
+    }
+    let det = xx*yy-xy*xy
+    if det <= 1.0e-12*(xx+yy)*(xx+yy) { fail .Arguments }
+    let cd: Vec<f64> = []
+    for j in 0..2 {
+        cd.push((sums[j*2]*yy-sums[j*2+1]*xy)/det)
+        cd.push((sums[j*2+1]*xx-sums[j*2]*xy)/det)
+    }
+    let area = cd[0]*cd[3]-cd[1]*cd[2]
+    if !std.f64.is_finite(area) || std.f64.abs(area) < 1.0e-18 { fail .Arguments }
+    let cx = means[0]-(cd[3]*means[2]-cd[1]*means[3])/area
+    let cy = means[1]-(cd[0]*means[3]-cd[2]*means[2])/area
+    let sum: f64 = 0.0
+    for r in rows {
+        for j in 0..2 {
+            let e = cd[j*2]*(r[0]-cx)+cd[j*2+1]*(r[1]-cy)-r[j+2]
+            sum += e*e
+        }
+    }
+    let rms = std.f64.sqrt(sum/n.to_f64())*3600.0
+    let cards: Vec<str> = []
+    for c in f.cards {
+        if c.len() != 80 { fail .Header }
+        let key = c[0..8].clone().trim()
+        let keep = true
+        for prefix in ["CRVAL","CRPIX","CTYPE","CDELT","CD1_","CD2_","PC1_","PC2_","CROTA","PV1_","PV2_","CUNIT","A_","B_","AP_","BP_","WCS","RADESYS","EQUINOX","LONPOLE","LATPOLE","BMRMS"] {
+            if key.starts_with(prefix) { keep = false }
+        }
+        if keep { cards.push(c.clone()) }
+    }
+    cards.push(sky_card("CTYPE1","'RA---TAN'"))
+    cards.push(sky_card("CTYPE2","'DEC--TAN'"))
+    cards.push(sky_card("RADESYS","'ICRS'"))
+    let keys: Vec<str> = ["CRVAL1","CRVAL2","CRPIX1","CRPIX2","CD1_1","CD1_2","CD2_1","CD2_2","BMRMS"]
+    let vals: Vec<f64> = [ties[2],ties[3],cx+1.0,cy+1.0,cd[0],cd[1],cd[2],cd[3],rms]
+    for i in 0..keys.len() {
+        let value = "${vals[i]}".replace("e","E")
+        if !std.f64.is_finite(vals[i]) || value.len() > 40 { fail .Arguments }
+        cards.push(sky_card(keys[i],value))
+    }
+    f.cards = move cards
+    rms
+}
+
+test "three-star TAN fit survives FITS including wrap through RA zero" {
+    let f = blank(32,32,1)
+    let rms = solve_tan(mut f,[8.0,8.0,359.99,0.0,18.0,8.0,0.01,0.0,8.0,18.0,359.99,0.02])?
+    assert rms < 0.00001
+    let g = fits(encode_fits(f)?)?
+    let p = sky_position(g,18.0,8.0)?
+    assert std.f64.abs(p.x-0.01) < 0.000001 && std.f64.abs(p.y) < 0.000001
+    assert (try solve_tan(mut f,[1.0,1.0,10.0,10.0,2.0,2.0,10.1,10.0,3.0,3.0,10.0,10.1])) is .Err(.Arguments)
+    assert f.cards == g.cards
+}

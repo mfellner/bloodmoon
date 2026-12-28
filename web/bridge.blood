@@ -77,6 +77,9 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         if p.len() != 3 { fail .Arguments }
         let a = measure(f,if f.planes == 3 { 1 } else { 0 },positive(p[0])?,positive(p[1])?,positive(p[2])?)?
         info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude}]"
+        if (try sky_position(f,a.x,a.y)) is .Ok(p) {
+            info = "[${a.x},${a.y},${a.flux},${a.sky},${a.fwhm},${a.magnitude},${p.x},${p.y}]"
+        }
     }
     let _ = put(std.bytes.of_str(info),mut out,0)?
     if mode == 0 || mode == 6 { return 1 }

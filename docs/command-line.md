@@ -2,6 +2,20 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
+## Sky coordinates and reference color
+
+For a small field, identify at least three non-collinear stars and supply their zero-based pixel centers and ICRS coordinates in degrees. The first star sets the tangent point. Use more than three for a meaningful fit residual. Replace the illustrative coordinates below with your own.
+
+```sh
+bloodmoon process input.fit solved.fit solve=8,8,359.99,0,14,8,0.01,0,8,14,359.99,0.02
+bloodmoon sky solved.fit 8.25 8
+bloodmoon header solved.fit
+```
+
+The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports plain RA/Dec TAN in degrees with explicit CD elements. It does not interpret SIP distortion. Geometry changes discard WCS. Apply the fit after geometry adjustments. A manual solution needs independent check stars.
+
+For a linear RGB exposure use `starcolor=X,Y,RADIUS,R/G,B/G` to match background-subtracted stellar flux ratios against a known reference. Green remains fixed. Avoid clipped or blended stars. This is a single-reference adjustment with no atmospheric correction.
+
 Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations. The weighted mean adjusts channel medians and estimates relative variance with adjacent differences. `rejection` counts outliers from the sigma method, with zero rejections below three samples. `drizzle` doubles both dimensions with a drop width of 0.8 input pixels. Choose translation or no registration, use inputs up to 3 MP and expect zero in uncovered pixels.
 
 Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.

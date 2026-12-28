@@ -87,6 +87,8 @@ You can try the editor without a telescope or a folder of exposures.
 
 In **Develop → Process**, select a rotation angle or flip an axis. Expand a tool group to try an adjustment. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
 
+Measure also reports sky coordinates on a supported TAN image. Use **Process → Fit sky coordinates** on the web or **Process → Advanced** on Mac with [known catalog stars](docs/command-line.md#sky-coordinates-and-reference-color). Export the processed FITS master to keep the solution.
+
 ## Stack exposures
 
 For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** works with dithered translations up to 3 MP per input. It cannot correct rotation.

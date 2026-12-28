@@ -221,6 +221,10 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
             reading(mut v,"Flux",std.text.fmt_f64_fixed(m.flux,4))
             reading(mut v,"FWHM","${std.text.fmt_f64_fixed(m.fwhm,2)} px")
             reading(mut v,"Instrumental mag",std.text.fmt_f64_fixed(m.magnitude,3))
+            if (try sky_position(s.frame,m.x,m.y)) is .Ok(sky) {
+                reading(mut v,"RA · °",std.text.fmt_f64_fixed(sky.x,6))
+                reading(mut v,"Dec · °",std.text.fmt_f64_fixed(sky.y,6))
+            }
         } else {
             label(mut v,"error","Check the image edge and source signal.",12.0,0xff9199,ui.FACE_MEDIUM)
         }

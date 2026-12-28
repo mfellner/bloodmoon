@@ -75,6 +75,8 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
                 }
             }
             if group == 4 && s.editing == 64 {
+                label(mut v,"wcs","solve=x,y,RA,Dec,…  ·  3+ stars in degrees",11.0,MUTED,ui.FACE_MEDIUM)
+                label(mut v,"color","starcolor=x,y,radius,R/G,B/G",11.0,MUTED,ui.FACE_MEDIUM)
                 label(mut v,"hint","Recipe operation, e.g. crop=0,0,512,512",11.0,MUTED,ui.FACE_MEDIUM)
                 v.row("command",ui.Box { gap: 6.0 }) { v =>
                     field(mut v,"Operation",s.command,3)

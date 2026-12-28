@@ -36,6 +36,29 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
     let val = if pos == token.len() { "" } else { token[pos+1..token.len()].clone() }
     let parts = val.split(",")
     match op {
+        "solve" => {
+            let ties: Vec<f64> = []
+            for entry in parts { ties.push(number(entry)?) }
+            let _ = solve_tan(mut f,ties)?
+        }
+        "starcolor" => {
+            if f.planes != 3 || parts.len() != 5 { fail .Arguments }
+            let x = positive(parts[0])?
+            let y = positive(parts[1])?
+            let r = positive(parts[2])?
+            let green = measure(f,1,x,y,r)?.flux
+            let gains: Vec<f64> = []
+            for i in 0..2 {
+                let expected = number(parts[3+i])?
+                let gain = green*expected/measure(f,i*2,x,y,r)?.flux
+                if gain < 0.01 || gain > 100.0 || !std.f64.is_finite(gain) { fail .Arguments }
+                gains.push(gain)
+            }
+            for i in 0..2 {
+                let base = i*2*f.w*f.h
+                for j in 0..f.w*f.h { f.data[base+j] *= gains[i].to_f32() }
+            }
+        }
         "background" => background(mut f)?
         "debayer" => f = debayer(f,val)?
         "crop" => {

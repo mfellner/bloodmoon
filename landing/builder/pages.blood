@@ -726,6 +726,7 @@ priv fn docs_page() -> web.Document {
         v.el("p") { v =>
             v.text("The magnifier follows the preview. Flux, centroid, estimated FWHM and instrumental magnitude use the processed mono or green plane before Light adjustments. Choose Zoom to aperture to inspect the same region in the main viewer.")
         }
+        v.p { v => v.text("Measure shows RA and Dec for a plain TAN sky solution with a CD matrix. In Process, choose Fit sky coordinates and enter X,Y,RA,Dec for at least three non-collinear catalog stars, separated by commas. Use zero-based pixels and ICRS degrees. Apply after cropping or rotating. Export a FITS master to keep the solution. Reference star color takes X,Y,radius and known red/green and blue/green flux ratios.") }
         v.el("h2") { v =>
             v.id("stack")
             v.text("Combine exposures")
