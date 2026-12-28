@@ -198,10 +198,19 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     let auto = automatic(m)
     let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"
     if mode == 1 {
+        let fit_report = false
         if (try wcs_num(f,"BMSTARS")) is .Ok(matches) {
             if (try wcs_num(f,"BMRMS")) is .Ok(error) {
                 info = "${info[0..info.len()-1].clone()},$matches,$error]"
+                fit_report = true
             }
+        }
+        if f.color_fit.len() == 4 {
+            if !fit_report {
+                info = "${info[0..info.len()-1].clone()},0,0]"
+            }
+            let fit = f.color_fit
+            info = "${info[0..info.len()-1].clone()},${fit[0]},${fit[1]},${fit[2]},${fit[3]}]"
         }
     }
     if mode == 0 && lines[0] != "inspect" { info = "${info[0..info.len()-1].clone()},${pixel_id(f)}]" }

@@ -18,6 +18,7 @@ bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
 bloodmoon catalog IMAGE STARS.csv RADIUS
+bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
 bloodmoon migrate GEOMETRY.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
@@ -275,6 +276,16 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             let op = field_recipe(csv) ?? { fail .Arguments }
             process_token(mut f,op)?
             save(a[3],f,force)?
+        }
+        "fieldcolor" => {
+            if n != 5 { fail .Arguments }
+            let f = load(a[1])?
+            let stat = std.sys.Fs.stat(a[2]) ?? { fail .Read }
+            if stat.len > 32768 { fail .Size }
+            let csv = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
+            let op = color_recipe(csv,positive(a[3])?) ?? { fail .Arguments }
+            process_token(mut f,op)?
+            save(a[4],f,force)?
         }
         "catalog" => {
             if n != 4 { fail .Arguments }

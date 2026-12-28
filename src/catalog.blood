@@ -114,3 +114,75 @@ test "a known standard calibrates a fainter target in a solved field" {
     assert std.f64.abs(number(row[7])?-12.5) < 0.000001 && row[8].is_empty()
     assert (try catalog_photometry(f,"id,ra,dec,known_mag\n=1,359.99,0,10",2)) is .Err(.Format)
 }
+
+// Standards supply expected linear camera-band ratios. Both channels
+// must agree for a star to enter the same consensus set.
+priv fn field_gains(f: Frame, radius: u64, standards: Vec<f64>) -> (f64,f64,u64) fails { Problem } {
+    if radius == 0 || radius > 100 || f.planes != 3 { fail .Arguments }
+    if standards.len() < 12 || standards.len() > 128 || standards.len()%4 != 0 { fail .Arguments }
+    let reds: Vec<f64> = []
+    let blues: Vec<f64> = []
+    let seen: Vec<Point> = []
+    for i in 0..standards.len()/4 {
+        let p = locate(f,standards[i*4],standards[i*4+1])?
+        if p.x < 0.0 || p.y < 0.0 || p.x >= f.w.to_f64() || p.y >= f.h.to_f64() { fail .Size }
+        let separation = (4*radius+1).to_f64()
+        for q in seen {
+            let dx = p.x-q.x
+            let dy = p.y-q.y
+            if dx*dx+dy*dy < separation*separation { fail .Arguments }
+        }
+        seen.push(p)
+        let x = (p.x+0.5).to_u64()
+        let y = (p.y+0.5).to_u64()
+        let r = measure(f,0,x,y,radius)?
+        let g = measure(f,1,x,y,radius)?
+        let b = measure(f,2,x,y,radius)?
+        for m in [r,g,b] {
+            let dx = m.x-p.x
+            let dy = m.y-p.y
+            if dx*dx+dy*dy > 2.25 { fail .NoStars }
+        }
+        let red = standards[i*4+2]*g.flux/r.flux
+        let blue = standards[i*4+3]*g.flux/b.flux
+        for gain in [red,blue] {
+            if gain <= 0.0 || !std.f64.is_finite(gain) { fail .Arguments }
+        }
+        reds.push(red)
+        blues.push(blue)
+    }
+    let r_sorted = reds.clone()
+    let b_sorted = blues.clone()
+    let center_r = median(mut r_sorted)
+    let center_b = median(mut b_sorted)
+    let accepted_r: Vec<f64> = []
+    let accepted_b: Vec<f64> = []
+    for i in 0..reds.len() {
+        if std.f64.abs(reds[i]/center_r-1.0) > 0.1 || std.f64.abs(blues[i]/center_b-1.0) > 0.1 { continue }
+        accepted_r.push(reds[i])
+        accepted_b.push(blues[i])
+    }
+    if accepted_r.len() < 3 || accepted_r.len()*2 <= reds.len() { fail .NoStars }
+    let red = median(mut accepted_r)
+    let blue = median(mut accepted_b)
+    if red < 0.01 || red > 100.0 || blue < 0.01 || blue > 100.0 { fail .Arguments }
+    (red,blue,accepted_r.len())
+}
+
+test "catalog color rejects duplicate standards and inconsistent ratios" {
+    let f = blank(96,96,3)
+    let _ = solve_tan(mut f,[20.0,20.0,10.0,10.0,64.0,20.0,10.1,10.0,20.0,64.0,10.0,10.1])?
+    for j in [1940u64,1984,6164] {
+        f.data[j] = 50.0
+        f.data[9216+j] = 100.0
+        f.data[18432+j] = 200.0
+    }
+    let csv = "ra,dec,red_green,blue_green\n10,10,1,1\n10.1,10,1,1\n10,10.1,1,1"
+    let op = color_recipe(csv,3) ?? { assert false; return }
+    let bad = "fieldcolor=3,10,10,1,1,10.1,10,1,1,10,10.1,0.2,1"
+    assert (try process_token(mut f,bad)) is .Err(.NoStars)
+    assert (try process_token(mut f,"fieldcolor=3,10,10,1,1,10,10,1,1,10,10.1,1,1")) is .Err(.Arguments)
+    assert f.data[1940] == 50.0
+    process_token(mut f,op)?
+    for c in 0..3 { assert f.data[c*9216+1940] == 100.0 }
+}

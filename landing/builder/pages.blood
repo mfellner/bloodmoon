@@ -489,6 +489,14 @@ priv fn app_page() -> web.Document {
                         v.el("input") { v => v.id("identifyFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true) }
                         v.button { v => v.id("identifyButton"); v.text("Identify field from CSV…") }
                         v.button { v => v.id("catalogButton"); v.text("Measure CSV…") }
+                        v.div { v =>
+                            v.id("colorControl")
+                            v.bool_attr("hidden",true)
+                            v.p { v => v.text("For linear RGB with a TAN solution, supply 3–32 isolated standards. Use the CSV header ra,dec,red_green,blue_green. Use expected linear flux ratios.") }
+                            v.el("input") { v => v.id("colorFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true) }
+                            v.button { v => v.id("colorButton"); v.text("Calibrate color from CSV…") }
+                            v.p { v => v.id("colorFit"); v.attr("role","status"); v.bool_attr("hidden",true) }
+                        }
                         v.button { v => v.id("hideMarks"); v.bool_attr("hidden",true); v.text("Clear labels") }
                     }
                     v.el("h2") { v =>
@@ -778,7 +786,7 @@ priv fn docs_page() -> web.Document {
         v.el("p") { v =>
             v.text("The magnifier follows the preview. Flux, centroid, estimated FWHM and instrumental magnitude use the processed mono or green plane before Light adjustments. Choose Zoom to aperture to inspect the same region in the main viewer.")
         }
-        v.p { v => v.text("Measure shows RA and Dec for a plain TAN sky solution with a CD matrix. In Process, choose Fit sky coordinates and enter X,Y,RA,Dec for at least three non-collinear catalog stars, separated by commas. Use zero-based pixels and ICRS degrees. Apply after cropping or rotating. Export a FITS master to keep the solution. Reference star color takes X,Y,radius and known red/green and blue/green flux ratios.") }
+        v.p { v => v.text("Measure shows RA and Dec for a plain TAN sky solution with a CD matrix. In Process, choose Fit sky coordinates and enter X,Y,RA,Dec for at least three non-collinear catalog stars, separated by commas. Use zero-based pixels and ICRS degrees. Apply after cropping or rotating. Export a FITS master to keep the solution. Reference star color takes X,Y,radius and known red/green and blue/green flux ratios. For linear RGB with a TAN solution, use Measure → Calibrate color from CSV. Use the header ra,dec,red_green,blue_green with 3–32 isolated stars and expected linear flux ratios in your filters. Separate stars by more than four aperture radii. At least three stars and a majority must agree within 10% in both channels. Check an independent star before stretching.") }
         v.p { v => v.text("In Measure, open Identify field & catalog photometry. For a small field, use Identify field from CSV with 5–24 bright stars in the same CSV format, brightest first. The solver matches sky positions to detected stars in either orientation and adds a reversible Process step. Check a star you left out before relying on the solution. Save a FITS master to retain the coordinates.") }
         v.p { v => v.text("Catalog photometry measures up to 128 known positions on a solved image. Load a CSV headed id,ra,dec,known_mag with at least one comparison magnitude and ? for unknowns. Keep every sky ring inside the image. The downloaded CSV reports the median zero point and RMS residual of the supplied standards. The first 24 labels appear on the preview only.") }
         v.el("h2") { v =>

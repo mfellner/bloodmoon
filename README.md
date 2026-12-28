@@ -91,6 +91,8 @@ In **Develop → Process**, select a rotation angle or flip an axis. Expand a to
 
 Use **Measure → Identify field from CSV** for a small field with 5–24 bright stars of known RA and Dec. Put the brightest first in a [local catalog](docs/command-line.md#sky-coordinates-and-reference-color). The fit tries both image orientations and reports the number of matches and the RMS error. Check a star you left out before trusting the coordinates.
 
+For a solved linear RGB image, open **Measure → Calibrate color from CSV**. Provide [expected R/G and B/G ratios](docs/command-line.md#sky-coordinates-and-reference-color) for 3–32 isolated standards. Check the accepted count and channel gains before applying a stretch. Use Undo or toggle **Catalog color** in Process to compare.
+
 Measure also reports sky coordinates on a supported TAN image. Use **Process → Fit sky coordinates** on the web or **Process → Advanced** on Mac with [known catalog stars](docs/command-line.md#sky-coordinates-and-reference-color). Export the processed FITS master to keep the solution.
 
 In **Process → Calibration & optics**, use **Hot & cold pixels** on individual exposures. Start at 6 sigma. Enter `6,cfa` on a raw Bayer mosaic before Debayer. Compare at 100% because unresolved stars can resemble defects. For mapped defects choose **Bad pixel map**. Supply a CSV with the header `x,y` or `cfa_x,cfa_y` for a raw Bayer frame and one zero-based column,row pair per line from the top left. The recipe stores the coordinates. Use **Lens distortion** after Debayer and before sky fitting, with coefficients calibrated for your lens.

@@ -29,6 +29,7 @@ priv fn Editor.modes(mut s: Editor) {
     s.press("before",view == "original")
     s.flag("marks","hidden",view == "original")
     s.flag("catalogButton","disabled",view == "original")
+    s.flag("colorButton","disabled",view == "original")
     s.flag("identifyButton","disabled",view == "original")
     s.press("screen",view == "screen")
     s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
@@ -286,6 +287,11 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let before = s.history.view == "original"
         s.text("measureContext",if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" })
         let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= 24.0
+        s.flag("colorControl","hidden",meta[2] != 3.0)
+        s.flag("colorFit","hidden",before || meta.len() < 16)
+        if !before && meta.len() >= 16 {
+            s.text("colorFit","Accepted ${meta[12].to_u64()} of ${meta[13].to_u64()} · R ×${std.text.fmt_f64_fixed(meta[14],3)} · B ×${std.text.fmt_f64_fixed(meta[15],3)}")
+        }
         s.flag("solution","hidden",!solved)
         if solved {
             let count = meta[10].to_u64()

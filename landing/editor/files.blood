@@ -28,13 +28,19 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         } else if e[1] == s.catalog_id {
             s.catalog_id = ""
             if s.busy || s.reviewing || s.history.view == "original" || s.current.id.is_empty() { return }
-            if s.mapping {
+            if s.csv_kind == "colorFile" {
+                let op = color_recipe(e[2],s.viewport.radius) ?? { s.status("Use 3–32 standards with ra,dec,red_green,blue_green.",true); return }
+                s.set_step("fieldcolor",op)
+                s.change()
+                return
+            }
+            if s.csv_kind == "mapFile" {
                 let op = pixel_recipe(e[2]) ?? { s.status("Use a pixel CSV with x,y or cfa_x,cfa_y header.",true); return }
                 s.set_step("badpixels",op)
                 s.change()
                 return
             }
-            if s.identifying {
+            if s.csv_kind == "identifyFile" {
                 let op = field_recipe(e[2]) ?? { s.status("Use a CSV of 5–24 bright stars with id,ra,dec,known_mag.",true); return }
                 s.set_step("identify",op)
                 s.change()
@@ -70,9 +76,9 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         if e[1] == "editsFile" {
             if f.size > 262144 || !s.edits_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one history under 256 KiB.",true) }
             else { s.edits_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
-        } else if e[1] == "mapFile" || e[1] == "catalogFile" || e[1] == "identifyFile" {
+        } else if e[1] == "colorFile" || e[1] == "mapFile" || e[1] == "catalogFile" || e[1] == "identifyFile" {
             if f.size > 32768 || !s.catalog_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one CSV under 32 KiB.",true) }
-            else { s.mapping = e[1] == "mapFile"; s.identifying = e[1] == "identifyFile"; s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
+            else { s.csv_kind = e[1].clone(); s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "manifest" {
             if f.size > 65536 || !s.manifest_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one session under 64 KiB.",true) }
             else { s.manifest_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }

@@ -58,3 +58,25 @@ test "pixel CSV maps are portable and reject mixed content" {
     assert pixel_recipe("cfa_x,cfa_y\r\n8,9\r\n") == .Some("badpixels=8,9,cfa")
     for bad in ["x,y","x,y\n4,5\nmono","x,y\n1,2,3","Y,X\n1,2"] { assert pixel_recipe(bad) is .None }
 }
+
+pub fn color_recipe(data: str, radius: u64) -> Option<str> {
+    if radius == 0 || radius > 100 || data.len() > 32768 { return .None }
+    let lines = data.lines()
+    if lines.len() < 4 || lines[0].trim() != "ra,dec,red_green,blue_green" { return .None }
+    let fields: Vec<str> = []
+    for i in 1..lines.len() {
+        let line = lines[i].trim()
+        if line.is_empty() { continue }
+        let row = line.split(",")
+        if row.len() != 4 || fields.len() >= 128 { return .None }
+        for item in row {
+            let v = std.num.parse_f64(item.trim()) ?? { return .None }
+            if !std.f64.is_finite(v) { return .None }
+            fields.push("$v")
+        }
+    }
+    if fields.len() < 12 { return .None }
+    let op = "fieldcolor=$radius,${std.text.join(fields,",")}"
+    if op.len() > 4096 { return .None }
+    .Some(move op)
+}

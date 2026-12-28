@@ -11,6 +11,7 @@ priv fn tools() -> Vec<Tool> {
     [
         Tool {key:"identify",label:"Identify field",hint:"5–24 RA,Dec pairs · or use CSV in Measure"},
         Tool {key:"solve",label:"Fit sky coordinates",hint:"Repeat X,Y,RA°,Dec° for 3+ stars, comma separated"},
+        Tool {key:"fieldcolor",label:"Catalog color",hint:"Use CSV in Measure or radius and RA,Dec,R/G,B/G groups"},
         Tool {key:"starcolor",label:"Reference star color",hint:"X,Y,radius,expected R/G,expected B/G"},
         Tool {key:"background",label:"Remove gradient"}, Tool {key:"scnr",label:"Reduce green"},
         Tool {key:"mono",label:"Monochrome"}, Tool {key:"median",label:"Median denoise"},
@@ -49,7 +50,7 @@ pub fn Editor.tools(mut s: Editor) {
             v.attr("label",group)
             for t in list {
                 let category = match t.key {
-                    "identify" | "solve" | "starcolor" | "background" | "scnr" | "mono" => "Sky & color"
+                    "identify" | "solve" | "fieldcolor" | "starcolor" | "background" | "scnr" | "mono" => "Sky & color"
                     "cosmetic" | "badpixels" | "debayer" | "lens" => "Calibration & optics"
                     "starmask" | "range" | "stars" | "starless" | "stargain" => "Stars & masks"
                     "crop" | "cropbottom" | "bin" => "Geometry"
@@ -107,6 +108,7 @@ pub fn Editor.panel(mut s: Editor) {
             let n = std.num.parse_u64(field(parts,1)) ?? 90
             if step.on { angle = n }
             label.push(" · $n°")
+        } else if t.key == "fieldcolor" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/4} standards")
         } else if t.key == "badpixels" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/2} pixels")
         } else if t.key == "identify" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/2} catalog stars")
         } else if t.key == "crop" && parts.len() > 1 {

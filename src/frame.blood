@@ -8,6 +8,7 @@ pub struct Frame {
     data: Vec<f32>
     cards: Vec<str> = []
     mosaic: bool = false
+    color_fit: Vec<f64> = []
 }
 
 @derive(Show, Eq, Copy)

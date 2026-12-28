@@ -85,7 +85,7 @@ priv fn tool_title(op: str) -> str {
         "mono" => "Monochrome", "scnr" => "Reduce green", "debayer" => "Debayer",
         "bias" => "Master bias", "dark" => "Master dark", "flat" => "Master flat",
         "denoise" => "Multiscale denoise", "starmask" => "Star mask", "range" => "Range mask",
-        "identify" => "Identify field",
+        "identify" => "Identify field", "fieldcolor" => "Catalog color",
         "cosmetic" => "Hot & cold pixels", "badpixels" => "Bad pixel map", "lens" => "Lens distortion",
         "stars" => "Stars only", "starless" => "Reduce stars", "stargain" => "Star brightness",
         "wavelet" => "Wavelets", "deconv" => "Deconvolution", _ => shorten(step_key(op),17)
@@ -120,7 +120,7 @@ priv fn set_tool(mut s: Studio, op: str, custom: bool) needs { std.sys.Fs } fail
 }
 
 priv fn scalar_tool(key: str) -> bool {
-    let keys: Vec<str> = ["denoise","starmask","range","stars","starless","stargain","cosmetic","lens","identify","badpixels"]
+    let keys: Vec<str> = ["denoise","starmask","range","stars","starless","stargain","cosmetic","lens","identify","badpixels","fieldcolor"]
     keys.contains(key)
 }
 

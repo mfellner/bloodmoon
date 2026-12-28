@@ -219,6 +219,15 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
             if (try wcs_num(s.frame,"BMRMS")) is .Ok(rms) { reading(mut v,"Fit RMS","${std.text.fmt_f64_fixed(rms,3)}″") }
         }
         button(mut v,"catalog","Measure catalog CSV…",.Catalog,false)
+        if c == 1 {
+            button(mut v,"fieldcolor","Calibrate color from CSV…",.FieldColor,false)
+            label(mut v,"colorHint","3–32 standards · linear R/G and B/G",11.0,MUTED,ui.FACE_MEDIUM)
+            let fit = s.frame.color_fit
+            if fit.len() == 4 {
+                reading(mut v,"Accepted","${fit[0].to_u64()} of ${fit[1].to_u64()} stars")
+                reading(mut v,"Gains","R ×${std.text.fmt_f64_fixed(fit[2],3)} · B ×${std.text.fmt_f64_fixed(fit[3],3)}")
+            }
+        }
     }
     if s.target is .Some(p) {
         reading(mut v,"Peak pixel","${p.x}, ${p.y}")

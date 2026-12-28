@@ -62,6 +62,21 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
             for entry in parts { ties.push(number(entry)?) }
             let _ = solve_tan(mut f,ties)?
         }
+        "fieldcolor" => {
+            if parts.len() < 13 || parts.len() > 129 { fail .Arguments }
+            let values: Vec<f64> = []
+            for i in 1..parts.len() { values.push(number(parts[i])?) }
+            let (r,b,used) = field_gains(f,positive(parts[0])?,values)?
+            let plane = f.w*f.h
+            for i in 0..plane {
+                if !std.f32.is_finite(f.data[i]*r.to_f32()) || !std.f32.is_finite(f.data[2*plane+i]*b.to_f32()) { fail .NonFinite }
+            }
+            for i in 0..plane {
+                f.data[i]*=r.to_f32()
+                f.data[2*plane+i]*=b.to_f32()
+            }
+            f.color_fit = [used.to_f64(),(values.len()/4).to_f64(),r,b]
+        }
         "starcolor" => {
             if f.planes != 3 || parts.len() != 5 { fail .Arguments }
             let x = positive(parts[0])?
