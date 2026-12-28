@@ -13,7 +13,7 @@ The goal is to complete an observing session from camera files to a scientifical
 | [Web](web.md) | [Browser editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/) | Published on GitHub Pages |
 | [0.4.1–1.0](roadmap.md) | Frame selection through validated Siril replacement | In progress. See [measurements and remaining checks](release-plan.md). |
 
-[Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)
+[Repeat the scientific comparisons](corpus-v1.md) · [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)
 
 ## Web research
 

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "benchmark": {
+    "warmups": 1,
+    "runs": 3
+  },
+  "fields": [
+    {
+      "id": "Orion",
+      "variable": "NARROWBAND_DIR",
+      "source": "https://www.simg.de/nebulae3/dr0_2/index.html#hips",
+      "credit": "Stefan Ziegenbalg, Northern Sky Narrowband Survey DR0.2. CC BY-NC-SA 4.0. See survey terms and WHAM attribution.",
+      "files": [
+        {
+          "name": "sii.fits",
+          "url": "https://www.simg.de/nebulae3/dr0_2/sii/Norder6/Dir20000/Npix21439.fits",
+          "sha256": "1cfc02e6214385e6b96c3547a6090cb7b3d1fee66b5f2184dadd91d0a785c840"
+        },
+        {
+          "name": "halpha.fits",
+          "url": "https://www.simg.de/nebulae3/dr0_2/halpha/Norder6/Dir20000/Npix21439.fits",
+          "sha256": "461b4402bc4596fbf75b23c8ad509e9564ddd69f04d6f3d35baad7b74d5c3d10"
+        },
+        {
+          "name": "oiii.fits",
+          "url": "https://www.simg.de/nebulae3/dr0_2/oiii/Norder6/Dir20000/Npix21439.fits",
+          "sha256": "710577b1b1bcca22e1fe99f7cdbc12bcc3ac0822de8072fa77c4169a36f879ab"
+        }
+      ],
+      "args": [
+        "stack",
+        "sho:SHO",
+        "result.fit"
+      ]
+    },
+    {
+      "id": "Asteroid",
+      "variable": "ASTEROID_DIR",
+      "source": "https://www.schoolsobservatory.org/discover/activities/hunting_for_asteroids",
+      "credit": "The Schools’ Observatory, Hunting for Asteroids educational files.",
+      "archive": {
+        "url": "https://www.schoolsobservatory.org/sites/default/files/Hunt%20Asteroids%20Data%20Files.zip",
+        "sha256": "a34c169f3fd6300423a6dbf5e840501f618bc9ab0a297b6be820ac6dfa52de20"
+      },
+      "files": [
+        {
+          "name": "ah-demo-1.fits",
+          "entry": "Hunt Asteroids Data Files/ah-demo-1.fits",
+          "sha256": "0f5105e5c90e7d7a38c8aea81112dcf8aef5ef06efe2be7a2443ff10f387f7f1"
+        },
+        {
+          "name": "ah-demo-2.fits",
+          "entry": "Hunt Asteroids Data Files/ah-demo-2.fits",
+          "sha256": "a8e428f34f162cb9db9839743088f9685600998d5e185822443a0d3e4f99f01d"
+        },
+        {
+          "name": "ah-demo-3.fits",
+          "entry": "Hunt Asteroids Data Files/ah-demo-3.fits",
+          "sha256": "b880722679d5f7d4e344104557de0e9b9a22d10877d2a0285cebb74cc178180e"
+        },
+        {
+          "name": "ah-demo-4.fits",
+          "entry": "Hunt Asteroids Data Files/ah-demo-4.fits",
+          "sha256": "6feec1a6e68899b54b7a25c2f36c471ac3d4fe69aa6d8993af615bf602e375f9"
+        }
+      ],
+      "args": [
+        "stack",
+        "mean",
+        "result.fit",
+        "--track=12,9.66667,178,701"
+      ]
+    },
+    {
+      "id": "M13",
+      "variable": "M13_DIR",
+      "source": "https://learn.astropy.org/tutorials/FITS-images.html",
+      "credit": "Astropy FITS tutorial, five M13 blue frames.",
+      "files": [
+        {
+          "name": "M13_blue_0001.fits",
+          "url": "https://raw.githubusercontent.com/astropy/astropy-data/268364ef8954367a4d3defadd6bf5fc8b1445542/tutorials/FITS-images/M13_blue_0001.fits",
+          "sha256": "431d16b0563597f5d669c45e7c5dcce7e25d068191f01e10350108d41916bfa8"
+        },
+        {
+          "name": "M13_blue_0002.fits",
+          "url": "https://raw.githubusercontent.com/astropy/astropy-data/268364ef8954367a4d3defadd6bf5fc8b1445542/tutorials/FITS-images/M13_blue_0002.fits",
+          "sha256": "6e74cadb7d8024b00ba818950cf2ec7971b09b611505f56146cc1221bf804491"
+        },
+        {
+          "name": "M13_blue_0003.fits",
+          "url": "https://raw.githubusercontent.com/astropy/astropy-data/268364ef8954367a4d3defadd6bf5fc8b1445542/tutorials/FITS-images/M13_blue_0003.fits",
+          "sha256": "80cd65880256125691d9efb96d202ef7038f1e016ec4b412c85766f3f1548aa6"
+        },
+        {
+          "name": "M13_blue_0004.fits",
+          "url": "https://raw.githubusercontent.com/astropy/astropy-data/268364ef8954367a4d3defadd6bf5fc8b1445542/tutorials/FITS-images/M13_blue_0004.fits",
+          "sha256": "46589acd85ca1000f19a560d78298d9c5d5b1a024b57fcfd4393c409db9e9459"
+        },
+        {
+          "name": "M13_blue_0005.fits",
+          "url": "https://raw.githubusercontent.com/astropy/astropy-data/268364ef8954367a4d3defadd6bf5fc8b1445542/tutorials/FITS-images/M13_blue_0005.fits",
+          "sha256": "ce67cbc02509866750a719651d6b890345ef64b3a2dcbb90aa905c4aef0e6fee"
+        }
+      ],
+      "args": [
+        "stack",
+        "sigma",
+        "result.fit",
+        "--correlation"
+      ]
+    }
+  ]
+}

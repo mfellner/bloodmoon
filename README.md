@@ -172,7 +172,7 @@ For a full master, keep **All** channels, **Full size** and an empty crop. Integ
 
 **To keep working later**, save a recipe with **File → Save Recipe…**. History lasts for the current session. A recipe stores the steps and settings, so keep the source image, any stacked master and referenced calibration files. Reopen the image and choose **File → Load Recipe…** to replay it.
 
-[Editing, measurements and export options](docs/editing.md) · [Supported formats and limits](tracking/NOTES.md)
+[Editing, measurements and export options](docs/editing.md) · [Supported formats and limits](tracking/NOTES.md) · [Reproduce the benchmarks](tracking/corpus-v1.md)
 
 ## Use Terminal
 

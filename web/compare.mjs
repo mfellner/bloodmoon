@@ -7,6 +7,8 @@ import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
 import {execute} from '../build/site/host/task.mjs'
 
+const corpus = JSON.parse(readFileSync(new URL('./corpus-v1.json',import.meta.url)))
+const filesFor = key => corpus.fields.find(field=>field.variable===key).files
 const cli = resolve('build/BloodMoon.app/Contents/MacOS/bloodmoon')
 const siril = process.env.SIRIL_CLI || 'siril-cli'
 const engine = await WebAssembly.compile(readFileSync('build/site/engine.wasm'))
@@ -97,12 +99,8 @@ try {
   if (process.env.NARROWBAND_DIR) {
     const dir=join(root,'narrowband')
     mkdirSync(dir)
-    const inputs=['sii.fits','halpha.fits','oiii.fits']
-    const hashes=[
-      '1cfc02e6214385e6b96c3547a6090cb7b3d1fee66b5f2184dadd91d0a785c840',
-      '461b4402bc4596fbf75b23c8ad509e9564ddd69f04d6f3d35baad7b74d5c3d10',
-      '710577b1b1bcca22e1fe99f7cdbc12bcc3ac0822de8072fa77c4169a36f879ab'
-    ]
+    const inputs=filesFor('NARROWBAND_DIR').map(f=>f.name)
+    const hashes=filesFor('NARROWBAND_DIR').map(f=>f.sha256)
     const files=inputs.map((name,i)=>{
       const data=readFileSync(join(process.env.NARROWBAND_DIR,name))
       assert.equal(createHash('sha256').update(data).digest('hex'),hashes[i])
@@ -133,13 +131,7 @@ try {
   if (process.env.ASTEROID_DIR) {
     const dir=join(root,'asteroid')
     mkdirSync(dir)
-    const inputs=[
-      '0f5105e5c90e7d7a38c8aea81112dcf8aef5ef06efe2be7a2443ff10f387f7f1',
-      'a8e428f34f162cb9db9839743088f9685600998d5e185822443a0d3e4f99f01d',
-      'b880722679d5f7d4e344104557de0e9b9a22d10877d2a0285cebb74cc178180e',
-      '6feec1a6e68899b54b7a25c2f36c471ac3d4fe69aa6d8993af615bf602e375f9'
-    ].map((hash,i)=>{
-      const name='ah-demo-'+(i+1)+'.fits'
+    const inputs=filesFor('ASTEROID_DIR').map(({name,sha256:hash})=>{
       const data=readFileSync(join(process.env.ASTEROID_DIR,name))
       assert.equal(createHash('sha256').update(data).digest('hex'),hash,name)
       writeFileSync(join(dir,name),data)
@@ -185,15 +177,7 @@ try {
   if (process.env.M13_DIR) {
     const dir=join(root,'M13')
     mkdirSync(dir)
-    const hashes=[
-      '431d16b0563597f5d669c45e7c5dcce7e25d068191f01e10350108d41916bfa8',
-      '6e74cadb7d8024b00ba818950cf2ec7971b09b611505f56146cc1221bf804491',
-      '80cd65880256125691d9efb96d202ef7038f1e016ec4b412c85766f3f1548aa6',
-      '46589acd85ca1000f19a560d78298d9c5d5b1a024b57fcfd4393c409db9e9459',
-      'ce67cbc02509866750a719651d6b890345ef64b3a2dcbb90aa905c4aef0e6fee'
-    ]
-    const names=hashes.map((hash,i)=>{
-      const name='M13_blue_000'+(i+1)+'.fits'
+    const names=filesFor('M13_DIR').map(({name,sha256:hash})=>{
       const data=readFileSync(join(process.env.M13_DIR,name))
       assert.equal(createHash('sha256').update(data).digest('hex'),hash,name)
       writeFileSync(join(dir,name),data)
