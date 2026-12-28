@@ -1,0 +1,342 @@
+namespace astro_editor
+
+priv struct Selection {
+    files: Vec<File> = []
+    reference: str = ""
+    message: str = ""
+    pixels: u64 = 0
+    size: u64 = 0
+}
+
+priv fn shape(f: File) -> str {
+    if f.meta.is_empty() { return if f.error.is_empty() { "Pending" } else { "Problem" } }
+    let channels = if f.meta[2] == 3.0 { "RGB" } else { "Mono" }
+    "${f.meta[0].to_u64()} × ${f.meta[1].to_u64()} $channels"
+}
+
+priv fn Editor.position(s: Editor, id: str) -> u64 {
+    for i in 0..s.frames.len() { if s.frames[i].id == id { return i } }
+    s.frames.len()
+}
+
+pub fn Editor.frame_info(s: Editor) -> Vec<f64> {
+    for f in s.frames { if f.id == s.selected { return f.meta.clone() } }
+    []
+}
+
+// One ordered selection drives the recap, eligibility and engine input.
+priv fn Editor.selection(s: Editor) -> Selection {
+    let run = Selection {}
+    for f in s.frames {
+        if !f.on { continue }
+        run.files.push(f.clone())
+        run.size += f.size+4
+        if !f.meta.is_empty() {
+            run.pixels += (f.meta[0]*f.meta[1]).to_u64()
+            if s.align != "off" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
+        }
+    }
+    if run.size > 160*1024*1024 { run.message = "Over 160 MiB. Exclude files or use the Mac app."; return run }
+    if run.pixels > 24000000 { run.message = "Over 24 MP. Exclude frames or use the Mac app."; return run }
+    let reference = ""
+    for f in run.files {
+        if !f.error.is_empty() { run.message = "${f.name} · ${f.error} Exclude this frame."; return run }
+        if f.meta.is_empty() { run.message = "Checking ${f.name}…"; return run }
+        if reference.is_empty() { reference = shape(f) }
+        else if shape(f) != reference {
+            run.message = "${f.name} is ${shape(f)}. Expected $reference. Exclude mismatched frames."
+            return run
+        }
+    }
+    if !run.reference.is_empty() {
+        for i in 0..run.files.len() {
+            if run.files[i].id == run.reference {
+                let f = run.files.remove(i) ?? { break }
+                let ordered: Vec<File> = [move f]
+                for other in run.files { ordered.push(other.clone()) }
+                run.files = move ordered
+                break
+            }
+        }
+    }
+    run
+}
+
+priv fn Editor.swap_view(mut s: Editor, active: bool) {
+    let old = s.viewport.clone()
+    s.viewport = s.review_view.clone()
+    s.viewport.width = old.width
+    s.viewport.height = old.height
+    s.viewport.first = ""
+    s.viewport.second = ""
+    s.review_view = move old
+    s.reviewing = active
+    s.cmd(["prop","main","className",if active { "stacking" } else { "" }])
+    s.press("develop",!active)
+    s.press("stack",active)
+    s.flag("inspector","hidden",active)
+    s.flag("review","hidden",!active)
+    s.flag("canvas","hidden",active)
+    s.flag("open","disabled",active)
+    s.flag("export","disabled",active || s.current.id.is_empty())
+    s.flag("preview","hidden",true)
+    s.flag("empty","hidden",true)
+    s.layout()
+}
+
+pub fn Editor.develop(mut s: Editor) {
+    if !s.reviewing { return }
+    if !s.task.is_empty() { s.cancel() }
+    s.swap_view(false)
+    s.status("Ready")
+}
+
+priv fn Editor.recap(mut s: Editor) {
+    let run = s.selection()
+    let n = run.files.len()
+    let amount = s.frames.len()
+    let index = s.position(s.selected)
+    let message = run.message.clone()
+    s.text("stackError",message)
+    s.text("stackCount","$n of $amount included · ${std.text.fmt_f64_fixed(run.pixels.to_f64()/1000000.0,1)} MP")
+    s.text("integrate",if n < 2 { "Include at least 2 frames" } else { "Stack $n frames" })
+    s.flag("integrate","disabled",n < 2 || !message.is_empty())
+    s.flag("prev","disabled",index == 0 || index >= amount)
+    s.flag("next","disabled",index+1 >= amount)
+    s.flag("includeCurrent","disabled",index >= amount)
+    s.flag("match","disabled",s.shown.is_empty())
+    s.flag("undoChoice","hidden",s.undo_exclude.is_empty())
+    s.flag("clear","disabled",amount == 0)
+    s.text("match",if s.locked_tone.is_empty() { "Lock stretch" } else { "Stretch locked" })
+    s.press("match",!s.locked_tone.is_empty())
+    let ref = s.position(run.reference)
+    let note = if s.align == "off" { "No reference · already aligned" }
+        else if ref >= amount { "Reference · awaiting a valid frame" }
+        else if s.pin.is_empty() { "Automatic reference · ${s.frames[ref].name}" }
+        else { "Pinned reference · ${s.frames[ref].name}" }
+    s.text("reference",note)
+    let hint = match s.align {
+        "shift" => "Translation corrects small shifts between shots."
+        "similarity" => "Rotation + scale matches a rotating star field."
+        _ => "Use matching pixel positions for aligned shots or trails."
+    }
+    if n == 2 && (s.method == "sigma" || s.method == "trim") { hint.push(" Two frames cannot reject outliers.") }
+    s.text("settingsHint",hint)
+    if index < amount {
+        let f = s.frames[index].clone()
+        let inclusion = if f.on { "Included" } else { "Excluded" }
+        let state = if f.id == run.reference { " · Reference" } else { "" }
+        s.text("frameState","${index+1} / $amount · $inclusion$state")
+        s.text("frameName",f.name)
+        s.text("includeCurrent",if f.on { "Exclude" } else { "Include" })
+    } else {
+        s.text("frameName","No frames selected")
+        s.text("frameState","Stack")
+        s.text("includeCurrent","Include")
+    }
+    for i in 0..amount {
+        let f = s.frames[i].clone()
+        let id = f.id.clone()
+        let reference = run.reference == id
+        let pin = s.pin == id
+        let viewing = s.selected == id
+        let status = if !f.on { "Excluded" } else if reference { "Reference" } else { "Included" }
+        s.flag("include-$id","checked",f.on)
+        s.flag("pin-$id","hidden",s.align == "off")
+        s.flag("pin-$id","disabled",!f.on || f.meta.is_empty())
+        s.text("pin-$id",if pin { "Unpin" } else { "Pin" })
+        s.text("desc-$id","$status · ${shape(f)}")
+        s.press("pickframe-$id",viewing)
+        s.press("pin-$id",pin)
+    }
+}
+
+priv fn Editor.rows(mut s: Editor) {
+    let v = web.View.new<web.NoMsg>()
+    for f in s.frames {
+        let id = f.id.clone()
+        v.div { v =>
+            v.el("input") { v =>
+                v.id("include-$id")
+                v.type_attr("checkbox")
+                v.aria_label("Include ${f.name}")
+            }
+            v.button { v =>
+                v.id("pickframe-$id")
+                v.attr("title",f.name)
+                v.text(f.name)
+                v.el("small") { v => v.id("desc-$id") }
+            }
+            button(mut v,"pin-$id","Pin","Pin reference ${f.name}")
+            button(mut v,"discard-$id","×","Remove ${f.name}")
+        }
+    }
+    s.cmd(["html","rows",v.render_html(.Static)])
+    let n = s.frames.len()
+    s.text("stack",if n > 0 { "Stack ($n)" } else { "Stack" })
+}
+
+pub fn Editor.review(mut s: Editor) {
+    if !s.task.is_empty() { s.cancel() }
+    if !s.reviewing { s.request += 1; s.swap_view(true) }
+    s.rows()
+    s.preview_frame()
+}
+
+priv fn Editor.preview_frame(mut s: Editor) {
+    if !s.task.is_empty() { s.cancel() }
+    s.shown = ""
+    s.flag("preview","hidden",true)
+    let i = s.position(s.selected)
+    s.flag("empty","hidden",i < s.frames.len())
+    s.recap()
+    if i == s.frames.len() { s.status("Add matching exposures to begin."); return }
+    let file = s.frames[i].clone()
+    s.checking = file.id.clone()
+    let recipe = if s.locked_tone.is_empty() { "auto" } else { s.locked_tone.clone() }
+    s.job("review","Previewing ${file.name}…",[move file],1,recipe)
+}
+
+pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
+    let i = s.position(s.checking)
+    if !s.reviewing || i >= s.frames.len() { return }
+    let meta = std.json.decode<Vec<f64>>(field(header.lines(),0)) ?? []
+    if meta.len() >= 10 && error.is_empty() {
+        s.frames[i].meta = meta.clone()
+        s.frames[i].error = ""
+        if key == "review" && s.frames[i].id == s.selected {
+            s.shown = s.selected.clone()
+            s.cmd(["paint","preview","${meta[0].to_u64()}","${meta[1].to_u64()}"])
+            s.flag("preview","hidden",false)
+            s.layout()
+        }
+    } else {
+        s.frames[i].error = if error.is_empty() { "Could not read frame." } else { error.clone() }
+        s.frames[i].meta.clear()
+        if s.frames[i].id == s.pin { s.pin = "" }
+    }
+    s.recap()
+    for j in 0..s.frames.len() {
+        let f = s.frames[j].clone()
+        if f.meta.is_empty() && f.error.is_empty() {
+            s.checking = f.id.clone()
+            s.job("validate","Checking ${j+1} of ${s.frames.len()}…",[move f],0,"")
+            return
+        }
+    }
+    if s.shown.is_empty() { s.status("Cannot preview this frame. Choose a different exposure.",true) }
+    else { s.status(if s.locked_tone.is_empty() { "Auto stretch per frame · preview only" } else { "One display stretch for all frames" }) }
+}
+
+pub fn Editor.integrate(mut s: Editor) {
+    let run = s.selection()
+    let count = run.files.len()
+    if count < 2 || !run.message.is_empty() { return }
+    if !s.task.is_empty() { s.cancel() }
+    if s.dirty() && !s.replace_stack {
+        s.replace_stack = true
+        s.prompt("the new stack")
+        return
+    }
+    s.name = "stack-$count.fits"
+    s.summary_text = "$count of ${s.frames.len()} · ${s.method} · ${s.align}"
+    let settings = "${s.method},${s.align}"
+    s.job("stack","Stacking $count frames…",move run.files,4,"",settings)
+}
+
+priv fn Editor.toggle(mut s: Editor, i: u64) {
+    if i >= s.frames.len() { return }
+    let id = s.frames[i].id.clone()
+    s.frames[i].on = !s.frames[i].on
+    if !s.frames[i].on {
+        s.undo_exclude = id.clone()
+        s.old_pin = s.pin.clone()
+        if s.pin == id { s.pin = "" }
+    } else { s.undo_exclude = "" }
+    s.recap()
+}
+
+pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
+    let kind = e[0]
+    let id = e[1]
+    let parts = id.split("-")
+    let key = parts[0]
+    let row = s.position(field(parts,1))
+    let at = s.position(s.selected)
+    let n = s.frames.len()
+    if s.replace_stack { return true }
+    let action = id.clone()
+    if kind == "key" && key == "pickframe" {
+        action = match e[2] {
+            "ArrowLeft" | "ArrowUp" => "prev"
+            "ArrowRight" | "ArrowDown" => "next"
+            " " => "includeCurrent"
+            _ => { return true }
+        }
+        s.cmd(["prevent",""])
+    } else if kind == "change" {
+        if key == "include" { s.toggle(row) }
+        else if id == "align" { s.align = e[2].clone(); s.recap() }
+        else if id == "method" { s.method = e[2].clone(); s.recap() }
+        return true
+    } else if kind != "click" { return true }
+    if action == "choose" || action == "pickStack" { s.cmd(["click","multi"]) }
+    else if action == "stack" && s.task.is_empty() { s.preview_frame() }
+    else if action == "develop" { s.develop() }
+    else if action == "integrate" { s.integrate() }
+    else if action == "includeCurrent" { s.toggle(at) }
+    else if action == "undoChoice" {
+        let j = s.position(s.undo_exclude)
+        if j < n {
+            s.frames[j].on = true
+            s.pin = s.old_pin.clone()
+        }
+        s.undo_exclude = ""
+        s.recap()
+    } else if action == "match" && !s.shown.is_empty() {
+        if s.locked_tone.is_empty() {
+            let edit = defaults(s.frame_info(),true)
+            s.locked_tone = tone_line(edit)
+        } else { s.locked_tone = "" }
+        s.preview_frame()
+    } else if action == "clear" {
+        while !s.frames.is_empty() {
+            let f = s.frames.pop() ?? { break }
+            s.cmd(["release",f.id.clone()])
+        }
+        s.selected = ""
+        s.pin = ""
+        s.undo_exclude = ""
+        s.locked_tone = ""
+        s.review()
+        s.cmd(["focus","choose"])
+    } else if key == "discard" && row < n {
+        let f = s.frames.remove(row) ?? { return true }
+        s.cmd(["release",f.id.clone()])
+        if f.id == s.pin { s.pin = "" }
+        s.undo_exclude = ""
+        if f.id == s.selected {
+            s.selected = if n > 1 { s.frames[std.num.min(row,n-2)].id.clone() } else { "" }
+        }
+        s.review()
+        let next = if n > 1 { "pickframe-${s.selected}" } else { "choose" }
+        s.cmd(["focus",move next])
+    } else if key == "pin" && row < n && s.frames[row].on {
+        s.pin = if s.pin == s.frames[row].id { "" } else { s.frames[row].id.clone() }
+        s.undo_exclude = ""
+        s.recap()
+    } else if action == "minus" || action == "plus" || action == "fit" {
+        s.zoom(if action == "minus" { 1.0/1.5 } else if action == "plus" { 1.5 } else { 0.0 })
+    } else {
+        let next = if action == "next" && at+1 < n { at+1 }
+            else if action == "prev" && at > 0 { at-1 }
+            else if key == "pickframe" && row < n { row } else { return true }
+        s.selected = s.frames[next].id.clone()
+        s.preview_frame()
+        if kind == "key" {
+            let focus = "pickframe-${s.selected}"
+            s.cmd(["focus",move focus])
+        }
+    }
+    true
+}

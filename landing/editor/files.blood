@@ -23,7 +23,9 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     }
     let sample = e[0] == "fetched"
     let rejected = s.busy || !s.waiting.id.is_empty() || s.replace_stack || e[1] == "output" || e[1] == "confirm" || (sample && e[1] != "${s.request}")
-    let many = e[1] == "multi" || e[1] == "review" || e.len() > 6
+    let many = (s.reviewing && e[1].is_empty()) || e[1] == "multi" || e[1] == "review" || e.len() > 6
+    let first = ""
+    let skipped: u64 = 0
     let i: u64 = 2
     while i+3 < e.len() {
         let f = File { id:e[i].clone(),name:e[i+1].clone(),size:std.num.parse_u64(e[i+2]) ?? 0,modified:e[i+3].clone() }
@@ -37,14 +39,17 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             for other in s.frames {
                 if f.name == other.name && f.size == other.size && f.modified == other.modified { duplicate = true }
             }
-            if duplicate || s.frames.len() >= 32 { s.cmd(["release",f.id.clone()]) }
-            else { s.frames.push(move f) }
+            if duplicate || s.frames.len() >= 32 { skipped += 1; s.cmd(["release",f.id.clone()]) }
+            else {
+                if first.is_empty() { first = f.id.clone() }
+                s.frames.push(move f)
+            }
         } else { s.offer(f,sample) }
     }
     if many && !rejected {
-        s.selected = 0
+        if !first.is_empty() { s.selected = first.clone() }
         s.review()
-        if e.len() > 130 { s.text("stackError","Only the first 32 frames were added.") }
+        if skipped > 0 { s.status("Skipped $skipped duplicate or excess files. Limit 32.") }
     }
 }
 
@@ -54,84 +59,4 @@ pub fn Editor.read_file(mut s: Editor, f: File, sample: bool = false) {
     s.opening = f.clone()
     s.sample = sample
     s.job("read","Reading image…",[f.clone()],0,"")
-}
-
-priv fn Editor.count(mut s: Editor) {
-    let n: u64 = 0
-    for f in s.frames { if f.on { n += 1 } }
-    s.flag("integrate","disabled",n < 2)
-    s.text("integrate",if n < 2 { "Include at least 2 frames" } else { "Stack $n frames" })
-    s.text("stackError","")
-}
-
-pub fn Editor.review(mut s: Editor) {
-    if s.task == "preview" || s.task == "review" { s.cancel() }
-    s.cmd(["show","review"])
-    let v = web.View.new<web.NoMsg>()
-    for i in 0..s.frames.len() {
-        let f = s.frames[i]
-        v.div { v =>
-            v.el("input") { v =>
-                v.id("include-$i")
-                v.type_attr("checkbox")
-                v.bool_attr("checked",f.on)
-                v.aria_label("Include ${f.name}")
-            }
-            v.button { v =>
-                v.id("pickframe-$i")
-                v.attr("title",f.name)
-                v.attr("aria-pressed","${s.selected == i}")
-                v.text(f.name)
-            }
-            button(mut v,"discard-$i","×","Remove ${f.name}")
-        }
-    }
-    s.cmd(["html","rows",v.render_html(.Static)])
-    s.count()
-    s.cmd(["prop","preview","width","1"])
-    s.cmd(["prop","preview","height","1"])
-    if s.selected < s.frames.len() {
-        let f = s.frames[s.selected].clone()
-        s.job("review","Previewing frame…",[move f],1,"auto")
-    }
-}
-
-pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
-    let parts = e[1].split("-")
-    let i = std.num.parse_u64(field(parts,1)) ?? 99
-    if e[0] == "change" && parts[0] == "include" && i < s.frames.len() {
-        s.frames[i].on = e[2] == "true"
-        s.count()
-    } else if e[0] != "click" { return false }
-    else if e[1] == "clear" {
-        for j in 0..s.frames.len() {
-            let key = s.frames[j].id.clone()
-            s.cmd(["release",move key])
-        }
-        s.frames.clear()
-        s.selected = 0
-        s.review()
-    } else if e[1] == "integrate" {
-        let chosen: Vec<File> = []
-        for f in s.frames { if f.on { chosen.push(f.clone()) } }
-        if chosen.len() < 2 { return true }
-        let count = chosen.len()
-        if s.dirty() && !s.replace_stack {
-            s.replace_stack = true
-            s.waiting_settings = e.clone()
-            s.prompt("the new stack")
-            return true
-        }
-        s.name = "stack-$count.fits"
-        s.cmd(["close","review"])
-        s.job("stack","Stacking $count frames…",move chosen,4,"","${e[4]},${e[5]}")
-    } else if parts[0] == "discard" && i < s.frames.len() {
-        let key = s.frames[i].id.clone()
-        s.cmd(["release",move key])
-        let _ = s.frames.try_remove(i)
-        if s.selected > 0 && (i < s.selected || s.selected >= s.frames.len()) { s.selected -= 1 }
-        s.review()
-    } else if parts[0] == "pickframe" && i < s.frames.len() { s.selected = i; s.review() }
-    else { return false }
-    true
 }

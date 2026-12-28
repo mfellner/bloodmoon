@@ -53,7 +53,7 @@ priv fn Editor.recover(mut s: Editor, key: str) {
         s.cmd(["release",move id])
         s.opening = File {}
     }
-    if key == "review" { s.text("stackError","Cannot preview this frame. Check its format and size.") }
+    if s.reviewing { s.text("stackError","Choose a frame to retry preview checks, or try stacking again.") }
 }
 
 pub fn Editor.cancel(mut s: Editor) {
@@ -131,6 +131,7 @@ priv fn histogram(data: str) -> str {
 }
 
 priv fn Editor.begin(mut s: Editor) {
+    if s.reviewing { s.develop() }
     if !s.current.id.is_empty() {
         let old = s.current.id.clone()
         s.cmd(["release",move old])
@@ -138,6 +139,9 @@ priv fn Editor.begin(mut s: Editor) {
     s.current = s.opening.clone()
     s.unsaved_master = s.current.id.starts_with("master-")
     s.opening = File {}
+    let master = s.unsaved_master
+    s.flag("saveMaster","hidden",!master)
+    if master { s.result_text = s.summary_text.clone() }
     s.base = s.incoming.clone()
     let edit = defaults(s.base)
     s.history = History { edit:edit.clone(),saved:[move edit],view:if s.screen { "screen" } else { "edited" } }
@@ -146,6 +150,10 @@ priv fn Editor.begin(mut s: Editor) {
     let sample = s.sample
     s.flag("credit","hidden",!sample)
     s.text("title",if sample { "Orion.jpg · M42 sample" } else { name.clone() })
+    if master {
+        let label = "$name · ${s.result_text}"
+        s.text("title",label)
+    }
     s.cmd(["attr","title","title",move name])
     s.viewport = Viewport {width:s.viewport.width,height:s.viewport.height,radius:s.viewport.radius}
     s.text("readings","")
@@ -158,7 +166,13 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     s.task = ""
     s.lock(false)
     s.flag("cancel","hidden",true)
-    if !error.is_empty() { s.recover(key); s.status(error,true); return }
+    if key == "review" || key == "validate" { s.checked(key,error,header); return }
+    if !error.is_empty() {
+        s.recover(key)
+        if s.reviewing { s.text("stackError",error) }
+        s.status(error,true)
+        return
+    }
     s.status("Ready")
     let fields = header.lines()
     let meta = std.json.decode<Vec<f64>>(field(fields,0)) ?? []
@@ -176,8 +190,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let recipe = if s.screen { "auto" } else { "" }
         let file = s.opening.clone()
         s.job("open","Preparing preview…",[move file],1,recipe,"mean,off",w*h)
-    } else if key == "review" { s.cmd(["paint","preview","$w","$h"]) }
-    else if key == "stack" {
+    } else if key == "stack" {
         let name = s.name.clone()
         let id = "master-${s.request}"
         s.cmd(["retain",id.clone(),name.clone()])

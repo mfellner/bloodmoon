@@ -95,10 +95,6 @@ dialog .heading{margin-top:0}
 dialog h2{font-size:20px}
 dialog label{margin:14px 0}
 dialog .primary{width:100%;padding:11px}
-#review{width:min(660px,94vw)}
-.reviewgrid{display:grid;grid-template-columns:1fr 38%;gap:14px;align-items:center}
-#rows{max-height:220px;overflow:auto}
-#preview{width:100%;max-height:210px;object-fit:contain}
 @media(max-width:850px){
   nav{display:none}header{gap:12px;padding:0 14px}#export{margin-left:auto}
   #privacy{display:none}.toolbar{padding:0 9px;gap:0}.toolbar button{padding:6px}
@@ -157,4 +153,67 @@ dialog .primary{width:100%;padding:11px}
  .toolbar{padding:0 6px}.toolbar button,.toolbar #fit{font-size:11px;padding:4px;min-width:24px}
  .toolbar .divider{margin:0 3px}
  #output{padding:19px}
+}
+
+/* The stage stays in place while the inspector changes workspace. */
+#main:not(.stacking) :is(#reviewNav,#reviewCaption,#match),
+.stacking .toolbar>:is(#before,#screen,#undo,#redo,.divider),
+.stacking .caption>:not(#reviewCaption,#match),.stacking #target{display:none}
+#reviewNav{display:flex;gap:4px}
+#preview{display:block;width:100%;height:100%;max-height:none;object-fit:fill;cursor:grab}
+#review{width:auto;min-width:0;padding:0 16px}
+#review .heading{flex:none}
+#reviewBody{overflow:auto;min-height:0;flex:1;padding:3px 4px;scrollbar-width:thin}
+#reviewBody a{font-size:12px;color:var(--coral)}
+#reviewBody label{color:var(--soft)}
+#reviewBody select{padding:7px;min-height:39px;font-size:13px;color:var(--ink)}
+#reviewBody p{margin:8px 0}
+#runStack{border-top:1px solid var(--line);padding:10px 0 14px}
+#stackCount{font:12px var(--mono);color:var(--soft);margin-bottom:10px}
+#integrate{min-height:42px;width:100%}
+#stackError{margin:0 0 8px;overflow-wrap:anywhere;line-height:1.35;max-height:70px;overflow:auto}
+#stackError:empty{display:none}
+#rows{max-height:none;overflow:visible}
+#rows>div{border:1px solid var(--line);gap:3px;margin:0 0 7px;border-radius:9px}
+#rows>div:has(button:first-of-type[aria-pressed=true]){border-color:var(--coral);background:#292127}
+#rows button:first-of-type{background:none;font-size:13px}
+#rows button{padding:6px;min-height:36px;font-size:12px}
+#rows small{display:block;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font-size:10px}
+#rows input:not(:checked)+button small{color:#ffb49d}
+#reference,#frameState{font:12px/1.5 var(--mono);color:#ffc1b5;overflow-wrap:anywhere}
+#empty{text-align:center;width:min(88%,360px);padding:14px}
+#empty h2{margin-top:0;font-size:20px}
+#empty button{min-height:42px}
+#match,#saveMaster{font-size:12px}
+#bar .files{gap:4px}
+#open{margin-right:12px}
+#bar :is(#stack,#develop):not([aria-pressed=true]){background:transparent}
+#output select{min-height:42px}
+@media(max-width:850px){
+ #bar #open{margin-right:0}
+ #bar{gap:6px}
+ .stacking .toolbar button{font-size:11px}
+}
+@media(max-width:730px){
+ #bar .brand{font-size:0;gap:0}
+ #bar .files{margin:0 auto}
+ #bar button{padding:6px 8px;min-height:39px}
+ #review{padding:0 12px}
+ #review .heading{margin:5px 0}
+ #review .heading button,#rows button{min-height:40px}
+ #runStack{padding:6px 0}
+ #stackCount{margin-bottom:6px}
+ #frameState{font-size:10px}
+ #output select{min-height:44px}
+ #reviewNav{gap:1px}
+ #reviewNav button{padding:4px 7px}
+}
+@media(max-width:370px),(max-height:430px){
+ #bar button{padding:5px;font-size:11px}
+ #bar .files{gap:0}
+ #reviewNav button{padding:4px}
+ #empty h2{font-size:16px}
+ #empty p{display:none}
+ #review .heading button{min-height:32px}
+ #stackError{max-height:36px}
 }

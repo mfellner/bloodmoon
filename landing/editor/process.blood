@@ -146,13 +146,7 @@ pub fn Editor.recipe(s: Editor, source: str) -> str {
     }
     if source == "screen" { lines.push("auto") }
     else if source != "pipeline" {
-        let vals: Vec<str> = []
-        for i in 0..14 {
-            let n = s.history.edit.tone[i]
-            // The seventh CLI field is an integer channel index.
-            vals.push(if i == 6 { "${n.to_u64()}" } else { "$n" })
-        }
-        lines.push("develop=${std.text.join(vals,",")}")
+        lines.push(tone_line(s.history.edit))
     }
     std.text.join(lines,"\n")
 }
@@ -189,4 +183,14 @@ pub fn Editor.load_recipe(mut s: Editor, text: str) {
     }
     s.history.edit = move next
     s.change()
+}
+
+pub fn tone_line(edit: Edit) -> str {
+    let vals: Vec<str> = []
+    for i in 0..14 {
+        let n = edit.tone[i]
+        // The seventh CLI field is an integer channel index.
+        vals.push(if i == 6 { "${n.to_u64()}" } else { "$n" })
+    }
+    "develop=${std.text.join(vals,",")}"
 }

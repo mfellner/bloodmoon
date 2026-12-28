@@ -24,11 +24,9 @@ pub fn Editor.resolve(mut s: Editor, accepted: bool) {
     s.cmd(["close","confirm"])
     if s.replace_stack {
         if accepted {
-            let args = s.waiting_settings.clone()
-            let _ = s.stack_event(args)
+            s.integrate()
         }
         s.replace_stack = false
-        s.waiting_settings.clear()
     } else if !s.waiting.id.is_empty() {
         let f = s.waiting.clone()
         let sample = s.waiting_sample

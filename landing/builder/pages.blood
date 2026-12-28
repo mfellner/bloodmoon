@@ -47,7 +47,13 @@ priv fn app_page() -> web.Document {
                 v.text("Open")
             }
             v.el("button") { v =>
+                v.id("develop")
+                v.attr("aria-pressed","true")
+                v.text("Develop")
+            }
+            v.el("button") { v =>
                 v.id("stack")
+                v.attr("aria-pressed","false")
                 icon(mut v,"layers")
                 v.text("Stack")
             }
@@ -81,6 +87,12 @@ priv fn app_page() -> web.Document {
             v.attr("aria-label","Image preview")
             v.el("div") { v =>
                 v.class("toolbar")
+                v.div { v =>
+                    v.id("reviewNav")
+                    v.button { v => v.id("prev"); v.text("Previous") }
+                    v.button { v => v.id("next"); v.text("Next") }
+                    v.button { v => v.id("includeCurrent"); v.text("Exclude") }
+                }
                 v.el("button") { v =>
                     v.id("undo")
                     v.attr("aria-label","Undo")
@@ -142,10 +154,23 @@ priv fn app_page() -> web.Document {
                         v.attr("aria-label","Current image")
                         v.attr("data-pointer","")
                     }
+                    v.el("canvas") { v =>
+                        v.id("preview")
+                        v.attr("aria-label","Selected exposure")
+                        v.attr("data-pointer","")
+                        v.bool_attr("hidden",true)
+                    }
                     v.el("div") { v =>
                         v.id("target")
                         v.bool_attr("hidden",true)
                     }
+                }
+                v.div { v =>
+                    v.id("empty")
+                    v.bool_attr("hidden",true)
+                    v.h2 { v => v.text("Bring your exposures together") }
+                    v.p { v => v.text("Add two or more images of the same target. Review them here before stacking.") }
+                    v.button { v => v.id("pickStack"); v.class("primary"); v.text("Add frames…") }
                 }
                 v.el("div") { v =>
                     v.id("drop")
@@ -155,6 +180,13 @@ priv fn app_page() -> web.Document {
             }
             v.el("div") { v =>
                 v.class("caption")
+                v.div { v =>
+                    v.id("reviewCaption")
+                    v.span { v => v.id("frameState") }
+                    v.el("strong") { v => v.id("frameName") }
+                }
+                v.button { v => v.id("match"); v.attr("aria-pressed","false"); v.text("Lock stretch") }
+                v.button { v => v.id("saveMaster"); v.bool_attr("hidden",true); v.text("Save master") }
                 v.el("div") { v =>
                     v.span { v => v.id("displayMode") }
                     v.el("strong") { v =>
@@ -175,6 +207,7 @@ priv fn app_page() -> web.Document {
             }
         }
         v.el("aside") { v =>
+            v.id("inspector")
             v.attr("aria-label","Image adjustments")
             v.el("div") { v =>
                 v.id("tabs")
@@ -381,6 +414,7 @@ priv fn app_page() -> web.Document {
                 }
             }
         }
+        review_panel(mut v)
     }
     v.el("footer") { v =>
         v.el("span") { v =>
@@ -487,109 +521,6 @@ priv fn app_page() -> web.Document {
                 v.id("download")
                 v.text("Download")
             }
-        }
-    }
-    v.el("dialog") { v =>
-        v.id("review")
-        v.el("div") { v =>
-            v.class("heading")
-            v.el("h2") { v =>
-                v.text("Stack exposures")
-            }
-            v.el("button") { v =>
-                v.class("close")
-                v.attr("aria-label","Close")
-                v.id("close-review")
-                v.text("×")
-            }
-        }
-        v.el("p") { v =>
-            v.text("Combine matching shots of the same target. Click a name to preview it. Uncheck blurry frames. The first checked frame guides alignment.")
-        }
-        v.el("div") { v =>
-            v.class("pair")
-            v.el("button") { v =>
-                v.id("choose")
-                icon(mut v,"folder")
-                v.text("Add frames")
-            }
-            v.el("button") { v =>
-                v.id("clear")
-                v.text("Clear list")
-            }
-        }
-        v.el("div") { v =>
-            v.class("reviewgrid")
-            v.el("div") { v =>
-                v.id("rows")
-            }
-            v.el("canvas") { v =>
-                v.id("preview")
-                v.attr("width","1")
-                v.attr("height","1")
-                v.attr("aria-label","Selected frame")
-            }
-        }
-        v.el("div") { v =>
-            v.class("pair")
-            v.el("label") { v =>
-                v.text("Alignment")
-                v.el("select") { v =>
-                    v.id("align")
-                    v.el("option") { v =>
-                        v.attr("value","shift")
-                        v.text("Star translation")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","similarity")
-                        v.text("Rotation + scale")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","off")
-                        v.text("No alignment")
-                    }
-                }
-            }
-            v.el("label") { v =>
-                v.text("Combine")
-                v.el("select") { v =>
-                    v.id("method")
-                    v.el("option") { v =>
-                        v.attr("value","mean")
-                        v.text("Mean")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","median")
-                        v.text("Median")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","sigma")
-                        v.text("Sigma clipping")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","trim")
-                        v.text("Trimmed mean")
-                    }
-                    v.el("option") { v =>
-                        v.attr("value","max")
-                        v.text("Maximum")
-                    }
-                }
-            }
-        }
-        v.el("p") { v =>
-            v.text("Up to 32 files, 24 megapixels and 160 MiB combined. Export any current edits before replacing the image.")
-        }
-        v.el("p") { v =>
-            v.attr("role","alert")
-            v.id("stackError")
-        }
-        v.el("button") { v =>
-            v.class("primary")
-            v.id("integrate")
-            v.bool_attr("disabled",true)
-            v.attr("data-read","method align")
-            v.text("Stack frames")
         }
     }
     v.el("input") { v =>
@@ -711,6 +642,7 @@ priv fn docs_page() -> web.Document {
             v.text(", set an aperture radius in source pixels and click an isolated star. The sky annulus needs two radii of room on every side. Flux, centroid, FWHM and instrumental magnitude use the processed mono or green plane before tone adjustments.")
         }
         v.el("h2") { v =>
+            v.id("stack")
             v.text("Combine exposures")
         }
         v.el("p") { v =>
@@ -718,10 +650,13 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Stack → Add frames")
             }
-            v.text(" or drop several files. Review each shot by clicking its name. Uncheck poor exposures or remove them with ×. Original files stay intact. The first checked frame is the reference.")
+            v.text(" or drop several files. Click a name to preview it. With a name focused, use the arrows to step through frames and Space to include or exclude. Use Lock stretch to compare brightness at the same display settings. Remove a row with ×. The original files stay intact.")
         }
         v.el("p") { v =>
-            v.text("Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers. Maximum preserves bright trails. Stack at least two matching exposures, then export the result.")
+            v.text("The first included frame with a valid preview is the automatic alignment reference. Pin another frame to use it instead. Excluding a pinned frame chooses a replacement. Undo exclusion restores it. Exclude mismatched frames before starting. Return to Develop to see the current image without losing your list.")
+        }
+        v.el("p") { v =>
+            v.text("Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master below the result downloads the integrated samples before edits.")
         }
         v.el("p") { v =>
             v.text("Use up to 32 files, under 160 MiB combined and 24 million pixels total. Smaller stacks work best on mobile. If the browser runs short of memory, try fewer frames or use the Mac app.")
@@ -848,4 +783,80 @@ priv fn docs_page() -> web.Document {
     h.stylesheet("/style.css")
     h.stylesheet("/guide.css")
     web.Document.from_view(move h,v)
+}
+
+priv fn review_panel(mut v: web.View<web.NoMsg>) {
+    v.el("aside") { v =>
+        v.id("review")
+        v.bool_attr("hidden",true)
+        v.aria_label("Stack exposures")
+        v.div { v =>
+            v.class("heading")
+            v.h2 { v => v.text("Exposures") }
+            v.button { v => v.id("choose"); icon(mut v,"folder"); v.text("Add frames") }
+            v.button { v => v.id("clear"); v.text("Clear") }
+        }
+        v.div { v =>
+            v.id("reviewBody")
+            v.div { v => v.id("rows") }
+            v.p { v => v.id("reference"); v.attr("role","status") }
+            v.button { v => v.id("undoChoice"); v.bool_attr("hidden",true); v.text("Undo exclusion") }
+            v.el("div") { v =>
+                v.class("pair")
+                v.el("label") { v =>
+                    v.text("Alignment")
+                    v.el("select") { v =>
+                        v.id("align")
+                        v.el("option") { v =>
+                            v.attr("value","shift")
+                            v.text("Star translation")
+                        }
+                        v.el("option") { v =>
+                            v.attr("value","similarity")
+                            v.text("Rotation + scale")
+                        }
+                        v.el("option") { v =>
+                            v.attr("value","off")
+                            v.text("No alignment")
+                        }
+                    }
+                }
+                v.el("label") { v =>
+                    v.text("Combine")
+                    v.el("select") { v =>
+                        v.id("method")
+                        v.el("option") { v =>
+                            v.attr("value","mean")
+                            v.text("Mean")
+                        }
+                        v.el("option") { v =>
+                            v.attr("value","median")
+                            v.text("Median")
+                        }
+                        v.el("option") { v =>
+                            v.attr("value","sigma")
+                            v.text("Sigma clipping")
+                        }
+                        v.el("option") { v =>
+                            v.attr("value","trim")
+                            v.text("Trimmed mean")
+                        }
+                        v.el("option") { v =>
+                            v.attr("value","max")
+                            v.text("Maximum")
+                        }
+                    }
+                }
+            }
+            v.p { v => v.id("settingsHint") }
+            v.p { v => v.text("32 files · 24 MP total · under 160 MiB. Use calibrated frames. No dark or flat correction here.") }
+            v.a("/docs/#stack") { v => v.attr("target","_blank"); v.attr("rel","noopener"); v.text("Stacking guide ↗") }
+        }
+        v.div { v =>
+            v.id("runStack")
+            v.p { v => v.id("stackError"); v.attr("role","alert") }
+            v.div { v => v.id("stackCount") }
+            v.button { v => v.id("integrate"); v.class("primary"); v.bool_attr("disabled",true); v.text("Stack frames") }
+        }
+    }
 }

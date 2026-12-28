@@ -5,6 +5,8 @@ pub struct File {
     name: str = ""
     size: u64 = 0
     modified: str = ""
+    meta: Vec<f64> = []
+    error: str = ""
     on: bool = true
 }
 
@@ -43,7 +45,19 @@ pub struct Editor {
     tab: str = "light"
     editing: u64 = 99
     frames: Vec<File> = []
-    selected: u64 = 0
+    selected: str = ""
+    reviewing: bool = false
+    checking: str = ""
+    shown: str = ""
+    pin: str = ""
+    align: str = "shift"
+    method: str = "mean"
+    locked_tone: str = ""
+    undo_exclude: str = ""
+    old_pin: str = ""
+    review_view: Viewport = Viewport {}
+    summary_text: str = ""
+    result_text: str = ""
     task: str = ""
     name: str = ""
     mime: str = ""
@@ -54,7 +68,6 @@ pub struct Editor {
     waiting: File = File {}
     replace_stack: bool = false
     waiting_sample: bool = false
-    waiting_settings: Vec<str> = []
     busy: bool = false
     viewport: Viewport = Viewport {}
     request: u64 = 0
@@ -91,10 +104,11 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     } else if kind == "drag" { s.flag("drop","hidden",id != "over") }
     else if kind == "files" || kind == "fetched" || kind == "error" || kind == "read" { s.files(e) }
     else if kind == "click" && id == "cancel" { s.cancel() }
-    else if id == "keep" || id == "replace" || (kind == "dismiss" && id == "confirm") {
+    else if (kind == "click" && (id == "keep" || id == "replace")) || (kind == "dismiss" && id == "confirm") {
         s.resolve(id == "replace")
     }
     else if s.busy { return }
+    else if s.reviewing && s.stack_event(e) { return }
     else if kind == "key" {
         let key = std.text.lower(val)
         if key == "enter" && id.starts_with("number-") { s.cmd(["blur",id.clone()]) }
@@ -118,8 +132,11 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     } else if kind == "click" && id == "sample" { s.fetch_sample() }
     else if kind == "click" && id == "open" { s.cmd(["click","pick"]) }
     else if kind == "click" && id == "stack" { s.review() }
-    else if kind == "click" && id == "choose" { s.cmd(["click","multi"]) }
-    else if s.stack_event(e) { return }
+    else if kind == "click" && id == "saveMaster" {
+        s.output(["click","export"])
+        s.value("source","original")
+        s.output(["change","source","original"])
+    }
     else if !s.current.id.is_empty() {
         if kind == "change" && id == "radius" {
             if field(e,3) == "true" { s.viewport.radius = num(e,2).to_u64(); s.measure() }

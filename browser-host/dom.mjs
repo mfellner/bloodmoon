@@ -18,7 +18,7 @@ function select(id, list) {
 function run(job) {
   if (active) { latest = job; return }
   active = job
-  worker ??= new Worker(new URL('./task.mjs',import.meta.url), {type:'module'})
+  worker ??= new Worker(new URL('./task.mjs'+new URL(import.meta.url).search,import.meta.url), {type:'module'})
   worker.onmessage = e => {
     active = null
     if (latest) {
@@ -71,7 +71,7 @@ function perform([op,id,x,y,...p], bytes, event) {
       break
     case 'run': {
       const [keys,argument,a,b,header,capacity] = p
-      run({id,url:x,files:keys.split(',').map(k=>files.get(k)),symbol:y,argument,
+      run({id,url:x+new URL(import.meta.url).search,files:keys.split(',').map(k=>files.get(k)),symbol:y,argument,
            a:+a,b:+b,header:+header,capacity:+capacity})
       break
     }

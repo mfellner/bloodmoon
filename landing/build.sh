@@ -18,3 +18,12 @@ blood build astro_site.main -o generate
 ./generate
 cp -R dist/. ../site/
 blood build astro_editor.main --target wasm32-unknown-unknown --emit cdylib -o ../site/editor.wasm
+
+# Cache the shell and the two modules as a single revision. Include both
+# host modules so worker changes also invalidate the browser's cached URL.
+cd ../site
+revision=$(cat editor.wasm engine.wasm host/*.mjs *.css | cksum | cut -d' ' -f1)
+for page in app/index.html docs/index.html; do
+    sed -E "s#/(style\\.css|guide\\.css|editor\\.wasm|host/dom\\.mjs)\"#/\\1?v=$revision\"#g" "$page" > "$page.new"
+    mv "$page.new" "$page"
+done
