@@ -20,9 +20,10 @@ priv struct StackJob {
 }
 
 priv fn progress(j: StackJob) -> str {
-    if j.paused { return "Paused · keep this window open" }
+    if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
     if j.tiled && !j.disk.output.data.is_empty() {
+        if j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
         return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
     }
     "Combining ${j.lights} lights"
@@ -75,7 +76,7 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
             let i = s.job.order[k]+1
             if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
         } else { "Integration" }
-        s.review.notice = "$label · ${explain(err)}"
+        s.review.notice = if !s.job.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint or input mismatch · check files, order and method." } else { "$label · ${explain(err)}" }
         s.job = StackJob {}
     } else if state is .Ok(true) {
         let job = std.mem.replace(mut s.job,StackJob {})

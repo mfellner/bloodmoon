@@ -16,6 +16,7 @@ priv struct Review {
     rows: Vec<Exposure> = []
     current: u64 = 0
     reference: u64 = 0
+    checkpoint: str = ""
     vectors: bool = false
     residual: str = ""
     preview: ui.ImageId = ui.ImageId.none()
@@ -256,6 +257,10 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
         if row.role != "L" || !fits_name(row.path) { job.tiled = false }
+    }
+    if !s.review.checkpoint.is_empty() {
+        if !job.tiled { s.review.notice = "Disconnect the checkpoint or use unaligned FITS lights."; return }
+        job.disk.cp.path = s.review.checkpoint.clone()
     }
     job.masters = s.review.masters.clone()
     if master_warning(job.roles,job.masters) is .Some(message) {

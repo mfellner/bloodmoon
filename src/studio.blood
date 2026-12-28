@@ -2,7 +2,7 @@ namespace bloodmoon
 
 pub enum Msg {
     None, Open, PasteFiles, Export, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
-    Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), Integrate, PauseStack, StopStack, Report, AddSource, Quit, Pick(f32,f32),
+    Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, History(bool), Recovery(bool),
     Page(u64), Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
@@ -390,6 +390,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
                 open_path(mut s,path,false)?
             }
         }
+        .CheckpointFile(i) => choose_checkpoint(mut s,i)?
         .Integrate => integrate_selection(mut s)?
         .Report => alignment_dialog(mut s)?
         .Catalog | .Identify => {

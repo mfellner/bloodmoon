@@ -11,6 +11,18 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     button(mut v,"load","Restore…",.Session(2),false)
                 }
             }
+            if !s.review.checkpoint.is_empty() {
+                let name = std.path.file_name(s.review.checkpoint) ?? ""
+                label(mut v,"checkpointName",shorten(name,27),11.0,CORAL,ui.FACE_MONO)
+                button(mut v,"detach","Disconnect checkpoint",.CheckpointFile(0),false)
+            } else if checkpoint_eligible(s) {
+                section(mut v,"checkpoint","RESTARTABLE STACK")
+                v.row("restart",ui.Box {gap:5.0}) { v =>
+                    button(mut v,"new","New…",.CheckpointFile(1),false)
+                    button(mut v,"resume","Resume…",.CheckpointFile(2),false)
+                }
+                label(mut v,"cpHint","Saves each finished tile beside the file.",11.0,MUTED,ui.FACE_MEDIUM)
+            }
             rule(mut v,"sessionRule")
             if !s.review.rows.is_empty() {
                 let row = s.review.rows[s.review.current]

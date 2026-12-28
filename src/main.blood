@@ -9,6 +9,7 @@ bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
+bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
@@ -179,6 +180,11 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
                 let q = frame_quality(load(a[i])?)
                 print_line("$i,${q[0]},${q[1]},${q[2]},${q[3]}")?
             }
+        }
+        "resume" => {
+            if n < 6 || force || !fits_name(a[3]) { fail .Arguments }
+            if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
+            save(a[3],checkpoint_stack(a[4..n],a[1],a[2])?,false)?
         }
         "calibrate" => {
             if n < 6 { fail .Arguments }

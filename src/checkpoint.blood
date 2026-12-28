@@ -1,0 +1,123 @@
+namespace bloodmoon
+
+// A checkpoint is local to one ordered FITS selection. Open only paths
+// supplied by the user. An existing manifest is compared as opaque text.
+priv struct Checkpoint {
+    path: str = ""
+    manifest: str = ""
+    tag: u32 = 0
+    restored: u64 = 0
+}
+
+priv fn fingerprint(paths: [str], mode: str, size: u64) -> str needs { std.sys.Fs } fails { Problem } {
+    let names: Vec<str> = ["Blood Moon tiles 1",mode.clone(),"$size"]
+    for path in paths {
+        let stat = std.sys.Fs.stat(path) ?? { fail .Read }
+        names.push("${stat.len}:${stat.modified.ns}:$path")
+    }
+    std.json.encode(names)
+}
+
+priv fn checkpoint_start(mut cp: Checkpoint, paths: [str], mode: str, size: u64) needs { std.sys.Fs } fails { Problem } {
+    if !cp.path.ends_with(".bmresume") { fail .Arguments }
+    for p in paths {
+        if p == cp.path || p.starts_with("${cp.path}.tile.") { fail .Exists }
+    }
+    cp.manifest = fingerprint(paths,mode,size)?
+    cp.tag = std.hash.crc32(std.bytes.of_str(cp.manifest))
+    if std.sys.Fs.exists(cp.path) ?? { fail .Read } {
+        let stat = std.sys.Fs.stat(cp.path) ?? { fail .Read }
+        if stat.len != cp.manifest.len() { fail .Mismatch }
+        let prior = std.sys.Fs.read_text(cp.path) ?? { fail .Read }
+        if prior != cp.manifest { fail .Mismatch }
+    } else { write_settings(cp.path,cp.manifest)? }
+}
+
+priv fn resume_tile_path(checkpoint: str, index: u64) -> str {
+    "$checkpoint.tile.$index"
+}
+
+priv fn resume_tile_bytes(f: Frame, offset: u64, n: u64, tag: u32) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(24+n*4)
+    b.push_u64_le(offset)
+    b.push_u64_le(n)
+    for i in 0..n { b.push_u32_le(f.data[offset+i].to_bits()) }
+    b.push_u32_le(tag)
+    let crc = std.hash.crc32(b.view_of())
+    b.push_u32_le(crc)
+    std.bytes.Bytes.into_vec(move b)
+}
+
+priv fn resume_tile_apply(mut f: Frame, bytes: [u8], offset: u64, n: u64, tag: u32) fails { Problem } {
+    if bytes.len() != 24+n*4 { fail .Truncated }
+    if std.bytes.load_u32_le(bytes,16+n*4) != tag || std.bytes.load_u32_le(bytes,20+n*4) != std.hash.crc32(bytes[0..20+n*4]) { fail .Mismatch }
+    if std.bytes.load_u64_le(bytes,0) != offset || std.bytes.load_u64_le(bytes,8) != n { fail .Mismatch }
+    for i in 0..n {
+        let v = std.f32.from_bits(std.bytes.load_u32_le(bytes,16+i*4))
+        if !std.f32.is_finite(v) { fail .NonFinite }
+        f.data[offset+i] = v
+    }
+}
+
+priv fn checkpoint_stack(paths: [str], mode: str, checkpoint: str) -> Frame needs { std.sys.Fs } fails { Problem } {
+    if paths.len() < 2 || checkpoint.is_empty() || !tile_mode(mode) { fail .Arguments }
+    let disk = DiskStack {cp:Checkpoint {path:checkpoint.clone()}}
+    while !disk_step(mut disk,paths,mode)? {}
+    std.mem.replace(mut disk.output,blank(1,1,1))
+}
+
+test "restart from a partial tile set rejects stale inputs and corrupted pixels" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit"]
+        let f = blank(50,40,1)
+        for i in 0..2000 { f.data[i] = i.to_f32()-99.0 }
+        save(paths[0],f,false)?
+        save(paths[1],blank(50,40,1),false)?
+        let cp = "/night.bmresume"
+        let first = DiskStack {cp:Checkpoint {path:cp.clone()}}
+        for i in 0..3 { assert !disk_step(mut first,paths,"mean",512)? }
+        assert first.offset == 512
+        let next = DiskStack {cp:Checkpoint {path:cp.clone()}}
+        while !disk_step(mut next,paths,"mean",512)? {}
+        assert next.cp.restored == 512 && next.output.data == disk_stack(paths,"mean")?.data
+        let other = DiskStack {cp:Checkpoint {path:cp.clone()}}
+        for i in 0..2 { assert !disk_step(mut other,paths,"max",512)? }
+        assert (try disk_step(mut other,paths,"max",512)) is .Err(.Mismatch)
+        let path = resume_tile_path(cp,0)
+        let bytes = std.sys.Fs.read(path)?
+        bytes[30] = 9
+        std.sys.Fs.write(path,bytes)?
+        let corrupt = DiskStack {cp:Checkpoint {path:cp.clone()}}
+        for i in 0..2 { assert !disk_step(mut corrupt,paths,"mean",512)? }
+        assert (try disk_step(mut corrupt,paths,"mean",512)) is .Err(.Mismatch)
+        assert load(paths[0])?.data == f.data
+    }
+}
+
+priv fn checkpoint_eligible(s: Studio) -> bool {
+    if !(s.align is .Off) || !tile_mode(stack_mode(s.mode)) || included_count(s.review) < 2 { return false }
+    for row in s.review.rows {
+        if row.included && (row.role != "L" || !fits_name(row.path)) { return false }
+    }
+    true
+}
+
+priv fn choose_checkpoint(mut s: Studio, mode: u64) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    if mode == 0 { s.review.checkpoint = ""; return }
+    if !checkpoint_eligible(s) { fail .Arguments }
+    let path = ""
+    if mode == 1 {
+        let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { title:.Some("Start a restartable stack"),default_name:.Some("Stack.bmresume"),allowed_extensions:["bmresume"] }) ?? { fail .Write }
+        let .Some(file) = result else { return }
+        if std.sys.Fs.exists(file) ?? true { fail .Exists }
+        path = file.clone()
+    } else {
+        let result = ui.desktop.open_files(ui.desktop.OpenFileOptions {title:.Some("Choose an existing .bmresume checkpoint")}) ?? { fail .Read }
+        let .Some(files) = result else { return }
+        if files.is_empty() { return }
+        path = files[0].clone()
+    }
+    if source_path(s,path) || !path.ends_with(".bmresume") { fail .Arguments }
+    s.review.checkpoint = move path
+    s.review.notice = "Checkpoint selected · stack to continue"
+}

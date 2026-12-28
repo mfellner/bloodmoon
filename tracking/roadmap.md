@@ -16,7 +16,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [ ] 0.4.1 · Verify a full night of exposures, accessibility and device layouts
 - [x] Per-master combination and MAD rejection with portable session settings
 - [ ] 0.4.2 · Review multi-night calibration groups, sensor defect maps and flat quality
-- [ ] 0.4.3 · Persist integration checkpoints and interrupt long in-memory reductions
+- [x] Opt-in restartable unaligned FITS reductions on Mac and CLI
+- [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibrated or aligned runs
 
 ## 0.5 · Registration and integration
 

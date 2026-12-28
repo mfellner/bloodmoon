@@ -284,3 +284,24 @@ test "quality filters keep calibration, prior exclusions and unavailable widths"
     edit_selection(mut r,.UndoFilter)
     assert included_count(r) == 3 && !r.rows[4].included
 }
+
+test "cancel and reopen a native stack with a completed tile" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        save("/a.fit",blank(400,400,1),false)?
+        save("/b.fit",blank(400,400,1),false)?
+        add_exposures(mut s.review,["/a.fit","/b.fit"])?
+        s.align = .Off
+        assert checkpoint_eligible(s)
+        s.review.checkpoint = "/resume.bmresume"
+        action(mut s,.Integrate)?
+        for i in 0..3 { tick_stack(mut s) }
+        assert s.job.disk.offset == 131072
+        let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        action(mut s,.Integrate)?
+        for i in 0..3 { tick_stack(mut s) }
+        assert s.job.disk.cp.restored == 131072
+        tick_stack(mut s)
+        assert s.frame.w == 400 && s.frame.h == 400 && !s.job.active
+    }
+}

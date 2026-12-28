@@ -36,6 +36,7 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
 }
 
 priv struct DiskStack {
+    cp: Checkpoint = Checkpoint {}
     layouts: Vec<FitsLayout> = []
     output: Frame = Frame {w:0,h:0,data:[]}
     offset: u64 = 0
@@ -52,11 +53,28 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     let size = std.num.min(budget,tile_limit(paths.len()))
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let n = std.num.min(size,d.output.data.len()-d.offset)
-    let samples: Vec<Vec<f32>> = []
-    for i in 0..paths.len() { samples.push(disk_piece(paths[i],d.layouts[i],d.offset,n)?) }
-    reduce_tile(mut d.output,d.offset,samples,mode)
+    let checkpoints = !d.cp.path.is_empty()
+    if checkpoints && d.offset == 0 { checkpoint_start(mut d.cp,paths,mode,size)? }
+    let path = resume_tile_path(d.cp.path,d.offset)
+    if checkpoints && (std.sys.Fs.exists(path) ?? { fail .Read }) {
+        let stat = std.sys.Fs.stat(path) ?? { fail .Read }
+        if stat.len != 24+4*n { fail .Mismatch }
+        let bytes = std.sys.Fs.read(path) ?? { fail .Read }
+        resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag)?
+        d.cp.restored += n
+    } else {
+        let samples: Vec<Vec<f32>> = []
+        for i in 0..paths.len() { samples.push(disk_piece(paths[i],d.layouts[i],d.offset,n)?) }
+        reduce_tile(mut d.output,d.offset,samples,mode)
+        if checkpoints {
+            let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag)
+            std.sys.Fs.write_atomic(path,bytes) ?? { fail .Write }
+        }
+    }
     d.offset += n
-    d.offset == d.output.data.len()
+    let done = d.offset == d.output.data.len()
+    if checkpoints && done && fingerprint(paths,mode,size)? != d.cp.manifest { fail .Mismatch }
+    done
 }
 
 priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072) -> Frame needs { std.sys.Fs } fails { Problem } {
