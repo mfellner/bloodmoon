@@ -340,3 +340,5 @@ Next follow Max's editor priority on Mac and web in three passes. Develop, Stack
 ## Editor controls and wording · local development
 
 [Develop verification](editor-controls.md#develop--local-checkpoint-1) compares the original Orion view at `4f67773` with the first UI changes over `8d93611`. The photo retained its size and pixels on both Mac widths and seven browser sizes. History state, accessibility selection, keyboard focus, reversible preview and image controls passed their focused checks. The local suites passed. The wider landscape workflow caught an overlap between Help and the short Stack header. Resolve this in the Stack pass before merging locally. Inspector, export and recovery follow.
+
+[Stack verification](editor-controls.md#stack--local-checkpoint-2) over `f31dde4` resolved the compact header and result overlap. Both engines passed the nine layout sizes. The Mac bridge checked the disabled arrow, workspace and history changes. Desktop and phone emulation each completed a 420-file cancellation, retry, reversed restore and byte-identical fresh master reopen. Native tests passed 259 cases. Continue with the inspector, export and recovery pass.

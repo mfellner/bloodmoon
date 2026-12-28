@@ -291,3 +291,7 @@ The range engine matched both CSVs and all master bytes on the three fields. Chr
 ### Develop toolbar · 29 December 2026
 
 See [the matched local comparison](editor-controls.md#develop--local-checkpoint-1). The photo keeps its dimensions. The compact Zoom chooser groups 1:1 with Fit and the separate relative scale. The short landscape layout keeps its rails. Help retains the guide and Mac installation links. Recheck Stack, in particular header overlap in the shortest landscape layout, before integration.
+
+### Frame review toolbar · 29 December 2026
+
+[Frame review evidence](editor-controls.md#stack--local-checkpoint-2) supersedes the older Stack footer and header measurements. The portrait split is now 44/56 by default in Stack. Keep validation, failure and cancellation in the footer and retain the named preview mapping in the caption. The measured 320 px preview with three Orion copies is 116 px square. The short landscape rails remain in place.

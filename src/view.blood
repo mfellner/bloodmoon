@@ -569,23 +569,26 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             pad: ui.Insets { top: TITLEBAR_HEIGHT, left: 14.0, right: 16.0 }
             style: v.style(ui.Style { bg: .Some(rgb(PANEL)) })
         }) { v =>
-            v.image("sign",ui.Size { w: 37.0, h: 37.0 },s.logo)
-            v.decorative()
-            label(mut v,"brand","Blood Moon",if compact { 16.0 } else { 19.0 },INK,ui.FACE_USER)
-            command(mut v,"open",if s.page == 1 { "Add frames…" } else { "Open…" },.Open,if s.page == 1 { 112.0 } else { 78.0 })
-            v.space()
-            v.row("spaces",ui.Box { w: .Fixed(238.0), h: .Fixed(34.0), align: .Center, gap: 2.0, style: well(mut v) }) { v =>
+            v.row("source",ui.Box {w:.Fill,align:.Center,gap:if compact { 5.0 } else { 10.0 }}) { v =>
+                v.image("sign",ui.Size { w: 37.0, h: 37.0 },s.logo)
+                v.decorative()
+                label(mut v,"brand","Blood Moon",if compact { 16.0 } else { 19.0 },INK,ui.FACE_USER)
+                command(mut v,"open",if s.page == 1 { "Add frames…" } else { "Open…" },.Open,if s.page == 1 { 104.0 } else { 78.0 })
+            }
+            v.row("spaces",ui.Box { w: .Fixed(if compact { 218.0 } else { 238.0 }), h: .Fixed(34.0), align: .Center, gap: 2.0, style: well(mut v) }) { v =>
                 segment(mut v,"library","Library",.Page(0),s.page == 0)
                 segment(mut v,"stack","Stack",.Page(1),s.page == 1)
                 segment(mut v,"develop","Develop",.Page(2),s.page == 2)
             }
-            v.space()
-            if s.page == 1 {
-                label(mut v,"review","Frame review",12.0,MUTED,ui.FACE_MEDIUM)
-            } else {
-                icon_button(mut v,"undo","Undo","arrow.uturn.backward",.Undo,false,s.at > 0 && s.at < s.history.len(),false)
-                icon_button(mut v,"redo","Redo","arrow.uturn.forward",.Redo,false,s.at+1 < s.history.len(),false)
-                command(mut v,"export","Export…",.Export,82.0,true)
+            v.row("commands",ui.Box {w:.Fill,align:.Center,gap:8.0}) { v =>
+                v.space()
+                if s.page == 1 {
+                    label(mut v,"review","Frame review",12.0,MUTED,ui.FACE_MEDIUM)
+                } else {
+                    icon_button(mut v,"undo","Undo","arrow.uturn.backward",.Undo,false,s.at > 0 && s.at < s.history.len(),false)
+                    icon_button(mut v,"redo","Redo","arrow.uturn.forward",.Redo,false,s.at+1 < s.history.len(),false)
+                    command(mut v,"export","Export…",.Export,82.0,true)
+                }
             }
         }
         rule(mut v,"topline")
@@ -634,9 +637,11 @@ test "toolbar clears window controls and keeps every action visible" {
         let sh = ui.FakeShell {}
         let _ = scene.step_with(s,mut sh,ui.OutlineText { advance: 8.5 },draw)
         let top = ui.key("root").child("top")
+        let source = top.child("source")
+        let commands = top.child("commands")
         let edge: f32 = 0.0
-        for key in ["sign","brand","open","spaces","undo","redo","export"] {
-            let .Some(box) = scene.rect_of(top.child(key)) else {
+        for key in [source.child("sign"),source.child("brand"),source.child("open"),top.child("spaces"),commands.child("undo"),commands.child("redo"),commands.child("export")] {
+            let .Some(box) = scene.rect_of(key) else {
                 assert false
                 return
             }
@@ -646,5 +651,17 @@ test "toolbar clears window controls and keeps every action visible" {
             edge = box.x+box.w
         }
         assert edge <= width-10.0
+        let .Some(selected) = scene.rect_of(top.child("spaces")) else { assert false
+            return }
+        assert std.f32.abs(selected.x+selected.w*0.5-width*0.5)<=2.0
+        s.page=1
+        scene.invalidate()
+        let _=scene.step_with(s,mut sh,ui.OutlineText {advance:8.5},draw)
+        let .Some(other) = scene.rect_of(top.child("spaces")) else { assert false
+            return }
+        let .Some(add) = scene.rect_of(source.child("open")) else { assert false
+            return }
+        assert other.x==selected.x && add.x+add.w<=other.x
+        s.page=2
     }
 }

@@ -56,9 +56,11 @@ async function trial(base,engine,width,height,files) {
     await press(row('pickframe').nth(3))
     await ready()
     await press(row('include').first())
+    if(await control('zoomMenu').isVisible())await click('zoomMenu')
     await click('plus')
     await click('plus')
     await click('plus')
+    if(await control('zoomDone').isVisible())await click('zoomDone')
     const box=await control('viewport').boundingBox()
     const x=box.x+box.width/2, y=box.y+box.height/2
     await page.mouse.move(x,y)

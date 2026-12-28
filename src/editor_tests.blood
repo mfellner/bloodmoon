@@ -32,7 +32,7 @@ test "editor input routes sliders, comparison, zoom and export fields" {
     scene.input_with(mut s,.Key { key: .Char { ch: 'b' } },draw,change)
     assert s.before
     let _ = scene.step_with(s,mut sh,text,draw)
-    scene.input_with(mut s,.Activate { id: root.child("top").child("export") },draw,change)
+    scene.input_with(mut s,.Activate { id: root.child("top").child("commands").child("export") },draw,change)
     assert s.tab == 4 && !s.before
     let _ = scene.step_with(s,mut sh,text,draw)
     let name = root.child("workspace").child("exportPanel").child("options").child("Name")
@@ -283,8 +283,8 @@ test "Develop declares its workspace and the real availability of history" {
             let text=ui.OutlineText {advance:7.0}
             let top=ui.key("root").child("top")
             let workspaces=top.child("spaces")
-            let undo=top.child("undo").child("input")
-            let redo=top.child("redo").child("input")
+            let undo=top.child("commands").child("undo").child("input")
+            let redo=top.child("commands").child("redo").child("input")
             let _=scene.step_with(s,mut sh,text,draw)
             assert scene.a11y.speak(workspaces.child("develop").child("input")).contains("Develop, button, selected")
             assert !scene.a11y.speak(workspaces.child("stack").child("input")).contains("selected")

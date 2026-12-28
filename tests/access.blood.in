@@ -11,6 +11,7 @@ priv extern service Probe {
     @objc("accessibilityTitle") fn title(el:Native) -> Option<Native>
     @objc("accessibilityLabel") fn label(el:Native) -> Option<Native>
     @objc("accessibilityValue") fn value(el:Native) -> Option<Native>
+    @objc("isAccessibilityEnabled") fn enabled(el:Native) -> bool
     @objc("isAccessibilitySelected") fn selected(el:Native) -> bool
     @objc("accessibilityPerformPress") fn press(el:Native) -> bool
     @objc("accessibilityChildren") fn items(el:Native) -> Option<Native>
@@ -55,6 +56,10 @@ priv fn bridge(width:f32,height:f32) -> u8 needs {AppKit,Probe,std.mem.Arena} {
         else { let _=scene.a11y.pack_update(mut nodes,mut removed,mut bytes) }
         if !Probe.update(host,nodes,removed,bytes,0,false) { return 2 }
         let items=Probe.children(host)
+        let stack=element(items,ns("Stack")) ?? { return 14 }
+        if !Probe.selected(stack) { return 15 }
+        let prev=element(items,ns("Previous frame")) ?? { return 16 }
+        if Probe.enabled(prev)!=(i==2) { return 17 }
         let first=element(items,ns("Preview frame 1 of 50, sky_20261227_long_name_0.fit, Light, reference")) ?? { return 3 }
         let next=element(items,ns("Preview frame 2 of 50, sky_20261227_long_name_1.fit, Light, included")) ?? { return 4 }
         if !AppKit.equal(Probe.role(first),ns("AXButton")) { return 5 }
@@ -70,6 +75,26 @@ priv fn bridge(width:f32,height:f32) -> u8 needs {AppKit,Probe,std.mem.Arena} {
         if id==ui.Id.none() { return 12 }
         scene.input_with(mut s,.Activate {id},draw,change)
         if s.review.locked.is_none() || s.review.current!=i { return 13 }
+    }
+    let develop=element(Probe.children(host),ns("Develop")) ?? { return 18 }
+    if Probe.selected(develop) || !Probe.press(develop) { return 19 }
+    s.hist=Vec.filled<u64>(192,0)
+    scene.input_with(mut s,.Activate {id:ui.Id {bits:AppKit.tag(sink)}},draw,change)
+    for i in 0..2 {
+        let _=scene.step_with(s,mut sh,ui.OutlineText {advance:7.0},draw)
+        let _=scene.a11y.pack_update(mut nodes,mut removed,mut bytes)
+        if !Probe.update(host,nodes,removed,bytes,0,false) { return 20 }
+        let items=Probe.children(host)
+        let workspace=element(items,ns("Develop")) ?? { return 21 }
+        let undo=element(items,ns("Undo")) ?? { return 22 }
+        let redo=element(items,ns("Redo")) ?? { return 23 }
+        if !Probe.selected(workspace) || Probe.enabled(undo)!=(i==1) || Probe.enabled(redo) { return 24 }
+        if i==0 {
+            let auto=element(items,ns("Auto tone")) ?? { return 25 }
+            if !Probe.press(auto) { return 26 }
+            scene.input_with(mut s,.Activate {id:ui.Id {bits:AppKit.tag(sink)}},draw,change)
+            if s.at!=1 { return 27 }
+        }
     }
     0
 }

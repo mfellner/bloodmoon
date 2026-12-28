@@ -435,7 +435,7 @@ test "Mac review keeps the same star and stretch across previews and clears hidd
         let sh = ui.FakeShell {}
         let text = ui.OutlineText {advance:7.0}
         let view = ui.key("root").child("stacking").child("viewer")
-        for id in [view.child("nav").child("lock"),view.child("preview").child("image"),view.child("nav").child("next")] {
+        for id in [view.child("display").child("lock"),view.child("preview").child("image"),view.child("nav").child("next")] {
             let _ = scene.step_with(s,mut sh,text,draw)
             let .Some(box) = scene.rect_of(id) else { assert false; return }
             assert box.x >= 264.0 && box.x+box.w <= w-264.0
@@ -974,13 +974,13 @@ test "review accessibility exposes full labels, active frame, role, lock and pre
         assert scene.a11y.speak(frame.child("2").child("preview").child("input")).contains("Dark, excluded, button")
         assert scene.a11y.speak(list.child("pages").child("next").child("input")) == "Next page of frames, button"
         assert scene.a11y.speak(nav.child("next").child("input")) == "Next frame, button"
-        assert scene.a11y.speak(nav.child("lock").child("input")).contains("Lock stretch")
+        assert scene.a11y.speak(viewer.child("display").child("lock").child("input")).contains("Lock stretch")
         assert scene.a11y.speak(viewer.child("preview").child("image")).contains("Frame 1 of 50, sky_20261227_long_name_0.fit, Light, reference")
         scene.input_with(mut s,.Key {key:.Char {ch:'l'},mods:ui.Mods {cmd:true}},draw,change)
         scene.input_with(mut s,.Key {key:.Down},draw,change)
         let _ = scene.step_with(s,mut sh,text,draw)
         assert scene.a11y.speak(nav.child("prev").child("input")) == "Previous frame, button"
-        assert scene.a11y.speak(nav.child("lock").child("input")).contains("checked")
+        assert scene.a11y.speak(viewer.child("display").child("lock").child("input")).contains("checked")
         assert scene.a11y.speak(frame.child("1").child("preview").child("input")).contains("included, button, selected")
         assert !scene.a11y.speak(frame.child("0").child("preview").child("input")).contains("selected")
     }
@@ -1458,5 +1458,62 @@ test "late changes to the chosen light or masters cannot publish an obsolete rep
             while s.job.active { tick_stack(mut s) }
             assert (std.sys.Fs.read_text("/calibrated.csv") ?? "")=="previous"
         }
+    }
+}
+
+test "Stack reserves both arrows and states the next Space action separately from the reference" {
+    for w in [760.0f32,1170.0] {
+        let s=review_fixture()
+        s.page=1
+        s.review=Review {w:400,h:200,preview:ui.ImageId {raw:1}}
+        for i in 0..3 {
+            s.review.rows.push(Exposure {path:"M42-observing-night-long-name-00$i.fit"})
+        }
+        s.review.reference=1
+        s.review.rows.push(Exposure {path:"matching-dark.fit",role:"D"})
+        let scene=ui.Scene.open<Msg>(1536,w,590.0)
+        let sh=ui.FakeShell {}
+        let text=ui.OutlineText {advance:7.0}
+        let root=ui.key("root").child("stacking")
+        let nav=root.child("viewer").child("nav")
+        let prev=nav.child("prev").child("input")
+        let next=nav.child("next").child("input")
+        let include=nav.child("toggle").child("input")
+        let go=root.child("settings").child("run").child("go")
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert scene.rect_of(root.child("list").child("summary").child("add")).is_none()
+        assert scene.a11y.speak(prev).contains("dimmed")
+        assert scene.a11y.speak(next)=="Next frame, button"
+        assert scene.a11y.speak(include).contains("Space to exclude")
+        assert scene.a11y.speak(go).contains("3 lights")
+        let .Some(first)=scene.rect_of(prev) else { assert false
+            return }
+        let .Some(last)=scene.rect_of(next) else { assert false
+            return }
+        assert first.x>=264.0 && last.x+last.w<=w-264.0
+        scene.input_with(mut s,.Activate {id:prev},draw,change)
+        assert s.review.current==0 && s.review.reference==1
+        for i in 1..4 {
+            scene.input_with(mut s,.Activate {id:next},draw,change)
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert s.review.current==i && s.review.reference==1
+            let .Some(left)=scene.rect_of(prev) else { assert false
+                return }
+            let .Some(right)=scene.rect_of(next) else { assert false
+                return }
+            assert left.x==first.x && right.x==last.x && left.y==first.y
+        }
+        assert scene.a11y.speak(next).contains("dimmed")
+        scene.input_with(mut s,.Activate {id:prev},draw,change)
+        let _=scene.step_with(s,mut sh,text,draw)
+        scene.input_with(mut s,.Key {key:.Space},draw,change)
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert !s.review.rows[2].included && s.review.reference==1
+        assert scene.a11y.speak(include).contains("Space to include")
+        assert scene.a11y.speak(go).contains("2 lights")
+        scene.input_with(mut s,.Key {key:.Space},draw,change)
+        assert s.review.rows[2].included && s.review.reference==1
+        scene.input_with(mut s,.Activate {id:include},draw,change)
+        assert !s.review.rows[2].included && s.review.current==2 && s.review.reference==1
     }
 }

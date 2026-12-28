@@ -22,7 +22,7 @@ priv fn draw_strip(r: Review, mut v: ui.View<Msg>) {
     for i in start..end { rows.push(r.rows[i].metrics.clone()) }
     let bars = plot_heights(rows,r.metric)
     v.row("quality",ui.Box {h:.Fixed(70.0),gap:5.0,align:.Center,justify:.Center}) { v =>
-        button(mut v,"metric","${plot_title(r.metric)} ›",.Review(.Metric),false)
+        metric_control(r,mut v,"metric",true)
         for i in start..end {
             let k = i-start
             let active = i == r.current

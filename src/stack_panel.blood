@@ -2,12 +2,13 @@ namespace bloodmoon
 
 priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
     v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
-        v.row("workspaces",ui.Box {gap:4.0}) { v =>
+        v.row("workspaces",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
             let names: Vec<str> = ["Frames","Quality","Setup"]
             for i in 0..3 {
-                button(mut v,"pane$i",names[i],.Review(.Pane(i)),s.review.pane == i)
+                segment(mut v,"pane$i",names[i],.Review(.Pane(i)),s.review.pane == i)
             }
         }
+        v.rect("inset",ui.Box { h:.Fixed(10.0) })
         let pane = s.review.pane
         v.scroll("choices$pane",ui.Box { h: .Fill, gap: 7.0 }) { v =>
             if pane == 0 {
@@ -22,11 +23,11 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 rule(mut v,"sessionRule")
                 if !s.review.rows.is_empty() {
                     let row = s.review.rows[s.review.current]
-                    section(mut v,"role","SELECTED FRAME")
+                    section(mut v,"role","Frame type")
                     v.row("roles",ui.Box { gap:3.0 }) { v =>
                         let roles: Vec<str> = ["L","B","D","F"]
                         for j in 0..4 {
-                            button(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
+                            segment(mut v,roles[j],role_title(roles[j]),.Review(.Role(j)),row.role == roles[j])
                         }
                     }
                     if row.role == "L" && s.mode >= 8 {
@@ -108,10 +109,12 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         label(mut v,"sky","Sky median · ${std.text.fmt_f64_fixed(row.metrics[1],5)}",11.0,MUTED,ui.FACE_MONO)
                     }
                     rule(mut v,"roleRule")
+                    metric_control(s.review,mut v,"next",false)
+                    let next=plot_title((s.review.metric+1)%4)
+                    label(mut v,"nextMetric",if s.review.limit.is_empty() { "Next · $next" } else { "Next · $next. Clears cutoff." },12.0,MUTED,ui.FACE_MEDIUM)
                     v.row("qualityCut",ui.Box {gap:4.0}) { v =>
-                        button(mut v,"next","${plot_title(s.review.metric)} ›",.Review(.Metric),false)
-                        button(mut v,"filter","Apply",.Review(.Filter),false)
-                        button(mut v,"undo","Undo",.Review(.UndoFilter),false)
+                        command(mut v,"filter","Apply",.Review(.Filter),78.0)
+                        command(mut v,"undo","Undo filter",.Review(.UndoFilter),100.0)
                     }
                     field(mut v,limit_label(s.review.metric),s.review.limit,5)
                     rule(mut v,"limitRule")
@@ -198,15 +201,17 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
         }
         rule(mut v,"footer")
         v.row("run",ui.Box { h: .Fixed(48.0), align: .Center, gap: 6.0 }) { v =>
-            if count < 2 { label(mut v,"need","Include at least 2 frames",13.0,MUTED,ui.FACE_MEDIUM) }
+            if count < 2 { label(mut v,"need","Include at least 2 lights",13.0,MUTED,ui.FACE_MEDIUM) }
             else if count == 2 && s.mode == 6 { label(mut v,"rejection","Include 3 lights for rejection",12.0,CORAL,ui.FACE_MEDIUM) }
             else if s.review.confirm {
-                button(mut v,"replace","Replace & stack",.Integrate,true)
-                button(mut v,"cancel","Cancel",.Review(.Cancel),false)
+                command(mut v,"replace","Replace & stack",.Integrate,142.0,true)
+                command(mut v,"cancel","Cancel",.Review(.Cancel),76.0)
             } else if s.review.suspect is .Some(i) {
-                button(mut v,"review-failure","View ${i+1}",.Review(.Select(i)),true)
-                button(mut v,"retry","Retry",.Integrate,false)
-            } else { button(mut v,"go",if calibration > 0 { "Calibrate & stack $count lights" } else { "Stack $count frames" },.Integrate,true) }
+                command(mut v,"review-failure","Review frame ${i+1}",.Review(.Select(i)),148.0,true)
+                command(mut v,"retry","Retry",.Integrate,72.0)
+            } else {
+                command(mut v,"go",if calibration > 0 { "Calibrate & stack $count lights" } else { "Stack $count lights" },.Integrate,232.0,true)
+            }
         }
     }
 }
@@ -226,39 +231,54 @@ priv fn frame_description(r: Review, i: u64, pins: bool) -> str {
     "${i+1} of ${r.rows.len()}, ${exposure_label(row,272)}, ${role_title(row.role)}, $state"
 }
 
-priv fn review_control(mut v: ui.View<Msg>, key: str, text: str, title: str, width: f32, event: ReviewAction, active: bool = false) {
-    let st = v.style(ui.Style {
-        radius: 6.0
-        bg: .Some(rgb(if active { CORAL } else { EDGE }))
-        hover_bg: .Some(rgb(if active { 0xffa093 } else { 0x43454b }))
-        pressed_bg: .Some(rgb(0xcb6154))
-    })
-    v.stack(key,ui.Box { w:.Fixed(width),h:.Fixed(27.0),style:st }) { v =>
-        hit_target(mut v,title,.Review(event))
-        if event is .Stretch | .LockStretch { v.describe_switch(active) }
+priv fn review_control(mut v: ui.View<Msg>, key: str, text: str, title: str, width: f32, event: ReviewAction, enabled: bool = true) {
+    let st = control_style(mut v,rgb(if enabled { EDGE } else { PANEL }),ui.Color.clear(),false,enabled)
+    v.stack(key,ui.Box { w:.Fixed(width),h:.Fixed(30.0) }) { v =>
+        v.button_box("input",title,.Fill,.Fill,st,if enabled { .Review(event) } else { .None })
+        if !enabled { v.describe(ui.DISABLED,"") }
         v.row("art",ui.Box { h:.Fill,align:.Center,justify:.Center }) { v =>
-            label(mut v,"label",text,12.0,if active { WELL } else { INK },ui.FACE_SEMIBOLD)
+            label(mut v,"label",text,13.0,if enabled { INK } else { 0x777983 },ui.FACE_MEDIUM)
         }
         v.decorative()
     }
 }
 
+priv fn metric_control(r: Review, mut v: ui.View<Msg>, key: str, compact: bool) {
+    let next=plot_title((r.metric+1)%4)
+    let name=plot_title(r.metric)
+    let warn=if r.limit.is_empty() { "" } else { " and clear the cutoff" }
+    let short=if compact && r.metric==3 { "e" } else { name.clone() }
+    review_control(mut v,key,"Metric · $short ›","Metric · $name. Show $next$warn",if compact { 123.0 } else { 160.0 },.Metric)
+}
+
+priv fn frame_navigation(r: Review, mut v: ui.View<Msg>, width: f32) {
+    let included=r.rows[r.current].included
+    let small=width<352.0
+    let arrow=if small { 36.0f32 } else { 96.0f32 }
+    v.row("nav",ui.Box { justify:.Center,align:.Center,gap:6.0 }) { v =>
+        review_control(mut v,"prev",if small { "‹" } else { "‹ Previous" },"Previous frame",arrow,.Previous,r.current>0)
+        let verb=if included { "Exclude" } else { "Include" }
+        let hint=if included { "Space to exclude" } else { "Space to include" }
+        review_control(mut v,"toggle",verb,"$verb frame ${r.current+1}. $hint",104.0,.Toggle)
+        review_control(mut v,"next",if small { "›" } else { "Next ›" },"Next frame",arrow,.Next,r.current+1<r.rows.len())
+    }
+    let hint = if included { "Space to exclude" } else { "Space to include" }
+    let detail = if r.vectors { "Residuals" } else if r.detail { "⇧ arrows pan   ⌘0 fit" } else { "Click or ⌘4 for 4×" }
+    label(mut v,"keys",if width<390.0 { hint } else { "↑ ↓ Browse     $hint     $detail" },12.0,MUTED,ui.FACE_MEDIUM)
+}
+
 priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracking: bool, unaligned: bool, composing: bool) {
     let n = r.rows.len()
-    let size = std.num.clamp(((h-210.0)/34.0).to_u64(),6,32)
+    let size = std.num.clamp(((h-240.0)/34.0).to_u64(),6,32)
     let start = r.current/size*size
     let end = std.num.min(start+size,n)
     v.col("list",ui.Box { w: .Fixed(264.0), h: .Fill, gap: 9.0, style: fill(mut v,PANEL,12.0,14.0) }) { v =>
         v.row("summary",ui.Box { align: .Center }) { v =>
-            label(mut v,"count","$count lights · $n files",13.0,INK,ui.FACE_SEMIBOLD)
-            v.space()
-            button(mut v,"add","Add…",.Stack,false)
+            label(mut v,"count","$count lights included · $n files",13.0,INK,ui.FACE_SEMIBOLD)
         }
         v.row("bulk",ui.Box { gap: 6.0 }) { v =>
-            button(mut v,"all","All",.Review(.All(true)),false)
-            button(mut v,"none","None",.Review(.All(false)),false)
-            v.space()
-            button(mut v,"clear","Clear list",.Review(.Clear),false)
+            command(mut v,"all","Include all",.Review(.All(true)),108.0)
+            command(mut v,"none","Exclude all",.Review(.All(false)),108.0)
         }
         rule(mut v,"sep")
         v.col("frames",ui.Box { gap: 2.0, h: .Fill }) { v =>
@@ -302,11 +322,17 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
         rule(mut v,"bottom")
         v.row("manage",ui.Box { gap: 6.0 }) { v =>
             if tracking { label(mut v,"ref","First light fixed",12.0,MUTED,ui.FACE_MEDIUM) }
-            else if !unaligned && r.rows[r.current].role == "L" { button(mut v,"ref","Set reference",.Review(.Reference),false) }
-            v.space()
-            button(mut v,"remove","Remove",.Review(.Remove),false)
+            else if !unaligned && r.rows[r.current].role == "L" {
+                let name = if r.rows[r.current].included { "Set reference" } else { "Include & set reference" }
+                command(mut v,"ref",name,.Review(.Reference),174.0)
+            }
         }
-        label(mut v,"safety","Removing a frame keeps its file on disk.",11.0,MUTED,ui.FACE_MEDIUM)
+        v.row("removeFiles",ui.Box { gap:6.0 }) { v =>
+            command(mut v,"remove","Remove",.Review(.Remove),92.0)
+            v.space()
+            command(mut v,"clear","Clear list",.Review(.Clear),92.0)
+        }
+        label(mut v,"safety","Files stay on disk.",12.0,MUTED,ui.FACE_MEDIUM)
     }
 }
 
@@ -320,10 +346,8 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                 label(mut v,"title","Stack exposures",25.0,INK,ui.FACE_SEMIBOLD)
                 label(mut v,"intro","Combine shots of the same target to reduce noise.",14.0,MUTED,ui.FACE_MEDIUM)
                 label(mut v,"explain","Preview each frame and uncheck blurry shots.",13.0,MUTED,ui.FACE_MEDIUM)
-                v.row("start",ui.Box { gap: 8.0, justify: .Center }) { v =>
-                    button(mut v,"add","Add frames…",.Stack,true)
-                    if !s.path.is_empty() && !s.sample { button(mut v,"current","Use open file",.AddSource,false) }
-                }
+                label(mut v,"start","Choose Add frames… above or Folder… in Frames.",13.0,INK,ui.FACE_MEDIUM)
+                if !s.path.is_empty() && !s.sample { command(mut v,"current","Use open file",.AddSource,132.0) }
                 label(mut v,"formats","FITS, TIFF, PNG, JPEG or a SER capture",12.0,MUTED,ui.FACE_MEDIUM)
                 label(mut v,"match","Use matching dimensions and color channels.",12.0,MUTED,ui.FACE_MEDIUM)
             }
@@ -332,15 +356,15 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
             let width = w-528.0
             let current = r.rows[r.current]
             let strip = width >= 480.0 && h >= 580.0
-            v.col("viewer",ui.Box { h: .Fill, gap: 9.0, align: .Center, pad: ui.Insets.xy(8.0,16.0) }) { v =>
-                let status = if !current.included { "Excluded" } else if r.current == r.reference && current.role == "L" && !(s.align is .Off) && !(s.align is .Track(_,_)) { "Reference" } else { "Included" }
-                label(mut v,"title","Frame ${r.current+1}   ·   $status",13.0,if current.included { CORAL } else { MUTED },ui.FACE_SEMIBOLD)
+            let pins=!(s.align is .Off | .Track(_,_))
+            v.col("viewer",ui.Box { h: .Fill, gap: 6.0, align: .Center, pad: ui.Insets.xy(8.0,10.0) }) { v =>
+                let status=if current.included { "Included" } else { "Excluded" }
+                let ref=if !pins || count==0 { "" } else if r.current==r.reference { " · Reference" } else { " · Ref ${r.reference+1}" }
+                let number="${r.current+1} of ${r.rows.len()}"
+                label(mut v,"title","$number · $status$ref",13.0,INK,ui.FACE_SEMIBOLD)
                 v.describe_live_polite()
-                label(mut v,"file",exposure_label(current,((width-28.0)/8.0).to_u64()),12.0,INK,ui.FACE_MEDIUM)
-                if width > 350.0 {
-                    let action = if s.align is .Track(_,_) { "Click to mark target" } else if r.vectors { "Residuals" } else if r.detail { "⇧ arrows pan   ⌘0 fit" } else { "Click or ⌘4 for 4×" }
-                    label(mut v,"keys","↑ ↓ Browse   Space Include   $action",11.0,MUTED,ui.FACE_MEDIUM)
-                }
+                label(mut v,"file",exposure_label(current,((width-28.0)/8.0).to_u64()),12.0,MUTED,ui.FACE_MEDIUM)
+                frame_navigation(r,mut v,width)
                 v.col("preview",ui.Box { h: .Fill, align: .Center, justify: .Center }) { v =>
                     if r.w > 0 && !r.preview.is_none() {
                         let ratio = std.num.min((width-20.0)/r.w.to_f32(),(h-(if strip { 274.0 } else { 194.0 }))/r.h.to_f32())
@@ -363,19 +387,18 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                     } else if r.loading || r.dirty { label(mut v,"waiting","Reading frame ${r.current+1}…",13.0,MUTED,ui.FACE_MEDIUM) }
                     else { label(mut v,"failed","Preview unavailable",13.0,MUTED,ui.FACE_MEDIUM) }
                 }
-                if r.w > 0 {
-                    let color = if r.channels == 3 { "RGB" } else { "Mono" }
-                    label(mut v,"size",if r.residual.is_empty() { "${r.w} × ${r.h}   $color" } else { r.residual.clone() },11.0,MUTED,ui.FACE_MONO)
-                }
+                let locked=r.locked.is_some()
+                let mapping=if locked { "Locked stretch" } else if r.stretch { "Auto stretch" } else { "Linear preview" }
+                let scale=if r.detail { "${std.text.fmt_f32_fixed(r.detail_zoom,1)}×" } else { "Fit" }
+                let color = if r.channels == 3 { "RGB" } else { "Mono" }
+                let dims = if width<440.0 || r.w==0 { "" } else { "    ${r.w} × ${r.h} $color" }
+                let note=if s.align is .Track(_,_) { "Click to mark target" } else { "$mapping · $scale$dims" }
+                label(mut v,"size",if r.residual.is_empty() { note } else { shorten(r.residual,((width-24.0)/7.0).to_u64()) },12.0,MUTED,ui.FACE_MEDIUM)
                 if strip { draw_strip(r,mut v) }
-                v.row("nav",ui.Box { justify: .Center, align: .Center, gap: 6.0 }) { v =>
-                    if r.current > 0 { review_control(mut v,"prev","‹","Previous frame",27.0,.Previous) }
-                    let small = width<340.0
-                    let locked = r.locked.is_some()
-                    let toggle = if locked { "Unlock" } else { "Lock" }
-                    review_control(mut v,"stretch",if small { "Auto" } else { "Screen stretch" },"Screen stretch",if small { 49.0 } else { 114.0 },.Stretch,r.stretch)
-                    review_control(mut v,"lock",if small { toggle.clone() } else { "$toggle stretch" },"Lock stretch",if small { 62.0 } else { 114.0 },.LockStretch,locked)
-                    if r.current+1 < r.rows.len() { review_control(mut v,"next","›","Next frame",27.0,.Next) }
+                v.row("display",ui.Box {justify:.Center,align:.Center,gap:6.0}) { v =>
+                    let small=width<300.0
+                    toggle(mut v,"stretch",if small { "Stretch" } else { "Preview stretch" },.Review(.Stretch),r.stretch,if small { 86.0 } else { 136.0 })
+                    toggle(mut v,"lock","Lock stretch",.Review(.LockStretch),locked,118.0)
                 }
             }
         }

@@ -119,7 +119,10 @@ priv fn Editor.swap_view(mut s: Editor, active: bool) {
     s.flag("inspector","hidden",active)
     s.flag("review","hidden",!active)
     s.flag("canvas","hidden",active)
+    s.flag("open","hidden",active)
     s.flag("open","disabled",active)
+    s.flag("choose","hidden",!active)
+    s.flag("export","hidden",active)
     s.flag("export","disabled",active || s.current.id.is_empty())
     s.flag("preview","hidden",true)
     s.flag("empty","hidden",true)
@@ -193,7 +196,7 @@ pub fn Editor.recap(mut s: Editor) {
         "similarity" => "Rotation + scale", "field" => "Solved field", _ => "No alignment"
     }
     s.text("stackSummary","$alignment · ${s.method}  ›")
-    s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
+    s.text("integrate",if run.lights < 2 { "Include at least 2 lights" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack ${run.lights} lights" })
     s.flag("bandRow","hidden",!palette(s.method) || index >= amount || s.frames[index].role != "L")
     if palette(s.method) && index < amount {
         let f = s.frames[index]
@@ -268,7 +271,11 @@ pub fn Editor.recap(mut s: Editor) {
     s.flag("match","disabled",s.shown.is_empty())
     s.flag("undoChoice","hidden",s.undo_exclude.is_empty())
     s.flag("clear","disabled",amount == 0)
-    s.text("match",if !s.review_settings.locked { "Lock stretch" } else { "Stretch locked" })
+    let locked=s.review_settings.locked
+    s.text("match",if locked { "Unlock stretch" } else { "Lock stretch" })
+    let mapping=if locked { "Locked" } else if s.review_settings.auto { "Auto stretch" } else { "Linear" }
+    s.text("frameMapping",if s.shown.is_empty() || s.shown!=s.selected { "" } else { mapping })
+    s.cmd(["attr","match","title",if locked { "Use each frame’s own preview settings" } else { "Keep the same preview stretch while browsing frames" }])
     s.press("match",s.review_settings.locked)
     let ref = s.position(run.reference)
     let note = if s.align == "track" { "First included light fixes the target position." } else if s.align == "off" { "No reference · already aligned" }
@@ -297,6 +304,7 @@ pub fn Editor.recap(mut s: Editor) {
         s.text("frameState","${index+1} / $amount · $inclusion$state")
         s.text("frameName",f.name)
         s.text("includeCurrent",if f.on { "Exclude" } else { "Include" })
+        s.cmd(["attr","includeCurrent","title",if f.on { "Exclude this frame. Space on its row excludes it." } else { "Include this frame. Space on its row includes it." }])
     } else {
         s.text("frameName","No frames selected")
         s.text("frameState","Stack")
@@ -312,7 +320,9 @@ pub fn Editor.recap(mut s: Editor) {
         s.flag("include-$id","checked",f.on)
         s.flag("pin-$id","hidden",s.align == "track" || s.align == "off" || f.role != "L")
         s.flag("pin-$id","disabled",!f.on || f.meta.is_empty())
-        s.text("pin-$id",if pin { "Unpin" } else { "Pin" })
+        let pin_action=if pin { "Unpin" } else { "Pin" }
+        s.text("pin-$id",pin_action)
+        s.cmd(["attr","pin-$id","aria-label","$pin_action reference ${f.name}"])
         let band = if palette(s.method) && f.role == "L" { " · ${channel_code(f.obs,f.band)}" } else { "" }
         s.text("desc-$id","${role_title(f.role)}$band · $status · ${shape(f)}")
         s.press("pickframe-$id",viewing)
@@ -344,7 +354,8 @@ priv fn Editor.rows(mut s: Editor) {
     }
     s.cmd(["html","rows",v.render_html(.Static)])
     let n = s.frames.len()
-    s.text("stack",if n > 0 { "Stack ($n)" } else { "Stack" })
+    s.text("fileCount",if n > 0 { "($n)" } else { "" })
+    s.cmd(["attr","stack","aria-label",if n > 0 { "Stack ($n)" } else { "Stack" }])
 }
 
 pub fn Editor.review(mut s: Editor) {
@@ -423,7 +434,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     s.recap()
     if s.shown.is_empty() { s.status("Cannot preview this frame. Choose a different exposure.",true) }
     else if s.legacy_session { s.status("Older session · check originals and save again for byte checks.") }
-    else { s.status(if s.review_settings.locked { "One display stretch for all frames" } else if s.review_settings.auto { "Auto stretch per frame · preview only" } else { "Linear preview · per frame" }) }
+    else { s.status("Ready") }
 }
 
 pub fn Editor.integrate(mut s: Editor) {
@@ -494,6 +505,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         }
         return true
     }
+    if kind == "key" && field(e,3)=="true" && field(e,5)!="true" && std.text.lower(e[2])=="o" {
+        s.cmd(["prevent",""])
+        s.cmd(["click","choose"])
+        return true
+    }
     if kind == "key" && key == "pickframe" {
         action = match e[2] {
             "ArrowLeft" | "ArrowUp" => "prev"
@@ -539,7 +555,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         else if id == "method" { s.method = e[2].clone(); s.recap() }
         return true
     } else if kind != "click" { return true }
-    if action == "choose" || action == "pickStack" { s.cmd(["click","multi"]) }
+    if action == "choose" { s.cmd(["click","multi"]) }
     else if action == "stack" && s.task.is_empty() { s.preview_frame() }
     else if action == "develop" { s.develop() }
     else if action == "integrate" { s.integrate() }

@@ -213,7 +213,9 @@ priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
             if light!=number { continue }
             let i=j.order[p]
             s.review.suspect=.Some(i)
-            s.review.notice=if turned { "Frame ${i+1} · Choose Rotation + scale." } else { "Frame ${i+1} · Check or exclude this light and retry." }
+            let name=exposure_label(s.review.rows[i],22)
+            let hint=if turned { "Try Rotation + scale." } else { "Check the reference." }
+            s.review.notice="Frame ${i+1} · Couldn’t align $name. $hint"
             s.job=StackJob {}
             return
         }
@@ -320,6 +322,7 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
         v.key(.Char { ch:'p' },ui.Mods {},.PauseStack)
         v.image("moon",ui.Size {w:64.0,h:64.0},s.logo)
         label(mut v,"title",progress(s.job),20.0,INK,ui.FACE_SEMIBOLD)
+        v.describe_live_polite()
         let amount = clamp(phase_fraction(s.job))
         v.stack("phase",ui.Box { w:.Fixed(324.0),h:.Fixed(5.0),style:fill(mut v,EDGE,0.0,0.0) }) { v =>
             if amount > 0.0 {
@@ -330,8 +333,8 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
         let count=if s.job.display.pending { s.job.display.count } else { s.job.paths.len() }
         label(mut v,"method","$method   /   $count exposures   /   ${(amount*100.0).to_u64()}% of step",13.0,MUTED,ui.FACE_MONO)
         v.row("buttons",ui.Box {gap:9.0,justify:.Center}) { v =>
-            button(mut v,"pause",if s.job.paused { "Resume" } else { "Pause" },.PauseStack,true)
-            button(mut v,"cancel","Cancel",.StopStack,false)
+            command(mut v,"pause",if s.job.paused { "Resume" } else { "Pause" },.PauseStack,100.0,true)
+            command(mut v,"cancel","Cancel",.StopStack,92.0)
         }
         label(mut v,"keys","P   Pause or resume      Esc   Cancel",12.0,MUTED,ui.FACE_MEDIUM)
     }

@@ -84,7 +84,9 @@ async function trial(base,page,dir){
     assert.ok(p95<=100)
     await ready()
   }
+  if(await id('zoomMenu').isVisible())await click('zoomMenu')
   await click('plus')
+  if(await id('zoomDone').isVisible())await click('zoomDone')
   if(hol){
     const remove=rows.flatMap((r,i)=>r[2]==='Light Frame'&&r[5]!==60?[i]:[])
     assert.equal(remove.length,52)
