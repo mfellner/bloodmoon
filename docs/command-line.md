@@ -27,7 +27,7 @@ Use `cosmetic=6` for isolated hot and cold pixels. The threshold is 3–30 sigma
 
 For a centered Brown model use `lens=K1,K2` after Debayer. The source radius is `r × (1 + K1 × r² + K2 × r⁴)` with unit radius at the corner pixel center. Each coefficient must be within ±10 and the radial derivative must stay positive. Bilinear interpolation fills uncovered borders with zero. Crop them before stacking. A nonzero correction clears the old sky solution. Coefficients from other normalizations require conversion.
 
-Use `denoise=0.5` for two-scale soft thresholding based on the median absolute high-frequency residual. For nonnegative data try `deconv=3,2.5` for three Richardson–Lucy iterations with a Gaussian FWHM of 2.5 pixels (0.5 to 12). Omitting the width keeps the original B-spline kernel.
+Use `denoise=0.5` for two-scale soft thresholding based on the median absolute high-frequency residual. For nonnegative data try `deconv=3,2.5` for three Richardson–Lucy iterations with a Gaussian FWHM of 2.5 pixels (0.5 to 12). Use `bloodmoon psf image.fit` to estimate a circular Gaussian FWHM from at least three isolated stellar profiles on the mono or green plane. `deconv=3,auto` repeats the measurement on the current input. The estimator accepts 1–6 px profiles and rejects nearby peaks and inconsistent widths. Avoid saturation. A noisy or crowded field can fail. Omitting the width keeps the original B-spline kernel.
 
 `stars=1` and `starless=1` return complementary additive layers. Recombine **float FITS** layers using `add=stars.fit`. Integer output can clip negative residuals. Use `stargain=0.6` to adjust the estimated stars directly (0–3). `range=0.5` and `starmask=0.5` output soft masks. Inspect them for compact nonstellar structure.
 

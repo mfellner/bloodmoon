@@ -90,7 +90,7 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
 priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     let key = step_key(s.steps[i])
     let help = match key {
-        "deconv" => "Iterations, optional FWHM · e.g. 3,2.5"
+        "deconv" => "Iterations, FWHM · 3,auto or 3,2.5"
         "identify" => "RA,Dec in degrees · 5–24 pairs"
         "cosmetic" => "3–30 σ · for raw Bayer enter 6,cfa"
         "lens" => "Calibrated k1,k2 · 0,0 leaves pixels intact"
@@ -116,6 +116,13 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     } else if key == "rotate" {
         label(mut v,"angle","Set the angle in Transform above.",12.0,MUTED,ui.FACE_MEDIUM)
     } else if s.steps[i].contains("=") || key == "wavelet" || key == "deconv" || key == "crop" || tool_title(key) == key {
+        if key == "deconv" {
+            v.row("psf",ui.Box {gap:4.0}) { v =>
+                let steps = s.command.split(",")[0].clone()
+                button(mut v,"fit","Estimate from stars",.Field(3,"$steps,auto"),s.command.ends_with(",auto"))
+                button(mut v,"default","Default",.Field(3,steps.clone()),!s.command.contains(","))
+            }
+        }
         label(mut v,"help",help,11.0,MUTED,ui.FACE_MEDIUM)
         v.row("command",ui.Box { gap: 6.0 }) { v =>
             field(mut v,"Edit",s.command,3)

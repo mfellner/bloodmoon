@@ -74,6 +74,17 @@ const catalogPairs = [1720,2234,3961,6838,7501,8128,6071].map((pos,i) => {
   return [10+Math.floor(pos/96)/1000,(pos%96)/1000]
 })
 const guide = new Blob(['P6\n96 96\n255\n',grid])
+const seeing = new Uint8Array(96*96*3)
+for(const pos of [1940,1980,5780,5820]){
+  for(let y=-6;y<=6;y++)for(let x=-6;x<=6;x++){
+    let i=3*(pos+y*96+x)
+    seeing.fill(Math.round(180*Math.exp(-(x*x+y*y)/(2*1.3**2))),i,i+3)
+  }
+}
+const starsImage = new Blob(['P6\n96 96\n255\n',seeing])
+const sharpened = await run([starsImage],4,'deconv=2,auto',96*96)
+assert.ok(new DataView(sharpened.bytes).getFloat32(2880+4*1940)>180/255)
+await assert.rejects(run([guide],4,'deconv=2,auto',96*96))
 const guided = await run([guide],4,'identify='+catalogPairs.flat().join(','),96*96)
 assert.match(Buffer.from(guided.bytes,0,2880).toString(),/BMSTARS\s*=\s+7 /)
 await assert.rejects(run([guide],4,'identify=12,23,15,28',96*96))

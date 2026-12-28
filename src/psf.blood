@@ -1,0 +1,79 @@
+namespace bloodmoon
+
+// For a circular Gaussian, the product of two opposite samples divided
+// by the squared peak is exp(-r²/σ²). The fractional centroid cancels.
+// Reject asymmetric, crowded and undersampled profiles.
+priv fn stellar_width(f: Frame, c: u64, p: Star) -> Option<f64> {
+    let x = p.x.to_u64()
+    let y = p.y.to_u64()
+    if x < 8 || y < 8 || x+8 >= f.w || y+8 >= f.h { return .None }
+    let base = c*f.w*f.h
+    let at = base+y*f.w+x
+    let edge: Vec<f64> = []
+    for i in 0..16 {
+        edge.push(f.data[base+(y-8)*f.w+x-8+i].to_f64())
+        edge.push(f.data[base+(y+8)*f.w+x+8-i].to_f64())
+        edge.push(f.data[base+(y+8-i)*f.w+x-8].to_f64())
+        edge.push(f.data[base+(y-8+i)*f.w+x+8].to_f64())
+    }
+    let sky = median(mut edge)
+    for v in mut edge { v = std.f64.abs(v-sky) }
+    let noise = median(mut edge)*1.4826
+    let center = p.peak.to_f64()-sky
+    if center <= 10.0*noise { return .None }
+    let widths: Vec<f64> = []
+    let steps: Vec<u64> = [1,f.w,f.w+1,f.w-1]
+    for i in 0..4 {
+        for r in 1..5 {
+            let a = (f.data[at+r*steps[i]].to_f64()-sky)/center
+            let b = (f.data[at-r*steps[i]].to_f64()-sky)/center
+            if a >= 1.0 || b >= 1.0 { return .None }
+            if std.num.min(a,b) < std.num.max(0.08,3.0*noise/center) { break }
+            let d2 = (r*r).to_f64()*(if i < 2 { 1.0 } else { 2.0 })
+            widths.push(2.354820045*std.f64.sqrt(-d2/std.f64.ln(a*b)))
+        }
+    }
+    if widths.len() < 3 { return .None }
+    let width = median(mut widths)
+    if width < 1.0 || width > 6.0 || widths[widths.len()*3/4]-widths[widths.len()/4] > 0.25*width { return .None }
+    .Some(width)
+}
+
+pub fn estimate_psf(f: Frame) -> f64 fails { Problem } {
+    let peaks = stars(f)
+    let widths: Vec<f64> = []
+    let c: u64 = if f.planes == 3 { 1 } else { 0 }
+    for i in 0..std.num.min(100,peaks.len()) {
+        let p = peaks[i]
+        let blended = for q in peaks {
+            let dx = p.x-q.x
+            let dy = p.y-q.y
+            let d = dx*dx+dy*dy
+            if d > 0 && d <= 64 { break true }
+        } else { false }
+        if blended { continue }
+        if stellar_width(f,c,p) is .Some(width) { widths.push(width) }
+    }
+    if widths.len() < 3 { fail .NoStars }
+    median(mut widths)
+}
+
+test "PSF from fractional stars ignores an isolated pixel and an elongated source" {
+    let f = blank(96,96,3)
+    let n = 96*96
+    for y in 0..96 {
+        for x in 0..96 {
+            let level = 13.0
+            for pos in [1940u64,1980,5780,5820] {
+                let dx = x.to_f64()-(pos%96).to_f64()-0.25
+                let dy = y.to_f64()-(pos/96).to_f64()+0.12
+                let aspect = if pos == 5820 { 0.2 } else { 1.0 }
+                level += 100.0*std.f64.exp(-(dx*dx*aspect+dy*dy)/(2.0*1.3*1.3))
+            }
+            f.data[n+y*96+x] = level.to_f32()
+        }
+    }
+    f.data[n+4000] = 900.0
+    assert std.f64.abs(estimate_psf(f)?-2.354820045*1.3) < 0.001
+    assert (try estimate_psf(blank(32,32,1))) is .Err(.NoStars)
+}

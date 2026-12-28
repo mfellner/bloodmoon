@@ -10,6 +10,7 @@ bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
 bloodmoon flats IMAGE...
+bloodmoon psf IMAGE
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean] INPUT...    L light, B bias, D dark, F flat
@@ -33,7 +34,7 @@ Operations run left to right
   crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
   median blur sharpen mono red green blue scnr
   denoise=0.5 starmask=0.5 range=0.5 stars=1 starless=1 stargain=1.2
-  wavelet=G1,G2,... (finest first) deconv=ITERATIONS
+  wavelet=G1,G2,... (finest first) deconv=ITERATIONS[,auto|FWHM]
   solve=X,Y,RA,DEC,... (3+ stars, degrees) starcolor=X,Y,RADIUS,R/G,B/G
   auto levels=BLACK,WHITE asinh=N exposure=EV saturation=N invert
   ghs=D,B,SP midtones=M curve=Y25,Y50,Y75 warmth=N
@@ -173,6 +174,11 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             print_line(REGISTRATION_HEADER)?
             print_line(registration_row(ref,ref,method,1)?)?
             for i in 3..n { print_line(registration_row(ref,load(a[i])?,method,i-1)?)? }
+        }
+        "psf" => {
+            if n != 2 { fail .Arguments }
+            let width = estimate_psf(load(a[1])?)?
+            print_line("Gaussian FWHM · ${std.text.fmt_f64_fixed(width,4)} px")?
         }
         "flats" => {
             if n < 2 { fail .Arguments }

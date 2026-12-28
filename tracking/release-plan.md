@@ -66,3 +66,7 @@ The moving fixture averages a shifting signal. It tests neither moving-object re
 ## Guided identification check
 
 An independent Astropy TAN fixture at RA 359.999°, Dec 23.5° with CD rows (-0.0004, 0.0003) and (0.0003, 0.0004) produced seven matches in the Mac CLI and Chromium. On the 160 × 160 synthetic image, Astropy read the exported solution and located a withheld eighth star to 0.000030 pixels. A symmetric five-star pattern was rejected. Real catalog validation remains open.
+
+## Estimating the point-spread function
+
+The circular profile estimator measured 2.9786 px on the eight-star Astropy fixture with Gaussian variance 1.6 px² (expected 2.97864). It returned 2.1419 on the Orion JPEG, where the processing history is unknown. All five M13 frames and their field-correlated mean failed the isolated-star check. Do not rely on automatic PSF fitting on crowded or noisy data. The Mac and browser pipelines support an explicit width for these cases. No quantitative transfer claim follows from the JPEG check.

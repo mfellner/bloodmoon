@@ -95,6 +95,8 @@ Measure also reports sky coordinates on a supported TAN image. Use **Process →
 
 In **Process → Calibration & optics**, use **Hot & cold pixels** on individual exposures. Start at 6 sigma. Enter `6,cfa` on a raw Bayer mosaic before Debayer. Compare at 100% because unresolved stars can resemble defects. Use **Lens distortion** after Debayer and before sky fitting, with coefficients calibrated for your lens.
 
+On a nonnegative frame, choose **Deconvolution → Estimate from stars** to fit the blur width from three or more isolated stellar profiles. Enter the number of iterations, then `,auto`, or supply a width in pixels such as `3,2.5`. Start with few iterations and check for halos.
+
 Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include small nebular details. Inspect them before export.
 
 Both editors can import [a limited set of Siril geometry commands](docs/command-line.md#siril-geometry-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.

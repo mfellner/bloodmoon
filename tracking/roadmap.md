@@ -43,6 +43,7 @@ The current source version is 0.4.0. Several later features are available for ea
 
 - [x] Range and star masks, approximate additive star separation and recombination
 - [x] Multiscale denoising and configurable Gaussian deconvolution
+- [x] Estimate a circular Gaussian PSF on isolated stars and apply it in the deconvolution recipe
 - [ ] Validate noise models, PSF estimation, nebula contamination and star flux on real data
 
 ## 0.8 · Scale

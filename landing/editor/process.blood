@@ -15,7 +15,7 @@ priv fn tools() -> Vec<Tool> {
         Tool {key:"background",label:"Remove gradient"}, Tool {key:"scnr",label:"Reduce green"},
         Tool {key:"mono",label:"Monochrome"}, Tool {key:"median",label:"Median denoise"},
         Tool {key:"sharpen",label:"Sharpen"}, Tool {key:"blur",label:"Blur"},
-        Tool {key:"deconv",label:"Deconvolution",hint:"Iterations, optional FWHM in px · e.g. 3,2.5",initial:"3"},
+        Tool {key:"deconv",label:"Deconvolution",hint:"Iterations, FWHM · 3,auto uses stars, 3,2.5 uses pixels",initial:"3"},
         Tool {key:"denoise",label:"Multiscale denoise",hint:"Strength · 0 to 1",initial:"0.5"},
         Tool {key:"starmask",label:"Star mask",hint:"Feather · 0 to 1",initial:"0.5"},
         Tool {key:"range",label:"Range mask",hint:"Threshold · 0 to 1",initial:"0.5"},
@@ -70,6 +70,7 @@ pub fn Editor.params(mut s: Editor, key: str, value: str = "") {
     let t = tool(key)
     s.flag("bounds","hidden",key != "crop")
     s.flag("cropBox","hidden",true)
+    s.flag("psfControls","hidden",key != "deconv")
     s.flag("bayerLabel","hidden",key != "debayer")
     s.flag("paramLabel","hidden",t.hint.is_empty() || key == "crop" || key == "debayer")
     if key == "debayer" { s.value("bayer",if value.is_empty() { "RGGB" } else { value.clone() }) }
@@ -153,6 +154,11 @@ pub fn Editor.process_event(mut s: Editor, e: Vec<str>, key: str, i: u64) {
         s.editing = 99
         s.text("add","Add")
         s.params(e[2])
+        return
+    }
+    if e[0] == "click" && (key == "estimatePSF" || key == "defaultPSF") {
+        let n = std.num.parse_u64(field(e,4).split(",")[0]) ?? 3
+        s.value("param",if key == "estimatePSF" { "$n,auto" } else { "$n" })
         return
     }
     if e[0] == "change" && key == "toggle" && i < n {
