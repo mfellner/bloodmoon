@@ -44,6 +44,11 @@ priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Proble
 }
 
 priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
+    disk_read(path,a,index,n,{ => false })?
+}
+
+priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
+    if stopped() { fail .Read }
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
     if n == 0 { return [] }
@@ -56,11 +61,11 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
         let (begin,end) = rice_span(table,a,first)?
         let heap = a.at+8*a.h
         let (bytes,at) = disk_bytes(fd,a,heap+begin,heap+end)?
-        return rice_piece(table,bytes[at..at+end-begin],a,index,n)?
+        return rice_rows(table,bytes[at..at+end-begin],a,index,n,stopped)?
     }
     let begin = a.at+index*a.stride
     let (data,at) = disk_bytes(fd,a,begin,begin+n*a.stride)?
-    fits_samples(data,at,a,n)?
+    sample_rows(data,at,a,n,stopped)?
 }
 
 priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u8>,u64) needs { std.sys.Fs } fails { Problem } {
@@ -95,6 +100,11 @@ priv struct DiskStack {
 }
 
 priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 131072) -> bool needs { std.sys.Fs } fails { Problem } {
+    disk_turn(mut d,paths,mode,budget,{ => false })?
+}
+
+priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:() -> bool) -> bool needs { std.sys.Fs } fails { Problem } {
+    if stopped() { fail .Read }
     if d.layouts.len() < paths.len() {
         let item = disk_layout(paths[d.layouts.len()])?
         if d.plan.methods.len() == 4 { d.obs.push(header_obs(item)) }
@@ -120,7 +130,8 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         if d.models.len() < paths.len() {
             let k = d.models.len()
             let a = d.layouts[k]
-            let frame = registration_frame(a,disk_piece(paths[k],a,0,detector_samples(a))?)?
+            let frame = registration_frame(a,disk_read(paths[k],a,0,detector_samples(a),stopped)?)?
+            if stopped() { fail .Read }
             if k == 0 { d.reference = move frame; d.models.push(Transform {}) }
             else { d.models.push(tile_transform(d.reference,frame,d.align,k)?) }
             if d.models.len() == paths.len() { d.reference = blank(1,1,1) }
@@ -150,7 +161,7 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         let amount = std.num.min(size,plane-start%plane)
         let raw: Vec<Vec<f32>> = []
         for i in 0..paths.len() {
-            if needs_piece(d.plan,i) { raw.push(disk_piece(paths[i],d.layouts[i],start,amount)?) }
+            if needs_piece(d.plan,i) { raw.push(disk_read(paths[i],d.layouts[i],start,amount,stopped)?) }
             else { raw.push([]) }
         }
         let _ = correct_tile(mut d.plan,move raw,plane,start,amount)?
@@ -161,9 +172,10 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         let k = d.models.len()
         let i = d.plan.lights[k]
         let a = d.layouts[i]
-        let pixels = disk_piece(paths[i],a,0,detector_samples(a))?
+        let pixels = disk_read(paths[i],a,0,detector_samples(a),stopped)?
         apply_map(d.plan,i,0,mut pixels)?
         let frame = registration_frame(a,move pixels)?
+        if stopped() { fail .Read }
         if k == 0 { d.reference = move frame; d.models.push(Transform {}) }
         else { d.models.push(tile_transform(d.reference,frame,d.align,k)?) }
         if d.models.len() == d.plan.lights.len() { d.reference=blank(1,1,1) }
@@ -176,14 +188,14 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
         let i = if mapped { d.plan.lights[k] } else { k }
         let a = d.layouts[i]
         if !aligned || (k == 0 && a.pattern.is_empty()) {
-            let piece = disk_piece(paths[i],a,d.offset,n)?
+            let piece = disk_read(paths[i],a,d.offset,n,stopped)?
             apply_map(d.plan,i,d.offset,mut piece)?
             samples.push(move piece)
         } else {
             let t = d.models[k]
             let (first,rows) = row_window(a,d.offset,n,t)
             let (start,length) = sensor_window(a,first,rows,d.offset)
-            let piece = disk_piece(paths[i],a,start,length)?
+            let piece = disk_read(paths[i],a,start,length,stopped)?
             apply_map(d.plan,i,start,mut piece)?
             let channel = sensor_plane(move piece,a,start,first,rows,d.offset)
             samples.push(registered_tile(move channel,a,first,d.offset,n,t))

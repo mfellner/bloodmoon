@@ -686,9 +686,14 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
             let input=std.sync.Channel.new<FrameRequest>(1)
             let output=std.sync.Channel.new<FrameDelivery>(1)
             let waiting=false
+            let work=std.sync.Channel.new<StackWork>(1)
+            let results=std.sync.Channel.new<StackWork>(1)
+            let cancel=std.sync.Atomic.new(false)
+            let computing=false
             let interrupt=std.sync.Atomic.new(false)
             scope {
                 let reader=fork { frame_reader(input,output,interrupt) }
+                let worker=fork { stack_worker(work,results,cancel) }
                 while true {
                     if controller is .Some(n) {
                         if n.pinch is .Some(control) && pinch_event(control,scene,mut s) { scene.invalidate() }
@@ -709,10 +714,14 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
                         }
                         scene.invalidate()
                     }
-                    if s.job.active && !s.job.paused {
-                        if waiting { interrupt.store(true,.Release) }
+                    if !headless && (computing || (s.job.active && s.job.session.op==0)) {
+                        if background_stack(mut s,mut computing,work,results,cancel) { scene.invalidate() }
+                    } else if s.job.active && !s.job.paused {
                         stack_turn(mut s)
                         scene.invalidate()
+                    }
+                    if s.job.active {
+                        if waiting { interrupt.store(true,.Release) }
                     } else if review_turn(mut s,mut sh,headless,mut waiting,input,output,interrupt) { scene.invalidate() }
                     if s.checkpoint_pending { autosave(mut s) }
                     if s.dirty {
@@ -733,14 +742,22 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
                     if !(kind is .Idle) { let _ = sh.present(mut scene,kind,scene.wants_frame()) }
                     let into = std.buf.slice_mut<ui.engine.HostEvent>(mut ev,0,32)
                     // Work in progress can wake on input. Poll for replies between events.
-                    let wait = if s.job.active && !s.job.paused { 0u64 } else if waiting { 4u64 } else { 32u64 }
+                    let wait = if computing && !s.job.paused { 4u64 }
+                        else if s.job.active && !s.job.paused { 0u64 }
+                        else if waiting { 4u64 } else { 32u64 }
                     if !sh.poll_inputs_with(wait,mut into,mut scene,mut s,text,draw,change) { break }
                 }
                 interrupt.store(true,.Release)
+                cancel.store(true,.Release)
+                std.sync.Channel.close(work)
+                std.sync.Channel.close(results)
                 std.sync.Channel.close(input)
                 std.sync.Channel.close(output)
                 std.tasks.Task.join_ok(move reader)
+                std.tasks.Task.join_ok(move worker)
             }
+            std.sync.Channel.release(move work)
+            std.sync.Channel.release(move results)
             std.sync.Channel.release(move input)
             std.sync.Channel.release(move output)
         }

@@ -17,6 +17,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 
 - [x] [Pause and cancel inside flat measurement, light calibration and weighted sky noise on a 31-frame real sequence](holomon.md#pause-during-calibration-and-noise-estimation)
 - [x] [Keep keyboard review responsive and reject late results on eight 61 MP lights](lco-night.md#background-reading-on-the-mac)
+- [x] [Pause and cancel 61 MP registration on Mac, retry immediately and compare the FITS with the CLI](lco-night.md#cancel-during-registration)
+- [x] [Reject all incompatible V flats on a second real night and validate a dark-only master across midnight](tenerife.md#ls-her-v-results)
 - [ ] Measure a full night of review, actual registration waits and foreground input.
 
 - [x] [Compare median calibration on the same 62-frame H-alpha reduction](median-masters.md)

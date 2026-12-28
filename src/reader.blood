@@ -85,16 +85,7 @@ priv fn review_frame(row: Exposure, stop: std.sync.Atomic<bool>) -> Frame needs 
     let heap=a.at+8*a.h
     let table=bytes[a.at..heap]
     let _=rice_span(table,a,0)?
-    let data=Vec.with_capacity<f32>(a.w*a.h)
-    let i:u64=0
-    while i<a.h {
-        if stop.load(.Acquire) { fail .Read }
-        let end=std.num.min(i+64,a.h)
-        let first=std.bytes.load_u32_be(table,8*i+4).to_u64()
-        let past=if end<a.h { std.bytes.load_u32_be(table,8*end+4).to_u64() } else { a.rice }
-        rice_into(mut data,table[8*i..8*end],bytes[heap+first..heap+past],a,i*a.w,(end-i)*a.w)?
-        i=end
-    }
+    let data=rice_rows(table,bytes[heap..heap+a.rice],a,0,a.w*a.h,{ => stop.load(.Acquire) })?
     Frame {w:a.w,h:a.h,planes:a.planes,data,cards:a.cards.clone()}
 }
 

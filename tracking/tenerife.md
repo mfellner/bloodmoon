@@ -33,6 +33,40 @@ Two full-size flats, B 94553370 and rp 94567660, show the large signal step afte
 
 [LS Her](ls-her-plan.json) on 20 April 2026 uses the same camera. Its metadata-only plan has SHA-256 `8c1dd25ae480df5fab5a3b14c2034022bc515ae80908bb655a0a5989d4ec829d`. It lists eight 300 s V lights, ten candidate V sky flats, twenty darks and 64 bias candidates. Development and validation alternate in time, starting with development at 23:32:34 UTC. Each set has three lights before midnight and one after. Use the same acceptance tests above, determine the correct subframe from its own headers and calibration borders, then freeze it before inspecting validation pixels. Keep all results separate from M101. The named target is variable, so test repeatability on comparison stars.
 
+### Readout fixed before opening the lights
+
+All 102 public files passed archive verification. The [locked roster](ls-her.json) has SHA-256 `787f26b70e02984597027be80bb3684977c8bd0cc577c495d9a5514f30fceff9`. Eight V lights, ten darks and 34 biases have 2400 × 2400 samples. The other ten darks, 30 biases and **all ten V flats** are 9600 × 6422 controls. Both readouts specify `CCDSEC=[1:9600,1:6422]`, binning 1 × 1, gain 0.79 and a 5 °C set point. The smaller readouts have `DATASEC` and `TRIMSEC` of `[1:2400,1:2400]` and no designated overscan. Edge medians on bias 93790315 span 495–496 ADU and on dark 93790430 span 498–500 ADU. Keep the entire small image. Require rejection of all 50 full-size controls.
+
+Use the median of the ten 300 s darks with the lights. A matched dark already contains the bias. Include the 34 biases in the roster and verify that this does not subtract the pedestal twice. Preserve the tolerance of one float32 rounding step and exact restart bytes. Reserve validation until development passes. No V flat is compatible with LS Her. Do not mix nights to fill the gap.
+
 ## Status
 
-All 169 M101 files passed archive checksum verification. The [independent roster](tenerife.json) of source hashes, UTC times, roles, filters and dimensions has SHA-256 `6d268505d69cbaa3b5ecf8c079aa55988135e1bc2eccda210f558c6cbf837ab3`. There are 60 lights, 30 full biases, ten full darks, ten full flats and 59 smaller controls. LS Her acquisition continues. Both protocols predate inspection of validation pixels. Numerical accuracy, recovery, responsiveness and matched comparisons remain open.
+All 169 M101 files passed archive checksum verification. The [independent roster](tenerife.json) of source hashes, UTC times, roles, filters and dimensions has SHA-256 `6d268505d69cbaa3b5ecf8c079aa55988135e1bc2eccda210f558c6cbf837ab3`. There are 60 lights, 30 full biases, ten full darks, ten full flats and 59 smaller controls. See [M101 measurements and restart tests](night-selection.md). Both protocols predate inspection of validation pixels. Registration, full-night interaction and matched comparisons remain open.
+
+## LS Her V results
+
+The local CLI had SHA-256 `9503dbb435dcc59b69b3874a4d7c077c8777dddf0925ce9c8dd65582d800b240`. Finish development before opening the held-out set. To reproduce, use Python 3.11 or later with NumPy and Astropy. Set `RAW` to the directory of originals named `ID.fits.fz`. Add `--fetch` on the first development run to obtain missing originals from the LCO archive. Each output directory must be new.
+
+```sh
+python3 tests/roster.py "$RAW" --manifest tracking/ls-her.json
+for split in development validation combined
+do
+  python3 tests/ls_her.py "$CLI" "$RAW" "result-$split" --split "$split" || break
+done
+```
+
+Header import took 30.87 ms. One run of 16 Date and Night matches yielded 1,632 correct decisions with a p95 of 0.0131 ms. The two dates have six and two lights, 17 biases and five darks each. Night included all eight lights, 34 biases and ten darks. All 16 notices explicitly reported missing flats. Every undo restored the pin, crop, locked view and exclusions. Calibration rejected every wrong-size control without an output.
+
+| Group | Decoded samples | Mean time | Peak bytes | Restart time | Signed negatives | Beyond 6 robust σ | ≥60,000 ADU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development | 276,480,000 | 3.094 s | 68,452,352 | 0.271 s | 3,192 | 73,158 | 202 |
+| Validation | 276,480,000 | 3.284 s | 78,299,136 | 0.259 s | 3,289 | 57,821 | 211 |
+| Combined | 299,520,000 | 3.717 s | 79,462,400 | 0.255 s | 3,258 | 83,015 | 204 |
+
+These are single observations on one Mac with other work running. Timings include checkpoint writes. Every decoded sample matched Astropy and the maximum inverse WCS difference was below 1.38 × 10⁻¹⁰ pixel on an 81-point grid per light. The independent result is the mean in float64 less the median dark, rounded to float32. Each 5,760,000-sample result matched exactly, reopened, remained identical with biases removed and replayed byte for byte. All 102 source digests passed before and after each run. These unregistered, dark-only detector checks do not establish sky uniformity, flat correction or variable-star photometry. A separate compatible V acquisition is still needed.
+
+| Group | FITS SHA-256 |
+| --- | --- |
+| Development | `556119872d67a79d267133b3fe095427458432acc13b49c606ab5b7f5ce5fac4` |
+| Validation | `b92d17b86d5564c138ee46d4c0d142766c05742e94f2496561fd0e9954f1b69e` |
+| Combined | `34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281` |

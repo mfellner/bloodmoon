@@ -1147,3 +1147,73 @@ test "matching several nights leaves unrelated darks and missing clocks out of t
     edit_selection(mut r,.Nights)
     assert r.rows[0].included && r.rows[8].included && !r.rows[9].included
 }
+
+// Directly drive both slots to force an immediate retry and a late reply.
+priv fn deliver_stack(input:std.sync.Channel<StackWork>,output:std.sync.Channel<StackWork>,retry:bool)
+    needs { FilePublication, std.sys.Fs } fails { Problem } {
+    let s=review_fixture()
+    let old=s.frame.data.clone()
+    if retry {
+        save("/a.fit",blank(5,5,1),false)?
+        save("/b.fit",blank(5,5,1),false)?
+    }
+    add_exposures(mut s.review,["/a.fit","/b.fit"])?
+    s.align=.Off
+    let stop=std.sync.Atomic.new(false)
+    let waiting=false
+    integrate_selection(mut s)?
+    assert background_stack(mut s,mut waiting,input,output,stop)
+    assert waiting && s.job.display.pending && s.job.paths.is_empty()
+    let packet=input.recv() ?? { fail .Read }
+    while !prepare_result(mut packet.job,s.review,{ => false })? {}
+    packet.done=true
+    if retry {
+        let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        integrate_selection(mut s)?
+        assert !background_stack(mut s,mut waiting,input,output,stop)
+        assert waiting && stop.load(.Acquire) && !s.job.display.pending
+        assert input.try_recv() is .Err(_)
+        assert output.try_send(move packet) is .Ok(_)
+        assert !background_stack(mut s,mut waiting,input,output,stop)
+        assert !waiting && s.job.active && s.frame.data==old
+        assert background_stack(mut s,mut waiting,input,output,stop)
+        assert waiting && !stop.load(.Acquire)
+        packet=input.recv() ?? { fail .Read }
+        while !prepare_result(mut packet.job,s.review,{ => false })? {}
+        packet.done=true
+    }
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    assert output.try_send(move packet) is .Ok(_)
+    assert !background_stack(mut s,mut waiting,input,output,stop)
+    assert waiting && s.job.paused && s.frame.data==old
+    if !retry { s.review.rows[0].index+=1 }
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    assert background_stack(mut s,mut waiting,input,output,stop)
+    assert !waiting && !s.job.active
+    if retry {
+        assert s.frame.w==5
+    } else {
+        assert s.frame.data==old && s.review.notice.starts_with("Integration")
+        s.review.rows[0].index-=1
+        std.sync.Channel.close(input)
+        integrate_selection(mut s)?
+        assert background_stack(mut s,mut waiting,input,output,stop)
+        assert !waiting && !s.job.active && s.frame.data==old
+        assert s.review.notice.starts_with("Worker unavailable")
+    }
+}
+
+test "cancel waits for the old reply and resume checks the live source index" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        for retry in [true,false] {
+            let input=std.sync.Channel.new<StackWork>(1)
+            let output=std.sync.Channel.new<StackWork>(1)
+            let result=try deliver_stack(input,output,retry)
+            if retry { std.sync.Channel.close(input) }
+            std.sync.Channel.close(output)
+            std.sync.Channel.release(move input)
+            std.sync.Channel.release(move output)
+            assert result is .Ok(_)
+        }
+    }
+}

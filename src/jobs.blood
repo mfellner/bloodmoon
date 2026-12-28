@@ -3,6 +3,7 @@ namespace bloodmoon
 // One decoded frame or a short batch of tiles per event-loop turn. The active
 // document is untouched until the last step succeeds and sources still match.
 priv struct StackJob {
+    display:StackDisplay = StackDisplay {}
     session: SessionCheck = SessionCheck {}
     active: bool = false
     paused: bool = false
@@ -33,6 +34,7 @@ priv struct StackJob {
 
 priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
+    if j.display.pending { return j.display.label.clone() }
     if j.session.op!=0 { return "Checking source ${j.session.index+1} of ${j.paths.len()}" }
     if !j.result.is_empty() {
         if j.measured.is_none() { return "Measuring result · ${100*summary_count(j)/(2*j.result[0].data.len())}%" }
@@ -76,11 +78,15 @@ priv fn progress(j: StackJob) -> str {
 }
 
 priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails { Problem } {
+    advance_job(mut j,r,{ => false })?
+}
+
+priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { std.sys.Fs } fails { Problem } {
     let k = j.times.len()
     if k < j.paths.len() {
         let stat = std.sys.Fs.stat(j.paths[k]) ?? { fail .Read }
         if j.tiled {
-            let _ = disk_step(mut j.disk,j.paths,j.mode)?
+            let _ = disk_turn(mut j.disk,j.paths,j.mode,131072,stopped)?
         } else {
             let f = exposure_frame(r.rows[j.order[k]])?
             if j.lights == j.paths.len() { prepare_light(mut f,moves_samples(j.stream.alignment,j.mode))? }
@@ -94,7 +100,7 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
         j.sizes.push(stat.len)
         return false
     }
-    if j.tiled && !disk_step(mut j.disk,j.paths,j.mode)? { return false }
+    if j.tiled && !disk_turn(mut j.disk,j.paths,j.mode,131072,stopped)? { return false }
     if !j.tiled && !j.incremental {
         if j.frames.len() > j.lights {
             if !j.calibrated {
@@ -138,7 +144,7 @@ priv fn summary_count(j: StackJob) -> u64 {
 
 // Prepare display data privately. Cancel at any stage keeps the old document.
 // Do the final timestamp check after measuring, even on a paused result.
-priv fn prepare_result(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails { Problem } {
+priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { std.sys.Fs } fails { Problem } {
     if !j.result.is_empty() {
         if j.measured.is_none() {
             if stats_step(mut j.summary,j.result[0].data,262144) { j.measured=.Some(stats_result(j.summary)) }
@@ -154,7 +160,7 @@ priv fn prepare_result(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } 
         originals_match(j,r)?
         return true
     }
-    if !advance(mut j,r)? { return false }
+    if !advance_job(mut j,r,stopped)? { return false }
     let f = collect_result(mut j)?
     let small = f.data.len() < 1048576
     j.result.push(move f)
@@ -179,6 +185,18 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
     s.review.notice = "Change the selection to build another stack."
 }
 
+priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
+    let k=j.times.len()
+    let label = if k < j.order.len() {
+        let i = j.order[k]+1
+        if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
+    } else { "Integration" }
+    s.review.notice = if !j.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint mismatch · check originals and settings or start a new checkpoint." } else if (j.stream.alignment is .Field) && (err==.Header || err==.NoStars || err==.Unsupported) {
+        "Check sky coordinates and 32 common stars, or change alignment."
+    } else { "$label · ${explain(err)}" }
+    s.job=StackJob {}
+}
+
 priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
     if !s.job.active || s.job.paused { return }
     if s.job.session.op!=0 {
@@ -190,17 +208,10 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
         s.job=StackJob {}
         return
     }
-    let k = s.job.times.len()
-    let state = try prepare_result(mut s.job,s.review)
+    let state = try prepare_result(mut s.job,s.review,{ => false })
     if state is .Err(err) {
-        let label = if k < s.job.order.len() {
-            let i = s.job.order[k]+1
-            if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
-        } else { "Integration" }
-        s.review.notice = if !s.job.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint mismatch · check originals and settings or start a new checkpoint." } else if (s.job.stream.alignment is .Field) && (err==.Header || err==.NoStars || err==.Unsupported) {
-            "Check sky coordinates and 32 common stars, or change alignment."
-        } else { "$label · ${explain(err)}" }
-        s.job = StackJob {}
+        let job=std.mem.replace(mut s.job,StackJob {})
+        stack_failure(mut s,job,err)
     } else if state is .Ok(true) {
         let job = std.mem.replace(mut s.job,StackJob {})
         if (try finish_stack(mut s,move job)) is .Err(err) { s.review.notice = explain(err) }
@@ -236,6 +247,7 @@ priv fn stack_turn(mut s: Studio) needs { std.sys.Fs, std.sys.Clock } {
 
 // Fraction within the named phase, never an estimated time remaining.
 priv fn phase_fraction(j: StackJob) -> f32 {
+    if j.display.pending { return j.display.amount }
     if j.session.op!=0 { return session_progress(j) }
     if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
     if !j.result.is_empty() { return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32() }
@@ -282,7 +294,8 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
             }
         }
         let method = s.job.mode.split(":")[0]
-        label(mut v,"method","$method   /   ${s.job.paths.len()} exposures   /   ${(amount*100.0).to_u64()}% of step",13.0,MUTED,ui.FACE_MONO)
+        let count=if s.job.display.pending { s.job.display.count } else { s.job.paths.len() }
+        label(mut v,"method","$method   /   $count exposures   /   ${(amount*100.0).to_u64()}% of step",13.0,MUTED,ui.FACE_MONO)
         v.row("buttons",ui.Box {gap:9.0,justify:.Center}) { v =>
             button(mut v,"pause",if s.job.paused { "Resume" } else { "Pause" },.PauseStack,true)
             button(mut v,"cancel","Cancel",.StopStack,false)

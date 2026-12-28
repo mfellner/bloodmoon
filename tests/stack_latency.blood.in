@@ -1,0 +1,114 @@
+namespace bloodmoon
+
+// Render a real compact or standard scene on every reply and during reads.
+// Both consumers run just as in gui(), even though the reader is idle.
+priv fn trial(paths:[str],work:std.sync.Channel<StackWork>,results:std.sync.Channel<StackWork>,
+    cancel:std.sync.Atomic<bool>,width:f32,height:f32)
+    needs {FilePublication,std.tasks.Tasks,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let sh=ui.Window.open(width,height,"Stack",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene=ui.Scene.open<Msg>(1536,width,height)
+    let s=Studio {frame:blank(16,16,1),name:"Previous",path:"previous.fit",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    s.page=1
+    s.align=.Shift
+    s.mode=0
+    add_exposures(mut s.review,paths)?
+    if s.review.rows.len()!=2 { fail .Mismatch }
+    s.review.current=1
+    s.review.detail=true
+    s.review.cx=0.25
+    let pin=s.review.reference
+    let old=s.frame.data.clone()
+    let waiting=false
+    let total=std.time.Timer.start()
+    integrate_selection(mut s)?
+    if !s.job.active || !s.job.tiled || s.job.mode!="mean" { fail .Mismatch }
+    let stage=0u64
+    let sent=0u64
+    let last=0u64
+    while total.elapsed_ns()<100000000000 {
+        let start=std.time.Timer.start()
+        let key=""
+        if stage==0 && waiting && progress(s.job).starts_with("Registering light 2") {
+            sent=total.elapsed_ns()
+            stage=1
+        } else if stage==1 && total.elapsed_ns()-sent>16000000 {
+            scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
+            if !s.job.paused || !waiting { fail .Mismatch }
+            key="Pause"
+            stage=2
+        } else if stage==2 && total.elapsed_ns()-sent>32000000 {
+            if !s.job.paused || !waiting { fail .Mismatch }
+            scene.input_with(mut s,.Key {key:.Escape},draw,change)
+            if s.job.active { fail .Mismatch }
+            key="Cancel"
+            sent=total.elapsed_ns()
+            stage=3
+        }
+        let paint=background_stack(mut s,mut waiting,work,results,cancel)
+        if stage==3 && !waiting {
+            print_line("Quiescent,${total.elapsed_ns()-sent}")?
+            stage=4
+        }
+        if paint || !key.is_empty() || total.elapsed_ns()-last>16000000 {
+            if s.dirty { refresh(mut s,mut sh) }
+            scene.invalidate()
+            let kind=scene.step_host_with(s,mut sh,draw)
+            if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+            last=total.elapsed_ns()
+            let label=if key.is_empty() { "Paint" } else { key.clone() }
+            print_line("$label,${start.elapsed_ns()}")?
+        }
+        if s.job.active || key=="Cancel" {
+            if s.frame.data!=old || s.review.current!=1 || s.review.reference!=pin || !s.review.detail || s.review.cx!=0.25 { fail .Mismatch }
+        }
+        if key=="Cancel" {
+            // Queue the retry on the next turn, before the stale reply is ready.
+            integrate_selection(mut s)?
+            if !s.job.active || s.job.display.pending { fail .Mismatch }
+        } else if !s.job.active {
+            if waiting || stage!=4 || s.frame.w!=9600 || s.frame.h!=6422 {
+                std.sys.Stdio.eprintln("stage $stage · ${s.review.notice}")
+                fail .Mismatch
+            }
+            print_line("Total,${total.elapsed_ns()}")?
+            save("result.fit",s.frame,false)?
+            sh.close()
+            return
+        }
+        if (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
+    }
+    fail .Mismatch
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,ui.WindowHost,std.tasks.PoolTasks} {
+        let args=std.os.args()
+        let compact=args.contains("--compact")
+        let input=std.sync.Channel.new<FrameRequest>(1)
+        let output=std.sync.Channel.new<FrameDelivery>(1)
+        let interrupt=std.sync.Atomic.new(false)
+        let work=std.sync.Channel.new<StackWork>(1)
+        let results=std.sync.Channel.new<StackWork>(1)
+        let cancel=std.sync.Atomic.new(false)
+        let code=0u8
+        scope {
+            let reader=fork { frame_reader(input,output,interrupt) }
+            let worker=fork { stack_worker(work,results,cancel) }
+            let result=try trial(args[0..2],work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0})
+            interrupt.store(true,.Release)
+            cancel.store(true,.Release)
+            std.sync.Channel.close(work)
+            std.sync.Channel.close(results)
+            std.sync.Channel.close(input)
+            std.sync.Channel.close(output)
+            std.tasks.Task.join_ok(move reader)
+            std.tasks.Task.join_ok(move worker)
+            if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
+        }
+        std.sync.Channel.release(move work)
+        std.sync.Channel.release(move results)
+        std.sync.Channel.release(move input)
+        std.sync.Channel.release(move output)
+        code
+    }
+}

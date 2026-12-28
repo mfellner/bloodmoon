@@ -1,0 +1,105 @@
+namespace bloodmoon
+
+// While a job is away the main thread keeps only a progress snapshot.
+// A new job never inherits the pending flag of a cancelled one.
+priv struct StackDisplay {
+    pending:bool=false
+    label:str=""
+    amount:f32=0.0
+    count:u64=0
+}
+
+priv struct StackWork {
+    job:StackJob
+    rows:Vec<Exposure>=[]
+    done:bool=false
+    error:Option<Problem>=.None
+}
+
+// The worker owns frames, masks, calibration, checkpoints and the staged
+// result. It never receives a window, texture or editable session.
+priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {std.sys.Fs,std.sys.Clock} {
+    let r=Review {rows:std.mem.replace(mut packet.rows,[])}
+    let start=std.time.Timer.start()
+    for _ in 0..128 {
+        if stop.load(.Acquire) { break }
+        let models=packet.job.disk.models.len()
+        let reading=packet.job.times.len()<packet.job.paths.len()
+        match try prepare_result(mut packet.job,r,{ => stop.load(.Acquire) }) {
+            .Err(e)=>{ packet.error=.Some(e); break }
+            .Ok(true)=>{ packet.done=true; break }
+            .Ok(false)=>{}
+        }
+        // Expose transitions into and between the slow registration steps.
+        if packet.job.tiled && (models!=packet.job.disk.models.len() ||
+           (reading && packet.job.times.len()==packet.job.paths.len())) { break }
+        if start.elapsed_ns()>=24000000 { break }
+    }
+    packet.rows=std.mem.replace(mut r.rows,[])
+}
+
+priv fn stack_worker(input:std.sync.Channel<StackWork>,output:std.sync.Channel<StackWork>,
+    stop:std.sync.Atomic<bool>) needs {std.sys.Fs,std.sys.Clock} {
+    while true {
+        let packet=input.recv() ?? { break }
+        work_slice(mut packet,stop)
+        if output.try_send(move packet) is .Err(_) { break }
+    }
+}
+
+priv fn stack_request(mut s:Studio) -> StackWork {
+    let packet=StackWork {job:std.mem.replace(mut s.job,StackJob {})}
+    for row in s.review.rows {
+        packet.rows.push(Exposure {path:row.path.clone(),index:row.index})
+    }
+    packet
+}
+
+priv fn send_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWork>,
+    move packet:StackWork) {
+    let display=StackDisplay {pending:true,label:progress(packet.job),amount:phase_fraction(packet.job),count:packet.job.paths.len()}
+    let notice=StackJob {active:true,display:move display,mode:packet.job.mode.clone(),lights:packet.job.lights}
+    notice.disk.cp.path=packet.job.disk.cp.path.clone()
+    if input.try_send(move packet) is .Ok(_) {
+        waiting=true
+        s.job=move notice
+    } else {
+        s.job=StackJob {}
+        s.review.notice="Worker unavailable · try stacking again."
+    }
+}
+
+// One request and one reply slot. A stopped job may finish its current
+// read. Drain its reply before a retry can touch the same checkpoint.
+// Pausing leaves the owned packet in the channel until Resume or Cancel.
+priv fn background_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWork>,
+    output:std.sync.Channel<StackWork>,stop:std.sync.Atomic<bool>) -> bool needs {std.sys.Fs} {
+    if waiting {
+        let current=s.job.display.pending
+        if !current { stop.store(true,.Release) }
+        else if s.job.paused { return false }
+        let .Ok(packet)=output.try_recv() else { return false }
+        waiting=false
+        if !current { return false }
+        if packet.error is .Some(e) {
+            stack_failure(mut s,packet.job,e)
+        } else if packet.done {
+            // The UI can pause with a completed result still in the queue.
+            // Verify live paths, indices, sizes and times at adoption too.
+            if (try originals_match(packet.job,s.review)) is .Err(e) {
+                stack_failure(mut s,packet.job,e)
+            } else {
+                s.job=StackJob {}
+                if (try finish_stack(mut s,move packet.job)) is .Err(e) { s.review.notice=explain(e) }
+            }
+        } else {
+            send_stack(mut s,mut waiting,input,move packet)
+        }
+        return true
+    }
+    if !s.job.active || s.job.paused || s.job.session.op!=0 { return false }
+    stop.store(false,.Release)
+    let packet=stack_request(mut s)
+    send_stack(mut s,mut waiting,input,move packet)
+    true
+}

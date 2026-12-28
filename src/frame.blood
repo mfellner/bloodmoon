@@ -106,24 +106,34 @@ priv fn fits_limited(bytes: [u8], limit: u64) -> Frame fails { Problem } {
 }
 
 priv fn fits_samples(bytes: [u8], at: u64, layout: FitsLayout, n: u64) -> Vec<f32> fails { Problem } {
+    sample_rows(bytes,at,layout,n,{ => false })?
+}
+
+priv fn sample_rows(bytes:[u8],at:u64,layout:FitsLayout,n:u64,stopped:() -> bool) -> Vec<f32> fails { Problem } {
     let stride = layout.stride
     let bits = layout.bits
     let scale = layout.scale
     let zero = layout.zero
     if at + n*stride > bytes.len() { fail .Truncated }
     let data = Vec.with_capacity<f32>(n)
-    for i in 0..n {
-        let p = at + i*stride
-        let sample = match bits {
-            8 => bytes[p].to_f64()
-            16 => std.bytes.load_i16_be(bytes, p).to_f64()
-            32 => std.bytes.load_i32_be(bytes, p).to_f64()
-            -32 => std.f32.from_bits(std.bytes.load_u32_be(bytes, p)).to_f64()
-            _ => std.f64.from_bits(std.bytes.load_u64_be(bytes, p))
+    let start=0u64
+    while start<n {
+        if stopped() { fail .Read }
+        let past=std.num.min(n,start+262144)
+        for i in start..past {
+            let p = at + i*stride
+            let sample = match bits {
+                8 => bytes[p].to_f64()
+                16 => std.bytes.load_i16_be(bytes, p).to_f64()
+                32 => std.bytes.load_i32_be(bytes, p).to_f64()
+                -32 => std.f32.from_bits(std.bytes.load_u32_be(bytes, p)).to_f64()
+                _ => std.f64.from_bits(std.bytes.load_u64_be(bytes, p))
+            }
+            let v = (sample*scale + zero).to_f32()
+            if !std.f32.is_finite(v) { fail .NonFinite }
+            data.push(v)
         }
-        let v = (sample*scale + zero).to_f32()
-        if !std.f32.is_finite(v) { fail .NonFinite }
-        data.push(v)
+        start=past
     }
     data
 }

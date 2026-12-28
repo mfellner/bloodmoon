@@ -210,17 +210,16 @@ priv fn rice_span(table: [u8], a: FitsLayout, first: u64) -> (u64,u64) fails { P
 }
 
 priv fn rice_piece(table: [u8], bytes: [u8], a: FitsLayout, index: u64, n: u64) -> Vec<f32> fails { Problem } {
-    let output = Vec.with_capacity<f32>(n)
-    rice_into(mut output,table,bytes,a,index,n)?
-    output
+    rice_rows(table,bytes,a,index,n,{ => false })?
 }
 
-// Append complete or cropped rows to an existing buffer. The caller has
-// already validated the descriptors for the requested interval.
-priv fn rice_into(mut output: Vec<f32>, table: [u8], bytes: [u8], a: FitsLayout, index: u64, n: u64) fails { Problem } {
-    let before=output.len()
+// The caller has checked every descriptor for this interval. Return a
+// complete interval or discard it, even on a stop partway through decoding.
+priv fn rice_rows(table:[u8],bytes:[u8],a:FitsLayout,index:u64,n:u64,stopped:() -> bool) -> Vec<f32> fails { Problem } {
+    let output=Vec.with_capacity<f32>(n)
     let pos: u64 = 0
     for i in 0..table.len()/8 {
+        if i%64==0 && stopped() { fail .Read }
         let size = std.bytes.load_u32_be(table,8*i).to_u64()
         if pos+size > bytes.len() { fail .Truncated }
         let row = (index/a.w+i)*a.w
@@ -229,7 +228,8 @@ priv fn rice_into(mut output: Vec<f32>, table: [u8], bytes: [u8], a: FitsLayout,
         rice_row(bytes[pos..pos+size],a.w,begin,stop,a.scale,a.zero,mut output,a.rice_block)?
         pos+=size
     }
-    if output.len()-before != n || pos != bytes.len() { fail .Truncated }
+    if output.len() != n || pos != bytes.len() { fail .Truncated }
+    output
 }
 
 priv fn fits_range(bytes: [u8], a: FitsLayout, index: u64, n: u64) -> Vec<f32> fails { Problem } {

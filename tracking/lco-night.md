@@ -98,3 +98,18 @@ Two trials per size on the same Mac yielded the following observations. Each run
 Require p95 interaction within 100 ms and both pause acknowledgement and reader idle within 500 ms in this exercise. All four quality measurements on all eight exposures must agree exactly with the synchronous build. The serialized rows had SHA-256 `bd6c85bd56a79488338c51e89570422068f0efc7fb4c89352260fa34b53e3a2b` across the five runs. The selected frame, reference and last good image survived navigation and errors.
 
 File system reads, other codecs, statistics and vector fitting can still take time to finish. A large file may take longer than a second to appear. Test full-night culling, registration, memory pressure and physical input separately. The fixed-frame headless CLI renders use the synchronous delivery path. The probe explicitly runs the asynchronous path.
+
+## Cancel during registration
+
+The first two development lights each have 61,651,200 samples. In the compact offscreen scene a synchronous first registration turn took 531.551 ms and Escape after the second turn took 872.679 ms including that turn. A repeat with 0504a2d reached 576.242 and 950.683 ms. The probe schedules the key immediately after an occupied turn to measure delay for input arriving at its start. It uses the Mac scene and keyboard handlers. It does not measure physical key or display latency.
+
+The interactive app now hands one stack at a time to a Blood worker. A paused result stays private until resumed. Escape withdraws the pending result, and a retry waits for the canceled reply before reusing a checkpoint. Registration reads check for cancellation every 64 Rice rows or 262,144 ordinary FITS samples. The main thread rechecks paths, sequence indices, lengths and timestamps before adoption. The CLI remains synchronous. An initial worker-only trial acknowledged Escape within 9.814 ms yet took 849.148 ms to stop. Require both within 500 ms and p95 repaint time within 100 ms. The separate background preview reader was active but idle.
+
+Use `python3 tests/stack_latency.py RAW --cli CLI --trials 3 --baseline PREVIOUS_TREE`. Supply a pre-worker checkout for comparison. The new probe presses P after at least 16 ms of the second registration and Escape after 32 ms, then immediately retries. Across three alternating runs per size, maximums of the per-run measurements were as follows.
+
+| Window | Repaint p95 | Slowest turn | Pause | Escape | Worker idle | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 760 × 590 | 2.020 ms | 51.106 ms | 3.014 ms | 9.021 ms | 13.982 ms | 707,608,576 B |
+| 1170 × 800 | 3.106 ms | 54.381 ms | 2.496 ms | 9.928 ms | 14.888 ms | 712,474,624 B |
+
+All six retries kept the prior pixels, pin and detail position through cancellation and matched `bloodmoon stack mean OUTPUT --align FIRST SECOND` byte for byte, SHA-256 `da6c119cf46bb6f0ad52fa496aa691bb2ab5ce561965caea42af5d0c4b0e3a57`. Total time through the second result ranged from 4.014 to 4.154 s. The runs shared the Mac with other local tests. These interruptions fall in decompression. Whole-file system calls, centroid searches, debayering and other registration modes need separate interruption trials.
