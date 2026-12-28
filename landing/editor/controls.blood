@@ -91,10 +91,28 @@ pub fn Editor.sync(mut s: Editor) {
     }
     for i in 0..4 { s.press("channel-$i",s.history.edit.tone[6] == i.to_f64()) }
     s.panel()
+    let v = web.View.new<web.NoMsg>()
+    for offset in 0..s.history.saved.len() {
+        let i = s.history.saved.len()-1-offset
+        let current = s.history.saved[i]
+        let description = if i == 0 { "Starting point" }
+            else if current.steps != s.history.saved[i-1].steps {
+                if current.steps.len() == 1 { "Process · 1 step" } else { "Process · ${current.steps.len()} steps" }
+            }
+            else if current.tone[2] != s.history.saved[i-1].tone[2] { "Exposure · ${current.tone[2]} EV" }
+            else { "Light & color" }
+        v.button { v =>
+            v.id("revision-$i")
+            v.attr("aria-pressed","${s.history.cursor == i}")
+            v.text("$i  ·  $description")
+        }
+    }
+    s.cmd(["html","timeline",v.render_html(.Static)])
 }
 
 pub fn Editor.switch_tab(mut s: Editor, name: str) {
     s.tab = name.clone()
+    s.flag("cropBox","hidden",true)
     let tabs: Vec<str> = ["light","process","measure"]
     for t in tabs {
         s.flag(t,"hidden",t != name)
@@ -142,8 +160,9 @@ pub fn Editor.adjust(mut s: Editor, e: Vec<str>) {
             s.history.edit.tone[i] = num(e,2)
         } else { return }
         s.change(kind != "input")
-    } else if kind == "click" && (id == "undo" || id == "redo") {
-        if id == "undo" && s.history.cursor > 0 { s.history.cursor -= 1 }
+    } else if kind == "click" && (id == "undo" || id == "redo" || key[0] == "revision") {
+        if key[0] == "revision" && i < s.history.saved.len() { s.history.cursor = i }
+        else if id == "undo" && s.history.cursor > 0 { s.history.cursor -= 1 }
         else if id == "redo" && s.history.cursor+1 < s.history.saved.len() { s.history.cursor += 1 }
         else { return }
         s.history.edit = s.history.saved[s.history.cursor].clone()
@@ -158,6 +177,11 @@ pub fn Editor.adjust(mut s: Editor, e: Vec<str>) {
         } else { s.history.view = if s.history.view == target { "edited" } else { target.clone() } }
         s.render()
     } else if kind == "click" && (id == "auto" || id == "reset") {
+        if id == "auto" && s.history.view == "screen" && s.history.edit.tone != defaults(s.base).tone {
+            s.history.view = "edited"
+            s.render()
+            return
+        }
         s.history.edit.tone = if id == "reset" { defaults(s.base).tone }
             else if s.history.view == "original" { defaults(s.base,true).tone } else { defaults(s.info,true).tone }
         s.change()

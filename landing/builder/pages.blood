@@ -142,6 +142,11 @@ priv fn app_page() -> web.Document {
                     v.attr("aria-label","Zoom in")
                     v.text("+")
                 }
+                v.button { v =>
+                    v.id("actual")
+                    v.attr("title","One image pixel per CSS pixel")
+                    v.text("1:1")
+                }
             }
             v.el("div") { v =>
                 v.id("viewport")
@@ -161,6 +166,10 @@ priv fn app_page() -> web.Document {
                         v.bool_attr("hidden",true)
                     }
                     v.el("div") { v =>
+                        v.id("cropBox")
+                        v.bool_attr("hidden",true)
+                    }
+                    v.div { v =>
                         v.id("target")
                         v.bool_attr("hidden",true)
                     }
@@ -248,6 +257,7 @@ priv fn app_page() -> web.Document {
                         v.id("hist")
                         v.attr("aria-label","RGB preview histogram")
                     }
+                    v.p { v => v.id("previewHint"); v.bool_attr("hidden",true) }
                     v.el("div") { v =>
                         v.class("heading")
                         v.el("h2") { v =>
@@ -310,7 +320,7 @@ priv fn app_page() -> web.Document {
                         v.text("Adjustments")
                     }
                     v.el("p") { v =>
-                        v.text("Uncheck to bypass. Reorder steps before the final light and color pass.")
+                        v.text("Input → Process → Light. Uncheck a step to bypass it. Use the arrows to reorder.")
                     }
                     v.el("div") { v =>
                         v.id("steps")
@@ -327,8 +337,29 @@ priv fn app_page() -> web.Document {
                         v.el("button") { v =>
                             v.id("add")
                             v.class("primary")
-                            v.attr("data-read","tool param")
+                            v.attr("data-read","tool param bayer left top width height")
                             v.text("Add")
+                        }
+                    }
+                    v.div { v =>
+                        v.id("bounds")
+                        v.bool_attr("hidden",true)
+                        number_field(mut v,"left","Left","0","0",true)
+                        number_field(mut v,"top","Top","0","0",true)
+                        number_field(mut v,"width","Width","1","512",true)
+                        number_field(mut v,"height","Height","1","512",true)
+                        v.p { v => v.id("cropHint"); v.attr("role","status") }
+                    }
+                    v.el("label") { v =>
+                        v.id("bayerLabel")
+                        v.bool_attr("hidden",true)
+                        v.text("Sensor pattern")
+                        v.el("select") { v =>
+                            v.id("bayer")
+                            let patterns: Vec<str> = ["RGGB","GRBG","GBRG","BGGR"]
+                            for pattern in patterns {
+                                v.el("option") { v => v.attr("value",pattern); v.text(pattern) }
+                            }
                         }
                     }
                     v.el("label") { v =>
@@ -367,19 +398,49 @@ priv fn app_page() -> web.Document {
                     v.el("h2") { v =>
                         v.text("Aperture photometry")
                     }
-                    v.el("p") { v =>
-                        v.text("Click a bright star in the image. Measurements use the mono or green plane before light and color adjustments.")
+                    v.p { v => v.id("measureContext") }
+                    v.p { v => v.text("Click a star or enter pixel coordinates from the top left, starting at zero. The solid circle marks the aperture. The dashed ring samples sky from 1.5 to 2 radii.") }
+                    v.div { v =>
+                        v.class("coords")
+                        number_field(mut v,"coordX","X","0","0")
+                        number_field(mut v,"coordY","Y","0","0")
+                        number_field(mut v,"radius","Radius","1","6")
                     }
-                    v.el("label") { v =>
-                        v.text("Radius in pixels")
-                        v.el("input") { v =>
-                            v.attr("type","number")
-                            v.id("radius")
-                            v.attr("min","1")
-                            v.attr("max","100")
-                            v.attr("value","6")
+                    v.div { v =>
+                        v.class("nudges")
+                        v.button { v =>
+                            v.id("aim-left")
+                            v.attr("data-read","coordX coordY radius")
+                            v.aria_label("Move left one pixel")
+                            v.text("←")
+                        }
+                        v.button { v =>
+                            v.id("aim-up")
+                            v.attr("data-read","coordX coordY radius")
+                            v.aria_label("Move up one pixel")
+                            v.text("↑")
+                        }
+                        v.button { v =>
+                            v.id("aim-down")
+                            v.attr("data-read","coordX coordY radius")
+                            v.aria_label("Move down one pixel")
+                            v.text("↓")
+                        }
+                        v.button { v =>
+                            v.id("aim-right")
+                            v.attr("data-read","coordX coordY radius")
+                            v.aria_label("Move right one pixel")
+                            v.text("→")
+                        }
+                        v.button { v =>
+                            v.id("aim-go")
+                            v.attr("data-read","coordX coordY radius")
+                            v.class("primary")
+                            v.text("Measure star")
                         }
                     }
+                    v.p { v => v.id("measureHint"); v.attr("role","status") }
+                    v.button { v => v.id("centerStar"); v.bool_attr("hidden",true); v.text("Zoom to aperture") }
                     v.el("dl") { v =>
                         v.id("readings")
                     }
@@ -389,6 +450,11 @@ priv fn app_page() -> web.Document {
                     v.el("dl") { v =>
                         v.id("stats")
                     }
+                }
+                v.el("details") { v =>
+                    v.el("summary") { v => v.text("Edit history") }
+                    v.p { v => v.text("Return to an earlier edit. Making a new change replaces later edits.") }
+                    v.div { v => v.id("timeline") }
                 }
                 v.el("label") { v =>
                     v.class("pref")
@@ -417,6 +483,7 @@ priv fn app_page() -> web.Document {
         review_panel(mut v)
     }
     v.el("footer") { v =>
+        v.button { v => v.id("sheet"); v.attr("aria-label","Change workspace height"); v.text("More image") }
         v.el("span") { v =>
             v.class("live")
         }
@@ -609,9 +676,9 @@ priv fn docs_page() -> web.Document {
                 }
                 v.text(" changes only the preview. Click ")
                 v.el("strong") { v =>
-                    v.text("Auto")
+                    v.text("Use stretch as edit")
                 }
-                v.text(" for an editable starting point. Changing an adjustment returns you to the edited view.")
+                v.text(" for an editable starting point. If you already have Light edits, choose Return to my edits to keep them. Changing an adjustment leaves the preview.")
             }
             v.el("li") { v =>
                 v.text("Adjust exposure, black and white points, midtones, asinh stretch and color. Type a value or double-click a slider to restore its starting value. Open Curves for finer control.")
@@ -621,7 +688,7 @@ priv fn docs_page() -> web.Document {
                 v.el("strong") { v =>
                     v.text("Before")
                 }
-                v.text(" or B shows the input. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo.")
+                v.text(" or B shows the input. Press again to restore your previous display. Fit scales relative to the available space. 1:1 maps one image pixel to one CSS pixel. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo, or expand Edit history below the inspector. On a portrait phone, use More image, More tools and Split view in the footer to change the workspace height.")
             }
         }
         v.el("h2") { v =>
@@ -632,14 +699,17 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Process")
             }
-            v.text(", choose a rotation, flip an axis or add tools such as gradient removal, wavelets or deconvolution. Uncheck an adjustment to bypass it. Use the arrows to change the order. The light and color pass runs last. Text recipes work with the Mac editor and CLI for supported operations. Keep calibration recipes that reference disk paths on the Mac.")
+            v.text(", choose a rotation, flip an axis or add tools such as gradient removal, wavelets or deconvolution. Uncheck an adjustment to bypass it. Use the arrows to change the order. The light and color pass runs last.")
+        }
+        v.el("p") { v =>
+            v.text("Choose Crop and set the left edge, top edge, width and height in pixels. Check the rectangle on the processed image before choosing Add. To change an existing crop, use coordinates from before that crop. For a raw mosaic, choose Debayer and select the pattern that matches the sensor. Text recipes work with the Mac editor and CLI for supported operations. Keep calibration recipes that reference disk paths on the Mac.")
         }
         v.el("p") { v =>
             v.text("In ")
             v.el("strong") { v =>
                 v.text("Measure")
             }
-            v.text(", set an aperture radius in source pixels and click an isolated star. The sky annulus needs two radii of room on every side. Flux, centroid, FWHM and instrumental magnitude use the processed mono or green plane before tone adjustments.")
+            v.text(", click an isolated star or enter X, Y and radius in pixels. Nudge the center with the arrow buttons. Coordinates start at (0, 0) in the upper left. The solid aperture measures your target and the dashed ring samples the surrounding sky. The sky annulus needs two radii of room on every side. Flux, centroid, FWHM and instrumental magnitude use the processed mono or green plane before tone adjustments.")
         }
         v.el("h2") { v =>
             v.id("stack")
@@ -857,6 +927,24 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
             v.p { v => v.id("stackError"); v.attr("role","alert") }
             v.div { v => v.id("stackCount") }
             v.button { v => v.id("integrate"); v.class("primary"); v.bool_attr("disabled",true); v.text("Stack frames") }
+        }
+    }
+}
+
+priv fn number_field(mut v: web.View<web.NoMsg>, id: str, title: str, low: str, initial: str, crop: bool = false) {
+    v.el("label") { v =>
+        v.text(title)
+        v.el("input") { v =>
+            v.id(id)
+            v.type_attr("number")
+            v.attr("inputmode","numeric")
+            v.attr("min",low)
+            v.attr("value",initial)
+            if id == "radius" { v.attr("max","100") }
+            if crop {
+                v.attr("data-live","")
+                v.attr("data-read","left top width height")
+            }
         }
     }
 }

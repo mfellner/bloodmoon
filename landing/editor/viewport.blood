@@ -37,12 +37,27 @@ pub fn Editor.layout(mut s: Editor) {
     s.cmd(["style","photo","height","${h}px"])
     s.cmd(["style","photo","transform","translate(${s.viewport.x}px,${s.viewport.y}px)"])
     let factor = s.viewport.zoom
-    s.text("fit",if factor == 1.0 { "Fit" } else { "${std.text.fmt_f64_fixed(factor,1)}× fit" })
+    let digits: u64 = if factor < 0.1 { 3 } else { 1 }
+    s.text("fit",if factor == 1.0 { "Fit" } else { "${std.text.fmt_f64_fixed(factor,digits)}× fit" })
     s.cmd(["style","canvas","cursor",if s.tab == "measure" { "crosshair" } else if factor > 1.0 { "grab" } else { "zoom-in" }])
 }
 
 pub fn Editor.zoom(mut s: Editor, factor: f64) {
-    s.viewport.zoom = std.num.clamp(s.viewport.zoom*factor,1.0,16.0)
+    if factor == 0.0 { s.viewport.zoom = 1.0 }
+    else { s.viewport.zoom = std.num.clamp(s.viewport.zoom*factor,std.num.min(s.viewport.zoom,1.0),std.num.max(s.viewport.zoom,32.0)) }
+    s.layout()
+}
+
+pub fn Editor.pixel_view(mut s: Editor, star: bool) {
+    let info = if s.reviewing { s.frame_info() } else { s.info.clone() }
+    if info.is_empty() || s.viewport.width < 13.0 || s.viewport.height < 3.0 { return }
+    let fit = std.num.min((s.viewport.width-12.0)/info[0],(s.viewport.height-2.0)/info[1])
+    let ratio = if star { std.num.max(fit,std.num.min(s.viewport.width,s.viewport.height)/(s.viewport.radius.to_f64()*10.0)) } else { 1.0 }
+    s.viewport.zoom = ratio/fit
+    if star {
+        s.viewport.x = (info[0]*0.5-s.viewport.px.to_f64()-0.5)*ratio
+        s.viewport.y = (info[1]*0.5-s.viewport.py.to_f64()-0.5)*ratio
+    }
     s.layout()
 }
 
@@ -108,12 +123,45 @@ pub fn Editor.measure(mut s: Editor) {
     let x = s.viewport.px
     let y = s.viewport.py
     let r = s.viewport.radius
-    s.cmd(["style","target","left","${100.0*x.to_f64()/s.info[0]}%"])
-    s.cmd(["style","target","top","${100.0*y.to_f64()/s.info[1]}%"])
-    s.cmd(["style","target","width","${200.0*r.to_f64()/s.info[0]}%"])
-    s.cmd(["style","target","height","${200.0*r.to_f64()/s.info[1]}%"])
+    s.value("coordX","$x")
+    s.value("coordY","$y")
+    s.value("radius","$r")
+    s.cmd(["style","target","left","${100.0*(x.to_f64()+0.5)/s.info[0]}%"])
+    s.cmd(["style","target","top","${100.0*(y.to_f64()+0.5)/s.info[1]}%"])
+    s.cmd(["style","target","width","${400.0*r.to_f64()/s.info[0]}%"])
+    s.cmd(["style","target","height","${400.0*r.to_f64()/s.info[1]}%"])
     s.flag("target","hidden",false)
+    s.flag("centerStar","hidden",false)
     s.text("readings","")
+    if x < 2*r || y < 2*r || x+2*r >= s.info[0].to_u64() || y+2*r >= s.info[1].to_u64() {
+        s.text("measureHint","Sky ring crosses the edge. Move inward or reduce the radius.")
+        return
+    }
+    s.text("measureHint","Measuring…")
     let recipe = s.recipe("pipeline")
-    s.job("measure","Measuring…",[s.current.clone()],6,recipe,"$x,$y,$r")
+    let f = s.current.clone()
+    s.job("measure","Measuring…",[move f],6,recipe,"$x,$y,$r")
+}
+
+pub fn Editor.aim(mut s: Editor, e: Vec<str>) {
+    if s.history.view == "original" { s.text("measureHint","Turn off Before to measure."); return }
+    if !s.task.is_empty() { return }
+    let x = std.num.parse_u64(field(e,4)) ?? 99999
+    let y = std.num.parse_u64(field(e,5)) ?? 99999
+    let r = std.num.parse_u64(field(e,6)) ?? 0
+    let w = s.info[0].to_u64()
+    let h = s.info[1].to_u64()
+    if x >= w || y >= h || r < 1 || r > 100 {
+        s.text("measureHint","Use whole pixels. X 0–${w-1}, Y 0–${h-1}, radius 1–100.")
+        return
+    }
+    if e[1] == "aim-up" && y > 0 { y -= 1 }
+    if e[1] == "aim-down" && y+1 < h { y += 1 }
+    if e[1] == "aim-left" && x > 0 { x -= 1 }
+    if e[1] == "aim-right" && x+1 < w { x += 1 }
+    s.viewport.radius = r
+    s.viewport.px = x
+    s.viewport.py = y
+    s.viewport.point = true
+    s.measure()
 }

@@ -35,6 +35,7 @@ pub struct Editor {
     current: File = File {}
     opening: File = File {}
     sample: bool = false
+    opening_sample: bool = false
     stretch: bool = true
     screen: bool = false
     incoming: Vec<f64> = []
@@ -58,6 +59,7 @@ pub struct Editor {
     review_view: Viewport = Viewport {}
     summary_text: str = ""
     result_text: str = ""
+    sheet: u64 = 0
     task: str = ""
     name: str = ""
     mime: str = ""
@@ -108,6 +110,15 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.resolve(id == "replace")
     }
     else if s.busy { return }
+    else if kind == "click" && id == "sheet" {
+        s.sheet = (s.sheet+1)%3
+        let next: Vec<str> = ["More image","More tools","Split view"]
+        let label = next[s.sheet].clone()
+        let size = s.sheet
+        s.text("sheet",label)
+        s.cmd(["attr","main","data-sheet","$size"])
+    }
+    else if kind == "click" && (id == "actual" || id == "centerStar") { s.pixel_view(id == "centerStar") }
     else if s.reviewing && s.stack_event(e) { return }
     else if kind == "key" {
         let key = std.text.lower(val)
@@ -138,8 +149,15 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.output(["change","source","original"])
     }
     else if !s.current.id.is_empty() {
-        if kind == "change" && id == "radius" {
-            if field(e,3) == "true" { s.viewport.radius = num(e,2).to_u64(); s.measure() }
+        if kind == "click" && id.starts_with("aim-") {
+            s.aim(e)
+        } else if kind == "change" && (id == "radius" || id == "coordX" || id == "coordY") {
+            if id == "radius" && field(e,3) == "true" && val != "" { s.viewport.radius = num(e,2).to_u64() }
+            s.viewport.point = false
+            s.flag("centerStar","hidden",true)
+            s.flag("target","hidden",true)
+            s.text("readings","")
+            s.text("measureHint","Choose Measure star to update.")
         } else if id == "format" || id == "exportForm" || id == "export" || id == "source" || id == "filename" { s.output(e) }
         else if kind == "click" && (id == "minus" || id == "plus" || id == "fit") {
             s.zoom(if id == "plus" { 1.5 } else if id == "minus" { 1.0/1.5 } else { 0.0 })

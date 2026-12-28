@@ -217,3 +217,45 @@ dialog .primary{width:100%;padding:11px}
  #review .heading button{min-height:32px}
  #stackError{max-height:36px}
 }
+
+#measureContext,#measureHint,#cropHint{color:#ffb5a5;font-size:12px}
+#measureContext{font:12px/1.5 var(--mono)}
+.coords,#bounds,.nudges{display:grid;gap:8px;margin:12px 0}
+.coords{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bounds{grid-template-columns:1fr 1fr}
+#cropHint{grid-column:1/-1;margin:0}
+.nudges{grid-template-columns:repeat(4,1fr) 2fr;gap:4px}
+.nudges button{min-height:40px;padding:4px;font-size:16px}
+.nudges button.primary{font-size:12px;padding:4px 8px}
+#target{border:0;box-shadow:none;background:radial-gradient(circle closest-side,transparent 74%,#f6d18140 75% 100%)}
+#target:before,#target:after{content:"";position:absolute;inset:0;border:1px dashed #ffd899;border-radius:50%;box-shadow:0 0 0 1px #0006}
+#target:after{inset:25%;border:1px solid #6affdb}
+#cropBox{position:absolute;pointer-events:none;border:1px solid #ffbdad;outline:1px solid #0006;background:linear-gradient(90deg,transparent 33%,#fffc 33%,transparent 33.3%,transparent 66.6%,#fffc 66.6%,transparent 66.9%),linear-gradient(transparent 33%,#fffc 33%,transparent 33.3%,transparent 66.6%,#fffc 66.6%,transparent 66.9%)}
+.stacking #cropBox{display:none}
+@media(pointer:coarse){.nudges button,.coords input,#bounds input,#bayer{min-height:44px}}
+#timeline{display:grid;gap:4px;max-height:210px;overflow:auto}
+#timeline button{justify-content:flex-start}
+#sheet{display:none}
+#previewHint{color:#ffb5a5;margin-bottom:0}
+.toolbar button[aria-pressed=true]{background:#442c30;color:#ffad9e}
+#actual{font:12px var(--mono)}
+#centerStar{width:100%}
+@media(max-width:850px){.toolbar #actual{font-size:11px;padding:4px}}
+@media(max-width:730px) and (orientation:portrait){
+ #sheet{display:inline-flex;background:#303541;color:var(--ink);padding:4px 8px;min-height:28px}
+ footer{height:calc(40px + env(safe-area-inset-bottom))}
+ footer a{display:none}
+ #main[data-sheet="1"]{grid-template-rows:minmax(0,1fr) min(26%,166px)}
+ #main[data-sheet="2"]{grid-template-rows:min(28%,180px) minmax(0,1fr)}
+ #main[data-sheet="1"] #review .heading{display:none}
+ #main[data-sheet="1"] #reviewBody{overflow:auto}
+ #main[data-sheet="1"] #runStack{padding:3px 0}
+ #main[data-sheet="1"] #stackCount{margin-bottom:3px}
+ #main[data-sheet="1"] #stackError{max-height:28px}
+ .nudges{gap:4px}
+}
+@media(max-width:400px){
+ .toolbar{padding:0 3px}
+ .toolbar button,.toolbar #fit,.toolbar #actual{font-size:10px;padding:3px}
+ .toolbar .divider{display:none}
+}

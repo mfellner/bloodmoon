@@ -22,8 +22,11 @@ Chromium kept B in view after removing A, showed C as pinned and blocked a 4 × 
 
 ## 3 · Inspect and refine
 
-- [ ] Add coordinate entry and nudging, aperture and sky ring, edge guidance and measurement context. Preserve measurements across display and Light edits. Invalidate when processing changes.
-- [ ] Replace crop and Bayer parameter strings with structured controls. Add a visual crop rectangle, loupe, on-demand history and adjustable phone sheet.
+- [x] Add coordinate entry and nudging, aperture and sky ring, edge guidance and measurement context. Preserve measurements across display and Light edits. Invalidate when processing changes.
+- [x] Add crop fields and a preview rectangle, Bayer pattern selection, on-demand history, 1:1 CSS pixel mapping, zoom to aperture and three portrait workspace heights.
+- [ ] Prototype a separate magnifying loupe and continuous dragging between the three phone layouts.
+
+Chromium and WebKit placed a synthetic star at (8.25, 8.00) and rejected an aperture too close to the edge. In Chromium, a +0.5 EV edit preserved the measurement, a 10 × 8 crop cleared it and selecting the exposure revision restored the 17 × 17 frame. WebKit displayed the fixture at 17 × 17 CSS pixels in 1:1 mode. Browser emulation covered 320 × 568 and iPhone 15 portrait layouts.
 
 ## Later validation and engine work
 

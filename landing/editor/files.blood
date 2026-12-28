@@ -57,6 +57,6 @@ pub fn Editor.read_file(mut s: Editor, f: File, sample: bool = false) {
     if !s.task.is_empty() { s.cancel() }
     s.request += 1
     s.opening = f.clone()
-    s.sample = sample
+    s.opening_sample = sample
     s.job("read","Reading image…",[f.clone()],0,"")
 }

@@ -63,7 +63,7 @@ console.log('Web engine smoke tests passed')
 const ui = await WebAssembly.compile(await readFile('build/site/editor.wasm'))
 assert.deepEqual(WebAssembly.Module.imports(ui), [])
 const {exports:w} = await WebAssembly.instantiate(ui)
-const handle = w.ui_open()
+let handle = w.ui_open()
 const cap = 1024*1024
 const out = w.blood_alloc(cap,16)
 function event(...parts) {
@@ -78,7 +78,7 @@ function event(...parts) {
 const job = ops=>ops.find(c=>c[0]==='run')
 async function complete(ops) {
   const [,id,,symbol,keys,argument,mode,quality,header,capacity] = job(ops)
-  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(()=>a),symbol,argument,
+  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(key=>key==='10'?star:a),symbol,argument,
     a:+mode,b:+quality,header:+header,capacity:+capacity})
   return {bytes,ops:event('done',id,'',message)}
 }
@@ -181,4 +181,34 @@ for(const [list,index] of [[[refA,refB],45],[[refB,refA],26]]) {
   const drawn = await run([new Blob([aligned.bytes])],1,'',400)
   assert.equal(new Uint8Array(drawn.bytes)[index*4],70)
 }
+// Measurements use the processed frame before Light or display adjustments.
+handle = w.ui_open()
+event('init')
+const small = await complete(event('files','pick','10','star.ppm',String(star.size),'1'))
+await complete(small.ops)
+event('click','tab-measure')
+const center = await complete(event('click','aim-go','','true','8','8','2'))
+assert.match(center.ops.find(c=>c[0]==='html' && c[1]==='readings')[2],/8\.2500/)
+const moved = event('click','aim-right','','true','8','8','2')
+assert.match(job(moved)[5],/^9,8,2/)
+await complete(moved)
+const edge = event('click','aim-go','','true','0','8','2')
+assert.ok(!job(edge) && edge.some(c=>c[1]==='measureHint' && c[2].includes('Move inward')))
+await complete(event('click','aim-go','','true','8','8','2'))
+const cleared = ops=>ops.some(c=>c[0]==='text' && c[1]==='readings' && c[2]==='')
+assert.ok(!cleared((await complete(event('click','screen'))).ops))
+event('click','tab-light')
+assert.ok(!cleared((await complete(event('change','number-2','0.5','true'))).ops))
+await complete(event('click','screen'))
+await complete(event('click','auto'))
+assert.match(event('click','save').find(c=>c[0]==='download')[2],/develop=0.0,1.0,0.5,/)
+event('click','tab-process')
+const crop = width=>event('click','add','','true','crop','','RGGB','0','0',width,'8')
+assert.ok(!job(crop('5000')))
+const cut = crop('10')
+assert.match(job(cut)[5],/crop=0,0,10,8/)
+assert.ok(cleared((await complete(cut)).ops))
+const restored = await complete(event('click','revision-1'))
+assert.equal(restored.bytes.byteLength,17*17*4)
+assert.match(job(event('click','add','','true','debayer','','BGGR'))[5],/debayer=BGGR/)
 console.log('Blood editor and worker integration tests passed')

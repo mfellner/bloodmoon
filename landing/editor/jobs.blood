@@ -27,14 +27,16 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
 priv fn Editor.modes(mut s: Editor) {
     let view = s.history.view.clone()
     s.press("before",view == "original")
+    s.flag("centerStar","hidden",view == "original" || !s.viewport.point)
     s.press("screen",view == "screen")
     s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
-    s.text("auto",if view == "screen" { "Use stretch as edit" } else { "Auto" })
+    let custom = s.history.edit.tone != defaults(s.base).tone
+    s.text("auto",if view != "screen" { "Auto" } else if custom { "Return to my edits" } else { "Use stretch as edit" })
+    s.flag("previewHint","hidden",view != "screen")
+    s.text("previewHint","Display only. Moving a slider returns to your Light settings.")
 }
 pub fn Editor.render(mut s: Editor) {
-    s.viewport.point = false
-    s.flag("target","hidden",true)
-    s.text("readings","")
+    s.flag("cropBox","hidden",true)
     s.modes()
     let file = s.current.clone()
     let recipe = s.recipe(s.history.view)
@@ -137,6 +139,7 @@ priv fn Editor.begin(mut s: Editor) {
         s.cmd(["release",move old])
     }
     s.current = s.opening.clone()
+    s.sample = s.opening_sample
     s.unsaved_master = s.current.id.starts_with("master-")
     s.opening = File {}
     let master = s.unsaved_master
@@ -158,6 +161,8 @@ priv fn Editor.begin(mut s: Editor) {
     s.viewport = Viewport {width:s.viewport.width,height:s.viewport.height,radius:s.viewport.radius}
     s.text("readings","")
     s.switch_tab("light")
+    s.value("tool","background")
+    s.params("background")
     s.sync()
 }
 
@@ -170,6 +175,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if !error.is_empty() {
         s.recover(key)
         if s.reviewing { s.text("stackError",error) }
+        if key == "measure" { s.text("measureHint","No reliable signal. Try a brighter star or adjust the radius.") }
         s.status(error,true)
         return
     }
@@ -178,7 +184,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     let meta = std.json.decode<Vec<f64>>(field(fields,0)) ?? []
     if meta.len() < 6 { s.recover(key); s.status("Invalid engine response.",true); return }
     if key == "measure" {
-        s.cmd(["html","readings",table(["Center X","Center Y","Flux","Sky","FWHM · px","Instrumental mag"],meta)])
+        s.text("measureHint","Aperture measured · magnitude is uncalibrated")
+        s.cmd(["html","readings",table(["Center X","Center Y","Flux","Sky","Est. FWHM · px","Instrumental mag"],meta)])
         return
     }
     let w = meta[0].to_u64()
@@ -204,10 +211,25 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     } else {
         s.info = meta.clone()
         if key == "open" { s.begin() }
+        if key == "open" || s.displayed.edit.steps != s.history.edit.steps {
+            s.viewport.point = false
+            s.flag("centerStar","hidden",true)
+            s.text("readings","")
+            s.text("measureHint","")
+            s.value("coordX","${w/2}")
+            s.value("coordY","${h/2}")
+        }
+        let visible = s.tab == "measure" && s.viewport.point && s.history.view != "original"
+        s.flag("target","hidden",!visible)
+        let plane = if meta[2] == 3.0 { "Green" } else { "Mono" }
+        let demo = if s.current.name == "Orion.jpg" && s.sample { " · JPEG demonstration" } else { "" }
+        let before = s.history.view == "original"
+        s.text("measureContext",if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" })
+        s.flag("readings","hidden",before)
         s.displayed = s.history.clone()
         s.cmd(["paint","canvas","$w","$h"])
         s.cmd(["html","hist",histogram(field(fields,1))])
-        s.cmd(["html","stats",table(["Mean","Std. deviation"],meta.slice(3,5))])
+        if !before { s.cmd(["html","stats",table(["Mean","Std. deviation"],meta.slice(3,5))]) }
         let planes = if meta[2] == 3.0 { "RGB" } else { "Mono" }
         s.text("dimensions","$w × $h  ·  $planes")
         s.flag("export","disabled",false)
