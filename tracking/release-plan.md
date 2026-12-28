@@ -1,0 +1,18 @@
+# Delivery and acceptance through 1.0.0
+
+Follow the [roadmap](roadmap.md) and [editor scenarios](web-ux.md). Each increment needs a passing native and web build, a small numerical fixture, failure recovery, a signed local Mac build and a checked Pages deployment. Keep original images read-only. Distinguish a session manifest, an edit recipe and a rendered master.
+
+| Target | Mac and CLI | Browser | Acceptance |
+| --- | --- | --- | --- |
+| 0.4.0 | Import a directory, persist selection, group exposures, reopen histories | Select local files, relink a portable session, restore settings | Reordered files resolve correctly. Changed, missing or ambiguous files leave current work intact. Recover an interrupted edit. |
+| 0.4.1 | Measure sharpness, background, star count and shape, display a filmstrip | Select the same frame through a quality plot | Known synthetic stars, blank skies, outliers, exclusions and reference choice |
+| 0.4.2 | Classify and match lights, darks, bias and flats, build masters | Review roles and calibration before stacking | Compare calibrated pixels, reject bad flats and mismatched geometry |
+| 0.4.3 | Resumable jobs, cancellation and progress | Cancellable previews and mobile interaction | Cancel during each phase, verify no partial file replaces an original |
+| 0.5 | Shared alignment, residuals, normalization, weighting, rejection and drizzle | Same choices within explicit memory bounds | Dithered and rotated fields, fractional offsets and border coverage |
+| 0.6 | Solve and preserve WCS, annotate catalogs and calibrate photometry | Coordinates, overlays and aperture report | Known sky positions including RA wrap, flux standards and invalidated geometry |
+| 0.7 | Masks, separated layers, adaptive denoising and PSF controls | Same reversible operations | Recombine layers, compare residual noise and star flux |
+| 0.8 | Bounded disk-backed sequences and GPU profiling | Bound live allocations and provide fallback guidance | Repeatable peak memory and float error on large data |
+| 0.9 | Batch scripts, conversions and benchmark runner | Portable recipes and fixture replay | Run identical inputs in native and Wasm, reject unsupported scripts explicitly |
+| 1.0.0 | Signed release and reproducible Siril comparison | Published compatibility matrix and verified mobile experience | Complete DSLR, mono narrowband and moving-object datasets. Record SNR, FWHM, sky, color, photometric error, residuals, time, storage, crash recovery and manual actions. |
+
+Only mark a milestone complete when the evidence covers the whole row. A synthetic fixture can test a change without qualifying the release. Track real-device and accessibility checks separately from emulation.

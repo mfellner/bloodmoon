@@ -1,5 +1,7 @@
 # Path to replacing Siril
 
+See the [delivery plan and acceptance criteria](release-plan.md) for native, CLI and browser work through 1.0.0.
+
 ## Web editor · before 0.4
 
 Follow the [UX delivery plan](web-ux.md) for tab-local work. Protect exports and unsaved images first. Then give frame review the main viewer and make measurements accessible. Keep project storage, large sequences and quality scoring in the later milestones below.
