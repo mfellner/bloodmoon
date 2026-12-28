@@ -74,10 +74,14 @@ priv fn read_frame(q: FrameRequest) -> FrameReply needs { std.sys.Fs } {
 // Read one immutable snapshot. Validate the entire Rice table, including
 // the boundaries between batches. Stop obsolete large reads every 64 rows.
 priv fn review_frame(row: Exposure, stop: std.sync.Atomic<bool>) -> Frame needs { std.sys.Fs } fails { Problem } {
-    if stop.load(.Acquire) { fail .Read }
+    read_selected(row,{ => stop.load(.Acquire) })?
+}
+
+priv fn read_selected(row:Exposure,stopped:() -> bool) -> Frame needs {std.sys.Fs} fails {Problem} {
+    if stopped() { fail .Read }
     if !std.text.lower(row.path).ends_with(".fz") { return exposure_frame(row)? }
     let bytes=std.sys.Fs.read(row.path) ?? { fail .Read }
-    if stop.load(.Acquire) { fail .Read }
+    if stopped() { fail .Read }
     if bytes.len()<6 || bytes[0]!=83 || bytes[1]!=73 { return decode_frame(bytes,67000000)? }
     let a=fits_layout(bytes,67000000)?
     fits_extent(a,bytes.len())?
@@ -85,7 +89,7 @@ priv fn review_frame(row: Exposure, stop: std.sync.Atomic<bool>) -> Frame needs 
     let heap=a.at+8*a.h
     let table=bytes[a.at..heap]
     let _=rice_span(table,a,0)?
-    let data=rice_rows(table,bytes[heap..heap+a.rice],a,0,a.w*a.h,{ => stop.load(.Acquire) })?
+    let data=rice_rows(table,bytes[heap..heap+a.rice],a,0,a.w*a.h,stopped)?
     Frame {w:a.w,h:a.h,planes:a.planes,data,cards:a.cards.clone()}
 }
 

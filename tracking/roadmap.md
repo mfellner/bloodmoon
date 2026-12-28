@@ -13,7 +13,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Reject changed session exposures with the same length and timestamp](holomon.md#verify-every-exposure-when-reopening)
 - [x] [Verify and reduce a saved list from the command line using explicitly supplied originals](holomon.md#replay-a-mac-or-web-session-in-the-cli)
 - [x] [Keep one complete image when concurrent exports share a new name](release-plan.md#concurrent-image-exports)
-- [ ] Verify non-image sidecars, replacement conflicts, low space and interrupted publication on removable media.
+- [x] [Cancel Mac alignment reports and test replacement conflicts, low space and interruption on three disk images](release-plan.md#alignment-reports-and-storage)
+- [ ] Verify physical removable media, network filesystems and power-loss recovery. Exercise checkpoint collisions separately.
 
 - [x] [Pause and cancel inside flat measurement, light calibration and weighted sky noise on a 31-frame real sequence](holomon.md#pause-during-calibration-and-noise-estimation)
 - [x] [Keep keyboard review responsive and reject late results on eight 61 MP lights](lco-night.md#background-reading-on-the-mac)

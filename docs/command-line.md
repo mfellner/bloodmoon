@@ -57,6 +57,8 @@ bloodmoon batch finished '{object}_{date}_{version}.png' @look.txt -- lights/*.f
 
 The `--` separator marks the start of the input paths. Batch writes new files, printing each path as it goes. It stops on the first failure and keeps the copies already written. Use a template ending in `.png`, `.jpg`, `.tif`, `.fits` or `.webp`.
 
+On Mac, Blood Moon prepares the new file beside its destination. On exFAT this also requires an exclusive reservation for a new filename. After an interruption or a disk-full error, keep your originals, free space, choose a different name and verify the completed FITS with `bloodmoon info`. An interrupted save can leave a hidden `.blood-tmp-` file or an empty reservation. Avoid changing the destination in another app while saving. [How we tested the filesystems](../tracking/release-plan.md#alignment-reports-and-storage).
+
 ## Tune a stretch
 
 Use `bloodmoon process orion.fits result.png @look.txt` to apply the recipe to a single image. The generated `develop=` line applies all tone settings in a single pass. Separate CLI operations each materialize a new image. `ghs=D,B,SP` uses direct stretch strength, local shape and a normalized symmetry point. D = 0 leaves tones unchanged. B = 0 is exponential and B = −1 is logarithmic. `midtones=M` maps M to 0.5. `curve=Y25,Y50,Y75` sets output levels at 25%, 50% and 75% with linear interpolation. `warmth=N` adjusts red and blue in opposite directions from −1 to 1.

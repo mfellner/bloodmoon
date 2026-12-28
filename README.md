@@ -175,7 +175,7 @@ For long sequences, **Mean** can read one light at a time. FITS lights without c
 
 On Mac, press **P** to pause or resume a stack and **Escape** to cancel. You can also use **Pause**, **Resume** and **Cancel** while Blood Moon reads, registers or calibrates your lights. Pause keeps the partial stack in memory until you quit. Cancel keeps your previous image, selection and reference. You can start again immediately. If a read or calculation is still finishing in the background, the new stack waits for it before writing to the same checkpoint. Before showing the result, Blood Moon prepares a preview and checks that the original files still match.
 
-Use **Alignment report** to check raw light frames before stacking. The CSV lists the reference first, then the remaining included lights. Look for weak matches, high residuals or an unexpected rotation. [How to read the report](docs/command-line.md#alignment-report).
+Use **Alignment report** to check raw light frames before stacking. The CSV lists the reference first, then the remaining included lights. On Mac, choose a filename and use **P** to pause or resume and **Escape** to cancel. The existing report stays in place until the new report is ready. If another save changes the file, choose a fresh name and retry. Look for weak matches, high residuals or an unexpected rotation. [How to read the report](docs/command-line.md#alignment-report).
 
 In **Stack → Setup** choose **SHO**, **HOO** or **RGB** to combine calibrated monochrome lights. Use **No alignment** for registered masters. Open **Frames** and check the filter for each image. On Mac, scan in **Quality** to read all FITS headers. Choose a filter manually when a label is missing. **SHO** assigns sulfur, hydrogen and oxygen to red, green and blue. **HOO** assigns hydrogen to red and oxygen to both green and blue. Matching exposures are averaged in each channel. Save a session to keep your assignments. [Try a narrowband example](tracking/narrowband.md).
 
@@ -215,6 +215,8 @@ The result opens in **Develop**. Return to **Stack** to refine the selection dur
 | The temporary automatic stretch you're viewing | Screen | PNG or JPEG |
 
 For a full master, keep **All** channels, **Full size** and an empty crop. Integer formats clip values outside 0–1. Comparison views, clipping warnings and measurement rings never appear in the export.
+
+Use a new name for each export. A Mac session or alignment report can replace a file you chose in the save dialog if the file is unchanged and available. After a disk error, free space or choose another folder and retry. If a save was interrupted, verify the result before deleting any working files. [Storage checks and limits](tracking/release-plan.md#alignment-reports-and-storage).
 
 **To keep working later**, save a recipe with **File → Save Recipe…**. History lasts for the current session. A recipe stores the steps and settings, so keep the source image, any stacked master and referenced calibration files. Reopen the image and choose **File → Load Recipe…** to replay it.
 

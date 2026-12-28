@@ -1229,3 +1229,71 @@ test "cancel waits for the old reply and resume checks the live source index" {
         }
     }
 }
+
+test "alignment CSV can pause, cancel, retry and refuse late replacement" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        save("/light.fit",blank(16,16,1),false)?
+        save("/ref.fit",blank(16,16,1),false)?
+        save("/skip.fit",blank(8,8,1),false)?
+        add_exposures(mut s.review,["/light.fit","/ref.fit","/skip.fit"])?
+        s.align=.Shift
+        s.review.reference=1
+        s.review.current=0
+        s.review.rows[2].included=false
+        s.review.detail=true
+        s.review.cx=0.25
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/light.fit"))
+        assert (try action(mut s,.Report)) is .Err(.Exists)
+        assert !s.job.active && load("/light.fit")?.w==16
+        for i in 0..5 {
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/alignment.csv"))
+            action(mut s,.Report)?
+            assert s.job.active && progress(s.job)=="Checking alignment · light 1 of 2"
+            tick_stack(mut s)
+            assert s.job.active && progress(s.job)=="Checking alignment · light 2 of 2"
+            let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+            tick_stack(mut s)
+            assert s.job.paused && phase_fraction(s.job)==0.5
+            if i==0 {
+                let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+                assert !s.job.active && file_stamp("/alignment.csv").is_none()
+            } else {
+                if i==1 { write_settings("/alignment.csv","late")? }
+                if i==2 { write_settings("/alignment.csv","edit")? }
+                if i==3 { s.review.rows[1].index+=1 }
+                let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+                while s.job.active { tick_stack(mut s) }
+                let csv=std.sys.Fs.read_text("/alignment.csv") ?? { assert false; return }
+                if i==1 { assert csv=="late" }
+                if i==2 || i==3 { assert csv=="edit" }
+                if i==3 { s.review.rows[1].index-=1 }
+                if i==4 {
+                    assert csv.starts_with(REGISTRATION_HEADER) && csv.contains("1,reference") && csv.contains("2,unmatched")
+                    assert !csv.contains("3,") && s.review.notice.contains("2 uncalibrated lights")
+                }
+            }
+            assert s.review.current==0 && s.review.reference==1 && s.review.detail && s.review.cx==0.25
+            assert s.frame.data==old && !s.review.rows[2].included
+        }
+    }
+}
+
+test "an unreadable report row keeps a previous CSV and identifies the failed light" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        save("/ref.fit",blank(16,16,1),false)?
+        write_settings("/bad.fit","unreadable")?
+        add_exposures(mut s.review,["/ref.fit","/bad.fit"])?
+        s.align=.Shift
+        write_settings("/alignment.csv","earlier")?
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/alignment.csv"))
+        action(mut s,.Report)?
+        while s.job.active { tick_stack(mut s) }
+        assert (std.sys.Fs.read_text("/alignment.csv") ?? "")=="earlier"
+        assert s.review.notice.contains("frame 2") || s.review.notice.contains("Frame 2")
+        assert s.frame.data==old
+    }
+}

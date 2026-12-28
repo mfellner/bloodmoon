@@ -1,0 +1,53 @@
+namespace bloodmoon
+
+// Some volumes can create a name exclusively, but cannot link files or
+// rename exclusively. Reserve a new empty file after staging everything.
+// Keep its descriptor locked and check that the path still names that file.
+// Never remove a nonempty or unrelated entry during cleanup.
+priv fn our_reservation(fd:std.os.Fd,path:str) -> bool needs {std.sys.Fs} {
+    let owned=std.sys.Fs.stat_fd(fd) ?? { return false }
+    let entry=std.sys.Fs.stat(path) ?? { return false }
+    owned.file_id().is_some() && owned.file_id()==entry.file_id() &&
+        owned.kind==.File && entry.kind==.File && owned.len==0 && entry.len==0
+}
+
+priv fn finish_reservation(fd:std.os.Fd,temp:str,path:str) needs {std.sys.Fs} fails {Problem} {
+    std.sys.Fs.lock(fd,.ExclusiveNonBlocking) ?? { fail .Publish }
+    if !our_reservation(fd,path) { fail .Exists }
+    std.sys.Fs.rename(temp,path) ?? { fail .Publish }
+}
+
+priv fn reserve_output(temp:str,path:str,permissions:u32) needs {std.sys.Fs} fails {Problem} {
+    let fd=try { std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path),.CreateNew,permissions)? } catch {
+        err=>{
+            if err.kind==.Exists { fail .Exists }
+            fail .Publish
+        }
+    }
+    defer { let _=try std.sys.Fs.close(move fd) }
+    if (try finish_reservation(fd,temp,path)) is .Err(err) {
+        if our_reservation(fd,path) { std.sys.Fs.remove(path) ?? { fail .Write } }
+        fail err
+    }
+}
+
+test "an exclusive media reservation protects an occupied name or a late arrival" {
+    provide { FilePublication, std.sys.MemFs } {
+        write_settings("/staged","complete")?
+        write_settings("/taken","earlier")?
+        assert (try reserve_output("/staged","/taken",384)) is .Err(.Exists)
+        assert std.sys.Fs.read_text("/taken")?=="earlier"
+        write_settings("/incoming","concurrent")?
+        let fd=std.sys.Fs.open("/destination",.CreateNew)?
+        let result=try std.sys.Fs.rename("/incoming","/destination")
+        let finished=try finish_reservation(fd,"/staged","/destination")
+        std.sys.Fs.close(move fd)?
+        assert result is .Ok(_) && finished is .Err(.Exists)
+        assert std.sys.Fs.read_text("/destination")?=="concurrent"
+        assert std.sys.Fs.read_text("/staged")?=="complete"
+        assert (try reserve_output("/missing","/unused",384)) is .Err(.Publish)
+        assert !std.sys.Fs.exists("/unused")?
+        reserve_output("/staged","/new",384)?
+        assert std.sys.Fs.read_text("/new")?=="complete" && !std.sys.Fs.exists("/staged")?
+    }
+}

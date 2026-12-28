@@ -197,3 +197,36 @@ The earlier check looked for the output before encoding and then unconditionally
 The CLI and Mac app stage new images beside the destination, close them and request a non-replacing rename on macOS. Where unavailable, a hard link can claim an unused name. A filesystem unable to do either returns an error. The Mac save dialog checks the underlying file identity for the open photo, the review list and the stack inputs. A failure test used a second name for the same file. The CLI also refuses to use `--force` on an input or its alias.
 
 Three groups of four processes on one Mac each produced one winner, three refusals and exactly the expected FITS. Symlink, hard link, broken link, direct and recipe-based calibration, explicit replacement of an independent copy and retry checks passed. The in-memory tests covered a late arrival and an occupied temporary name. This gate covers new local image exports. Deliberate replacement of an existing output, non-image sidecars, network shares, removable filesystems, low-space and power-loss behavior need separate tests. Avoid external changes while replacing a file.
+
+## Alignment reports and storage
+
+A two-frame alignment report with 61 MP [NGC 1365](lco-night.md) lights took 2.210 s in the Mac event handler. It now submits to the stack worker. The worker keeps one reference, processes one additional light at a time and produces private CSV text. The main thread checks the live selection and inputs before saving it. A canceled report never publishes a late result. Session files use the same destination checks.
+
+Reproduce with `python3 tests/report.py CLI RAW PAIRS`. Use the NGC 1365 public files and [Omega Centauri](omega-centauri.md) development directory. A simulated save dialog supplies a disposable filename. The offscreen scene, keyboard handler, calculations, disk reads and writes are real. Require submission and redraw within 100 ms, cancel and worker idle within 500 ms and exact CLI bytes. These cases cancel in the initial read, then retry. Each row is one observation.
+
+| Input | Submit | Slowest redraw | Cancel | Idle after cancel | Complete including retry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two NGC 1365 lights, translation | 0.026 ms | 14.091 ms | 8.466 ms | 13.386 ms | 2.531 s |
+| Two Hubble fields, solved field | 0.017 ms | 12.601 ms | 7.426 ms | 17.394 ms | 64.245 ms |
+
+Both reports matched the corresponding `bloodmoon registration` output byte for byte. Mac and CLI measurements share one engine. The [independent registration comparison](omega-centauri.md) addresses accuracy. During a save, an unreadable row, changed source, newly occupied name, removed destination, locked destination, same-size same-time edit, replaced destination or new dangling symlink must keep other work intact.
+
+### Concurrent saves
+
+A test with four 16 MiB replacements of one disposable CSV reproduced **four reported successes** after a pre-write identity check. The replacement path now stages the entire file first, locks the old file without blocking, compares metadata on its descriptor and pathname and checks the prior BLAKE3 digest. The single successful writer produced exactly its own 16 MiB payload. Three attempts reported a conflict. The same one-winner rule held for four concurrent new and existing CSV and `.bmoon` saves. Locks are advisory. A program ignoring the lock can still make a last-moment change after the final check. Keep other writers away from a destination being replaced.
+
+### Disk image failures and retry
+
+Run `python3 tests/media.py CLI PAIRS` on macOS. This creates private 160 MiB disk images and mounts them without opening Finder. It verifies the mount and its size before filling it. The original measurements below used `--fs APFS HFS+ ExFAT`. Test source bytes stay unchanged. HFS+ and APFS supported exclusive rename and hard links. On this Mac both operations returned `ENOTSUP` on exFAT, leaving a new export impossible even after freeing space. On that error, Blood Moon now exclusively creates an empty destination only after staging the complete result. It locks that file and checks that both the pathname and open descriptor still identify the same empty reservation before replacing it. An occupied name, lost reservation or changed identity fails closed.
+
+| Disk image | Measured writable bytes before failure | Staged bytes at interruption | Four-process FITS trials |
+| --- | ---: | ---: | ---: |
+| APFS | 2,097,152 | 16,777,216 | 3 |
+| HFS+ | 2,097,152 | 16,777,216 | 3 |
+| exFAT | 3,145,728 | 0 | 3 |
+
+The test sent SIGKILL only to its own writer while a temporary file was present. The old CSV survived and a retry left the abandoned stage unchanged. The test removed its own temporary file. On each volume there was too little space for a FITS or the larger replacement. Both failed, with no new destination, no changed CSV and no additional temporary file. After space was freed, writes, reopen and overwrite rejection passed. FITS SHA-256 was `e39730b0ae62fe06023d0636fd31df8130edb7906c6e8e795a43a4603bff1bd8` on all three. Every four-process FITS trial had one success and three explicit refusals with a complete result matching the successful writer.
+
+These are disk images on one Mac. Physical disconnects, power loss, network volumes and hostile concurrent pathname changes remain unverified. A forced exit can leave a hidden staging file. A crash in the short reservation interval can leave a zero-length destination on filesystems without exclusive rename or hard links. Choose a new name and verify the result after retry. The tests do not guarantee durable writes after a power cut.
+
+A second disk-image run repeated FITS recovery and all nine simultaneous FITS trials. For each of the three filesystems, the CSV and session harnesses also tested ordinary replacement, same-length edits with restored modification time, a held lock, a new late arrival and both sets of four competing writers. There was exactly one success per four writers with no additional staging files. The session reopened in the CLI with source order reversed. The CSV matched `registration field`.

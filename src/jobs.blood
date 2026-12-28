@@ -4,6 +4,7 @@ namespace bloodmoon
 // document is untouched until the last step succeeds and sources still match.
 priv struct StackJob {
     display:StackDisplay = StackDisplay {}
+    report:AlignmentReport = AlignmentReport {}
     session: SessionCheck = SessionCheck {}
     active: bool = false
     paused: bool = false
@@ -35,6 +36,7 @@ priv struct StackJob {
 priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.display.pending { return j.display.label.clone() }
+    if !j.report.target.path.is_empty() { return "Checking alignment · light ${j.report.next+1} of ${j.lights}" }
     if j.session.op!=0 { return "Checking source ${j.session.index+1} of ${j.paths.len()}" }
     if !j.result.is_empty() {
         if j.measured.is_none() { return "Measuring result · ${100*summary_count(j)/(2*j.result[0].data.len())}%" }
@@ -145,6 +147,7 @@ priv fn summary_count(j: StackJob) -> u64 {
 // Prepare display data privately. Cancel at any stage keeps the old document.
 // Do the final timestamp check after measuring, even on a paused result.
 priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { std.sys.Fs } fails { Problem } {
+    if !j.report.target.path.is_empty() { return report_step(mut j,r,stopped)? }
     if !j.result.is_empty() {
         if j.measured.is_none() {
             if stats_step(mut j.summary,j.result[0].data,262144) { j.measured=.Some(stats_result(j.summary)) }
@@ -173,8 +176,13 @@ priv fn collect_result(mut j: StackJob) -> Frame fails { Problem } {
         else { std.mem.replace(mut j.reduction.output,blank(1,1,1)) }
 }
 
-priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
+priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, std.sys.Fs } fails { Problem } {
     let n = j.lights
+    if !j.report.target.path.is_empty() {
+        publish_sidecar(s,j.report.target,j.report.csv)?
+        s.review.notice="Saved alignment report · $n uncalibrated lights, reference first"
+        return
+    }
     let f = j.result.pop() ?? { fail .Empty }
     replace_frame(mut s,move f,"Stack · $n frames",j.measured)
     s.first_preview=std.mem.replace(mut j.preview,[])
@@ -194,7 +202,7 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
 }
 
 priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
-    let k=j.times.len()
+    let k=if j.report.target.path.is_empty() { j.times.len() } else { j.report.next }
     let label = if k < j.order.len() {
         let i = j.order[k]+1
         if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
@@ -205,7 +213,7 @@ priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
     s.job=StackJob {}
 }
 
-priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
+priv fn tick_stack(mut s: Studio) needs { FilePublication, std.sys.Fs } {
     if !s.job.active || s.job.paused { return }
     if s.job.session.op!=0 {
         match try session_step(mut s) {
@@ -243,7 +251,7 @@ priv fn short_phase(j: StackJob) -> u64 {
     0
 }
 
-priv fn stack_turn(mut s: Studio) needs { std.sys.Fs, std.sys.Clock } {
+priv fn stack_turn(mut s: Studio) needs { FilePublication, std.sys.Fs, std.sys.Clock } {
     let phase = short_phase(s.job)
     if phase == 0 { tick_stack(mut s); return }
     let t = std.time.Timer.start()
@@ -257,6 +265,7 @@ priv fn stack_turn(mut s: Studio) needs { std.sys.Fs, std.sys.Clock } {
 priv fn phase_fraction(j: StackJob) -> f32 {
     if j.display.pending { return j.display.amount }
     if j.session.op!=0 { return session_progress(j) }
+    if !j.report.target.path.is_empty() { return j.report.next.to_f32()/j.lights.to_f32() }
     if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
     if !j.result.is_empty() { return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32() }
     if j.times.len() < j.order.len() { return j.times.len().to_f32()/j.order.len().to_f32() }
@@ -317,19 +326,5 @@ priv fn alignment_dialog(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fa
     if n < 2 || s.review.reference >= s.review.rows.len() { fail .Empty }
     let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some("Alignment.csv"),allowed_extensions:["csv"]}) ?? { fail .Write }
     let .Some(path) = result else { return }
-    if source_path(s,path) { fail .Exists }
-    let ref = exposure_frame(s.review.rows[s.review.reference])?
-    prepare_light(mut ref)?
-    let text = "${registration_header(s.align)}\n${registration_row(ref,ref,s.align,1)?}\n"
-    let k: u64 = 1
-    for i in 0..s.review.rows.len() {
-        let row = s.review.rows[i]
-        if i == s.review.reference || !row.included || row.role != "L" { continue }
-        k += 1
-        let f = exposure_frame(row)?
-        prepare_light(mut f)?
-        text.push("${registration_row(ref,f,s.align,k)?}\n")
-    }
-    write_settings(path,text)?
-    s.review.notice = "Saved alignment report · $n uncalibrated lights, reference first"
+    begin_report(mut s,path)?
 }

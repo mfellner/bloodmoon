@@ -73,7 +73,7 @@ priv fn send_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWor
 // read. Drain its reply before a retry can touch the same checkpoint.
 // Pausing leaves the owned packet in the channel until Resume or Cancel.
 priv fn background_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWork>,
-    output:std.sync.Channel<StackWork>,stop:std.sync.Atomic<bool>) -> bool needs {std.sys.Fs} {
+    output:std.sync.Channel<StackWork>,stop:std.sync.Atomic<bool>) -> bool needs {FilePublication,std.sys.Fs} {
     if waiting {
         let current=s.job.display.pending
         if !current { stop.store(true,.Release) }

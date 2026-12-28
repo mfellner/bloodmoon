@@ -2,7 +2,7 @@ namespace bloodmoon
 
 // Darwin's RENAME_EXCL closes the gap between a name check and the final
 // rename. Virtual filesystems and volumes without that operation can use
-// an exclusive hard link instead. Never retry with a replacing rename.
+// an exclusive hard link instead. Only ENOTSUP permits an exclusive reservation.
 priv extern service FilePublication {
     fn exclusive(old: std.ffi.CStr, dest: std.ffi.CStr, flags: u32) -> i32 = "renamex_np"
 }
@@ -20,6 +20,34 @@ priv fn publish_output(path:str, bytes:[u8], overwrite:bool) needs { FilePublica
         std.sys.Fs.write_atomic(path,bytes) ?? { fail .Write }
         return
     }
+    publish_new(path,bytes,420)?
+}
+
+priv fn publish_new(path:str, bytes:[u8], permissions:u32) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    let (temp,native)=stage_output(path,bytes,permissions)?
+    let source=std.path.OsPath.from_str(temp)
+    if native && move_new(temp,path) { return }
+    let linked=try std.sys.Fs.link_os(source,std.path.OsPath.from_str(path))
+    if native && linked is .Err(reason) && reason.kind==(.Other {code:std.os.ENOTSUP}) {
+        if (try reserve_output(temp,path,permissions)) is .Err(err) {
+            std.sys.Fs.remove_os(source) ?? { fail .Write }
+            fail err
+        }
+        return
+    }
+    if (try std.sys.Fs.remove_os(source)) is .Err(err) && err.kind!=.NotFound {
+        if linked is .Ok(_) { fail .Staging }
+        fail .Write
+    }
+    if linked is .Err(err) {
+        if err.kind==.Exists || (std.sys.Fs.exists(path) ?? false) { fail .Exists }
+        fail .Publish
+    }
+}
+
+// Stage beside the destination, never in the directory of a source file by
+// implication. A failed write cannot leave a partial file at the chosen name.
+priv fn stage_output(path:str, bytes:[u8], permissions:u32) -> (str,bool) needs { std.sys.Fs } fails { Problem } {
     let leaf=std.path.file_name(path) ?? { fail .Write }
     let dir=std.path.parent(path) ?? ""
     let (pid,nonce)=std.sys.Fs.temp_seed(leaf)
@@ -28,7 +56,7 @@ priv fn publish_output(path:str, bytes:[u8], overwrite:bool) needs { FilePublica
         if name==leaf { continue }
         let temp=if dir.is_empty() { name.clone() } else { std.path.join(dir,name) }
         let source=std.path.OsPath.from_str(temp)
-        let fd=try { std.sys.Fs.open_mode_os(source,.CreateNew,420)? } catch {
+        let fd=try { std.sys.Fs.open_mode_os(source,.CreateNew,permissions)? } catch {
             err => {
                 if err.kind==.Exists { continue }
                 fail .Write
@@ -41,17 +69,7 @@ priv fn publish_output(path:str, bytes:[u8], overwrite:bool) needs { FilePublica
             std.sys.Fs.remove_os(source) ?? { fail .Write }
             fail .Write
         }
-        if native && move_new(temp,path) { return }
-        let linked=try std.sys.Fs.link_os(source,std.path.OsPath.from_str(path))
-        if (try std.sys.Fs.remove_os(source)) is .Err(err) && err.kind!=.NotFound {
-            if linked is .Ok(_) { fail .Staging }
-            fail .Write
-        }
-        if linked is .Err(err) {
-            if err.kind==.Exists || (std.sys.Fs.exists(path) ?? false) { fail .Exists }
-            fail .Publish
-        }
-        return
+        return (move temp,native)
     }
     fail .Write
 }

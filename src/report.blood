@@ -1,0 +1,56 @@
+namespace bloodmoon
+
+priv struct AlignmentReport {
+    target:Sidecar=Sidecar {}
+    next:u64=0
+    csv:str=""
+    reference:Vec<Frame>=[]
+}
+
+priv fn begin_report(mut s:Studio,path:str) needs {std.sys.Fs} fails {Problem} {
+    let first=s.review.reference
+    let n=included_count(s.review)
+    if s.job.active || n<2 || first>=s.review.rows.len() { fail .Empty }
+    if !s.review.rows[first].included || s.review.rows[first].role!="L" { fail .Mismatch }
+    if (s.align is .Off) || (s.align is .Track(_,_)) || (s.align is .Follow(_,_,_,_)) { fail .Arguments }
+    let j=StackJob {active:true,mode:"Alignment report",lights:n,stream:RunningMean {alignment:s.align}}
+    j.report.target=sidecar_target(s,path)?
+    for k in 0..s.review.rows.len() {
+        let i=if k==0 { first } else if k<=first { k-1 } else { k }
+        let row=s.review.rows[i]
+        if !row.included || row.role!="L" { continue }
+        let stat=std.sys.Fs.stat(row.path) ?? { fail .Read }
+        j.order.push(i)
+        j.paths.push(row.path.clone())
+        j.indices.push(row.index)
+        j.times.push(stat.modified.ns)
+        j.sizes.push(stat.len)
+    }
+    s.review.scanning=false
+    s.job=move j
+}
+
+// Keep the uncalibrated reference and at most one working light. The worker
+// only builds the text. A stale reply must never reach the destination.
+priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {std.sys.Fs} fails {Problem} {
+    let k=j.report.next
+    let mode=j.stream.alignment
+    if k>=j.order.len() || j.order[k]>=r.rows.len() { fail .Mismatch }
+    let row=r.rows[j.order[k]]
+    if row.path!=j.paths[k] || row.index!=j.indices[k] { fail .Mismatch }
+    let f=read_selected(row,stopped)?
+    if stopped() { fail .Read }
+    prepare_light(mut f)?
+    if stopped() { fail .Read }
+    if k==0 {
+        j.report.csv="${registration_header(mode)}\n${registration_row(f,f,mode,1)?}\n"
+        j.report.reference.push(move f)
+    } else {
+        j.report.csv.push("${registration_row(j.report.reference[0],f,mode,k+1)?}\n")
+    }
+    j.report.next+=1
+    if j.report.next<j.order.len() { return false }
+    j.report.reference.clear()
+    originals_match(j,r)?
+    true
+}

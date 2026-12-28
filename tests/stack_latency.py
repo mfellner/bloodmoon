@@ -12,14 +12,14 @@ import tempfile
 import reader
 
 
-def build(root,source,before):
+def build(root,source,before,entry=None):
     root.mkdir()
     for f in ('package.blood','package.lock'):
         shutil.copyfile(source/f,root/f)
     shutil.copytree(source/'src',root/'src')
     main=root/'src/main.blood'
     main.write_text(main.read_text().split('pub fn main()')[0])
-    entry='stack_before.blood.in' if before else 'stack_latency.blood.in'
+    entry=entry or ('stack_before.blood.in' if before else 'stack_latency.blood.in')
     shutil.copyfile(reader.ROOT/'tests'/entry,root/'src/latency.blood')
     subprocess.run(['blood','pkg','fetch'],cwd=root,check=True)
     subprocess.run(['blood','build','-o','sample'],cwd=root,check=True)

@@ -1,0 +1,76 @@
+namespace bloodmoon
+
+// Save dialogs authorize replacing the file the observer actually saw.
+// A new destination must stay new all the way through publication.
+priv struct Sidecar {
+    path:str=""
+    prior:Option<std.sys.Stat>=.None
+    digest:str=""
+}
+
+priv fn sidecar_stamp(path:str) -> Option<std.sys.Stat> needs {std.sys.Fs} fails {Problem} {
+    match try std.sys.Fs.stat(path) {
+        .Ok(st)=>{
+            if st.kind!=.File { fail .Exists }
+            .Some(st)
+        }
+        .Err(err)=>{
+            if err.kind!=.NotFound { fail .Read }
+            .None
+        }
+    }
+}
+
+priv fn sidecar_hash(fd:std.os.Fd,t:Sidecar) -> str needs {std.sys.Fs} fails {Problem} {
+    let .Some(st)=t.prior else { fail .Exists }
+    let before=std.sys.Fs.stat_fd(fd) ?? { fail .Read }
+    if before!=st { fail .Exists }
+    let hash=std.hash.Blake3.new()
+    let offset=0u64
+    while offset<st.len {
+        let n=std.num.min(1048576,st.len-offset)
+        let bytes=std.sys.Fs.read_exact_at(fd,offset,n) ?? { fail .Read }
+        hash.update(bytes)
+        offset+=n
+    }
+    let digest=std.enc.hex_32(hash.finish())
+    let after=std.sys.Fs.stat_fd(fd) ?? { fail .Read }
+    if after!=st || sidecar_stamp(t.path)?!=t.prior { fail .Exists }
+    digest
+}
+
+priv fn sidecar_target(s:Studio,path:str) -> Sidecar needs {std.sys.Fs} fails {Problem} {
+    if path.is_empty() || source_path(s,path) { fail .Exists }
+    let t=Sidecar {path:path.clone(),prior:sidecar_stamp(path)?}
+    if t.prior.is_some() {
+        let fd=std.sys.Fs.open(path,.Read) ?? { fail .Read }
+        defer { let _=try std.sys.Fs.close(move fd) }
+        t.digest=sidecar_hash(fd,t)?
+    }
+    t
+}
+
+// A writer that chose the old file while we were working may finish first.
+// Lock that inode only for verification and publication. Recheck the pathname
+// after acquiring the lock because the previous claimant may have renamed it.
+priv fn replace_sidecar(s:Studio,t:Sidecar,temp:str) needs {std.sys.Fs} fails {Problem} {
+    let fd=std.sys.Fs.open(t.path,.Read) ?? { fail .Exists }
+    defer { let _=try std.sys.Fs.close(move fd) }
+    std.sys.Fs.lock(fd,.ExclusiveNonBlocking) ?? { fail .Exists }
+    if source_path(s,t.path) || sidecar_hash(fd,t)?!=t.digest { fail .Exists }
+    std.sys.Fs.rename(temp,t.path) ?? { fail .Publish }
+}
+
+priv fn publish_sidecar(s:Studio,t:Sidecar,text:str) needs {FilePublication,std.sys.Fs} fails {Problem} {
+    if source_path(s,t.path) || t.prior!=sidecar_stamp(t.path)? { fail .Exists }
+    let bytes=std.bytes.of_str(text)
+    if t.prior.is_none() {
+        publish_new(t.path,bytes,384)?
+        return
+    }
+    let (temp,_)=stage_output(t.path,bytes,384)?
+    if (try replace_sidecar(s,t,temp)) is .Err(err) {
+        std.sys.Fs.remove_os(std.path.OsPath.from_str(temp)) ?? { fail .Write }
+        fail err
+    }
+}

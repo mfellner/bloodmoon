@@ -4,8 +4,7 @@ namespace bloodmoon
 // its digest but keep each frame's sequence index in its identity key.
 priv struct SessionCheck {
     op: u64 = 0
-    destination: str = ""
-    previous: Option<(u64,i64)> = .None
+    target: Sidecar = Sidecar {}
     text: str = ""
     index: u64 = 0
     offset: u64 = 0
@@ -77,7 +76,6 @@ priv fn session_digests(r:Review) -> Vec<str> needs { std.sys.Fs } fails { Probl
 
 priv fn begin_session(mut s:Studio, op:u64, path:str, text:str) needs { std.sys.Fs } fails { Problem } {
     if s.job.active || (op!=1 && op!=2) { fail .Arguments }
-    if op==1 && source_path(s,path) { fail .Exists }
     if op==2 {
         let parsed=read_session(text,exposure_keys(s.review)?) ?? { fail .Mismatch }
         if parsed.digests.is_empty() {
@@ -90,21 +88,18 @@ priv fn begin_session(mut s:Studio, op:u64, path:str, text:str) needs { std.sys.
     j.mode=if op==1 { "Save session" } else { "Restore session" }
     j.session.op=op
     if op==1 {
-        j.session.destination=path.clone()
-        j.session.previous=file_stamp(path)
+        j.session.target=sidecar_target(s,path)?
     } else { j.session.text=text.clone() }
     s.job=move j
 }
 
-priv fn session_step(mut s:Studio) -> bool needs { std.sys.Fs } fails { Problem } {
+priv fn session_step(mut s:Studio) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
     if !verify_files(mut s.job)? { return false }
     if s.job.paths.len()!=s.review.rows.len() { fail .Mismatch }
     originals_match(s.job,s.review)?
     if s.job.session.op==1 {
-        let path=s.job.session.destination
         let text=verified_text(s,s.job.session.digests)?
-        if source_path(s,path) || file_stamp(path)!=s.job.session.previous { fail .Exists }
-        write_settings(path,text)?
+        publish_sidecar(s,s.job.session.target,text)?
         s.review.notice="Session saved · keep the source files"
     } else {
         let p=relink(s.job.session.text,exposure_keys(s.review)?,s.job.session.digests) ?? { fail .Mismatch }
