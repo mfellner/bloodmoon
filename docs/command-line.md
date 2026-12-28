@@ -10,7 +10,7 @@ For a compact target supply its approximate starting pixel after the shift. For 
 
 Use `bloodmoon stack sho orion.fit sulfur.fit hydrogen.fit oxygen.fit` with prealigned lights that contain FITS FILTER labels. Choose `hoo` for two filters or `rgb` for ordinary red, green and blue lights. To assign filters explicitly use `bloodmoon stack sho:SHHO out.fit s.fit ha1.fit ha2.fit o.fit`. Supply one uppercase letter per light, in file order. The example averages both hydrogen frames into green. For HOO the oxygen average is used twice. Inputs require equal dimensions, linear intensity and compatible units. Calibrate each group first. For shifted, unregistered fields supply a star alignment option after the output path. Moving target alignment is unavailable for color composition. See [measurements and limitations](../tracking/narrowband.md).
 
-## Siril geometry import
+## Siril recipe import
 
 Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.
 
@@ -23,9 +23,12 @@ Only the following lines are recognized. Blank lines and full-line comments are 
 | `rotate 180` | `rotate=180` |
 | `crop x y w h` | `cropbottom=x,y,w,h` using the input height at this step |
 | `binxy n` | `bin=n` for integer factors 2–16 |
+| `fmul k` | `fmul=k` for a positive factor. Retains finite out-of-range values. |
+| `offset n` | `offset=n` adds n / 65535 then clips to 0–1. Use integers from −65535 to 65535. |
+| `threshlo n`, `threshhi n` | `threshlo=n` sets a floor and `threshhi=n` sets a ceiling at n / 65535. Use integers 0–65535. |
 | `requires 1.4.0`, `set32bits` | Accepted as declarations |
 
-These conversions were tested with plain float FITS in storage order. Check orientation on files with special row-order conventions. Use even dimensions divisible by the bin factor.
+Use the ADU operations on normalized images only. Offset can destroy physical counts. On the web use Process → Pixel math. On Mac enter the recipe token in Advanced. See the [Siril 1.4.6 command reference](https://siril.readthedocs.io/en/stable/Commands.html). These conversions were tested with plain float FITS in storage order. Check orientation on files with special row-order conventions. Use even dimensions divisible by the bin factor.
 
 ## Detail and masks
 

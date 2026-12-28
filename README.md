@@ -101,7 +101,7 @@ On a nonnegative frame, choose **Deconvolution → Estimate from stars** to fit 
 
 Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include small nebular details. Inspect them before export.
 
-Both editors can import [a limited set of Siril geometry commands](docs/command-line.md#siril-geometry-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
+Both editors can import [nine Siril geometry and pixel math commands](docs/command-line.md#siril-recipe-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
 
 With a solved FITS image open, **Measure → Catalog photometry** on the web or **Measure catalog CSV** on Mac reads a [local list of reference and target stars](docs/command-line.md#catalog-photometry) and saves a calibrated CSV report. The web viewer also annotates the first 24 sources. Labels stay out of exported pixels.
 

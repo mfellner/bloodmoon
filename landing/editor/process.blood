@@ -31,6 +31,10 @@ priv fn tools() -> Vec<Tool> {
         Tool {key:"crop",label:"Crop",hint:"Left, top, width, height",initial:"0,0,512,512"},
         Tool {key:"cropbottom",label:"Crop from bottom",hint:"Left, bottom, width, height",initial:"0,0,512,512"},
         Tool {key:"bin",label:"Bin pixels",hint:"Factor",initial:"2"},
+        Tool {key:"fmul",label:"Multiply",hint:"Positive factor · keeps values outside 0–1",initial:"1.2"},
+        Tool {key:"offset",label:"Offset · ADU",hint:"Signed integer · clips to 0–1 after adding ADU / 65535",initial:"128"},
+        Tool {key:"threshlo",label:"Floor · ADU",hint:"Minimum · integer ADU / 65535",initial:"0"},
+        Tool {key:"threshhi",label:"Ceiling · ADU",hint:"Maximum · integer ADU / 65535",initial:"65535"},
         Tool {key:"invert",label:"Invert"}, Tool {key:"red",label:"Red plane"},
         Tool {key:"green",label:"Green plane"}, Tool {key:"blue",label:"Blue plane"}
     ]
@@ -45,7 +49,7 @@ priv fn tool(key: str) -> Tool {
 pub fn Editor.tools(mut s: Editor) {
     let v = web.View.new<web.NoMsg>()
     let list = tools()
-    for group in ["Sky & color","Calibration & optics","Detail & noise","Stars & masks","Geometry","Channels"] {
+    for group in ["Sky & color","Calibration & optics","Detail & noise","Stars & masks","Geometry","Pixel math","Channels"] {
         v.el("optgroup") { v =>
             v.attr("label",group)
             for t in list {
@@ -54,6 +58,7 @@ pub fn Editor.tools(mut s: Editor) {
                     "cosmetic" | "badpixels" | "debayer" | "lens" => "Calibration & optics"
                     "starmask" | "range" | "stars" | "starless" | "stargain" => "Stars & masks"
                     "crop" | "cropbottom" | "bin" => "Geometry"
+                    "fmul" | "offset" | "threshhi" | "threshlo" => "Pixel math"
                     "invert" | "red" | "green" | "blue" => "Channels"
                     _ => "Detail & noise"
                 }

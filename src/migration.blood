@@ -1,6 +1,6 @@
 namespace bloodmoon
 
-// Translate just the geometric subset with a verified pixel mapping.
+// Translate only the subset with a verified pixel mapping.
 // Never execute scripts or accept file paths, shell commands or network requests.
 pub fn migrate_ssf(source: str) -> Option<str> {
     let output: Vec<str> = []
@@ -20,7 +20,15 @@ pub fn migrate_ssf(source: str) -> Option<str> {
         if name == "mirrorx" && parts.len() == 1 { output.push("flip") }
         else if name == "mirrory" && parts.len() == 1 { output.push("mirror") }
         else if name == "rotate" && parts.len() == 2 && parts[1] == "180" { output.push("rotate=180") }
-        else if name == "binxy" && parts.len() == 2 {
+        else if name == "fmul" && parts.len() == 2 {
+            let gain = (std.num.parse_f64(parts[1]) ?? { return .None }).to_f32()
+            if !std.f32.is_finite(gain) || gain <= 0.0 { return .None }
+            output.push("fmul=${parts[1]}")
+        } else if (name == "offset" || name == "threshhi" || name == "threshlo") && parts.len() == 2 {
+            let adu = std.num.parse_i64(parts[1]) ?? { return .None }
+            if adu > 65535 || adu < -65535 || (adu < 0 && name != "offset") { return .None }
+            output.push("$name=$adu")
+        } else if name == "binxy" && parts.len() == 2 {
             let k = std.num.parse_u64(parts[1]) ?? { return .None }
             if k < 2 || k > 16 { return .None }
             output.push("bin=$k")
@@ -43,4 +51,11 @@ test "Siril geometric recipe is all or nothing and keeps repeated commands" {
     assert result == .Some("flip\nflip\nmirror\nrotate=180\ncropbottom=1,2,6,6\nbin=2")
     assert migrate_ssf("mirrorx\nload other.fit").is_none()
     assert migrate_ssf("crop 0 0 3 2\nbinxy 2 -sum").is_none()
+}
+
+test "Siril 32-bit sample arithmetic migration is explicit about clipping" {
+    assert migrate_ssf("fmul 1.25\noffset -655\nthreshlo 0\nthreshhi 60000") == .Some("fmul=1.25\noffset=-655\nthreshlo=0\nthreshhi=60000")
+    for bad in ["fmul -1","fmul 0","fmul NaN","offset 65536","threshlo -1","threshhi 0.8","offset 3\nload bad.fit"] {
+        assert migrate_ssf(bad).is_none()
+    }
 }

@@ -55,7 +55,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         else if e[1] == s.script_id {
             s.script_id = ""
             let .Some(recipe) = migrate_ssf(e[2]) else {
-                s.status("Unsupported Siril script. Use geometry commands only, without load or save.",true)
+                s.status("Unsupported Siril script. Use supported geometry or pixel math commands without load or save.",true)
                 return
             }
             if !s.busy { s.load_recipe(recipe) }

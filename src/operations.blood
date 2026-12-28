@@ -95,6 +95,25 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
                 for j in 0..f.w*f.h { f.data[base+j] *= gains[i].to_f32() }
             }
         }
+        "fmul" => {
+            let gain = scalar(val)?
+            if gain <= 0.0 { fail .Arguments }
+            for i in 0..f.data.len() {
+                f.data[i]*=gain
+                if !std.f32.is_finite(f.data[i]) { fail .NonFinite }
+            }
+        }
+        "offset" | "threshlo" | "threshhi" => {
+            let adu = std.num.parse_i64(val) ?? { fail .Arguments }
+            if adu > 65535 || adu < -65535 || (adu < 0 && op != "offset") { fail .Arguments }
+            let level = adu.to_f32()/65535.0
+            for i in 0..f.data.len() {
+                let v = f.data[i]
+                f.data[i] = if op == "offset" { clamp(v+level) }
+                    else if op == "threshlo" { std.num.max(v,level) }
+                    else { std.num.min(v,level) }
+            }
+        }
         "background" => background(mut f)?
         "debayer" => {
             let pattern = if val == "auto" { wcs_ctype(f,"BAYERPAT") ?? { fail .Arguments } } else { val.clone() }

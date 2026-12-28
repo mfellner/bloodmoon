@@ -64,7 +64,7 @@ The current source version is 0.4.0. Several later features are available for ea
 
 ## 0.9 · Compatibility
 
-- [x] Batch recipes, five-command geometry migration and reproducible Siril fixture runner
+- [x] Batch recipes, [nine-command Siril import](../docs/command-line.md#siril-recipe-import) and reproducible Siril fixture runner
 - [x] Uncompressed 16-bit Bayer DNG strips in a primary directory or one raw SubIFD
 - [ ] Add broader camera RAW and sequence interoperability and expand script coverage
 - [ ] Publish a versioned regression corpus and benchmark settings with provenance

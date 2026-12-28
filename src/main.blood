@@ -19,7 +19,7 @@ bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
 bloodmoon catalog IMAGE STARS.csv RADIUS
 bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
-bloodmoon migrate GEOMETRY.ssf
+bloodmoon migrate RECIPE.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
 bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...

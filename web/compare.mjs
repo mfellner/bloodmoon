@@ -60,7 +60,7 @@ async function compare(dir,name,files,argument) {
 
 try {
   console.log(run(root,cli,'--version'),run(root,siril,'--version'))
-  const commands = ['mirrorx','mirrory','rotate 180','crop 1 2 6 6','binxy 2']
+  const commands = ['mirrorx','mirrory','rotate 180','crop 1 2 6 6','binxy 2','fmul 1.25','offset -655','threshlo 10000','threshhi 50000']
   const values = Array.from({length:256},(_,i)=>[i,i>>1,255-i]).flat()
   writeFileSync(join(root,'pattern.ppm'),Buffer.concat([Buffer.from('P6\n16 16\n255\n'),Buffer.from(values)]))
   run(root,cli,'process','pattern.ppm','pattern.fit')

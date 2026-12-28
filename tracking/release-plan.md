@@ -88,3 +88,7 @@ The native window was exercised using an isolated bundle identifier. Scan, Match
 ### Local standard colors
 
 Generate five 160 × 160 Gaussian stars with Astropy TAN positions spanning RA zero. Scale the red plane by 0.5 and blue by 1.6. Supply four expected flux ratios, tripling the fourth red ratio to simulate an incorrect standard. Mac CLI and WebKit agreed on every FITS byte. The phone layout displayed three accepted stars with red gain 2 and blue gain 0.625. The fifth star, omitted from fitting, recovered R/G 1.25 and B/G 0.875. NumPy verified unchanged green samples and both corrected planes. This verifies the arithmetic and outlier check. Standards observed through known filters are still needed.
+
+## Siril pixel math
+
+The offline comparison runner uses a 16 × 16 RGB float32 pattern and Siril 1.4.6 set32bits. Native, Wasm and Siril matched exactly for fmul 1.25, offset −655, threshlo 10000 and threshhi 50000. A second 11 × 7 mono ramp from −0.2 to 1.2 checked clipping and both signs of offset. In iPhone WebKit, loading the four commands as one .ssf exposed four editable steps and the processed master matched CLI bytes. The importer continues to reject unknown commands, paths and unsupported options.
