@@ -482,6 +482,14 @@ priv fn app_page() -> web.Document {
                     }
                     v.button { v => v.id("saveEdits"); v.text("Save history") }
                     v.button { v => v.id("restoreEdits"); v.text("Restore history…") }
+                    v.el("label") { v =>
+                        v.class("pref")
+                        v.el("input") { v => v.id("autoEdits"); v.attr("type","checkbox") }
+                        v.text(" Auto-save edits for this image")
+                    }
+                    v.p { v => v.text("One local recovery slot shared by all tabs. New edits replace the previous copy.") }
+                    v.button { v => v.id("recoverEdits"); v.text("Recover last") }
+                    v.button { v => v.id("forgetEdits"); v.text("Erase recovery") }
                     v.div { v => v.id("timeline") }
                 }
                 v.el("label") { v =>
@@ -842,7 +850,7 @@ priv fn docs_page() -> web.Document {
             v.text(" to measure page visits and loading times without cookies. We don’t send image data, filenames or editing actions to Cloudflare.")
         }
         v.el("p") { v =>
-            v.text("The site downloads the editor, WebAssembly engine and sample from GitHub Pages. Image processing and downloads happen locally. Only the automatic FITS preview preference is stored in this browser.")
+            v.text("The site downloads the editor, WebAssembly engine and sample from GitHub Pages. Image processing and downloads happen locally. The browser stores your FITS preview preference. If you enable Auto-save edits, it also stores one history with settings and a pixel checksum. Choose Erase recovery to clear it.")
         }
         v.el("p") { v =>
             v.el("a") { v =>

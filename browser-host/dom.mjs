@@ -89,7 +89,7 @@ function perform([op,id,x,y,...p], bytes, event) {
       break
     case 'download': download(new Blob([x ?? bytes], {type:y}), id); break
     case 'binary': download(new Blob([bytes], {type:x}), id); break
-    case 'store': try {localStorage.setItem(id,x)} catch {} break
+    case 'store': try {localStorage.setItem(id,x)} catch {send('storageError',id)} break
     case 'get': {
       let value
       try { value = localStorage.getItem(id) } catch {}

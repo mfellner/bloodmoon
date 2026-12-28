@@ -5,6 +5,7 @@ priv fn source_key(f: Frame) -> str {
 }
 
 priv fn editor_key(s: Studio) -> str {
+    if !s.source_id.is_empty() { return s.source_id.clone() }
     if s.original.is_empty() { source_key(s.frame) } else { source_key(s.original[0]) }
 }
 
@@ -77,5 +78,62 @@ test "portable edits preserve undo redo and reject changed originals" {
         s.original[0].data[0] = 0.1
         assert (try resume_edits(mut s,text)) is .Err(.Mismatch)
         assert s.at == 2 && s.frame.planes == 1
+    }
+}
+
+priv fn autosave(mut s: Studio) needs { std.sys.Fs } {
+    s.checkpoint_pending = false
+    if !s.recovery { return }
+    let .Ok(text) = try checkpoint(s) else {
+        s.status = "Auto-save paused · unsupported history. Save a recipe."
+        s.recovery = false
+        return
+    }
+    if (try write_settings("${s.config}.recovery",text)) is .Err(_) {
+        s.status = "Auto-save failed. Save history manually."
+        s.recovery = false
+    }
+}
+
+priv fn recovery_action(mut s: Studio, load: bool) needs { std.sys.Fs } fails { Problem } {
+    if s.config.is_empty() { fail .Write }
+    let path = "${s.config}.recovery"
+    if load {
+        if s.history.len() > 1 {
+            s.status = "Reopen the original in a fresh window before recovery."
+            return
+        }
+        let stat = std.sys.Fs.stat(path) ?? { s.status = "No local recovery saved"; return }
+        if stat.len > 262144 { fail .Size }
+        let text = std.sys.Fs.read_text(path) ?? { fail .Read }
+        if (try resume_edits(mut s,text)) is .Err(_) { s.status = "No recovery for these pixels. Open the matching original." }
+    } else if s.recovery {
+        write_settings(path,"")?
+        s.recovery = false
+        s.status = "Local recovery cleared"
+    } else {
+        s.source_id = editor_key(s)
+        s.recovery = true
+        s.status = "Auto-save on for this image · one local recovery slot"
+        if s.history.len() > 1 { autosave(mut s) }
+    }
+}
+
+test "recover after editor restart, continue undo and clear recovery" {
+    provide { std.sys.MemFs } {
+        let f = blank(9,4,3)
+        let m = stats(f.data)
+        let s = Studio {frame:f.clone(),measurements:m,name:"First",tex:ui.ImageId.none(),config:"/prefs"}
+        recovery_action(mut s,false)?
+        set_tool(mut s,"rotate",false)?
+        assert s.checkpoint_pending
+        autosave(mut s)
+        let fresh = Studio {frame:move f,measurements:m,name:"New",tex:ui.ImageId.none(),config:"/prefs"}
+        recovery_action(mut fresh,true)?
+        assert fresh.frame.w == 4 && fresh.at == 1
+        restore(mut fresh,0)?
+        assert fresh.frame.w == 9
+        recovery_action(mut s,false)?
+        assert std.sys.Fs.read_text("/prefs.recovery")? == ""
     }
 }

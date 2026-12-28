@@ -16,6 +16,7 @@ priv fn remember(mut s: Studio, title: str) {
     if s.history.len() >= 64 { let _ = s.history.remove(0) ?? { return } }
     s.history.push(Revision { title: title.clone(), steps: s.steps.clone(), tune: s.tune })
     s.at = s.history.len()-1
+    s.checkpoint_pending = s.recovery
     s.status = title.clone()
     s.before = false
     s.screen = false
@@ -58,6 +59,7 @@ priv fn restore(mut s: Studio, at: u64) needs { std.sys.Fs } fails { Problem } {
     s.command = ""
     s.numeric = 99
     s.at = at
+    s.checkpoint_pending = s.recovery
     s.status = rev.title.clone()
     s.screen = false
     s.before = false

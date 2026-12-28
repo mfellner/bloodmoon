@@ -21,7 +21,9 @@ These instructions cover the Mac app. For touch controls and browser downloads, 
 5. **Inspect** with the wheel or trackpad scroll, drag to pan, and press ⌘0 to fit. Compare using B, Split or Pair. Screen stretch temporarily replaces tone adjustments with an automatic stretch. Clipping highlights all-black pixels in blue and any saturated channel in red. The moon button opens a red viewing mode. Click to return.
 6. **Save history…** keeps the undo and redo list in a `.bmedits` file. Open the same original or unmodified FITS master before **Restore history…**. This replaces the current edit list. Keep a separate copy before restoring. Use a trusted recipe for steps that read calibration files.
 
-7. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
+7. **Auto-save edits** is opt-in for the current image. Each completed change updates one local slot. Open the matching original in a fresh app and use **Recover last**. Choose **Stop & erase** to clear it. External-file edits pause automatic recovery.
+
+8. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
 7. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
 8. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
 

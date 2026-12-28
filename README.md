@@ -20,7 +20,9 @@ The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The 
 
 The web editor asks before replacing edits or a new stack. **Keep current** preserves your undo history. Save important files before leaving the tab.
 
-Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. **Save history** stores up to 64 undo and redo states in a portable `.bmedits` file. Reopen the original pixels and choose **Restore history** on Mac or web. Save the original master separately. History files exclude external-file operations and have a 256 KiB limit. On a portrait phone, tap **More image** or **More tools** in the footer to change how much space each gets.
+Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. **Save history** stores up to 64 undo and redo states in a portable `.bmedits` file. Reopen the original pixels and choose **Restore history** on Mac or web. Save the original master separately. History files exclude external-file operations and have a 256 KiB limit. For crash recovery, enable **Auto-save edits** in History for the open image. Reopen the same pixels in a fresh editor and choose **Recover last**. There is one local slot per Mac account or browser profile. Editing another image with auto-save enabled can replace it. Keep separate history files for projects you want to revisit.
+
+On a portrait phone, tap **More image** or **More tools** in the footer to change how much space each gets.
 
 To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Use the magnifier and arrows to center the star without changing your zoom. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them.
 
@@ -70,7 +72,7 @@ The first build downloads dependencies, creates a locally signed app and opens *
 - **To update**, save your work, quit Blood Moon and repeat step 3 with a fresh download. If you use Git, pull the changes in your checkout and run the same fetch and install commands there.
 - **If Terminal can't find Blood**, run the `export PATH` line again and check `blood --version`. It should report `0.0.25`.
 - **If a dependency is missing**, run `blood pkg fetch` from the directory containing `package.blood`, then retry `make install`.
-- **To uninstall**, quit the app and move `~/Applications/Blood Moon.app` and its shortcut `~/.local/bin/bloodmoon` to the Trash. To remove preferences and recent paths too, delete `~/Library/Preferences/at.mfellner.bloodmoon.settings`. Your images and saved recipes are separate.
+- **To uninstall**, quit the app and move `~/Applications/Blood Moon.app` and its shortcut `~/.local/bin/bloodmoon` to the Trash. To remove preferences and recent paths too, delete `~/Library/Preferences/at.mfellner.bloodmoon.settings` and its optional `.recovery` file. Your images and saved recipes are separate.
 
 </details>
 

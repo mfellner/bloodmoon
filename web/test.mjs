@@ -126,8 +126,13 @@ const opening = await complete(event('files','pick','1','test.ppm','29','1'))
 const preview = await complete(opening.ops)
 assert.equal(preview.bytes.byteLength,24)
 assert.ok(preview.ops.some(c=>c[0]==='paint' && c[1]==='canvas'))
+event('change','autoEdits','true')
 const edited = await complete(event('change','number-2','1','true'))
 assert.equal(new Uint8Array(edited.bytes)[0],20)
+const recovery = edited.ops.find(c=>c[0]==='store' && c[1]==='bloodmoonRecovery')[2]
+assert.ok(event('storage','bloodmoonRecovery',recovery).some(c=>c[0]==='show'))
+event('click','keep')
+assert.ok(event('click','forgetEdits').some(c=>c[0]==='store' && c[2]===''))
 await complete(event('click','angle-1'))
 await complete(event('click','angle-1'))
 const recipe = event('click','save').find(c=>c[0]==='download')[2]

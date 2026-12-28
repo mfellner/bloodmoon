@@ -356,6 +356,8 @@ priv fn side(s: Studio, mut v: ui.View<Msg>) {
         section(mut v,"title","HISTORY")
         button(mut v,"saveEdits","Save history…",.History(true),false)
         button(mut v,"loadEdits","Restore history…",.History(false),false)
+        button(mut v,"recover","Recover last",.Recovery(true),false)
+        button(mut v,"autosave",if s.recovery { "Stop & erase" } else { "Auto-save edits" },.Recovery(false),s.recovery)
         for j in 0..s.history.len() {
             let i = s.history.len()-1-j
             v.row_ix(i,ui.Box { gap: 8.0, align: .Center, h: .Fixed(22.0), style: v.style(ui.Style { hover_bg: .Some(rgb(EDGE)), radius: 4.0 }) }) { v =>

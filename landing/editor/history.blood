@@ -4,7 +4,7 @@ priv fn Editor.edit_key(s: Editor) -> str {
     history_key(s.base[0].to_u64(),s.base[1].to_u64(),s.base[2].to_u64(),s.base[10].to_u64())
 }
 
-pub fn Editor.save_edits(mut s: Editor) {
+pub fn Editor.save_edits(mut s: Editor, local: bool = false) {
     if s.base.len() < 11 || !s.task.is_empty() || s.reviewing { s.status("Wait for a finished image.",true); return }
     let key = s.edit_key()
     let rows: Vec<Vec<str>> = [[key.clone(),"${s.history.cursor}"]]
@@ -15,6 +15,10 @@ pub fn Editor.save_edits(mut s: Editor) {
     }
     let text = std.json.encode(rows)
     if unpack_edits(text,key).is_none() { s.status("History exceeds limits. Save a recipe instead.",true); return }
+    if local {
+        s.cmd(["store","bloodmoonRecovery",move text])
+        return
+    }
     s.cmd(["download","${stem(s.current.name)}.bmedits",move text,"application/json"])
     s.status("History downloaded · keep the input image")
 }

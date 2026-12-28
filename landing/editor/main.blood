@@ -52,6 +52,7 @@ pub struct Editor {
     script_id: str = ""
     catalog_id: str = ""
     edits_id: str = ""
+    recovery: bool = false
     pending_history: History = History {}
     selected: str = ""
     reviewing: bool = false
@@ -106,6 +107,12 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.value("align","shift")
         s.cmd(["get","autoFits"])
         s.fetch_sample()
+    } else if kind == "storage" && id == "bloodmoonRecovery" {
+        if val.is_empty() || !s.load_edits(val) { s.status("No local recovery for these pixels. Open the matching original.",true) }
+    } else if kind == "storageError" && id == "bloodmoonRecovery" {
+        s.recovery = false
+        s.flag("autoEdits","checked",false)
+        s.status("Local storage unavailable. Save history manually.",true)
     } else if kind == "storage" {
         s.stretch = val != "off"
         s.flag("stretchPref","checked",s.stretch)
@@ -120,6 +127,17 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.resolve(id == "replace")
     }
     else if s.busy { return }
+    else if kind == "click" && id == "recoverEdits" { s.cmd(["get","bloodmoonRecovery"]) }
+    else if kind == "click" && id == "forgetEdits" {
+        s.recovery = false
+        s.flag("autoEdits","checked",false)
+        s.cmd(["store","bloodmoonRecovery",""])
+        s.status("Local recovery cleared")
+    }
+    else if kind == "change" && id == "autoEdits" {
+        s.recovery = val == "true"
+        if s.recovery && s.history.saved.len() > 1 { s.save_edits(true) }
+    }
     else if kind == "click" && id == "saveEdits" { s.save_edits() }
     else if kind == "click" && id == "restoreEdits" { s.cmd(["click","editsFile"]) }
     else if kind == "click" && id == "catalogButton" { s.cmd(["click","catalogFile"]) }

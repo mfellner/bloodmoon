@@ -140,6 +140,8 @@ priv fn Editor.begin(mut s: Editor) {
         s.cmd(["release",move old])
     }
     s.current = s.opening.clone()
+    s.recovery = false
+    s.flag("autoEdits","checked",false)
     s.sample = s.opening_sample
     s.unsaved_master = s.current.id.starts_with("master-")
     s.opening = File {}
@@ -247,6 +249,9 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let before = s.history.view == "original"
         s.text("measureContext",if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" })
         s.flag("readings","hidden",before)
+        if s.recovery && key == "preview" && s.history.saved.len() > 1 && s.history.edit == s.history.saved[s.history.cursor] {
+            s.save_edits(true)
+        }
         s.displayed = s.history.clone()
         s.cmd(["paint","canvas","$w","$h"])
         s.loupe()
