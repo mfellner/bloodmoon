@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- Fractional shift testing recovered 0.25 px from asymmetric stars. Chromium and the CLI produced a 64 × 64 RGB drizzle from 32 × 32 exposures. Subpixel translation, median sky normalization, noise weighting and rejection maps are available. Rotation-aware drizzle, distortion correction and comparisons across real fields remain open.
+
 - Session manifests restore stack choices in both apps. The live WebKit test restored 2 of 3 frames after adding them in reverse. Session files omit pixels and editing histories.
 - A 32 × 32 RGB pair with alternating values (12,22) and (14,24) divided by 255 matched Siril 1.4.6 using `stack seq rej 0 0 -nonorm` for all 3,072 float samples. Siril sum normalized the output while Blood Moon sum retained physical units.
 - With a constant dark of 2 and a flat alternating 1 and 3, CLI and Chromium masters both gave (22,14) divided by 255. Unknown shape metrics remain unavailable. Filename suggestions require review. Matching by sensor metadata, multi-night groups, recovery and resumable jobs remain open.

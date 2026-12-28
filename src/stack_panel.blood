@@ -29,9 +29,11 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             }
             section(mut v,"registration","ALIGNMENT")
             choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
+            choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true)
             choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
             choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
             let hint = match s.align {
+                .Subpixel => "Refine shifts with star centroids."
                 .Shift => "Match stars shifted between frames."
                 .Similarity => "Match stars in a rotating field."
                 .Off => "For aligned frames or star trails."
@@ -39,8 +41,8 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
             rule(mut v,"line")
             section(mut v,"combine","COMBINE PIXELS")
-            let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum"]
-            let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails."]
+            let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×"]
+            let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Translation only · 3 MP input limit."]
             for i in 0..methods.len() {
                 choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
             }

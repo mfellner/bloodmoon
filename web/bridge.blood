@@ -37,7 +37,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let parts = options.split(",")
     if parts.len() != 2 && parts.len() != 3 { fail .Arguments }
     let align: Alignment = match parts[1] {
-        "shift" => .Shift, "similarity" => .Similarity, "off" => .Off, _ => { fail .Arguments }
+        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "off" => .Off, _ => { fail .Arguments }
     }
     if parts.len() == 3 { return calibrated(frames,parts[2],align,parts[0])? }
     stack(frames,align,parts[0])?

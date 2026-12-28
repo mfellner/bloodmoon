@@ -27,8 +27,8 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
     let n = keys.len()
     if rows.len() != 3 || rows[0].len() != 5 || rows[1].len() != n || rows[2].len() != n { return .None }
     let h = rows[0]
-    let aligns: Vec<str> = ["off","shift","similarity"]
-    let methods: Vec<str> = ["mean","median","trim","sigma","max"]
+    let aligns: Vec<str> = ["off","shift","similarity","subpixel"]
+    let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle"]
     if h[0] != "Blood Moon 1" || !aligns.contains(h[1]) || !methods.contains(h[2]) { return .None }
     let at = std.num.parse_u64(h[3]) ?? n
     let pin = std.num.parse_u64(h[4]) ?? n+1

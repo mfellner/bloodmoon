@@ -51,6 +51,10 @@ priv fn Editor.selection(s: Editor) -> Selection {
         }
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
+    if s.method == "drizzle" && !run.files.is_empty() {
+        let m = run.files[0].meta
+        if s.align == "similarity" || m[0]*m[1] > 3000000.0 { run.message = "Drizzle needs translation or no alignment and inputs up to 3 MP."; return run }
+    }
     if !run.reference.is_empty() {
         for i in 0..run.files.len() {
             if run.files[i].id == run.reference {
@@ -122,10 +126,12 @@ priv fn Editor.recap(mut s: Editor) {
         else { "Pinned reference · ${s.frames[ref].name}" }
     s.text("reference",note)
     let hint = match s.align {
+        "subpixel" => "Refine translation with matched star centroids."
         "shift" => "Translation corrects small shifts between shots."
         "similarity" => "Rotation + scale matches a rotating star field."
         _ => "Use matching pixel positions for aligned shots or trails."
     }
+    if s.method == "rejection" { hint.push(" Counts rejected samples per pixel. Use at least 3 lights.") }
     if n == 2 && (s.method == "sigma" || s.method == "trim") { hint.push(" Two frames cannot reject outliers.") }
     s.text("settingsHint",hint)
     if index < amount {

@@ -730,6 +730,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
+        v.p { v => v.text("Subpixel translation refines shifts using matched star centers. Noise weighted adjusts sky medians and favors quieter exposures. Rejection map gives per-pixel counts of discarded samples. Drizzle 2× uses dithered translations up to 3 MP per input with a drop width of 0.8 pixels.") }
         v.p { v => v.text("Select a bar to inspect an exposure. Height shows detected star count. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
         v.p { v => v.text("Open Session & folder import to add a folder or save your stack choices as a .bmoon file. To restore, add the same exposures first, then select Restore. Names, file sizes and modification times must match. A session contains no pixels or edits. Save masters and recipes separately.") }
         v.el("p") { v =>
@@ -922,6 +923,7 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                     v.text("Alignment")
                     v.el("select") { v =>
                         v.id("align")
+                        v.el("option") { v => v.attr("value","subpixel"); v.text("Subpixel translation") }
                         v.el("option") { v =>
                             v.attr("value","shift")
                             v.text("Star translation")
@@ -940,6 +942,9 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                     v.text("Combine")
                     v.el("select") { v =>
                         v.id("method")
+                        v.el("option") { v => v.attr("value","weighted"); v.text("Noise weighted") }
+                        v.el("option") { v => v.attr("value","rejection"); v.text("Rejection map") }
+                        v.el("option") { v => v.attr("value","drizzle"); v.text("Drizzle 2×") }
                         v.el("option") { v =>
                             v.attr("value","mean")
                             v.text("Mean")

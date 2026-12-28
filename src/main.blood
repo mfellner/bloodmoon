@@ -13,12 +13,12 @@ bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F fla
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
-bloodmoon stack MODE OUTPUT [--align|--similarity] [@recipe.txt] INPUT INPUT...
-bloodmoon stack MODE OUTPUT [--align|--similarity] [@recipe.txt] --ser FILE FIRST COUNT
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--similarity] [@recipe.txt] INPUT INPUT...
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--similarity] [@recipe.txt] --ser FILE FIRST COUNT
 bloodmoon frame FILE.ser INDEX OUTPUT
 bloodmoon rgb OUTPUT RED GREEN BLUE
 
-Modes    mean, median, trim, sigma, sum, min, max
+Modes    mean, median, trim, sigma, sum, min, max, weighted, rejection, drizzle
 Operations run left to right
   bias=FILE dark=FILE flat=FILE debayer=RGGB background
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
@@ -205,7 +205,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         }
         "stack" => {
             if n < 5 { fail .Arguments }
-            let align: Alignment = match a[3] { "--align" => .Shift, "--similarity" => .Similarity, _ => .Off }
+            let align: Alignment = match a[3] { "--subpixel" => .Subpixel, "--align" => .Shift, "--similarity" => .Similarity, _ => .Off }
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
             let frames = prepare(a,start,n)?

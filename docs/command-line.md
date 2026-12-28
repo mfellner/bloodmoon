@@ -2,6 +2,8 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
+Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations. The weighted mean adjusts channel medians and estimates relative variance with adjacent differences. `rejection` counts outliers from the sigma method, with zero rejections below three samples. `drizzle` doubles both dimensions with a drop width of 0.8 input pixels. Choose translation or no registration, use inputs up to 3 MP and expect zero in uncovered pixels.
+
 Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.
 
 Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat.fit` for prealigned exposures. Supply one role per file in order. L means light, B bias, D raw dark and F flat. Use at least two lights. Calibration groups combine by median. Confirm exposure, sensor, gain and temperature compatibility before running.

@@ -57,7 +57,7 @@ pub fn register(refs: Vec<Star>, src: Vec<Star>) -> Offset fails { Problem } {
 priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
     let n = values.len()
     if n == 0 { return 0.0 }
-    if mode == "median" || mode == "sigma" {
+    if mode == "median" || mode == "sigma" || mode == "rejection" {
         for i in 1..n {
             let x = values[i]
             let j = i
@@ -68,6 +68,7 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
             values[j] = x
         }
         let median = 0.5*values[n/2]+0.5*values[(n-1)/2]
+        if mode == "rejection" && n < 3 { return 0.0 }
         if mode == "median" || n < 3 { return median }
         // Merge the two ordered halves by absolute distance from the median.
         let left = n/2
@@ -90,6 +91,7 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
                 accepted += 1
             }
         }
+        if mode == "rejection" { return (n-accepted).to_f32() }
         if accepted == 0 { return median }
         return (clean/accepted.to_f64()).to_f32()
     }
@@ -109,41 +111,54 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Similarity }
+pub enum Alignment { Off, Shift, Subpixel, Similarity }
 
 pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { Problem } {
     if frames.is_empty() { fail .Empty }
-    let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma"]
+    let modes: Vec<str> = ["mean","median","max","min","sum","trim","sigma","rejection","drizzle","weighted"]
     if !modes.contains(mode) { fail .Arguments }
+    if mode == "drizzle" && (align is .Similarity) { fail .Arguments }
     let w = frames[0].w
     let h = frames[0].h
     let planes = frames[0].planes
-    let offsets: Vec<Offset> = [Offset {}]
     let models: Vec<Transform> = [Transform {}]
-    let refs = if align is .Shift { stars(frames[0]) } else { [] }
+    let refs = if (align is .Shift) || (align is .Subpixel) { stars(frames[0]) } else { [] }
     for i in 1..frames.len() {
         if !compatible(frames[0], frames[i]) { fail .Mismatch }
-        if align is .Similarity { models.push(similarity(frames[0],frames[i])?) }
-        offsets.push(if align is .Shift { register(refs, stars(frames[i]))? } else { Offset {} })
+        let t = match align {
+            .Off => Transform {}
+            .Similarity => similarity(frames[0],frames[i])?
+            .Shift | .Subpixel => {
+                let o = register(refs,stars(frames[i]))?
+                if align is .Subpixel { fine_shift(frames[0],frames[i],o)? }
+                else { Transform { dx:o.x.to_f64(),dy:o.y.to_f64() } }
+            }
+        }
+        models.push(t)
     }
+    if mode == "drizzle" {
+        return drizzle(frames,models)?
+    }
+    let (levels,noise) = if mode == "weighted" { weights(frames) } else { let a: Vec<f64> = []; (a.clone(),a) }
     let out = blank(w,h,planes)
     let values = Vec.with_capacity<f32>(frames.len())
     for y in 0..h {
         for x in 0..w {
             for c in 0..planes {
                 values.clear()
+                let sum: f64 = 0.0
+                let weight: f64 = 0.0
+                let index = (c*h+y)*w+x
                 for k in 0..frames.len() {
-                    if (align is .Similarity) && k > 0 {
-                        if interpolate(frames[k],c,x,y,models[k]) is .Some(v) { values.push(v) }
-                        continue
-                    }
-                    let sx = x.to_i64()+offsets[k].x
-                    let sy = y.to_i64()+offsets[k].y
-                    if sx >= 0 && sy >= 0 && sx < w.to_i64() && sy < h.to_i64() {
-                        values.push(frames[k].data[(c*h+sy.to_u64())*w+sx.to_u64()])
-                    }
+                    let v = if k == 0 || (align is .Off) { frames[k].data[index] }
+                        else { interpolate(frames[k],c,x,y,models[k]) ?? { continue } }
+                    if mode == "weighted" {
+                        let j = k*planes+c
+                        sum += (v.to_f64()-levels[j])*noise[j]
+                        weight += noise[j]
+                    } else { values.push(v) }
                 }
-                out.data[(c*h+y)*w+x] = reduce(mut values,mode)
+                out.data[index] = if mode == "weighted" { (levels[c]+sum/weight).to_f32() } else { reduce(mut values,mode) }
             }
         }
     }

@@ -96,6 +96,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     let val = field(e,2)
     if kind == "init" {
         s.controls()
+        s.value("method","mean")
+        s.value("align","shift")
         s.cmd(["get","autoFits"])
         s.fetch_sample()
     } else if kind == "storage" {

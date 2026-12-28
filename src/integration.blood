@@ -1,0 +1,113 @@
+namespace bloodmoon
+
+// Translation in source pixels. Use peak voting to get into the right
+// neighborhood, then take the median centroid displacement on each axis.
+priv fn fine_shift(reference: Frame, source: Frame, coarse: Offset) -> Transform fails { Problem } {
+    let a = centroids(reference)
+    let b = centroids(source)
+    let dx: Vec<f64> = []
+    let dy: Vec<f64> = []
+    for p in a {
+        let best: f64 = 1.0
+        let hit = b.len()
+        for i in 0..b.len() {
+            let x = b[i].x-p.x-coarse.x.to_f64()
+            let y = b[i].y-p.y-coarse.y.to_f64()
+            let d = x*x+y*y
+            if d < best { hit = i; best = d }
+        }
+        if hit < b.len() { dx.push(b[hit].x-p.x); dy.push(b[hit].y-p.y) }
+    }
+    if dx.len() < 2 { fail .NoStars }
+    Transform { dx:median(mut dx),dy:median(mut dy) }
+}
+
+// Approximate noise from the median absolute first difference of adjacent
+// pixels. Retain the reference sky independently in each color channel.
+priv fn weights(frames: Vec<Frame>) -> (Vec<f64>,Vec<f64>) {
+    let levels: Vec<f64> = []
+    let noise: Vec<f64> = []
+    for f in frames {
+        let n = f.w*f.h
+        for c in 0..f.planes {
+            let start = c*n
+            let sky = stats(f.data[start..start+n]).median.to_f64()
+            levels.push(sky)
+            let diffs: Vec<f64> = []
+            let i: u64 = 1
+            while i < n {
+                let j = start+i
+                let other = if i%f.w == 0 { j-f.w } else { j-1 }
+                diffs.push(std.f64.abs(f.data[j].to_f64()-f.data[other].to_f64()))
+                i += 1+n/65536
+            }
+            let scale = if diffs.is_empty() { 0.0 } else { median(mut diffs) }
+            noise.push(scale)
+        }
+    }
+    let valid: Vec<f64> = []
+    for x in noise { if x > 0.0 { valid.push(x) } }
+    let typical = if valid.is_empty() { 1.0 } else { median(mut valid) }
+    for x in mut noise {
+        let scale = if x == 0.0 { typical } else { std.num.max(x,0.1*typical) }
+        x = 1.0/(scale*scale)
+    }
+    (levels,noise)
+}
+
+// Square drops on a grid with twice the linear resolution. Only translations
+// preserve axis-aligned drops. Missing coverage remains zero.
+priv fn drizzle(frames: Vec<Frame>, models: Vec<Transform>) -> Frame fails { Problem } {
+    let w = frames[0].w*2
+    let h = frames[0].h*2
+    if w*h > 12000000 { fail .Size }
+    let out = blank(w,h,frames[0].planes)
+    let area = Vec.filled<f32>(w*h,0.0)
+    for k in 0..frames.len() {
+        let f = frames[k]
+        for y in 0..f.h {
+            let cy = (y.to_f64()+0.5-models[k].dy)*2.0
+            if cy <= -0.8 || cy >= h.to_f64()+0.8 { continue }
+            for x in 0..f.w {
+                let cx = (x.to_f64()+0.5-models[k].dx)*2.0
+                if cx <= -0.8 || cx >= w.to_f64()+0.8 { continue }
+                let left = std.num.max(0.0,cx-0.8).to_u64()
+                let top = std.num.max(0.0,cy-0.8).to_u64()
+                for j in top..std.num.min(top+3,h) {
+                    let wy = std.num.min(cy+0.8,j.to_f64()+1.0)-std.num.max(cy-0.8,j.to_f64())
+                    for i in left..std.num.min(left+3,w) {
+                        let wx = std.num.min(cx+0.8,i.to_f64()+1.0)-std.num.max(cx-0.8,i.to_f64())
+                        if wx <= 0.0 || wy <= 0.0 { continue }
+                        let weight = (wx*wy).to_f32()
+                        area[j*w+i] += weight
+                        for c in 0..f.planes { out.data[(c*h+j)*w+i] += weight*f.data[(c*f.h+y)*f.w+x] }
+                    }
+                }
+            }
+        }
+    }
+    for i in 0..out.data.len() {
+        let total = area[i%(w*h)]
+        if total > 0.0 { out.data[i] /= total }
+    }
+    out
+}
+
+test "fractional centroids, drizzle surface brightness, sky offsets and rejected count" {
+    let a = blank(20,20,1)
+    let b = blank(20,20,1)
+    for i in [45u64,155,322] {
+        a.data[i] = 8.0
+        b.data[i] = 6.0
+        b.data[i+1] = 2.0
+    }
+    let t = fine_shift(a,b,Offset {})?
+    assert std.f64.abs(t.dx-0.25) < 0.00001
+    let list: Vec<Frame> = [move a,move b]
+    let big = stack(list,.Subpixel,"drizzle")?
+    assert big.w == 40 && big.h == 40
+    let flat: Vec<Frame> = [Frame { w:1,h:1,data:[2.0] },Frame { w:1,h:1,data:[2.0] },Frame { w:1,h:1,data:[80.0] }]
+    assert stack(flat,.Off,"weighted")?.data == [2.0]
+    assert stack(flat,.Off,"rejection")?.data == [1.0]
+    assert stack(flat,.Off,"drizzle")?.data == [28.0,28.0,28.0,28.0]
+}
