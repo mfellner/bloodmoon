@@ -51,6 +51,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         }
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
+    if run.lights == 2 && s.method == "rejection" { run.message = "Include at least 3 lights for a rejection map."; return run }
     let roles = ""
     for f in run.files { roles.push(f.role) }
     if s.masters.len() == 4 && run.files.len() > run.lights {
@@ -224,7 +225,7 @@ pub fn Editor.recap(mut s: Editor) {
     }
     if palette(s.method) { hint.push(" Set each filter in Frames. Matching exposures are averaged in each channel.") }
     if s.method == "rejection" { hint.push(" Counts rejected samples per pixel. Use at least 3 lights.") }
-    if n == 2 && (s.method == "sigma" || s.method == "trim") { hint.push(" Two frames cannot reject outliers.") }
+    if run.lights == 2 && (s.method == "sigma" || s.method == "trim") { hint.push(" Two lights cannot reject outliers.") }
     s.text("settingsHint",hint)
     if index < amount {
         let f = s.frames[index].clone()

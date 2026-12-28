@@ -29,7 +29,7 @@ These instructions cover the Mac app. For touch controls and browser downloads, 
 
 ## Review a stack
 
-**Frames** holds the roles, session controls and master settings. Use **Quality** to scan, compare and match exposures. **Setup** controls alignment, residual overlays, integration and restartable jobs. The footer totals valid exposure times for included lights.
+**Frames** holds the roles, session controls and master settings. Use **Quality** to scan, compare and match exposures. **Setup** controls alignment, residual overlays, integration and restartable jobs. Under Combine pixels click the current method to reveal the integration and mono color choices. Rejection maps require at least three lights. The footer totals valid exposure times for included lights.
 
 Choose **Separate masters by FITS date** for observations spanning several UTC dates. On Mac, scan the frames in **Quality** first, then choose the option in **Frames**. On the web use **Setup → Calibration groups**. Each `DATE-OBS` calendar date needs the same calibration roles and enough inputs for its chosen methods. A night crossing midnight counts as two dates. Check the target, sensor, gain, exposure, filter and temperature tags. The app corrects each light with its own date’s masters, then combines all lights in order.
 
@@ -40,7 +40,7 @@ Choose **Separate masters by FITS date** for observations spanning several UTC d
 Click **Add frames…** to select matching exposures. Add more files later with **Add…** or ⌘O. **Use open file** starts the list with the current source, without its Develop edits. Selecting a SER capture adds individual frames, numbered from 1 in the gallery. The CLI uses zero-based frame indices. A single stacked image cannot be separated into its original exposures.
 
 - In a wide window, click a thumbnail to select a nearby exposure. Cycle through **Stars**, **Sky**, **FWHM** and **Eccentricity** with the button beside the strip. The scale changes with the five visible frames. Tiny ticks mark unavailable estimates.
-- Click a filename or use ↑ and ↓ to review frames. **Screen stretch** helps reveal faint detail and only affects the preview.
+- Click a filename or use ↑ and ↓ to review frames. **Screen stretch** helps reveal faint detail and only affects the preview. **Lock stretch** freezes the current display levels for the viewer and thumbnails. Click a star to enlarge the same region 4× across frames, then click again to fit. In Moving target mode clicks mark the object instead. Hide residuals to use the magnifier.
 - Toggle the checkbox or press Space to include or exclude the previewed shot. **All** and **None** change the whole list. **Remove** drops the highlighted row and **Clear list** empties the list. Both leave the files on disk.
 - **Set reference** includes the selected frame and uses its coordinates for alignment. Excluding the reference promotes the first remaining included frame.
 - Choose **Translation** for whole-pixel shifts or **Rotation + scale** when the field rotates. Both need detectable stars. Use **No alignment** for registered frames, calibration masters or trails.

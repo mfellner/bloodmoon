@@ -10,7 +10,7 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Portable undo history and opt-in edit recovery in both editors
 - [x] Match groups by FITS target, UTC date, exposure, filter and camera settings
 - [x] Frame roles, master calibration and suggested references
-- [x] Native review strip and clickable quality comparisons in both editors
+- [x] Native review strip, fixed stretch and 4× region comparison, clickable quality comparisons in both editors
 - [x] Pause and cancel native stacks between inputs and tiles, cancel browser workers
 - [x] Save the untouched integrated master, develop it or return to the same selection on Mac and web
 - [x] Apply quality limits across included lights and undo filtered exclusions

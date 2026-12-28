@@ -33,6 +33,9 @@ priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Pr
         rows.push(move row)
     }
     s.review.rows = move rows
+    s.review.locked = .None
+    s.review.detail = false
+    s.review.strip_keys.clear()
     s.review.current = p.selected
     s.review.reference = p.reference
     s.review.masters = p.masters.clone()

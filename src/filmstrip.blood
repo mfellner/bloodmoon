@@ -8,7 +8,7 @@ priv fn update_strip(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost } {
         keys.push("${r.rows[i].index}:${r.rows[i].path}")
     }
     r.strip_start = start
-    if r.strip_keys == keys { return }
+    if r.strip_keys == keys && r.strip.len() <= keys.len() { return }
     for id in r.strip { if !id.is_none() { sh.release_image(id) } }
     r.strip.clear()
     r.strip_keys = move keys
@@ -18,7 +18,7 @@ priv fn strip_next(mut r: Review, mut sh: ui.Window) needs { ui.WindowHost, std.
     let i = r.strip_start+r.strip.len()
     if i >= r.rows.len() || r.strip.len() >= r.strip_keys.len() { return }
     let f = exposure_frame(r.rows[i]) ?? { r.strip.push(ui.ImageId.none()); return }
-    let im = proxy(f,1.0,0.5,0.5,88,88,automatic(stats(f.data)))
+    let im = proxy(f,1.0,0.5,0.5,88,88,review_tune(r,stats(f.data)))
     r.strip.push(sh.upload_image(im.pixels,88,88))
     r.rows[i].metrics = frame_quality(f)
     r.rows[i].obs = observation(f)

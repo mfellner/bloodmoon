@@ -34,6 +34,12 @@ priv struct Review {
     channels: u64 = 0
     dirty: bool = false
     stretch: bool = true
+    locked: Option<Tune> = .None
+    displayed: Tune = Tune {}
+    detail: bool = false
+    cx: f32 = 0.5
+    cy: f32 = 0.5
+    choosing: bool = false
     notice: str = "Add two or more exposures of the same target."
     confirm: bool = false
     scanning: bool = false
@@ -80,6 +86,8 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
     if r.rows.is_empty() {
         r.current = 0
         r.reference = 0
+        r.locked = .None
+        r.detail = false
         r.dirty = true
         r.notice = "Add two or more exposures of the same target."
         return
@@ -99,7 +107,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), GroupDates, Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -124,6 +132,24 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     if event is .Role(_) { if r.current < r.rows.len() { r.rows[r.current].filtered = false } }
     let reload = false
     match event {
+        .ChooseMethod => { r.choosing = !r.choosing; return }
+        .Detail(x,y) => {
+            if r.w == 0 { return }
+            r.detail = !r.detail
+            r.cx = std.num.clamp(x,0.0,1.0)
+            r.cy = std.num.clamp(y,0.0,1.0)
+            r.dirty = true
+            return
+        }
+        .LockStretch => {
+            if r.locked.is_some() { r.locked = .None }
+            else if r.w > 0 && !r.dirty { r.locked = .Some(r.displayed) }
+            else { return }
+            r.strip_keys.clear()
+            r.dirty = true
+            r.notice = if r.locked.is_some() { "One display stretch for all frames and thumbnails." } else { "Each preview uses its own stretch." }
+            return
+        }
         .Band(i) => {
             let names: Vec<str> = ["","S","H","O","R","G","B"]
             if r.current < r.rows.len() && i < names.len() { r.rows[r.current].band=names[i].clone() }
@@ -211,8 +237,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             r.reference = r.current
         }
         .Clear => r.rows.clear()
-        .Vectors => { r.vectors = !r.vectors; reload = true }
+        .Vectors => { r.vectors = !r.vectors; r.detail=false; reload = true }
         .Stretch => { r.stretch = !r.stretch
+            r.locked = .None
+            r.strip_keys.clear()
             reload = true }
         .GroupDates => {
             if r.masters.len() == 4 { let _ = r.masters.pop() ?? "" } else { r.masters.push("date") }
@@ -221,13 +249,25 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             let options: Vec<str> = ["median","mean","mad"]
             r.masters[i] = options[j].clone()
         }
-        .Align(_) | .Method(_) | .Cancel => {}
+        .Align(a) => {
+            if a is .Track(_,_) || a is .Off { r.vectors=false }
+            r.detail=false
+            reload=true
+        }
+        .Method(_) => r.choosing=false
+        .Cancel => {}
     }
     update_review(mut r,reload)
 }
 
+priv fn review_tune(r: Review, m: Stats) -> Tune {
+    if r.locked is .Some(t) { return t }
+    if r.stretch { automatic(m) } else { initial(m) }
+}
+
 priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs { std.sys.Fs, ui.WindowHost } {
     r.dirty = false
+    r.w = 0
     r.residual = ""
     update_strip(mut r,mut sh)
     if r.current >= r.rows.len() { return }
@@ -240,7 +280,8 @@ priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs
     let span = std.num.max(1800,std.num.max(f.w,f.h))
     let rw = std.num.max(1,f.w*1800/span)
     let rh = std.num.max(1,f.h*1800/span)
-    let im = proxy(f,1.0,0.5,0.5,rw,rh,if r.stretch { automatic(m) } else { initial(m) })
+    r.displayed = review_tune(r,m)
+    let im = proxy(f,if r.detail { 4.0 } else { 1.0 },r.cx,r.cy,rw,rh,r.displayed)
     if r.vectors && !(align is .Off) && !(align is .Track(_,_)) && r.reference < r.rows.len() && r.rows[r.reference].role == "L" {
         if r.current == r.reference || r.rows[r.current].role != "L" {
             r.residual = "Select another light to compare"

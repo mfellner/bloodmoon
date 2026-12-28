@@ -399,3 +399,39 @@ test "Mac composes mono filters after relink with a non-first reference" {
         assert s.frame.planes == 3 && s.frame.data[3] == 1.0 && s.frame.data[259] == 2.0 && s.frame.data[515] == 3.0
     }
 }
+
+test "Mac review keeps the same star and stretch across previews and clears hidden state" {
+    for w in [760.0f32,1170.0] {
+        let s = review_fixture()
+        s.page = 1
+        s.review = Review {w:400,h:200,preview:ui.ImageId {raw:1},displayed:Tune {black:0.14,white:0.52}}
+        for i in 0..3 { s.review.rows.push(Exposure {path:"image_$i.fit"}) }
+        let scene = ui.Scene.open<Msg>(1536,w,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText {advance:7.0}
+        let view = ui.key("root").child("stacking").child("viewer")
+        for id in [view.child("nav").child("lock"),view.child("preview").child("image"),view.child("nav").child("next")] {
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(box) = scene.rect_of(id) else { assert false; return }
+            assert box.x >= 264.0 && box.x+box.w <= w-264.0
+            let x = box.x+box.w*0.75
+            let y = box.y+box.h*0.25
+            scene.input_with(mut s,.Down {x,y},draw,change)
+            scene.input_with(mut s,.Up {x,y},draw,change)
+        }
+        assert s.review.current == 1 && s.review.detail
+        assert std.f32.abs(s.review.cx-0.75) < 0.001 && std.f32.abs(s.review.cy-0.25) < 0.001
+        let t = review_tune(s.review,stats(s.frame.data))
+        assert t.black == 0.14 && t.white == 0.52
+        review_action(mut s,.Vectors)
+        assert !s.review.detail && s.review.vectors
+        review_action(mut s,.Align(.Off))
+        assert !s.review.vectors
+        review_action(mut s,.ChooseMethod)
+        assert s.review.choosing
+        review_action(mut s,.Method(9))
+        assert !s.review.choosing && s.mode == 9
+        review_action(mut s,.Clear)
+        assert !s.review.locked.is_some()
+    }
+}
