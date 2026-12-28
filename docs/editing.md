@@ -4,6 +4,8 @@
 
 These instructions cover the Mac app. For touch controls and browser downloads, see the [web editor guide](https://bloodmoonastro.com/docs/).
 
+Use **Blood Moon → About Blood Moon** to check your version. The [release history](https://github.com/mfellner/bloodmoon/releases) lists source downloads and known limits.
+
 ## Workspaces and shortcuts
 
 **Blood Moon → About Blood Moon** shows the app icon, version, build and credits, with links to [mfellner](https://github.com/mfellner) and the [repository](https://github.com/mfellner/bloodmoon).
@@ -53,7 +55,7 @@ Use **Scan** to measure stars and read FITS headers, then select a light. **Matc
 
 After **Scan**, choose the metric under Selected Frame, enter a minimum star count or a maximum for the other measurements and click **Apply**. The cut only affects included lights with valid measurements. **Undo** beside Apply restores lights removed by these filters. Recheck the reference before stacking.
 
-Click **Stack** once at least two lights are included. During processing choose **Pause** or **Resume** without closing the app. **Cancel** or Escape discards the in-memory result. An optional `.bmresume` checkpoint keeps completed tiles for FITS inputs. Choose alignment for the lights, even when using bias, dark or flat frames. Restarting recomputes the calibration maps and alignment before restoring tiles. Mean, sigma, median, trim, maximum and rejection support checkpoints with every alignment option. Choose it under Setup, then reopen the same ordered selection and use Resume to continue. The window checks between frames and FITS tiles. Final calibration, registration or integration can still block it. Choose **Save master** for untouched 32-bit FITS samples, **Develop result** to refine the picture, or **Review frames** to revisit your selection. Save the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
+Click **Stack** once at least two lights are included. During processing choose **Pause** or **Resume** without closing the app. **Cancel** or Escape discards the in-memory result. An optional `.bmresume` checkpoint keeps completed tiles for FITS inputs. Choose alignment for the lights, even when using bias, dark or flat frames. Restarting recomputes the calibration maps and alignment before restoring tiles. Mean, sigma, median, trim, maximum and rejection support checkpoints with every alignment option. Choose it under Setup, then reopen the same ordered selection and use Resume to continue. The window checks for cancellation between frames, groups, FITS tiles and blocks of output rows. Preparing a large master, registering one exposure or estimating noise can still delay a response. Choose **Save master** for untouched 32-bit FITS samples, **Develop result** to refine the picture, or **Review frames** to revisit your selection. Save the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
 
 ## Edit a processing recipe
 
@@ -81,6 +83,12 @@ A filename can include `{name}`, `{object}`, `{date}`, `{filter}` and `{version}
 **Share** selects a half-size JPEG at quality 92. **Print** selects a full-size 16-bit TIFF. **Archive** selects Pipeline with 32-bit FITS. Choose a preset first, then customize the other options.
 
 For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selected quality. The size estimate is for uncompressed pixels. Assigning an sRGB or Display P3 profile labels the existing RGB samples without converting them. See [the format notes](../tracking/NOTES.md) for metadata and precision limits.
+
+## Measure a field
+
+Use **Measure** on the linear master. Click a star to find its local peak. Keep the sky ring clear of nearby stars and the frame edge. The flux error and signal-to-noise estimate include sky uncertainty only. Review enabled processing steps if a warning appears. Use screen stretch to see a faint source without changing the measurements.
+
+**Identify field from CSV** uses 5–24 bright stars already known to be in the field. For measured pixel and catalog pairs, choose **Fit distortion from CSV** and supply 16–64 stars. **Check RMS** shows the linear and quadratic errors on the reserved stars in pixels. Use **Measure catalog CSV** to export photometry and **Calibrate color from CSV** for linear RGB standards. See [CSV formats and limits](command-line.md#catalog-photometry). Save a Pipeline FITS master to retain the coordinates.
 
 ## Follow a compact moving target
 

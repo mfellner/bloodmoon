@@ -4,7 +4,7 @@
 
 ## Build and preview
 
-Install Blood 0.0.25 using the [Mac instructions](../README.md#2-install-blood) or the pinned Linux archive in the workflow. Install Node.js 22 or later, Make, Python 3 for the local server and LLD with `wasm-ld` on PATH. On macOS, Homebrew supplies the linker with `brew install lld`.
+Install Blood 0.0.25 using the [Mac instructions](../README.md#2-install-blood) or the pinned Linux archive in the workflow. Install Git, Node.js 22 or later, Make, Python 3 for the local server and LLD with `wasm-ld` on PATH. On macOS, Homebrew supplies the linker with `brew install lld`.
 
 ```sh
 make web-test
@@ -27,7 +27,11 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 ## Limits
 
-Up to 12 million pixels per frame, 32,768 pixels per side, 32 files, 24 million combined pixels and under 160 MiB of source data. Float buffers, decoding and export need more memory than the source files. FITS lights without calibration use tiles for median, trim, sigma, max and rejection with translation or no alignment. Unaligned mean also uses tiles. Unaligned calibration with FITS inputs uses the same tiled methods, with an extra pass to measure flats. The encoded files and output still need to fit. Smaller devices may need smaller images. Save `.bmoon` for stack choices and `.bmedits` for undo history before closing. Reopen the matching originals to restore them. The browser does not automatically persist a project. Files on disk, SER, batch processing and advanced export options are covered in the [Mac guide](editing.md) and [CLI guide](command-line.md).
+Up to 12 million pixels per frame, 32,768 pixels per side, 32 files, 24 million combined pixels and under 160 MiB of source data. Float buffers, decoding and export need more memory than the source files. FITS stacks use tiles for mean, median, minimum, maximum, sum, trim, sigma and rejection across all supported alignment modes. This includes calibration. Flat normalization needs an extra pass and aligned calibration can keep two correction maps per group. Other modes, including drizzle, can hold every decoded frame in memory. The encoded files and output still need to fit. Smaller devices may need smaller images. Save `.bmoon` for stack choices and `.bmedits` for undo history before closing. Reopen the matching originals to restore them. The browser does not automatically persist a project. Files on disk, SER, batch processing and advanced export options are covered in the [Mac guide](editing.md) and [CLI guide](command-line.md).
+
+## Build identity
+
+The homepage and editor footers and the guide credits show the version and the first eight characters of the Git commit. Follow that link to the full revision. During build, `landing/build.sh` checks the CLI and bundle versions and generates Blood constants from the checkout. A ZIP without Git metadata shows `source` in place of a hash. Test from a clean Git checkout for a traceable deployment. The cache key is independent of the displayed version.
 
 ## Deployment
 
@@ -35,4 +39,4 @@ After `make web-test`, the Pages workflow runs `node web/analytics.mjs` to add C
 
 The [Pages workflow](../.github/workflows/pages.yml) verifies the Blood archive checksum, installs LLD, builds and tests the WebAssembly package, and publishes only `build/site/` on pushes to main or manual dispatch. The deploy job has Pages and identity-token permissions. The domain lives in repository Pages settings. No CNAME file is necessary. DNS points the apex at GitHub Pages and `www` at `mfellner.github.io`.
 
-After deployment check the homepage, `/app/`, HTTPS for the apex, the www redirect, the guide, the worker and the Wasm MIME type. Exercise a local FITS file and verify a download. To roll back, revert the affected change on main and let the workflow republish. For certificate problems follow [GitHub’s Pages HTTPS guide](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
+Follow the [release checklist](releasing.md) for a new version. After deployment check the homepage, `/app/`, HTTPS for the apex, the www redirect, the guide, the worker and the Wasm MIME type. Exercise a local FITS file and verify a download. To roll back, revert the affected change on main and let the workflow republish. For certificate problems follow [GitHub’s Pages HTTPS guide](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).

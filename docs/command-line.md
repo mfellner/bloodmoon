@@ -2,118 +2,7 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
-To follow a uniformly moving target, try `bloodmoon stack mean comet.fit --track=2,-1 t1.fit t2.fit t3.fit`. The displacement describes each successive source relative to the preceding one. Time intervals must be equal. The first light defines the grid. This method does not estimate orbital motion, frame times or camera drift.
-
-For a compact target supply its approximate starting pixel after the shift. For example, `bloodmoon stack mean tracked.fit --track=12,9.66667,178,701 ah-demo-*.fits` predicts (178,701) in the first frame and refines the position in each image. The search uses the mono or green plane. The peak must be within 12 pixels of the prediction, above the local sky by six robust standard deviations and supported by neighboring pixels. Ambiguous, edge and empty regions can fail. The output follows the measured first centroid. Use a constant shift for diffuse targets. See the [exercise and measurements](../tracking/moving-target.md).
-
-## Combine monochrome exposures
-
-Use `bloodmoon stack sho orion.fit sulfur.fit hydrogen.fit oxygen.fit` with prealigned lights that contain FITS FILTER labels. Choose `hoo` for two filters or `rgb` for ordinary red, green and blue lights. To assign filters explicitly use `bloodmoon stack sho:SHHO out.fit s.fit ha1.fit ha2.fit o.fit`. Supply one uppercase letter per light, in file order. The example averages both hydrogen frames into green. For HOO the oxygen average is used twice. Inputs require equal dimensions, linear intensity and compatible units. Calibrate each group first. For shifted, unregistered fields supply a star alignment option after the output path. Moving target alignment is unavailable for color composition. See [measurements and limitations](../tracking/narrowband.md).
-
-## Siril recipe import
-
-Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.
-
-Only the following lines are recognized. Blank lines and full-line comments are allowed. Remove file handling commands yourself and work from a copy of the script. Unrecognized syntax, script I/O and unsupported options reject the entire import.
-
-| Siril | Blood Moon |
-| --- | --- |
-| `mirrorx` | `flip` |
-| `mirrory` | `mirror` |
-| `rotate 180` | `rotate=180` |
-| `crop x y w h` | `cropbottom=x,y,w,h` using the input height at this step |
-| `binxy n` | `bin=n` for integer factors 2–16 |
-| `fmul k` | `fmul=k` for a positive factor. Retains finite out-of-range values. |
-| `offset n` | `offset=n` adds n / 65535 then clips to 0–1. Use integers from −65535 to 65535. |
-| `threshlo n`, `threshhi n` | `threshlo=n` sets a floor and `threshhi=n` sets a ceiling at n / 65535. Use integers 0–65535. |
-| `requires 1.4.0`, `set32bits` | Accepted as declarations |
-
-Use the ADU operations on normalized images only. Offset can destroy physical counts. On the web use Process → Pixel math. On Mac enter the recipe token in Advanced. See the [Siril 1.4.6 command reference](https://siril.readthedocs.io/en/stable/Commands.html). These conversions were tested with plain float FITS in storage order. Check orientation on files with special row-order conventions. Use even dimensions divisible by the bin factor.
-
-## Detail and masks
-
-Use `cosmetic=6` for isolated hot and cold pixels. The threshold is 3–30 sigma. Add `,cfa` before demosaicing a single-plane Bayer exposure. Compare before and after at full scale, especially on undersampled stars. Sensor edges and clusters are left alone.
-
-Use `badpixels=0,0,1,0` to replace the first two samples in the top row from nearby unmasked values. Each pair is a zero-based column and row. Add `,cfa` for a raw Bayer mosaic. Apply before cropping, orientation changes and demosaicing. The nearest nonempty square up to three steps out supplies the median in each plane. A Bayer step spans two pixels to preserve the filter phase. The entire edit fails if a position is out of bounds or no good neighbors remain. Keep the operation within 4096 bytes.
-
-For a centered Brown model use `lens=K1,K2` after Debayer. The source radius is `r × (1 + K1 × r² + K2 × r⁴)` with unit radius at the corner pixel center. Each coefficient must be within ±10 and the radial derivative must stay positive. Bilinear interpolation fills uncovered borders with zero. Crop them before stacking. A nonzero correction clears the old sky solution. Coefficients from other normalizations require conversion.
-
-Use `denoise=0.5` for two-scale soft thresholding based on the median absolute high-frequency residual. For nonnegative data try `deconv=3,2.5` for three Richardson–Lucy iterations with a Gaussian FWHM of 2.5 pixels (0.5 to 12). Use `bloodmoon psf image.fit` to estimate a circular Gaussian FWHM from at least three isolated stellar profiles on the mono or green plane. `deconv=3,auto` repeats the measurement on the current input. The estimator fits a constant local sky, peak height, center and width. It accepts widths of 1–12 px and rejects nearby peaks or poor fits. Use `bloodmoon psf image.fit --csv` to see the accepted peaks and individual widths. Avoid saturation. A noisy or crowded field can fail. Omitting the width keeps the original B-spline kernel.
-
-`stars=1` and `starless=1` return complementary additive layers. Recombine **float FITS** layers using `add=stars.fit`. Integer output can clip negative residuals. Use `stargain=0.6` to adjust the estimated stars directly (0–3). `range=0.5` and `starmask=0.5` output soft masks. Inspect them for compact nonstellar structure.
-
-## Background noise and apertures
-
-Run `bloodmoon noise light.fit master.fit` on linear files. For each plane, it samples horizontal and vertical second differences at up to 32,768 interior pixels. It reports 1.4826 × MAD / √6 in input units. A value of −1 means insufficient pixels. This estimates independent Gaussian noise. Correlated resampling, mosaics, compression and fine detail can bias it.
-
-`bloodmoon photometry star.fit 518 375 6` measures each plane around column 518, row 375, with a six-pixel radius. The final three CSV columns report the standard deviation of pixels in the sky ring, sky-only error of the net flux and flux divided by that error. A flat sky returns −1 for the ratio. If the aperture contains A pixels and the ring contains B pixels, the error is σ × √(A + A²/B). The second term accounts for estimating the mean background. See the [NMSU aperture uncertainty notes](https://astronomy.nmsu.edu/holtz/a535/ppt/ASTR%20535%2003%20Uncertainties%20Videos.pdf#page=64).
-
-Use a clean ring between 1.5 and 2 aperture radii. The estimate assumes independent pixels and locally uniform background. It omits source photon noise, calibration uncertainty and covariance. Do not treat it as a complete uncertainty on calibrated magnitudes.
-
-## Catalog photometry
-
-Use `bloodmoon identify image.fit field.csv solved.fit` to fit a TAN solution from a local catalog of **5–24 bright stars** in the field. Use the CSV format below, brightest first. Magnitudes are ignored for identification. The solver tests both orientations using pairs among the first 12 entries and brightest 12 detections. It scores up to 32 detections and requires at least five matches and half the catalog, with a matching RMS at most 0.5 pixel. Ambiguous equal-count matches are rejected. The output adds BMSTARS and BMRMS (fit RMS in arcseconds). Confirm against a withheld star. This assumes a small, low-distortion field and a local list of likely members. No online lookup is performed.
-
-Run `bloodmoon catalog solved.fit stars.csv 4 > measurements.csv` with a TAN solution and an aperture radius in pixels. Use up to 128 isolated sources in the same passband, with their ICRS coordinates in degrees. Replace these examples with positions from your own field.
-
-```csv
-id,ra,dec,known_mag
-Comparison1,10.0,5.0,11.0
-Target,10.0,5.04,?
-Comparison2,10.05,5.01,11.02
-```
-
-Identifiers start with an ASCII letter or digit and may also contain spaces, dots, underscores or hyphens. The reader requires at least one standard and complete apertures including the sky annulus. It measures the mono or green plane. The zero point is the median of known minus instrumental magnitudes. RMS is the scatter about this fitted offset. One reference will always give zero RMS. This is not an independent uncertainty estimate. No color-term or atmospheric correction is applied. Use linear, unsaturated data.
-
-## Sky coordinates and reference color
-
-For a small field, identify at least three non-collinear stars and supply their zero-based pixel centers and ICRS coordinates in degrees. The first star sets the tangent point. Use more than three for a meaningful fit residual. Replace the illustrative coordinates below with your own.
-
-```sh
-bloodmoon process input.fit solved.fit solve=8,8,359.99,0,14,8,0.01,0,8,14,359.99,0.02
-bloodmoon sky solved.fit 8.25 8
-bloodmoon header solved.fit
-```
-
-The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports RA/Dec TAN and TAN-SIP in degrees with an explicit CD matrix or both CDELT values and optional PC elements. Use `bloodmoon sky image.fit X Y` to read a zero-based detector position. Both SIP axes must declare orders 2–5. Catalog positions use the numerical inverse of the forward polynomials. Ambiguous headers, unsupported distortions and failed convergence stop measurement. The fit itself remains a linear TAN fit. Geometry changes discard WCS. Apply the fit after geometry adjustments. A manual solution needs independent check stars.
-
-#### Fit field distortion
-
-Run `bloodmoon fitsip input.fit matches.csv solved.fit` or choose **Measure → Fit distortion from CSV**. On the web, expand **Identify field & catalog photometry**. Use a CSV headed `x,y,ra,dec` with 16–64 distinct stars in the current image. Enter zero-based X and Y in pixels from the top left and ICRS right ascension and declination in degrees. Place the first star near the center. Spread stars over the detector, including all corners. Distribute rows 4, 8, 12 and every following fourth star separately across the same area. These check stars stay out of both fits. A compact recipe stores up to 4,096 bytes.
-
-**Check RMS** compares the linear and quadratic models on the check stars in pixels. The quadratic model must improve RMS by at least 15% and 0.001 pixel. Any miss above two pixels, insufficient coverage or unstable geometry stops the operation. Check your correspondences and consider a linear solution if the field is already well corrected. Save a processed FITS master to retain TAN-SIP. The original pixel values stay unchanged. See [measurements on two CCD fields](../tracking/field-fit.md).
-
-#### Calibrate reference colors
-
-Calibrate several reference stars with `bloodmoon fieldcolor solved.fit colors.csv 6 balanced.fit`. Use a linear RGB image with a TAN solution. Set the aperture radius in pixels, here 6. The CSV header must be `ra,dec,red_green,blue_green`. Each following row contains ICRS degrees and expected **linear flux ratios** in the instrument's bands. For example, `359.999,23.5,1.25,0.875` describes a standard with red flux 1.25 times green and blue flux 0.875 times green. Supply 3–32 stars. Keep them unsaturated, more than four radii apart and at least two radii from the image edge.
-
-Blood Moon subtracts a sky annulus in each channel. Centroids must lie within 1.5 pixels of their predictions. The same three or more stars, constituting a majority, must give both gains within 10% of the respective medians. Their median gains scale red and blue. Green stays fixed. Review the counts and gains in Measure during the edit. The CSV coordinates and ratios travel in recipes. FITS export contains the corrected pixels. Check a withheld star and use standards appropriate to the filters and observing conditions. This operation does not transform magnitudes between photometric systems.
-
-For a linear RGB exposure use `starcolor=X,Y,RADIUS,R/G,B/G` to match background-subtracted stellar flux ratios against a known reference. Green remains fixed. Avoid clipped or blended stars. This is a single-reference adjustment with no atmospheric correction.
-
-Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations. The weighted mean adjusts channel medians and estimates relative variance with adjacent differences. `rejection` counts outliers from the sigma method, with zero rejections below three samples. `drizzle` doubles both dimensions with a drop width of 0.8 input pixels. Use `--similarity` for rotation and uniform scale within 10%. The engine clips each inverse-transformed square to output pixels and divides by coverage. Use inputs up to 3 MP and expect zero in uncovered pixels.
-
-For a restartable FITS reduction run `bloodmoon resume sigma night.bmresume master.fit --correlation first.fit second.fit third.fit`. Use `--align`, `--subpixel` or `--track=DX,DY` for other translations, or `--similarity` for rotation and uniform scale. Omit the option for unaligned frames. Repeat the command after interruption. Give a fresh FITS output name if a completed file already exists. Mean, median, min, max, sum, trim, sigma and rejection work with checkpoints. Aligned mean divides each value by the number of contributing exposures. Registration is recomputed on each restart. Allow disk space for the output and roughly four extra bytes per sample.
-
-The local manifest stores input paths, lengths, modification times, mode and tile size. Use the same working directory, inputs, ordering and settings. The adjacent `.tile.*` files carry offsets, float samples and checksums. Missing tiles are recomputed. Mismatched or corrupted tiles stop the run. Use a fresh checkpoint name to restart. Keep these files private and use one writer per checkpoint. The manifest checks metadata, not content identity.
-
-For a supported Bayer DNG (10, 12, 14 or 16 bits, strips or tiles, uncompressed or lossless JPEG SOF3), use `bloodmoon process sensor.dng mosaic.fit` to save linear sensor counts and BAYERPAT. Use `bloodmoon process sensor.dng color.fit debayer=auto` for RGB. A stack of DNG lights automatically demosaics after per-file recipe steps or master calibration, before registration. For a master dark or bias, first convert each calibration input to mosaic FITS, then combine without alignment. The reader applies the DNG LinearizationTable when present and sets BMLINEAR in the mosaic FITS. This changes encoded values into linear counts. Lossless JPEG requires a single interleaved scan per block with unit sampling, prediction 1–7, no point transform and no restart markers. No active-area crop, black subtraction, rotation, white balance or color correction is implicit. Validate your own camera before relying on a scientific measurement.
-
-For a camera with a FITS TRIMSEC card, `bloodmoon batch trimmed '{name}.fits' trimsec -- *.fit` copies the indicated active rectangle in storage order to an existing folder. Sections use one-based inclusive limits. A colon selects the whole axis. To remove an additional bad column on the left use `trimsec=1,0,0,0`. Margins are left, top, right, bottom. Use identical geometry for lights and calibration frames. Odd starting offsets on known Bayer images are refused. Camera and observation metadata are retained, sky coordinates and old section cards are dropped. This operation does not subtract overscan.
-
-Use `bloodmoon flats --bias=bias.fit flat.fit` on combined raw masters to check the actual divisor. Extra columns give the zero-based inclusive bounding rectangle of all nonpositive samples after bias subtraction. Empty bounds mean none were found. See the [Feder Observatory worked example](../tracking/feder.md).
-
-Use `bloodmoon flats *.fit` to check center level and the ratio of corner brightness to center. Each window is one eighth of the shorter dimension, capped at 64 pixels. The center and each corner use the mono or green median. The ratio uses the median of four corners and reports −1 if the center is nonpositive. Nonpositive samples are counted across all planes. This check uses raw values and cannot determine the sensor saturation level.
-
-Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.
-
-Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat.fit` for prealigned exposures. Supply one role per file in order. L means light, B bias, D raw dark and F flat. Use at least two lights. Calibration groups combine by median by default. Insert `--masters=median:mad:mean` after the output path to combine bias by median, dark by MAD clipping and flat by mean. Each group can use any of the three methods. MAD requires at least three inputs for each group that uses it and averages values within 3 × 1.4826 median absolute deviations of the pixel median. Confirm exposure, sensor, gain and temperature compatibility before running.
-
-Append `:date` to the three master settings to build separate sets for each UTC calendar date. For example, `bloodmoon calibrate LLLDD mean out.fit --masters=median:mean:median:date a1.fit b1.fit a2.fit dark-b.fit dark-a.fit` corrects three prealigned lights from dates A and B. The input dates come from DATE-OBS. Provide matching OBJECT, INSTRUME, GAIN, binning and light settings. Darks require matching EXPTIME and SET-TEMP, flats require matching FILTER. Each date needs at least one light and every calibration role used elsewhere. The app rejects incomplete groups and applies MAD limits per date. To keep a session crossing midnight together, use `--masters=median:mean:median:night`. Groups run from 12:00 UTC inclusive to 12:00 UTC exclusive the following day. Frames need `DATE-OBS` in the form `YYYY-MM-DDThh:mm:ss` with optional fractional seconds and trailing Z. An explicit `TIMESYS` must be UTC. Date-only stamps, offsets, leap seconds and invalid dates are rejected in this mode. Changing the boundary invalidates a checkpoint.
-
-For a calibrated and aligned result use `bloodmoon calibrate LLDF sigma master.fit --checkpoint=night.bmresume --similarity a.fit b.fit dark.fit flat.fit`. Choose the alignment after any master and checkpoint options. `--align`, `--subpixel`, `--correlation` and `--track=DX,DY` also work. The first light defines the grid. Calibration happens in the original detector coordinates before finding stars or interpolating pixels.
-
-To resume a prealigned FITS calibration use `bloodmoon calibrate LLDF mean master.fit --checkpoint=night.bmresume a.fit b.fit dark.fit flat.fit`. Put `--masters=...` before the checkpoint option if needed. Repeat with the same inputs, roles, settings and order. The flat normalization pass repeats and saved integration tiles are verified before reuse. Choose a new output name if you already have a master.
+Run `bloodmoon --version` to identify your installed release and `bloodmoon --help` for the command list. [Install the Mac app and CLI](../README.md#install-on-macos) together.
 
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
 
@@ -160,6 +49,28 @@ Use `bloodmoon process orion.fits result.png @look.txt` to apply the recipe to a
 
 Use `--strip` to remove extra FITS headers. RGB PNG, JPEG and TIFF support assigning the Mac’s sRGB or Display P3 profile via `--profile=srgb` or `--profile=p3`. Assignment labels existing samples and does not convert color spaces.
 
+## Prepare camera frames
+
+For a supported Bayer DNG (10, 12, 14 or 16 bits, strips or tiles, uncompressed or lossless JPEG SOF3), use `bloodmoon process sensor.dng mosaic.fit` to save linear sensor counts and BAYERPAT. Use `bloodmoon process sensor.dng color.fit debayer=auto` for RGB. A stack of DNG lights automatically demosaics after per-file recipe steps or master calibration, before registration. For a master dark or bias, first convert each calibration input to mosaic FITS, then combine without alignment. The reader applies the DNG LinearizationTable when present and sets BMLINEAR in the mosaic FITS. This changes encoded values into linear counts. Lossless JPEG requires a single interleaved scan per block with unit sampling, prediction 1–7, no point transform and no restart markers. No active-area crop, black subtraction, rotation, white balance or color correction is implicit. Validate your own camera before relying on a scientific measurement.
+
+For a camera with a FITS TRIMSEC card, `bloodmoon batch trimmed '{name}.fits' trimsec -- *.fit` copies the indicated active rectangle in storage order to an existing folder. Sections use one-based inclusive limits. A colon selects the whole axis. To remove an additional bad column on the left use `trimsec=1,0,0,0`. Margins are left, top, right, bottom. Use identical geometry for lights and calibration frames. Odd starting offsets on known Bayer images are refused. Camera and observation metadata are retained, sky coordinates and old section cards are dropped. This operation does not subtract overscan.
+
+Use `bloodmoon flats --bias=bias.fit flat.fit` on combined raw masters to check the actual divisor. Extra columns give the zero-based inclusive bounding rectangle of all nonpositive samples after bias subtraction. Empty bounds mean none were found. See the [Feder Observatory worked example](../tracking/feder.md).
+
+Use `bloodmoon flats *.fit` to check center level and the ratio of corner brightness to center. Each window is one eighth of the shorter dimension, capped at 64 pixels. The center and each corner use the mono or green median. The ratio uses the median of four corners and reports −1 if the center is nonpositive. Nonpositive samples are counted across all planes. This check uses raw values and cannot determine the sensor saturation level.
+
+Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.
+
+## Build calibration masters
+
+Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat.fit` for prealigned exposures. Supply one role per file in order. L means light, B bias, D raw dark and F flat. Use at least two lights. Calibration groups combine by median by default. Insert `--masters=median:mad:mean` after the output path to combine bias by median, dark by MAD clipping and flat by mean. Each group can use any of the three methods. MAD requires at least three inputs for each group that uses it and averages values within 3 × 1.4826 median absolute deviations of the pixel median. Confirm exposure, sensor, gain and temperature compatibility before running.
+
+Append `:date` to the three master settings to build separate sets for each UTC calendar date. For example, `bloodmoon calibrate LLLDD mean out.fit --masters=median:mean:median:date a1.fit b1.fit a2.fit dark-b.fit dark-a.fit` corrects three prealigned lights from dates A and B. The input dates come from DATE-OBS. Provide matching OBJECT, INSTRUME, GAIN, binning and light settings. Darks require matching EXPTIME and SET-TEMP, flats require matching FILTER. Each date needs at least one light and every calibration role used elsewhere. The app rejects incomplete groups and applies MAD limits per date. To keep a session crossing midnight together, use `--masters=median:mean:median:night`. Groups run from 12:00 UTC inclusive to 12:00 UTC exclusive the following day. Frames need `DATE-OBS` in the form `YYYY-MM-DDThh:mm:ss` with optional fractional seconds and trailing Z. An explicit `TIMESYS` must be UTC. Date-only stamps, offsets, leap seconds and invalid dates are rejected in this mode. Changing the boundary invalidates a checkpoint.
+
+For a calibrated and aligned result use `bloodmoon calibrate LLDF sigma master.fit --checkpoint=night.bmresume --similarity a.fit b.fit dark.fit flat.fit`. Choose the alignment after any master and checkpoint options. `--align`, `--subpixel`, `--correlation` and `--track=DX,DY` also work. The first light defines the grid. Calibration happens in the original detector coordinates before finding stars or interpolating pixels.
+
+To resume a prealigned FITS calibration use `bloodmoon calibrate LLDF mean master.fit --checkpoint=night.bmresume a.fit b.fit dark.fit flat.fit`. Put `--masters=...` before the checkpoint option if needed. Repeat with the same inputs, roles, settings and order. The flat normalization pass repeats and saved integration tiles are verified before reuse. Choose a new output name if you already have a master.
+
 ## Calibrate and integrate lights
 
 Start in a directory with `darks/`, `lights/` and `master-flat.fits`. Stacking needs at least two matching images per group.
@@ -175,6 +86,24 @@ bloodmoon process master.fits final.png auto wavelet=0.6,1.1,1.2 saturation=1.15
 
 A recipe contains one operation per line. Blank lines and lines beginning with `#` are ignored. In `stack`, the recipe runs on each exposure before alignment. All frames must have matching dimensions and channel counts after processing. Modes are `mean`, `median`, `trim`, `sigma`, `sum`, `min`, `max`, `weighted`, `rejection` and `drizzle`. Omit the alignment flag for an unregistered stack or use `--align` for integer shifts.
 
+## Stack and resume
+
+Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations. The weighted mean adjusts channel medians and estimates relative variance with adjacent differences. `rejection` counts outliers from the sigma method, with zero rejections below three samples. `drizzle` doubles both dimensions with a drop width of 0.8 input pixels. Use `--similarity` for rotation and uniform scale within 10%. The engine clips each inverse-transformed square to output pixels and divides by coverage. Use inputs up to 3 MP and expect zero in uncovered pixels.
+
+For a restartable FITS reduction run `bloodmoon resume sigma night.bmresume master.fit --correlation first.fit second.fit third.fit`. Use `--align`, `--subpixel` or `--track=DX,DY` for other translations, or `--similarity` for rotation and uniform scale. Omit the option for unaligned frames. Repeat the command after interruption. Give a fresh FITS output name if a completed file already exists. Mean, median, min, max, sum, trim, sigma and rejection work with checkpoints. Aligned mean divides each value by the number of contributing exposures. Registration is recomputed on each restart. Allow disk space for the output and roughly four extra bytes per sample.
+
+The local manifest stores input paths, lengths, modification times, mode and tile size. Use the same working directory, inputs, ordering and settings. The adjacent `.tile.*` files carry offsets, float samples and checksums. Missing tiles are recomputed. Mismatched or corrupted tiles stop the run. Use a fresh checkpoint name to restart. Keep these files private and use one writer per checkpoint. The manifest checks metadata, not content identity.
+
+## Track a moving object
+
+To follow a uniformly moving target, try `bloodmoon stack mean comet.fit --track=2,-1 t1.fit t2.fit t3.fit`. The displacement describes each successive source relative to the preceding one. Time intervals must be equal. The first light defines the grid. This method does not estimate orbital motion, frame times or camera drift.
+
+For a compact target supply its approximate starting pixel after the shift. For example, `bloodmoon stack mean tracked.fit --track=12,9.66667,178,701 ah-demo-*.fits` predicts (178,701) in the first frame and refines the position in each image. The search uses the mono or green plane. The peak must be within 12 pixels of the prediction, above the local sky by six robust standard deviations and supported by neighboring pixels. Ambiguous, edge and empty regions can fail. The output follows the measured first centroid. Use a constant shift for diffuse targets. See the [exercise and measurements](../tracking/moving-target.md).
+
+## Combine monochrome exposures
+
+Use `bloodmoon stack sho orion.fit sulfur.fit hydrogen.fit oxygen.fit` with prealigned lights that contain FITS FILTER labels. Choose `hoo` for two filters or `rgb` for ordinary red, green and blue lights. To assign filters explicitly use `bloodmoon stack sho:SHHO out.fit s.fit ha1.fit ha2.fit o.fit`. Supply one uppercase letter per light, in file order. The example averages both hydrogen frames into green. For HOO the oxygen average is used twice. Inputs require equal dimensions, linear intensity and compatible units. Calibrate each group first. For shifted, unregistered fields supply a star alignment option after the output path. Moving target alignment is unavailable for color composition. See [measurements and limitations](../tracking/narrowband.md).
+
 ## Work with sequences and channels
 
 ```sh
@@ -186,6 +115,77 @@ bloodmoon process combined.fits preview.png auto scnr
 ```
 
 The SER range is a zero-based starting index and a frame count. The example uses frames 0 through 49. The `rgb` command takes three matching monochrome images. A plain open reads frame zero. Stacking holds the selected frames in memory.
+
+## Alignment report
+
+```sh
+bloodmoon registration similarity reference.fit light02.fit light03.fit > alignment.csv
+```
+
+Choose `shift`, `subpixel`, `correlation` or `similarity`. For faint fields use `bloodmoon stack mean master.fit --correlation light*.fits`. The report’s `field_score` is the normalized dot product at the integer peak before fractional refinement. The independent centroid counts can be low even when the fields agree. The app uses the same calculation with **Alignment report** in Stack. Only included light frames are measured, before calibration and without interpolation. Rows start at 1 with the reference, then follow the remaining light order. The transform maps reference pixel centers to source coordinates as `(a*x - b*y + dx, b*x + a*y + dy)`.
+
+`matched` counts unique pairs from at most 32 bright stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. This is a diagnostic on the same stars used for fitting, not an external accuracy estimate.
+
+## Background noise and apertures
+
+Run `bloodmoon noise light.fit master.fit` on linear files. For each plane, it samples horizontal and vertical second differences at up to 32,768 interior pixels. It reports 1.4826 × MAD / √6 in input units. A value of −1 means insufficient pixels. This estimates independent Gaussian noise. Correlated resampling, mosaics, compression and fine detail can bias it.
+
+`bloodmoon photometry star.fit 518 375 6` measures each plane around column 518, row 375, with a six-pixel radius. The final three CSV columns report the standard deviation of pixels in the sky ring, sky-only error of the net flux and flux divided by that error. A flat sky returns −1 for the ratio. If the aperture contains A pixels and the ring contains B pixels, the error is σ × √(A + A²/B). The second term accounts for estimating the mean background. See the [NMSU aperture uncertainty notes](https://astronomy.nmsu.edu/holtz/a535/ppt/ASTR%20535%2003%20Uncertainties%20Videos.pdf#page=64).
+
+Use a clean ring between 1.5 and 2 aperture radii. The estimate assumes independent pixels and locally uniform background. It omits source photon noise, calibration uncertainty and covariance. Do not treat it as a complete uncertainty on calibrated magnitudes.
+
+## Catalog photometry
+
+Use `bloodmoon identify image.fit field.csv solved.fit` to fit a TAN solution from a local catalog of **5–24 bright stars** in the field. Use the CSV format below, brightest first. Magnitudes are ignored for identification. The solver tests both orientations using pairs among the first 12 entries and brightest 12 detections. It scores up to 32 detections and requires at least five matches and half the catalog, with a matching RMS at most 0.5 pixel. Ambiguous equal-count matches are rejected. The output adds BMSTARS and BMRMS (fit RMS in arcseconds). Confirm against a withheld star. This assumes a small, low-distortion field and a local list of likely members. No online lookup is performed.
+
+Run `bloodmoon catalog solved.fit stars.csv 4 > measurements.csv` with a TAN solution and an aperture radius in pixels. Use up to 128 isolated sources in the same passband, with their ICRS coordinates in degrees. Replace these examples with positions from your own field.
+
+```csv
+id,ra,dec,known_mag
+Comparison1,10.0,5.0,11.0
+Target,10.0,5.04,?
+Comparison2,10.05,5.01,11.02
+```
+
+Identifiers start with an ASCII letter or digit and may also contain spaces, dots, underscores or hyphens. The reader requires at least one standard and complete apertures including the sky annulus. It measures the mono or green plane. The zero point is the median of known minus instrumental magnitudes. RMS is the scatter about this fitted offset. One reference will always give zero RMS. This is not an independent uncertainty estimate. No color-term or atmospheric correction is applied. Use linear, unsaturated data.
+
+## Sky coordinates and reference color
+
+For a small field, identify at least three non-collinear stars and supply their zero-based pixel centers and ICRS coordinates in degrees. The first star sets the tangent point. Use more than three for a meaningful fit residual. Replace the illustrative coordinates below with your own.
+
+```sh
+bloodmoon process input.fit solved.fit solve=8,8,359.99,0,14,8,0.01,0,8,14,359.99,0.02
+bloodmoon sky solved.fit 8.25 8
+bloodmoon header solved.fit
+```
+
+The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports RA/Dec TAN and TAN-SIP in degrees with an explicit CD matrix or both CDELT values and optional PC elements. Use `bloodmoon sky image.fit X Y` to read a zero-based detector position. Both SIP axes must declare orders 2–5. Catalog positions use the numerical inverse of the forward polynomials. Ambiguous headers, unsupported distortions and failed convergence stop measurement. The fit itself remains a linear TAN fit. Geometry changes discard WCS. Apply the fit after geometry adjustments. A manual solution needs independent check stars.
+
+### Fit field distortion
+
+Run `bloodmoon fitsip input.fit matches.csv solved.fit` or choose **Measure → Fit distortion from CSV**. On the web, expand **Identify field & catalog photometry**. Use a CSV headed `x,y,ra,dec` with 16–64 distinct stars in the current image. Enter zero-based X and Y in pixels from the top left and ICRS right ascension and declination in degrees. Place the first star near the center. Spread stars over the detector, including all corners. Distribute rows 4, 8, 12 and every following fourth star separately across the same area. These check stars stay out of both fits. A compact recipe stores up to 4,096 bytes.
+
+**Check RMS** compares the linear and quadratic models on the check stars in pixels. The quadratic model must improve RMS by at least 15% and 0.001 pixel. Any miss above two pixels, insufficient coverage or unstable geometry stops the operation. Check your correspondences and consider a linear solution if the field is already well corrected. Save a processed FITS master to retain TAN-SIP. The original pixel values stay unchanged. See [measurements on two CCD fields](../tracking/field-fit.md).
+
+### Calibrate reference colors
+
+Calibrate several reference stars with `bloodmoon fieldcolor solved.fit colors.csv 6 balanced.fit`. Use a linear RGB image with a TAN solution. Set the aperture radius in pixels, here 6. The CSV header must be `ra,dec,red_green,blue_green`. Each following row contains ICRS degrees and expected **linear flux ratios** in the instrument's bands. For example, `359.999,23.5,1.25,0.875` describes a standard with red flux 1.25 times green and blue flux 0.875 times green. Supply 3–32 stars. Keep them unsaturated, more than four radii apart and at least two radii from the image edge.
+
+Blood Moon subtracts a sky annulus in each channel. Centroids must lie within 1.5 pixels of their predictions. The same three or more stars, constituting a majority, must give both gains within 10% of the respective medians. Their median gains scale red and blue. Green stays fixed. Review the counts and gains in Measure during the edit. The CSV coordinates and ratios travel in recipes. FITS export contains the corrected pixels. Check a withheld star and use standards appropriate to the filters and observing conditions. This operation does not transform magnitudes between photometric systems.
+
+For a linear RGB exposure use `starcolor=X,Y,RADIUS,R/G,B/G` to match background-subtracted stellar flux ratios against a known reference. Green remains fixed. Avoid clipped or blended stars. This is a single-reference adjustment with no atmospheric correction.
+
+## Detail and masks
+
+Use `cosmetic=6` for isolated hot and cold pixels. The threshold is 3–30 sigma. Add `,cfa` before demosaicing a single-plane Bayer exposure. Compare before and after at full scale, especially on undersampled stars. Sensor edges and clusters are left alone.
+
+Use `badpixels=0,0,1,0` to replace the first two samples in the top row from nearby unmasked values. Each pair is a zero-based column and row. Add `,cfa` for a raw Bayer mosaic. Apply before cropping, orientation changes and demosaicing. The nearest nonempty square up to three steps out supplies the median in each plane. A Bayer step spans two pixels to preserve the filter phase. The entire edit fails if a position is out of bounds or no good neighbors remain. Keep the operation within 4096 bytes.
+
+For a centered Brown model use `lens=K1,K2` after Debayer. The source radius is `r × (1 + K1 × r² + K2 × r⁴)` with unit radius at the corner pixel center. Each coefficient must be within ±10 and the radial derivative must stay positive. Bilinear interpolation fills uncovered borders with zero. Crop them before stacking. A nonzero correction clears the old sky solution. Coefficients from other normalizations require conversion.
+
+Use `denoise=0.5` for two-scale soft thresholding based on the median absolute high-frequency residual. For nonnegative data try `deconv=3,2.5` for three Richardson–Lucy iterations with a Gaussian FWHM of 2.5 pixels (0.5 to 12). Use `bloodmoon psf image.fit` to estimate a circular Gaussian FWHM from at least three isolated stellar profiles on the mono or green plane. `deconv=3,auto` repeats the measurement on the current input. The estimator fits a constant local sky, peak height, center and width. It accepts widths of 1–12 px and rejects nearby peaks or poor fits. Use `bloodmoon psf image.fit --csv` to see the accepted peaks and individual widths. Avoid saturation. A noisy or crowded field can fail. Omitting the width keeps the original B-spline kernel.
+
+`stars=1` and `starless=1` return complementary additive layers. Recombine **float FITS** layers using `add=stars.fit`. Integer output can clip negative residuals. Use `stargain=0.6` to adjust the estimated stars directly (0–3). `range=0.5` and `starmask=0.5` output soft masks. Inspect them for compact nonstellar structure.
 
 ## Pixel operations
 
@@ -206,12 +206,22 @@ The SER range is a zero-based starting index and a frame count. The example uses
 
 Use `bloodmoon process input.fits rendered.fits @input.bmedits` to apply the selected history revision including Light settings. The decoded samples must match. A regular recipe is better for applying the same settings to different images.
 
-## Alignment report
+## Siril recipe import
 
-```sh
-bloodmoon registration similarity reference.fit light02.fit light03.fit > alignment.csv
-```
+Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.
 
-Choose `shift`, `subpixel`, `correlation` or `similarity`. For faint fields use `bloodmoon stack mean master.fit --correlation light*.fits`. The report’s `field_score` is the normalized dot product at the integer peak before fractional refinement. The independent centroid counts can be low even when the fields agree. The app uses the same calculation with **Alignment report** in Stack. Only included light frames are measured, before calibration and without interpolation. Rows start at 1 with the reference, then follow the remaining light order. The transform maps reference pixel centers to source coordinates as `(a*x - b*y + dx, b*x + a*y + dy)`.
+Only the following lines are recognized. Blank lines and full-line comments are allowed. Remove file handling commands yourself and work from a copy of the script. Unrecognized syntax, script I/O and unsupported options reject the entire import.
 
-`matched` counts unique pairs from at most 32 bright stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. This is a diagnostic on the same stars used for fitting, not an external accuracy estimate.
+| Siril | Blood Moon |
+| --- | --- |
+| `mirrorx` | `flip` |
+| `mirrory` | `mirror` |
+| `rotate 180` | `rotate=180` |
+| `crop x y w h` | `cropbottom=x,y,w,h` using the input height at this step |
+| `binxy n` | `bin=n` for integer factors 2–16 |
+| `fmul k` | `fmul=k` for a positive factor. Retains finite out-of-range values. |
+| `offset n` | `offset=n` adds n / 65535 then clips to 0–1. Use integers from −65535 to 65535. |
+| `threshlo n`, `threshhi n` | `threshlo=n` sets a floor and `threshhi=n` sets a ceiling at n / 65535. Use integers 0–65535. |
+| `requires 1.4.0`, `set32bits` | Accepted as declarations |
+
+Use the ADU operations on normalized images only. Offset can destroy physical counts. On the web use Process → Pixel math. On Mac enter the recipe token in Advanced. See the [Siril 1.4.6 command reference](https://siril.readthedocs.io/en/stable/Commands.html). These conversions were tested with plain float FITS in storage order. Check orientation on files with special row-order conventions. Use even dimensions divisible by the bin factor.

@@ -23,4 +23,4 @@ out=$(mktemp -d)
 - Keep GUI replay and CLI recipes on the shared `operation` and `develop` paths. For new operations, check undo, bypass, failed replay and agreement with CLI output. Screen stretch affects export only when the user selects Screen.
 - Test output collisions and cancellation with `std.sys.MemFs` and `ui.desktop.Host.Memory`. Never use `--force` on an original exposure.
 - AppKit owns the top 30 points. Preserve the transparent toolbar moon and the tiled app icon. Check the compact 760 × 590 layout as well as the default size. Native menus and dialogs require a live Mac check. Offscreen renders omit the menu bar.
-- For releases, keep `VERSION`, CLI help and `assets/Info.plist` aligned. Record verified behavior and open gaps in the matching tracker. Keep the GitHub author credit as `mfellner`.
+- Follow [the release checklist](docs/releasing.md) for each iteration. Bump `VERSION`, CLI help, `CFBundleShortVersionString` and the integer `CFBundleVersion` together. Verify the live hash against the pushed commit and the annotated release tag. Record verified behavior and open gaps in the matching tracker. Keep the GitHub author credit as `mfellner`.

@@ -21,9 +21,13 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Checkpoint · 0.4.0 build 30
+## Current preview · 0.4.1 build 31
 
-The Mac app is installed from source with a local ad-hoc signature. Pages serves the [editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/). Reproduce the local checks with `make mac-test web-test` and the [regression corpus](corpus-v1.md). The latest local run passed 144 Blood tests, type checking, lint, bundle relocation, two headless renders, worker and editor integration, and native comparisons with Siril and WebAssembly. Live checks used an isolated Mac test bundle, Chromium and WebKit phone emulation. See [FITS stacks](m13.md), [CCD calibration, stellar fits and aperture flux](feder.md), [camera mosaics and distorted coordinates](release-plan.md) and [keyboard and touch checks](web-ux.md).
+The [release checklist](../docs/releasing.md) covers the GitHub tag, source release, installed bundle, CLI and live revision link. Treat the numbered cycles above as acceptance targets. A preview tag does not close an outstanding check. Build 31 adds visible version and revision links on all three routes. It retains the image engine from build 30.
+
+### Scientific baseline · 0.4.0 build 30
+
+Build 30 was installed from source with a local ad-hoc signature. Pages serves the [editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/). Reproduce the local checks with `make mac-test web-test` and the [regression corpus](corpus-v1.md). The build 30 local run passed 144 Blood tests, type checking, lint, bundle relocation, two headless renders, worker and editor integration, and native comparisons with Siril and WebAssembly. Live checks used an isolated Mac test bundle, Chromium and WebKit phone emulation. See [FITS stacks](m13.md), [CCD calibration, stellar fits and aperture flux](feder.md), [camera mosaics and distorted coordinates](release-plan.md) and [keyboard and touch checks](web-ux.md).
 
 ### Next work in dependency order
 

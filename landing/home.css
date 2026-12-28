@@ -58,6 +58,8 @@ h3{font-size:20px;letter-spacing:-.03em}
 .story>div:first-child p{font-size:clamp(18px,1.8vw,26px);max-width:35ch;margin-top:16px;color:var(--paper);text-wrap:pretty}
 footer{border-top:1px solid var(--rule);padding:36px 0;color:var(--dust)}
 footer a{color:var(--paper)}
+footer .release{font-size:11px;color:var(--dust);white-space:nowrap}
+footer a.release:is(:hover,:focus-visible){color:var(--paper)}
 @media(max-width:850px){
   .scope{gap:5%}.entry{gap:10px;padding:12px 0}.entry p{font-size:14px}
   nav{gap:20px}

@@ -2,7 +2,7 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current source version is 0.4.0. Several later features are available for early use. Each open item still needs implementation or validation. A version number records a release, not a claim of Siril compatibility.
+The current preview is [v0.4.1](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.1), Mac build 31. The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
 

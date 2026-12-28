@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.1 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.1) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -28,13 +28,13 @@ To inspect a star, choose **Measure** and tap the image or enter pixel coordinat
 
 For a sequence, choose **Stack → Add frames**. Preview each exposure in the viewer, exclude poor shots and pin an alignment reference. **Lock stretch** keeps brightness comparable. Stack checks the dimensions and channels before enabling integration. **Develop** returns to the current image without losing the list. [Review and combine frames](https://bloodmoonastro.com/docs/#stack).
 
-The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. For larger sets, SER capture review, calibration masters or batch exports, use the Mac app and CLI. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
+The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. The browser can build calibration masters as part of a stack. Use the Mac app and CLI for larger sets, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
 
 ## Install on macOS
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.0 installs from source. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.1 (build 31) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -52,24 +52,24 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/heads/main.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.1 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.1.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-main" &&
+cd "$HOME/Downloads/bloodmoon-0.4.1" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
 ```
 
-The first build downloads dependencies, creates a locally signed app and opens **Library**. To launch it again, press **⇧⌘G** in Finder, enter `~/Applications` and double-click **Blood Moon**.
+The first build downloads dependencies, creates the app and opens **Library**. Check **Blood Moon → About Blood Moon** or run `~/.local/bin/bloodmoon --version` to confirm your installation. To launch it again, press **⇧⌘G** in Finder, enter `~/Applications` and double-click **Blood Moon**.
 
 <details>
 <summary>Updating, troubleshooting and removing the app</summary>
 
-- **To update**, save your work, quit Blood Moon and repeat step 3 with a fresh download. If you use Git, pull the changes in your checkout and run the same fetch and install commands there.
+- **To update**, save your work, quit Blood Moon and repeat step 3 with the [newest release](https://github.com/mfellner/bloodmoon/releases) and its matching folder name. If you use Git, pull the changes in your checkout and run the same fetch and install commands there.
 - **If Terminal can't find Blood**, run the `export PATH` line again and check `blood --version`. It should report `0.0.25`.
 - **If a dependency is missing**, run `blood pkg fetch` from the directory containing `package.blood`, then retry `make install`.
 - **To uninstall**, quit the app and move `~/Applications/Blood Moon.app` and its shortcut `~/.local/bin/bloodmoon` to the Trash. To remove preferences and recent paths too, delete `~/Library/Preferences/at.mfellner.bloodmoon.settings` and its optional `.recovery` file. Your images and saved recipes are separate.
@@ -197,7 +197,7 @@ The CLI protects existing outputs by default. Run `bloodmoon --help` or see the 
 
 [Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The [web editor](landing/editor/) runs the controls and edit history in one Blood WebAssembly module and processes images in a separate worker. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). Keep your current tools for other camera RAW formats, blind plate solving, automated distortion estimation and general Siril scripts. See the [validation plan and measured limits](tracking/release-plan.md).
 
-[Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
+[Roadmap](tracking/roadmap.md) · [Release process](docs/releasing.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
 
 The code and documentation are available under the [MIT License](LICENSE).
 

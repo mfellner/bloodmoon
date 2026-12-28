@@ -585,12 +585,7 @@ priv fn app_page() -> web.Document {
             v.id("privacy")
             v.text("Local processing · No uploads")
         }
-        v.el("a") { v =>
-            v.attr("href","https://github.com/mfellner/bloodmoon")
-            v.attr("target","_blank")
-            v.attr("rel","noopener")
-            v.text("GitHub ↗")
-        }
+        release_link(mut v)
     }
     v.el("dialog") { v =>
         v.id("confirm")
@@ -915,7 +910,9 @@ priv fn docs_page() -> web.Document {
             v.text(". Keep the credit and describe any edits when sharing.")
         }
         v.el("p") { v =>
-            v.text("Blood Moon by ")
+            v.text("Blood Moon ")
+            release_link(mut v)
+            v.text(" by ")
             v.el("a") { v =>
                 v.attr("href","https://github.com/mfellner")
                 v.text("mfellner")

@@ -6,9 +6,9 @@ Keep the image, reference and output action in view. A single column containing 
 
 | Section | Decision | Persistent context |
 | --- | --- | --- |
-| Frames | Include, exclude, pin or assign the selected exposure. Save and reopen a session. | Current frame, reference and file count |
+| Frames | Include, exclude, pin or assign the selected exposure. Save and reopen a session. Choose calibration groups on Mac. | Current frame, reference and file count |
 | Quality | Compare the sequence, apply a threshold and inspect matching dates | Plot, selection, quality and total integration time |
-| Setup | Set alignment, inspect residuals, combine calibration masters and integrate | Alignment and integration summary, validation and Stack |
+| Setup | Set alignment, inspect residuals, choose web calibration groups and integrate | Alignment and integration summary, validation and Stack |
 
 ## Acceptance
 

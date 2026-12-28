@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {existsSync} from 'node:fs'
 import {readFile, readdir} from 'node:fs/promises'
 import {execute} from '../build/site/host/task.mjs'
 const html = await readFile('build/site/index.html','utf8')
+const version = (await readFile('src/main.blood','utf8')).match(/^priv const VERSION: str = "(\d+\.\d+\.\d+)"$/m)[1]
+const commit = existsSync('.git') ? execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim() : ''
+for (const path of ['index.html','app/index.html','docs/index.html']) {
+  const markup = await readFile('build/site/'+path,'utf8')
+  assert.ok(markup.includes('v'+version+' · '+(commit.slice(0,8)||'source')),path+' version')
+  if (commit) assert.ok(markup.includes('href="https://github.com/mfellner/bloodmoon/commit/'+commit+'"'),path+' revision')
+}
 assert.ok(!/<script|\.wasm/i.test(html), 'The landing page must stay static')
 assert.match(html,/href="\/app\/"/)
 assert.match(html,/href="\/docs\/"/)

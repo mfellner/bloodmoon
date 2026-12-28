@@ -16,7 +16,7 @@ Open [the preview](http://127.0.0.1:8759/) and choose **Open editor**. Rebuild a
 ## How an edit reaches the screen
 
 1. [Blood Web](https://github.com/anomalyco/blood-web/tree/c5a040364734a80a847bca44cd63f6c66fcfdd15) generates all three routes at build time. The [builder](builder/) creates accessible controls and page metadata. The guide and homepage work with scripting disabled.
-2. Opening the editor loads [editor.wasm](editor/). It keeps the document state, geometry, non-destructive history, stack selection and tone values. Blood turns browser events into UI changes and worker requests. Only the automatic FITS preview preference persists across sessions.
+2. Opening the editor loads [editor.wasm](editor/). It keeps the document state, geometry, non-destructive history, stack selection and tone values. Blood turns browser events into UI changes and worker requests. The automatic FITS preview preference persists across sessions. Optional Auto-save edits stores one local recovery history. Save `.bmoon` for stack choices and `.bmedits` for portable edit history. Neither contains image pixels.
 3. The [browser host](../browser-host/) is JavaScript written for this project. It handles browser APIs, forwards events and sends local files to the worker. CSS supplies styling.
 4. [engine.wasm](../web/bridge.blood) runs shared Blood algorithms from [src](../src/). A worker caches the module and instantiates it for each request. Inputs are length-prefixed files. Outputs contain an 8192-byte metadata region followed by pixel or encoded bytes. New preview requests coalesce. Cancel stops the worker.
 5. The editor commits a preview on success and restores the last displayed settings on a failed edit. The worker transfers the result buffer directly to the host for display, download or reuse as a stack.
@@ -25,4 +25,4 @@ Open [the preview](http://127.0.0.1:8759/) and choose **Open editor**. Rebuild a
 
 [Integration tests](../web/test.mjs) exercise both compiled modules and verify zero imports, exact pixels, stack selection, recipe compatibility, rollback and export range. For UI changes, test the Orion sample, open a real FITS, change exposure, try an invalid step and compare a named export with the CLI. Check touch and keyboard controls. See the [release record](../tracking/web.md).
 
-The [Pages workflow](../.github/workflows/pages.yml) publishes the build on pushes to main. Check the three routes and both Wasm files after deployment.
+The [Pages workflow](../.github/workflows/pages.yml) publishes the build on pushes to main. Check the three routes and both Wasm files after deployment. Confirm the [displayed revision](../docs/web.md#build-identity) matches the [released commit](../docs/releasing.md).

@@ -1,6 +1,6 @@
 # Delivery and acceptance through 1.0.0
 
-Follow the [roadmap](roadmap.md) and [editor scenarios](web-ux.md). Each increment needs a passing native and web build, a small numerical fixture, failure recovery, a signed local Mac build and a checked Pages deployment. Keep original images read-only. Distinguish a session manifest, an edit recipe and a rendered master.
+Each iteration follows the [release checklist](../docs/releasing.md). The targets here group acceptance evidence independently of the preview version number. Follow the [roadmap](roadmap.md) and [editor scenarios](web-ux.md). Each increment needs a passing native and web build, a small numerical fixture, failure recovery, a signed local Mac build and a checked Pages deployment. Keep original images read-only. Distinguish a session manifest, an edit recipe and a rendered master.
 
 | Target | Mac and CLI | Browser | Acceptance |
 | --- | --- | --- | --- |

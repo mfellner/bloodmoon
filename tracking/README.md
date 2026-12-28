@@ -10,10 +10,11 @@ The goal is to complete an observing session from camera files to a scientifical
 | [0.3.1](0.3.1-macos.md) | Native macOS menus, About and Settings | Implemented and tested |
 | [0.3.2](0.3.2-review.md) | Frame selection, stack preview and reversible adjustments | Implemented and tested |
 | [0.4.0](release-plan.md) | Sessions, recovery, frame quality, calibration and integration controls | Source build and browser editor |
+| [0.4.1 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.1) | Mac build 31, CLI and web release identity | [Release process](../docs/releasing.md) · [Remaining work](stable-1.0.md) |
 | [Web](web.md) | [Browser editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/) | Published on GitHub Pages |
 | [0.4.1–1.0](roadmap.md) | Frame selection through validated Siril replacement | In progress. See [measurements and remaining checks](release-plan.md). |
 
-[Real CCD calibration](feder.md) · [Repeat the scientific comparisons](corpus-v1.md) · [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)
+[Distortion fits](field-fit.md) · [Moving targets](moving-target.md) · [Narrowband](narrowband.md) · [Real CCD calibration](feder.md) · [Repeat the scientific comparisons](corpus-v1.md) · [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)
 
 ## Web research
 

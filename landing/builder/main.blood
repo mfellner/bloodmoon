@@ -3,6 +3,21 @@ namespace astro_site
 priv const ORIGIN: str = "https://bloodmoonastro.com"
 priv const REPO: str = "https://github.com/mfellner/bloodmoon"
 
+priv fn release_link(mut v: web.View<web.NoMsg>) {
+    if COMMIT.is_empty() {
+        v.span { v => v.class("release"); v.text("v$RELEASE · source") }
+        return
+    }
+    let short = COMMIT[0..8].clone()
+    v.a("$REPO/commit/$COMMIT") { v =>
+        v.class("release")
+        v.attr("target","_blank")
+        v.attr("rel","noopener")
+        v.attr("title","Blood Moon v$RELEASE · View commit $short on GitHub")
+        v.text("v$RELEASE · $short")
+    }
+}
+
 priv fn header(mut v: web.View<web.NoMsg>) {
     v.header { v =>
         v.a("/") { v =>
@@ -163,6 +178,7 @@ priv fn home(css: str) -> web.Document {
             v.text(" by ")
             v.a("https://github.com/mfellner") { v => v.text("mfellner") }
         }
+        release_link(mut v)
         v.nav { v =>
             v.a("/docs/#credits") { v => v.text("Privacy & credits") }
             v.a("$REPO/blob/main/docs/command-line.md") { v => v.text("CLI ↗") }

@@ -5,6 +5,20 @@ rev=c5a040364734a80a847bca44cd63f6c66fcfdd15
 mkdir -p build/landing
 rm -rf build/landing/editor build/landing/builder
 cp -R landing/builder landing/editor landing/workspace.blood landing/home.css build/landing/
+# Embed only validated release metadata in the static site. Source archives
+# have no .git directory and must not inherit a parent repository's revision.
+version=$(sed -n 's/^priv const VERSION: str = "\([0-9.]*\)"$/\1/p' src/main.blood)
+test -n "$version"
+grep -Fq "Blood Moon $version  /" src/main.blood
+grep -Fq "<key>CFBundleShortVersionString</key><string>$version</string>" assets/Info.plist
+commit=
+if [ -e .git ]; then commit=$(git rev-parse --verify HEAD); fi
+if [ -n "${GITHUB_SHA:-}" ] && [ "$GITHUB_SHA" != "$commit" ]; then
+    echo "Checkout does not match the workflow commit" >&2
+    exit 1
+fi
+printf 'namespace astro_site\npriv const RELEASE: str = "%s"\npriv const COMMIT: str = "%s"\n' \
+    "$version" "$commit" > build/landing/builder/release.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/chart.blood > build/landing/editor/chart.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/session.blood > build/landing/editor/session.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/migration.blood > build/landing/editor/migration.blood
