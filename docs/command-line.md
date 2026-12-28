@@ -138,6 +138,8 @@ Use the same working directory, inputs, order and settings. The version 2 manife
 
 The adjacent `.tile.*` files contain float samples, offsets, a manifest identifier and checksums. Keep them private and use one writer per checkpoint. Missing tiles are recomputed. Mismatches and corruption stop the run before publication. If the final scan detects changed inputs, a `.changed` marker prevents reuse of potentially mixed tiles, even if you later restore the originals. Keep it with the other files. Use a new checkpoint name after such a change, after a settings change or when upgrading from a version 1 checkpoint created by 0.4.3 or earlier.
 
+Blood Moon checks the manifest again between steps, before publishing tiles and after staging the final FITS. A missing, altered or linked manifest and a new `.changed` marker stop the run. Each new checkpoint or tile needs an unused name. Two reductions claiming the same name can conflict even with identical inputs. [Recovery tests](../tracking/night-selection.md#checkpoint-changes-during-a-run) include changes during export. The checks do not lock the directory.
+
 ## Track a moving object
 
 To follow a uniformly moving target, try `bloodmoon stack mean comet.fit --track=2,-1 t1.fit t2.fit t3.fit`. The displacement describes each successive source relative to the preceding one. Time intervals must be equal. The first light defines the grid. This method does not estimate orbital motion, frame times or camera drift.

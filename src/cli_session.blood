@@ -59,12 +59,13 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
     }
     while !advance(mut s.job,s.review)? {}
     let f=collect_result(mut s.job)?
-    save_session_master(a[3],f,text,s.review)?
+    save_session_master(a[3],f,text,s.review,s.job.disk.cp)?
     print_line("Stacked $lights lights · ${stack_mode(s.mode)} · linear FITS")?
 }
 
-priv fn save_session_master(output:str, f:Frame, text:str, r:Review) needs { FilePublication, std.sys.Fs } fails { Problem } {
+priv fn save_session_master(output:str, f:Frame, text:str, r:Review, cp:Checkpoint) needs { FilePublication, std.sys.Fs } fails { Problem } {
     // A changed source, including a rejected frame, invalidates the selection.
     if relink(text,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
-    save(output,f,false)?
+    if cp.path.is_empty() { save(output,f,false)? }
+    else { checkpoint_master(cp,output,f)? }
 }

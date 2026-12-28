@@ -895,11 +895,11 @@ test "a byte change after reduction prevents publication even in excluded inputs
         changed.data[0]=1.25
         for path in ["/outlier.fit","/b.fit"] {
             save(path,changed,true)?
-            assert (try save_session_master("/master.fit",master,text,s.review)) is .Err(.Mismatch)
+            assert (try save_session_master("/master.fit",master,text,s.review,s.job.disk.cp)) is .Err(.Mismatch)
             assert !(std.sys.Fs.exists("/master.fit") ?? true)
             save(path,f,true)?
         }
-        save_session_master("/master.fit",master,text,s.review)?
+        save_session_master("/master.fit",master,text,s.review,s.job.disk.cp)?
         assert load("/master.fit")?.data==f.data
     }
 }

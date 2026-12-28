@@ -18,7 +18,7 @@ priv struct StackWork {
 
 // The worker owns frames, masks, calibration, checkpoints and the staged
 // result. It never receives a window, texture or editable session.
-priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {std.sys.Fs,std.sys.Clock} {
+priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {FilePublication, std.sys.Fs,std.sys.Clock} {
     let r=Review {rows:std.mem.replace(mut packet.rows,[])}
     let start=std.time.Timer.start()
     for _ in 0..128 {
@@ -39,7 +39,7 @@ priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {std.s
 }
 
 priv fn stack_worker(input:std.sync.Channel<StackWork>,output:std.sync.Channel<StackWork>,
-    stop:std.sync.Atomic<bool>) needs {std.sys.Fs,std.sys.Clock} {
+    stop:std.sync.Atomic<bool>) needs {FilePublication, std.sys.Fs,std.sys.Clock} {
     while true {
         let packet=input.recv() ?? { break }
         work_slice(mut packet,stop)

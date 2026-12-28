@@ -176,6 +176,68 @@ def collision(cli,source,job):
                     p.wait(timeout=10)
 
 
+
+def restart(cli,paths,job):
+    cp=job/'night.bmresume'
+    fresh=job/'fresh.fit'
+    subprocess.run([cli,'stack','mean',fresh,*paths],cwd=job,check=True,timeout=60)
+    expected=digest(fresh)
+    out=job/'replay.fit'
+    cmd=[cli,'resume','mean',cp,out,*paths]
+    subprocess.run(cmd,cwd=job,check=True,timeout=60)
+    assert digest(out)==expected
+    out.unlink()
+    files={p:digest(p) for p in job.glob('night.bmresume*')}
+    first=job/'night.bmresume.tile.0'
+    assert first in files
+    marker=job/'night.bmresume.changed'
+    marker.write_bytes(b'other writer')
+    assert subprocess.run(cmd,cwd=job,capture_output=True,timeout=60).returncode==1
+    assert not out.exists() and marker.read_bytes()==b'other writer'
+    marker.unlink()
+    original=first.read_bytes()
+    first.write_bytes(b'wrong tile')
+    assert subprocess.run(cmd,cwd=job,capture_output=True,timeout=60).returncode==1
+    assert not out.exists() and first.read_bytes()==b'wrong tile'
+    first.write_bytes(original)
+    subprocess.run(cmd,cwd=job,check=True,timeout=60)
+    assert digest(out)==expected and all(digest(k)==v for k,v in files.items())
+    print('Restart',len(files)-1,'tiles, quarantined and incorrect records refused, recovered',expected)
+
+
+def shared_checkpoint(cli,paths,job):
+    # Different requests racing for a previously unused checkpoint name
+    # must never replace a winner's manifest, output or tiles.
+    modes=['mean','sum','min','max']
+    cp=job/'shared.bmresume'
+    outs=[job/f'{m}.fit' for m in modes]
+    jobs=[]
+    try:
+        for m,out in zip(modes,outs):
+            jobs.append(subprocess.Popen([cli,'resume',m,cp,out,*paths],
+                                         cwd=job,stderr=subprocess.PIPE,stdout=subprocess.PIPE))
+        for p in jobs:
+            p.communicate(timeout=60)
+        passed=[i for i,p in enumerate(jobs) if p.returncode==0]
+        print('Shared checkpoint', [p.returncode for p in jobs])
+        assert len(passed)==1 and all(p.returncode in (0,1) for p in jobs)
+        i=passed[0]
+        assert [p for p in outs if p.exists()]==[outs[i]] and not stages(job)
+        files={p:digest(p) for p in job.glob('shared.bmresume*')}
+        assert cp in files and len(files)>1
+        check=job/'check.fit'
+        replay=job/'checked.fit'
+        subprocess.run([cli,'stack',modes[i],check,*paths],cwd=job,check=True,timeout=60)
+        subprocess.run([cli,'resume',modes[i],cp,replay,*paths],cwd=job,check=True,timeout=60)
+        assert digest(outs[i])==digest(check)==digest(replay)
+        assert all(digest(k)==v for k,v in files.items())
+    finally:
+        for p in jobs:
+            if p.poll() is None:
+                p.kill()
+                p.wait(timeout=10)
+
+
 def main():
     if not __debug__:
         raise RuntimeError('Assertions required')
@@ -197,6 +259,8 @@ def main():
                 checks.add(low_space(args.cli.resolve(),root/'sample',paths,job))
                 cli=args.cli.resolve()
                 collision(cli,paths[0],job)
+                restart(cli,paths,job)
+                shared_checkpoint(cli,paths,job)
                 csv=subprocess.check_output([cli,'registration','field',*paths],timeout=45)
                 for mode in ('session','csv'):
                     for case in ('prior','edit','locked','new','race','race-existing'):

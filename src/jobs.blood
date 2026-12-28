@@ -79,11 +79,11 @@ priv fn progress(j: StackJob) -> str {
     "Combining ${j.lights} lights"
 }
 
-priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails { Problem } {
+priv fn advance(mut j: StackJob, r: Review) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
     advance_job(mut j,r,{ => false })?
 }
 
-priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { std.sys.Fs } fails { Problem } {
+priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
     let k = j.times.len()
     if k < j.paths.len() {
         let stat = std.sys.Fs.stat(j.paths[k]) ?? { fail .Read }
@@ -130,6 +130,7 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
 }
 
 priv fn originals_match(j: StackJob, r: Review) needs { std.sys.Fs } fails { Problem } {
+    checkpoint_intact(j.disk.cp)?
     let n=j.paths.len()
     if j.order.len()!=n || j.times.len()!=n || j.indices.len()!=n || j.sizes.len()!=n { fail .Mismatch }
     for i in 0..n {
@@ -146,7 +147,7 @@ priv fn summary_count(j: StackJob) -> u64 {
 
 // Prepare display data privately. Cancel at any stage keeps the old document.
 // Do the final timestamp check after measuring, even on a paused result.
-priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { std.sys.Fs } fails { Problem } {
+priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
     if !j.report.target.path.is_empty() { return report_step(mut j,r,stopped)? }
     if !j.result.is_empty() {
         if j.measured.is_none() {

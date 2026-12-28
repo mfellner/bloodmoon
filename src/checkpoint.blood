@@ -96,7 +96,46 @@ priv fn record_blocks(mut scan: InputScan, mut a: FitsLayout, bytes: [u8]) fails
     }
 }
 
-priv fn checkpoint_start(mut cp: Checkpoint, paths: [str], mode: str, size: u64, mut layouts: Vec<FitsLayout>) -> bool needs { std.sys.Fs } fails { Problem } {
+// Keep reads bounded even if another writer replaces the path after stat.
+priv fn checkpoint_record(path:str,n:u64) -> Vec<u8> needs {std.sys.Fs} fails {Problem} {
+    let st=std.sys.Fs.stat(path) ?? { fail .Mismatch }
+    if st.kind!=.File || st.len!=n { fail .Mismatch }
+    let fd=std.sys.Fs.open(path,.Read) ?? { fail .Mismatch }
+    defer { let _=try std.sys.Fs.close(move fd) }
+    if (std.sys.Fs.stat_fd(fd) ?? { fail .Mismatch })!=st { fail .Mismatch }
+    let bytes=std.sys.Fs.read_exact_at(fd,0,n) ?? { fail .Mismatch }
+    if (std.sys.Fs.stat(path) ?? { fail .Mismatch })!=st { fail .Mismatch }
+    bytes
+}
+
+// A second job or an external edit can invalidate a previously accepted
+// checkpoint. Re-read the short manifest instead of trusting a timestamp.
+priv fn checkpoint_intact(cp:Checkpoint) needs {std.sys.Fs} fails {Problem} {
+    if cp.path.is_empty() { return }
+    if cp.manifest.is_empty() { fail .Mismatch }
+    let bytes=checkpoint_record(cp.path,cp.manifest.len())?
+    if std.text.from_utf8_lossy(bytes)!=cp.manifest || (std.sys.Fs.exists("${cp.path}.changed") ?? true) { fail .Mismatch }
+}
+
+// Stage, then revalidate before publishing either a tile or a final FITS.
+// The destination is always new. Reject a late arrival, even on a retry.
+priv fn checkpoint_publish(cp:Checkpoint,path:str,bytes:[u8]) needs {FilePublication, std.sys.Fs} fails {Problem} {
+    let (temp,native)=stage_output(path,bytes,384)?
+    if (try checkpoint_intact(cp)) is .Err(err) {
+        std.sys.Fs.remove(temp) ?? { fail .Write }
+        fail err
+    }
+    publish_stage(path,temp,native,384)?
+}
+
+priv fn checkpoint_master(cp:Checkpoint,path:str,f:Frame) needs {FilePublication, std.sys.Fs} fails {Problem} {
+    if cp.path.is_empty() || !fits_name(path) { fail .Arguments }
+    if std.sys.Fs.exists(path) ?? true { fail .Exists }
+    let bytes=encode_fits(f)?
+    checkpoint_publish(cp,path,bytes)?
+}
+
+priv fn checkpoint_start(mut cp: Checkpoint, paths: [str], mode: str, size: u64, mut layouts: Vec<FitsLayout>) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
     if !cp.path.ends_with(".bmresume") { fail .Arguments }
     if cp.scan.index == 0 && cp.scan.at == 0 {
         if std.sys.Fs.exists("${cp.path}.changed") ?? { fail .Read } { fail .Mismatch }
@@ -105,14 +144,13 @@ priv fn checkpoint_start(mut cp: Checkpoint, paths: [str], mode: str, size: u64,
         }
     }
     let .Some(manifest) = scan_inputs(mut cp.scan,paths,mode,size,mut layouts)? else { return false }
-    if std.sys.Fs.exists(cp.path) ?? { fail .Read } {
-        let stat = std.sys.Fs.stat(cp.path) ?? { fail .Read }
-        if stat.len != manifest.len() { fail .Mismatch }
-        let prior = std.sys.Fs.read_text(cp.path) ?? { fail .Read }
-        if prior != manifest { fail .Mismatch }
-    } else { write_settings(cp.path,manifest)? }
-    cp.tag = std.hash.crc32(std.bytes.of_str(manifest))
-    cp.manifest = move manifest
+    if !(std.sys.Fs.exists(cp.path) ?? { fail .Read }) {
+        if std.sys.Fs.exists("${cp.path}.changed") ?? { fail .Read } { fail .Mismatch }
+        publish_new(cp.path,std.bytes.of_str(manifest),384)?
+    }
+    cp.tag=std.hash.crc32(std.bytes.of_str(manifest))
+    cp.manifest=move manifest
+    checkpoint_intact(cp)?
     true
 }
 
@@ -123,7 +161,7 @@ priv fn checkpoint_finish(mut cp: Checkpoint, paths: [str], mode: str, size: u64
     let result = try scan_inputs(mut cp.scan,paths,mode,size,mut skip)
     if result is .Ok(answer) {
         let .Some(current) = answer else { return false }
-        if current == cp.manifest { return true }
+        if current == cp.manifest { checkpoint_intact(cp)?; return true }
     } else if result is .Err(err) {
         if err != .Mismatch { fail err }
     }
@@ -158,11 +196,11 @@ priv fn resume_tile_apply(mut f: Frame, bytes: [u8], offset: u64, n: u64, tag: u
     }
 }
 
-priv fn checkpoint_stack(paths: [str], mode: str, checkpoint: str, align: Alignment) -> Frame needs { std.sys.Fs } fails { Problem } {
+priv fn checkpoint_stack(paths: [str], mode: str, checkpoint: str, align: Alignment) -> DiskStack needs { FilePublication, std.sys.Fs } fails { Problem } {
     if paths.len() < 2 || checkpoint.is_empty() || !tile_mode(mode) { fail .Arguments }
     let disk = DiskStack {align,cp:Checkpoint {path:checkpoint.clone()}}
     while !disk_step(mut disk,paths,mode)? {}
-    std.mem.replace(mut disk.output,blank(1,1,1))
+    disk
 }
 
 test "restart from a partial tile set rejects stale inputs and corrupted pixels" {
@@ -285,7 +323,7 @@ test "a mid-stack replacement cannot poison a later retry after restoring the or
         assert (try disk_step(mut retry,paths,"mean",32)) is .Err(.Mismatch)
         assert retry.cp.restored == 0
         let fresh = checkpoint_stack(paths,"mean","/fresh.bmresume",.Off)?
-        assert fresh.data == f.data
+        assert fresh.output.data == f.data
     }
 }
 
@@ -349,5 +387,52 @@ test "replay binds tile size, manifest bytes and the changed marker" {
         for _ in 0..2 { assert !disk_step(mut marked,paths,"mean",9)? }
         assert (try disk_step(mut marked,paths,"mean",9)) is .Err(.Mismatch)
         assert resized.cp.restored==0 && stale.cp.restored==0 && marked.cp.restored==0
+    }
+}
+
+test "a live checkpoint refuses a late quarantine, altered manifest or lost destination" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=["/one.fit","/two.fit"]
+        for p in paths { save(p,blank(40,40,1),false)? }
+        for kind in 0..3 {
+            let path="/$kind.bmresume"
+            let d=DiskStack {cp:Checkpoint {path:path.clone()}}
+            while d.offset<100 { assert !disk_step(mut d,paths,"mean",100)? }
+            let tile=std.sys.Fs.read("$path.tile.0")?
+            if kind==0 { write_settings("$path.changed","stop")? }
+            if kind==1 { write_settings(path,"other job")? }
+            if kind==2 { std.sys.Fs.remove(path)? }
+            assert (try disk_step(mut d,paths,"mean",100)) is .Err(.Mismatch)
+            assert !std.sys.Fs.exists("$path.tile.100")? && std.sys.Fs.read("$path.tile.0")?==tile
+        }
+    }
+}
+
+test "quarantine during the last source scan prevents publication" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=["/one.fit","/two.fit"]
+        for p in paths { save(p,blank(16,16,1),false)? }
+        let d=DiskStack {cp:Checkpoint {path:"/final.bmresume"}}
+        while d.offset<256 { assert !disk_step(mut d,paths,"mean",128)? }
+        write_settings("/final.bmresume.changed","stop")?
+        assert (try disk_step(mut d,paths,"mean",128)) is .Err(.Mismatch)
+        assert std.sys.Fs.read_text("/final.bmresume.changed")?=="stop"
+    }
+}
+
+test "a claimed tile and a held result survive a collision with the same checkpoint name" {
+    provide { FilePublication, std.sys.MemFs } {
+        let cp=Checkpoint {path:"/set.bmresume",manifest:"current"}
+        write_settings(cp.path,cp.manifest)?
+        let staged=std.bytes.of_str("mine")
+        write_settings("/set.bmresume.tile.0","earlier")?
+        let claim=try checkpoint_publish(cp,"/set.bmresume.tile.0",staged)
+        assert claim is .Err(.Exists)
+        assert std.sys.Fs.read_text("/set.bmresume.tile.0")?=="earlier"
+        assert !std.sys.Fs.exists("/.blood-tmp-0-0")?
+        write_settings("/set.bmresume.changed","stop")?
+        assert (try checkpoint_master(cp,"/out.fit",blank(8,8,1))) is .Err(.Mismatch)
+        assert !std.sys.Fs.exists("/out.fit")? && !std.sys.Fs.exists("/.blood-tmp-0-0")?
+        assert std.sys.Fs.read_text("/set.bmresume.changed")?=="stop"
     }
 }

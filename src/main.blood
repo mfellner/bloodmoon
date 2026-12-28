@@ -100,7 +100,7 @@ priv fn alignment_option(value: str) -> Alignment fails { Problem } {
     }
 }
 
-priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str, replacing:str = "") -> Frame needs { std.sys.Fs } fails { Problem } {
+priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str, replacing:str = "") -> Frame needs { FilePublication, std.sys.Fs } fails { Problem } {
     let first = start
     let ops: Vec<str> = []
     if first < end && a[first].starts_with("@") {
@@ -301,7 +301,8 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
             let align = alignment_option(a[4])?
             let start: u64 = if align is .Off { 4 } else { 5 }
-            save(a[3],checkpoint_stack(a[start..n],a[1],a[2],align)?,false)?
+            let d=checkpoint_stack(a[start..n],a[1],a[2],align)?
+            checkpoint_master(d.cp,a[3],d.output)?
         }
         "calibrate" => {
             if n < 6 { fail .Arguments }
@@ -323,7 +324,8 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             if tiled {
                 let d = DiskStack {align,plan:MasterTiles {roles:a[1].clone(),methods:methods.clone()},cp:Checkpoint {path:cp.clone()}}
                 while !disk_step(mut d,a[start..n],a[2])? {}
-                save(a[3],d.output,replace)?
+                if cp.is_empty() { save(a[3],d.output,replace)? }
+                else { checkpoint_master(d.cp,a[3],d.output)? }
             } else {
                 if !cp.is_empty() { fail .Arguments }
                 let frames = read_many(a[start..n])?

@@ -54,7 +54,7 @@ test "partial or contradictory detector locations stay unusable after trimming" 
 }
 
 test "reject displaced detector rows before creating a recovery file" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let full=blank(8,10,1)
         let a=geometry(full,"crop",0,0,8,8)?
         let b=geometry(full,"crop",0,2,8,8)?
@@ -88,7 +88,7 @@ test "a transposed square and an untranslated square differ even with the same p
 }
 
 test "separate masters retain a common detector location in memory and on disk" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let f=blank(18,12,1)
         f.cards=[sky_card("XORGSUBF","1"),sky_card("YORGSUBF","2"),sky_card("CCDSUM","'2 2'"),
             sky_card("CCDSEC","'[17:1,12:1]'"),sky_card("GAIN","1"),sky_card("DATE-OBS","'2026-04-04T23:59:37'"),
@@ -122,7 +122,7 @@ test "separate masters retain a common detector location in memory and on disk" 
 }
 
 test "mixed windows and resampled science cannot masquerade as raw detector masters" {
-    provide { std.sys.MemFs } {
+    provide { FilePublication, std.sys.MemFs } {
         let f=blank(20,12,1)
         let a=geometry(f,"crop",2,2,12,10)?
         let b=geometry(f,"crop",4,2,12,10)?
