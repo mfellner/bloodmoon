@@ -331,7 +331,7 @@ test "Mac date grouping blocks incomplete masters and completes the scanned job"
         edit_selection(mut s.review,.Scan)
         while s.review.scanning { scan_next(mut s.review) }
         edit_selection(mut s.review,.Nights)
-        edit_selection(mut s.review,.GroupDates)
+        edit_selection(mut s.review,.Grouping(1))
         edit_selection(mut s.review,.Master(1,2))
         action(mut s,.Integrate)?
         assert !s.job.active && s.review.notice.contains("2026-03-01")

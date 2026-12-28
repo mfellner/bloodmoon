@@ -127,7 +127,7 @@ pub fn Editor.recap(mut s: Editor) {
     let ids: Vec<str> = ["B","D","F"]
     let names: Vec<str> = ["Bias","Dark","Flat"]
     s.flag("masterBox","hidden",n == run.lights)
-    s.value("groupByDate",if s.masters.len() == 4 { "date" } else { "all" })
+    s.value("groupByDate",if s.masters.len() == 4 { s.masters[3].clone() } else { "all" })
     for i in 0..3 {
         let total: u64 = 0
         for f in run.files { if f.role == ids[i] { total += 1 } }
@@ -162,7 +162,7 @@ pub fn Editor.recap(mut s: Editor) {
     }
     s.flag("role","disabled",index >= amount)
     if index < amount { s.value("role",s.frames[index].role) }
-    let group = if index < amount { group_label(s.frames[index].obs) } else { "" }
+    let group = if index < amount { review_group(s.frames[index].obs,s.masters) } else { "" }
     s.text("groupLabel",group)
     let nights = index < amount && s.frames[index].role == "L" && across_nights(s.frames[index].obs,s.frames[index].obs,"L")
     s.flag("nights","hidden",!nights)
@@ -360,7 +360,7 @@ pub fn Editor.integrate(mut s: Editor) {
     let settings = "$mode,${s.align}"
     if s.align == "track" { let delta = track_settings(s.motion,s.anchor).replace(",",":"); settings.push(":$delta") }
     if count > run.lights {
-        if s.masters.len() == 4 { s.summary_text.push(" · per date") }
+        if s.masters.len() == 4 { s.summary_text.push(" · per ${s.masters[3]}") }
         settings.push(",")
         for f in run.files { settings.push(f.role) }
         if s.masters != ["median","median","median"] { settings.push(",${std.text.join(s.masters,":")}") }
@@ -428,7 +428,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         }
         else if id == "groupByDate" {
             if s.masters.len() == 4 { let _ = s.masters.pop() ?? "" }
-            if e[2] == "date" { s.masters.push("date") }
+            if e[2] == "date" || e[2] == "night" { s.masters.push(e[2].clone()) }
             s.recap()
         }
         else if id == "master0" || id == "master1" || id == "master2" {
@@ -488,10 +488,14 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     else if (action == "groupOnly" || action == "nights") && at < n {
         let group = s.frames[at].obs.clone()
         for f in s.frames { if f.obs.is_empty() { s.status("Wait for all files to be checked.",true); return true } }
+        if action == "groupOnly" && by_night(s.masters) && master_day(group,s.masters).is_empty() {
+            s.status("Need DATE-OBS with a UTC time.",true)
+            return true
+        }
         if action == "nights" && !across_nights(group,group,"L") { return true }
         for f in mut s.frames {
             f.filtered = false
-            f.on = if action == "nights" { across_nights(group,f.obs,f.role) } else { matches_group(group,f.obs,f.role) }
+            f.on = if action == "nights" { across_nights(group,f.obs,f.role) } else { selected_group(group,f.obs,f.role,s.masters) }
         }
         s.pin = ""
         s.undo_exclude = ""

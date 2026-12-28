@@ -44,13 +44,23 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
                         label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
                     } else { label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM) }
-                    let tag = group_label(row.obs)
+                    let tag = review_group(row.obs,s.review.masters)
                     if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
                 }
                 let has_calibration = for item in s.review.rows { if item.included && item.role != "L" { break true } } else { false }
                 if has_calibration {
-                    choice_row(mut v,"groupByDate","Separate masters by FITS date",.Review(.GroupDates),s.review.masters.len() == 4,false)
-                    if s.review.masters.len() == 4 { label(mut v,"dateHint","Scan first · each date needs its own set.",11.0,MUTED,ui.FACE_MEDIUM) }
+                    section(mut v,"calibrationGroups","CALIBRATION GROUPS")
+                    let group = if by_night(s.review.masters) { 2u64 } else if s.review.masters.len() == 4 { 1u64 } else { 0u64 }
+                    let choices: Vec<str> = ["Shared","Date","Night"]
+                    v.row("groupByDate",ui.Box {gap:4.0}) { v =>
+                        for j in 0..3 {
+                            button(mut v,"dateGroup$j",choices[j],.Review(.Grouping(j)),group == j)
+                        }
+                    }
+                    if group > 0 {
+                        let time = if group == 2 { "12:00" } else { "00:00" }
+                        label(mut v,"dateHint","Each set starts at $time UTC. Scan first.",11.0,MUTED,ui.FACE_MEDIUM)
+                    }
                 }
                 let names: Vec<str> = ["BIAS","DARK","FLAT"]
                 let codes: Vec<str> = ["B","D","F"]
@@ -78,7 +88,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 } else {
                     let row = s.review.rows[s.review.current]
                     label(mut v,"metrics",quality_label(row.metrics),11.0,INK,ui.FACE_MEDIUM)
-                    let tag = group_label(row.obs)
+                    let tag = review_group(row.obs,s.review.masters)
                     if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
                     v.row("scan",ui.Box { gap:4.0 }) { v =>
                         button(mut v,"go",if s.review.scanning { "Pause" } else { "Scan" },.Review(.Scan),false)

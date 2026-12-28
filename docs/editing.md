@@ -31,7 +31,9 @@ These instructions cover the Mac app. For touch controls and browser downloads, 
 
 **Frames** holds the roles, session controls and master settings. Check the detected roles before stacking. FITS inputs use recognized IMAGETYP, OBSTYPE or FRAME labels, then filename hints. A role you choose or restore takes priority. Exposure duration uses EXPTIME or the EXPOSURE fallback. Use **Quality** to scan, compare and match exposures. **Setup** controls alignment, residual overlays, integration and restartable jobs. Under Combine pixels click the current method to reveal the integration and mono color choices. Rejection maps require at least three lights. The footer totals valid exposure times for included lights.
 
-Choose **Separate masters by FITS date** for observations spanning several UTC dates. On Mac, scan the frames in **Quality** first, then choose the option in **Frames**. On the web use **Setup → Calibration groups**. Each `DATE-OBS` calendar date needs the same calibration roles and enough inputs for its chosen methods. A night crossing midnight counts as two dates. Check the target, sensor, gain, exposure, filter and temperature tags. The app corrects each light with its own date’s masters, then combines all lights in order.
+For multiple nights, scan in **Quality** on Mac, then open **Frames → Calibration groups**. On the web use **Setup → Calibration groups**. Choose **Shared** to pool all included calibration frames, **Date** to separate sets at midnight UTC or **Night** to separate them at noon UTC. Night keeps 23:00 and 01:00 together and requires a UTC timestamp in `DATE-OBS` for every frame. Pick a boundary outside your observing hours.
+
+**Match group** follows the selected boundary. Use **Match across nights** to include several groups. Each group needs the same calibration roles and enough frames for each master method. Check the target, sensor, gain, exposure, filter and temperature tags. Blood Moon corrects each light with its group’s masters, then combines all lights in order.
 
 ![Frame list, preview and stacking controls](../assets/stack.png)
 

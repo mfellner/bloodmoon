@@ -20,7 +20,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Portable sensor defect maps with Bayer and RGB repair and CSV import
 - [x] Opt-in separate calibration masters for each UTC date, then integrate lights in original order
 - [x] [Real CCD calibration and header checks](feder.md), TRIMSEC, detector border diagnostics and 32-file checkpoint replay
-- [ ] 0.4.2 · Check mixed nights spanning midnight and other camera-specific headers
+- [x] Opt-in noon UTC grouping for mixed dates spanning midnight with portable sessions and per-group master checks
+- [ ] 0.4.2 · Verify a full cross-midnight acquisition with other camera-specific headers
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
 - [x] Resume simultaneous FITS calibration and alignment across all alignment modes

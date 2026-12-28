@@ -4,7 +4,7 @@ rm -rf build/site build/web/src
 mkdir -p build/web/src build/site
 cp web/package.blood web/package.lock build/web/
 cp web/bridge.blood build/web/src/
-for unit in frame process operations tone color alignment sequence detail delivery measure ser quality calibration integration sky sip masks running catalog tiles drops residuals correlation defect radial reject plate flatcheck psf dng lossless session master_tiles chart bands; do
+for unit in frame process operations tone color alignment sequence detail delivery measure ser quality observing calibration integration sky sip masks running catalog tiles drops residuals correlation defect radial reject plate flatcheck psf dng lossless session master_tiles chart bands; do
     cp "src/$unit.blood" build/web/src/
 done
 (

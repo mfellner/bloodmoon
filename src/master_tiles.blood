@@ -37,7 +37,7 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
     for i in 0..count {
         if plan.roles.byte(i) == 76 { lights+=1; plan.lights.push(i) }
         else if !"BDF".contains(plan.roles[i..i+1].clone()) { fail .Arguments }
-        let day = if dated { obs[i][1].clone() } else { "" }
+        let day = if dated { master_day(obs[i],plan.methods) } else { "" }
         let k: u64 = 0
         while k < days.len() && days[k] != day { k+=1 }
         if k == days.len() { days.push(move day); plan.groups.push([]) }

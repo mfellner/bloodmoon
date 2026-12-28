@@ -130,3 +130,17 @@ Run `make mac-test` from the checkout. The [Mac workflow](../.github/workflows/m
 A separate local run unpacked the pinned release archive into a fresh environment and fetched all twelve locked dependencies. Launch originally failed outside the standard installation path because the sample lookup depended on a previously installed copy. Build 27 uses the running bundle's resource directory. Both offscreen workspace renders succeeded at 2340 × 1600 pixels from the relocated app with an empty HOME. macOS logged a sandbox extension warning for the temporary bundle during the offscreen check. The signature check and both renders still passed. Keep the clean-home check in the smoke test.
 
 Build 28 resolves the running executable through macOS before finding Resources. This also covers the installed `~/.local/bin/bloodmoon` symlink, which the earlier bundle lookup treated as a standalone command. The relocated smoke test now checks direct and symlink launches. Separate installed symlink runs from an empty directory with a temporary HOME rendered Light and Process without the sandbox warning.
+
+## Cross-midnight calibration
+
+Build 29 adds a noon UTC boundary alongside shared masters and calendar dates. Run `blood test` for timestamp validation, Gregorian rollover, missing metadata, unsupported time scales, session relinking and in-memory dark subtraction. For the editor check, prepare five constant 32 × 32 mono FITS frames. Give them the same OBJECT, INSTRUME, GAIN, EXPTIME of 60 and SET-TEMP of −10.
+
+| Role | DATE-OBS | Value | Night |
+| --- | --- | ---: | --- |
+| Light | 2024-02-29T23:59:59.12 | 10 | Feb 29 |
+| Light | 2024-03-01T22:30:12 | 33 | Mar 1 |
+| Light | 2024-03-01T01:03:00 | 12 | Feb 29 |
+| Dark | 2024-03-02T03:12:34 | 19 | Mar 1 |
+| Dark | 2024-03-01T11:59:59Z | 2 | Feb 29 |
+
+In Chromium, select Night, translation and mean. Pin the third light and exclude the first. Save the session and reload. Add the originals in reverse order and restore the list. Selection, night label, pin, exclusion, two-minute duration and settings matched. In a separate WebKit phone layout run include all five and turn alignment off. MAD must warn about too few darks. Select mean darks. All 1,024 samples of the exported FITS matched the CLI with `--masters=median:mean:median:night`, yielding (8 + 14 + 10) / 3. This uses synthetic times. Full-night field validation remains open.

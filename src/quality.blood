@@ -179,6 +179,9 @@ priv fn observation(f: Frame) -> Vec<str> {
         }
         fields.push(move v)
     }
+    let system = (wcs_card(f,"TIMESYS") ?? "UTC").replace("'","").trim()
+    let stamp = (wcs_card(f,"DATE-OBS") ?? "").replace("'","").trim()
+    fields.push(if std.text.lower(system) == "utc" { observing_date(stamp,12) } else { "" })
     fields
 }
 

@@ -130,10 +130,22 @@ pub fn group_label(meta: Vec<str>) -> str {
     std.text.join(parts," · ")
 }
 
+pub fn review_group(meta: Vec<str>, methods: Vec<str>) -> str {
+    if !by_night(methods) || meta.len() < 8 { return group_label(meta) }
+    let day = master_day(meta,methods)
+    if day.is_empty() { return "Night needs a UTC timestamp" }
+    let display = meta.clone()
+    display[1] = "Night $day"
+    group_label(display)
+}
+
 pub fn matches_group(light: Vec<str>, other: Vec<str>, role: str) -> bool {
     if light.len() < 8 || other.len() < 8 || group_label(light).is_empty() { return false }
     if light[4] != other[4] || light[5] != other[5] || light[6] != other[6] { return false }
-    if role == "L" { return light == other }
+    if role == "L" {
+        for i in 0..8 { if light[i] != other[i] { return false } }
+        return true
+    }
     if light[4].is_empty() || light[5].is_empty() { return false }
     if role == "B" { return true }
     if role == "D" {
@@ -255,7 +267,7 @@ test "quality cutoffs preserve unmeasured shapes, accept signed sky and include 
 
 pub fn master_methods(value: str) -> Option<Vec<str>> {
     let parts = value.split(":")
-    if parts.len() != 3 && (parts.len() != 4 || parts[3] != "date") { return .None }
+    if parts.len() != 3 && (parts.len() != 4 || (parts[3] != "date" && parts[3] != "night")) { return .None }
     for i in 0..3 {
         let method = parts[i]
         if method != "mean" && method != "median" && method != "mad" { return .None }
@@ -343,17 +355,36 @@ priv fn valid_date(t: str) -> bool {
     let y = std.num.parse_u64(t[0..4].clone()) ?? 0
     let m = std.num.parse_u64(t[5..7].clone()) ?? 0
     let d = std.num.parse_u64(t[8..10].clone()) ?? 0
+    y > 0 && m >= 1 && m <= 12 && d > 0 && d <= month_days(y,m)
+}
+
+priv fn month_days(y: u64, m: u64) -> u64 {
     let leap = y%4 == 0 && (y%100 != 0 || y%400 == 0)
-    let days: u64 = match m {
+    match m {
         4 | 6 | 9 | 11 => 30
         2 => if leap { 29 } else { 28 }
         _ => 31
     }
-    y > 0 && m >= 1 && m <= 12 && d > 0 && d <= days
 }
 
-// Match by the UTC calendar date in DATE-OBS. Do not silently use
-// calibration from an adjacent night, even for an exposure near midnight.
+// The optional ninth observation field is the UTC noon bucket. Older
+// scans without the timestamp can still be grouped by calendar date.
+pub fn by_night(methods: Vec<str>) -> bool {
+    methods.len() == 4 && methods[3] == "night"
+}
+
+pub fn master_day(row: Vec<str>, methods: Vec<str>) -> str {
+    let index: u64 = if by_night(methods) { 8 } else { 1 }
+    if row.len() <= index { return "" }
+    row[index].clone()
+}
+
+pub fn selected_group(light: Vec<str>, other: Vec<str>, role: str, methods: Vec<str>) -> bool {
+    if methods.len() != 4 { return matches_group(light,other,role) }
+    let day = master_day(light,methods)
+    !day.is_empty() && day == master_day(other,methods) && across_nights(light,other,role)
+}
+
 pub fn date_warning(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option<str> {
     if obs.len() != roles.len() { return .Some("Check the frame roles.") }
     let first = roles.find("L") ?? { return .Some("Include lights.") }
@@ -361,13 +392,15 @@ pub fn date_warning(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option
     for row in obs {
         if row.len() < 8 { return .Some("Scan FITS frames before grouping by date.") }
         if !valid_date(row[1]) { return .Some("Each frame needs DATE-OBS.") }
-        if !days.contains(row[1]) { days.push(row[1].clone()) }
+        let day = master_day(row,methods)
+        if day.is_empty() { return .Some("Each frame needs DATE-OBS with a UTC time.") }
+        if !days.contains(day) { days.push(move day) }
     }
     for day in days {
         let group = ""
         let ref = obs.len()
         for i in 0..obs.len() {
-            if obs[i][1] != day { continue }
+            if master_day(obs[i],methods) != day { continue }
             if roles.byte(i) == 76 { ref = i }
             group.push(roles[i..i+1].clone())
         }
@@ -377,7 +410,7 @@ pub fn date_warning(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option
         }
         if master_warning(group,methods) is .Some(message) { return .Some("$day · $message") }
         for i in 0..obs.len() {
-            if obs[i][1] != day { continue }
+            if master_day(obs[i],methods) != day { continue }
             let role = roles[i..i+1].clone()
             if role == "L" {
                 if !across_nights(obs[first],obs[i],role) { return .Some("$day · check target and light settings.") }

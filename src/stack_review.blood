@@ -118,7 +118,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
-    Align(Alignment), Master(u64,u64), GroupDates, Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
+    Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -212,9 +212,13 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             if event is .Nights {
                 if !across_nights(meta,meta,"L") { r.notice = "Need target and date to match across nights."; return }
             }
+            if event is .Match && by_night(r.masters) && master_day(meta,r.masters).is_empty() {
+                r.notice = "Need DATE-OBS with a UTC time."
+                return
+            }
             for row in mut r.rows {
                 row.filtered = false
-                row.included = if event is .Nights { across_nights(meta,row.obs,row.role) } else { matches_group(meta,row.obs,row.role) }
+                row.included = if event is .Nights { across_nights(meta,row.obs,row.role) } else { selected_group(meta,row.obs,row.role,r.masters) }
             }
         }
         .Best => {
@@ -252,8 +256,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
             r.locked = .None
             r.strip_keys.clear()
             reload = true }
-        .GroupDates => {
-            if r.masters.len() == 4 { let _ = r.masters.pop() ?? "" } else { r.masters.push("date") }
+        .Grouping(i) => {
+            if r.masters.len() == 4 { let _ = r.masters.pop() ?? "" }
+            if i == 1 { r.masters.push("date") }
+            if i == 2 { r.masters.push("night") }
         }
         .Master(i,j) => {
             let options: Vec<str> = ["median","mean","mad"]
