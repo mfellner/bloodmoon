@@ -8,18 +8,27 @@ const os=require('node:os')
 const path=require('node:path')
 const {execFileSync}=require('node:child_process')
 const withSite=require('./site.cjs')
-const [which,root,binary,expected,engine='chrome',kind='desktop']=process.argv.slice(2)
-assert.ok(['ls-her','holomon'].includes(which))
+const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
+assert.ok(['ls-her','holomon','whirlpool'].includes(which))
+const rgb=which==='whirlpool',hol=which==='holomon'
+const registered=align==='shift'
+assert.ok(registered||(!rgb&&align==='off'))
+const counts=hol?/368 of 420/:rgb?/43 of 43/:/52 of 52/
 const her=which==='ls-her'
 const rows=her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
-  .map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : require('../tracking/holomon.json')
+  .map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : require('../tracking/'+which+'.json')
 const files=rows.map(([name])=>path.resolve(root,name))
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 const cli=path.resolve(binary)
 const mobile=kind==='phone'
 const portrait={width:390,height:844},landscape={width:844,height:390}
 const viewport=mobile?portrait:{width:1440,height:910}
-const sha=her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
+const referenceHashes={
+  'ls-her':'4bfabacdf34dc94ddfe2edc489d861820202c19e5dadcfe5ed26766f36527f72',
+  'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
+  'holomon':'8eb9ce83e29ec65f7c6632b400fb1fb22aafee8784cf06bdfc0e2394962e903f'
+}
+const sha=registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
   '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'
 
 async function trial(base,page,dir){
@@ -33,7 +42,7 @@ async function trial(base,page,dir){
     await id('preview').waitFor()
   }
   const download=async key=>{
-    const [item]=await Promise.all([page.waitForEvent('download'),click(key)])
+    const [item]=await Promise.all([page.waitForEvent('download',{timeout:150000}),click(key)])
     return fs.readFile(await item.path())
   }
   const add=async items=>{
@@ -54,8 +63,8 @@ async function trial(base,page,dir){
   })
   await page.goto(base+'/app/')
   await add(files)
-  assert.match(await id('stackError').textContent(),/No alignment/)
-  const reference=her?1:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
+  assert.doesNotMatch(await id('stackError').textContent(),/No alignment/)
+  const reference=her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
   assert.ok(reference>=0)
   const selected=reference+1
   await press(row('pin').nth(reference))
@@ -76,7 +85,7 @@ async function trial(base,page,dir){
     await ready()
   }
   await click('plus')
-  if(!her){
+  if(hol){
     const remove=rows.flatMap((r,i)=>r[2]==='Light Frame'&&r[5]!==60?[i]:[])
     assert.equal(remove.length,52)
     await click('workspace-1')
@@ -101,21 +110,21 @@ async function trial(base,page,dir){
 
   }
   await click('workspace-2')
-  await id('align').selectOption('off')
+  await id('align').selectOption(align)
   await id('method').selectOption('mean')
-  await id('groupByDate').selectOption('night')
-  if(!her){
+  await id('groupByDate').selectOption(rgb?'all':'night')
+  if(hol){
     assert.ok(await id('integrate').isDisabled())
     assert.ok(await id('stackError').textContent())
     await id('groupByDate').selectOption('all')
   }
   assert.equal(await id('stackError').textContent(),'')
-  assert.match(await id('stackCount').textContent(),her?/52 of 52/:/368 of 420/)
+  assert.match(await id('stackCount').textContent(),counts)
   await click('workspace-0')
   await press(page.locator('summary').filter({hasText:'Session'}))
   const session=await download('saveList')
   const saved=JSON.parse(session)
-  assert.deepEqual(saved[0].slice(0,5),['Blood Moon 3','off','mean',String(selected),String(reference)])
+  assert.deepEqual(saved[0].slice(0,5),['Blood Moon 3',align,'mean',String(selected),String(reference)])
   assert.equal(saved[4].length,rows.length)
   const list=path.join(dir,'list.bmoon')
   await fs.writeFile(list,session,{flag:'wx'})
@@ -138,8 +147,14 @@ async function trial(base,page,dir){
   assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-scale)<1)
   await click('workspace-2')
   assert.equal(await id('stackError').textContent(),'')
+  if(registered) {
+    const report=await download('alignmentReport')
+    assert.ok(report.equals(await fs.readFile(reportPath)))
+    console.log('Exact report',report.length,'bytes')
+  }
   await click('integrate')
-  await page.waitForFunction(()=>/Stacking · [1-9]/.test(document.getElementById('status').textContent),null,{timeout:60000})
+  await page.waitForFunction(aligned=>(aligned?/Registering · [2-9]/:/Stacking · [1-9]/)
+    .test(document.getElementById('status').textContent),registered,{timeout:60000})
   const stop=performance.now()
   await click('cancel')
   await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
@@ -148,7 +163,7 @@ async function trial(base,page,dir){
   assert.ok(elapsed<=500)
   assert.equal(await id('frameName').textContent(),frame)
   assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
-  assert.match(await id('stackCount').textContent(),her?/52 of 52/:/368 of 420/)
+  assert.match(await id('stackCount').textContent(),counts)
   const start=performance.now()
   await click('integrate')
   await id('saveMaster').waitFor({timeout:180000})
@@ -163,6 +178,7 @@ async function trial(base,page,dir){
   await page.reload()
   await id('pick').setInputFiles(out)
   await page.waitForFunction(()=>!document.getElementById('cancel').offsetHeight && document.body.textContent.includes('download.fits'))
+  if(rgb)assert.match(await id('dimensions').textContent(),/RGB/)
   assert.deepEqual(failures,[])
   console.log('Fresh reopen, exact FITS',sha)
 }

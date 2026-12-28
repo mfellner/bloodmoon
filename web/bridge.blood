@@ -103,6 +103,12 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
     .Some(move output)
 }
 
+priv fn web_alignment(name: str) -> Alignment fails { Problem } {
+    if name=="off" { return .Off }
+    if name.starts_with("track:") { return motion(name[6..name.len()].clone().replace(":",","))? }
+    report_method(name)?
+}
+
 priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let frames: Vec<Frame> = []
     let pos: u64 = 0
@@ -111,11 +117,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let multiple = data.len() >= 4 && std.bytes.load_u32_le(data,0).to_u64()+4 < data.len()
     let parts: Vec<str> = if multiple { options.split(",") } else { "mean,off".split(",") }
     if parts.len() < 2 || parts.len() > 4 { fail .Arguments }
-    let align: Alignment = if parts[1].starts_with("track:") {
-        motion(parts[1][6..parts[1].len()].clone().replace(":",","))?
-    } else { match parts[1] {
-        "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "field" => .Field, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
-    } }
+    let align=web_alignment(parts[1])?
     if multiple && tile_mode(parts[0]) {
         let plan = MasterTiles {}
         if parts.len() > 2 {
@@ -302,6 +304,7 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
         let obs = std.json.encode(observation(f))
         let digest=source_digest(data)?
         info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(f)}\n$digest"
+        if !(sensor_pattern(f) ?? "").is_empty() { info.push("\nbayer") }
     }
     if mode == 6 {
         let p = lines[0].split(",")

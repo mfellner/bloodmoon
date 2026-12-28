@@ -33,7 +33,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 
 - [x] [Reopen and reduce 420-file and cross-midnight FITS sessions locally in the browser](web-ux.md#large-fits-stacks)
 - [x] [Refuse changed input between review and browser integration, including later tile reads](web-ux.md#check-the-reviewed-files-again)
-- [ ] Register large nights in the browser within measured memory limits, with reports and failure recovery.
+- [x] [Process aligned browser stacks within tested memory limits, with reports, cancel and retry](web-ux.md#large-aligned-nights)
+- [ ] [Validate alignment on actual star fields across a meridian flip and report calibrated geometry](web-ux.md#the-holomon-flip).
 - [x] [Keep one light duration without changing calibration roles or earlier exclusions](holomon.md#filter-lights-by-duration)
 - [x] [Keep the selected exposure, reference and view while rotating a phone in emulation](web-ux.md#landscape-review-and-pinch-zoom)
 

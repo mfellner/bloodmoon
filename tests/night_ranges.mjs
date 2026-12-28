@@ -1,4 +1,4 @@
-// Run from the checkout after make web. Only the two public manifests are
+// Run from the checkout after make web. Only the listed public manifests are
 // accepted. Keep real input bytes outside the checkout and the Pages tree.
 import {createHash} from 'node:crypto'
 import {createReadStream,openAsBlob} from 'node:fs'
@@ -7,8 +7,12 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import {execute} from '../build/site/host/task.mjs'
 
-const [which,root,expected,modulePath='build/site/engine.wasm']=process.argv.slice(2)
-assert.ok(['holomon','ls-her'].includes(which))
+const [which,root,expected,modulePath='build/site/engine.wasm',align='off',reportPath]=process.argv.slice(2)
+assert.ok(align==='off'||align==='shift')
+const registered=align==='shift'
+const rgb=which==='whirlpool'
+if(rgb)assert.ok(registered)
+assert.ok(['holomon','ls-her','whirlpool'].includes(which))
 const her=which==='ls-her'
 const manifest=JSON.parse(await readFile('tracking/'+which+'.json','utf8'))
 const rows=her ? manifest.filter(r=>r.split!=='control').map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : manifest
@@ -22,8 +26,14 @@ for(const [file,sha,role,,,duration] of rows){
   roles.push(role[0])
   files.push(await openAsBlob(filename))
 }
-assert.equal(files.length,her?52:368)
-const pixels=her ? 2400*2400 : 1688*1288
+assert.equal(files.length,her?52:rgb?43:368)
+if(registered){
+  const first=her?1:roles.indexOf('L')
+  assert.equal(roles[first],'L')
+  files.unshift(files.splice(first,1)[0])
+  roles.unshift(roles.splice(first,1)[0])
+}
+const pixels=her?2400*2400:rgb?3056*2048*3:1688*1288
 const compiled=await WebAssembly.compile(await readFile(modulePath))
 // Equivalent to inspecting one file at a time in the editor. Measure
 // integration separately, including the second pass before reduction.
@@ -34,7 +44,7 @@ for (const file of files) {
   assert.match(inspected.message,/^[0-9a-f]{64}$/)
   keys.push(inspected.message)
 }
-const argument='mean,off,'+roles.join('')+(her?',median:median:median:night':'')+'\nverify='+keys.join('')
+const argument='mean,'+align+','+roles.join('')+(her?',median:median:median:night':'')+'\nverify='+keys.join('')
 const start=performance.now()
 let memory,total=0,peakBatch=0,batches=0,largest=0,reads=0,limit=0
 // Observe the actual memory at the Wasm boundary without changing the engine.
@@ -74,7 +84,7 @@ try {
 }
 const elapsed=(performance.now()-start)/1000
 const hash=createHash('sha256').update(new Uint8Array(result.bytes)).digest('hex')
-console.log({which,checked:rows.length,selected:files.length,elapsed,linear:memory.buffer.byteLength,
+console.log({which,align,checked:rows.length,selected:files.length,elapsed,linear:memory.buffer.byteLength,
   rssKiB:process.resourceUsage().maxRSS,total,reads,batches,largest,peakBatch,sha256:hash})
 assert.ok(log.some(s=>s.includes('Checking originals')))
 assert.ok(log.some(s=>s.includes('Stacking')))
@@ -82,4 +92,14 @@ if(!her)assert.ok(log.some(s=>s.includes('Measuring flats')))
 const ref=await readFile(expected)
 assert.equal(hash,createHash('sha256').update(ref).digest('hex'))
 assert.ok(Buffer.from(result.bytes).equals(ref))
-assert.ok(memory.buffer.byteLength<256*1024*1024)
+assert.ok(memory.buffer.byteLength<(rgb?512:256)*1024*1024)
+if(registered) {
+  assert.ok(log.some(s=>s.includes('Registering')))
+  assert.ok(log.some(s=>s.includes('Building masters')))
+  const lights=files.filter((_,i)=>roles[i]==='L')
+  const ids=keys.filter((_,i)=>roles[i]==='L')
+  const csv=await execute(compiled,{files:lights,symbol:'bm_ranges',argument:align+'\nverify='+ids.join(''),
+    ranges:16777216,a:8,b:0,header:8192,capacity:8192+lights.length*512})
+  assert.ok(Buffer.from(csv.bytes).equals(await readFile(reportPath)))
+  console.log('Exact CSV including reference',lights.length,'lights',csv.bytes.byteLength,'bytes')
+}

@@ -32,9 +32,9 @@ To inspect a star, choose **Measure** and tap the image or enter pixel coordinat
 
 For a sequence, choose **Stack → Add frames**. Preview each exposure in the viewer, exclude poor shots and pin an alignment reference. **Lock stretch** keeps brightness comparable. Stack checks the dimensions and channels before enabling integration. **Develop** returns to the current image without losing the list. [Review and combine frames](https://bloodmoonastro.com/docs/#stack).
 
-For a [full night in the browser](docs/web.md#large-fits-stacks), add up to 512 FITS files of up to 12 megapixels each. For large sets choose **No alignment** and Mean, Median, Maximum, Sigma clipping, Trimmed mean or Rejection map. Include matching calibration frames if needed. The editor checks that the files still match your review, then reads them in small batches. Cancel leaves your choices in place.
+For a [full night in the browser](docs/web.md#large-fits-stacks), add up to 512 FITS files of up to 12 megapixels each. Choose a reference and alignment method, then Mean, Median, Maximum, Sigma clipping, Trimmed mean or Rejection map. Choose **No alignment** for registered data or a detector master. Include matching calibration frames if needed. The editor checks that the files still match your review, then reads them in small batches. Cancel leaves your choices in place.
 
-The web app needs JavaScript and WebAssembly. Aligned stacks, mixed formats and other methods take up to 32 files, 24 megapixels combined and 160 MiB of input. Use the Mac app or CLI for larger aligned sets, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
+The web app needs JavaScript and WebAssembly. Mixed formats and other methods take up to 32 files, 24 megapixels combined and 160 MiB of input. Use the Mac app or CLI for larger exposures, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
 
 ## Install on macOS
 

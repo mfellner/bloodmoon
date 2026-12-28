@@ -212,3 +212,41 @@ Chrome 158.0.8127.108 and WebKit 27.2 both preserved session, zoom and pin after
 ### Large aligned nights
 
 On local 70 an aligned selection over 32 FITS or 24 MP cannot start. Derive a detector calibration once per group, register one light at a time against the pinned reference and read verified source rows to fill each output tile. Reuse Blood registration, resampling, master and residual routines. Keep the 16 MiB transfer, 256 MiB mono Wasm, 100 ms p95 key and 500 ms cancellation gates. Test the 52-file LS Her subset and the 420-file Holomon roster. For the 41-light Whirlpool Bayer set require less than 512 MiB Wasm, calibration before demosaicing and three output planes. Require byte agreement with the current CLI on successful jobs and explicit failure on incompatible calibration, changed input, failed registration or an unsupported reduction. Include interruption during registration, recovery of the previous result, reference ordering, report consistency and an independent pixel check. Keep these criteria open until demonstrated.
+
+Local 71 used the linked Wasm module on the same Mac. Each row is a single timed run with other tests in progress. The original CLI digest and exported CSV matched on each field. Report times are excluded from engine integration. Peak process RSS includes the subsequent report, Node and data validation. The maximum measured input transfer was 16,776,128 bytes. Rotation and detector correction may require additional data passes.
+
+| Field | Light / other | Engine seconds | Wasm bytes | Peak process RSS bytes | Input bytes | CLI seconds / peak RSS bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LS Her | 8 / 44 | 5.903 | 124,059,648 | 626,442,240 | 545,127,168 | 4.213 / 152,633,344 |
+| Holomon | 353 / 15 | 18.224 | 80,019,456 | 497,451,008 | 5,794,817,024 | 12.479 / 109,101,056 |
+| Whirlpool | 41 / 2 | 28.477 | 356,384,768 | 1,036,599,296 | 2,891,459,392 | 15.970 / 389,971,968 |
+
+The [Whirlpool archive](bayer.md) matched the published SHA-256. The [subset manifest](whirlpool.json) omits its 30 s dark. The 25 s lights used the bias and flat, without dark subtraction. Use the same LS Her and Holomon combinations and limitations as the unaligned runs above. The LS Her reference was the second light. Each report used uncalibrated lights, with the reference first. The reports were byte-identical across the tested hosts, including the scientifically incorrect offsets below.
+
+| Local editor | 20 keys p95 | Cancel during registration | Retry through master |
+| --- | ---: | ---: | ---: |
+| Chrome desktop · LS Her | 4.81 ms | 36.11 ms | 6.856 s |
+| WebKit phone · LS Her | Touch | 37.51 ms | 5.836 s |
+| Chrome desktop · Holomon | 14.49 ms | 35.73 ms | 28.622 s |
+| WebKit phone · Holomon | Touch | 37.24 ms | 22.390 s |
+| Chrome desktop · Whirlpool | 5.19 ms | 36.61 ms | 29.963 s |
+| WebKit phone · Whirlpool | Touch | 39.79 ms | 21.929 s |
+
+One run each on Chrome 158.0.8127.108 desktop and WebKit 27.2 phone emulation. Reverse relink, orientation, cancel, retry and FITS reopen passed. Both browsers preserved selection, scale and reference. The RGB master reopened with three planes. Synthetic tests include wrong roles, missing signal, late changes on each pass and a split registration read. An initial Bayer-derived synthetic RGB fixture had too few green peaks for a match. The planar test now uses independent red and blue planes and resolved green stars. The calibrated Bayer tests remain separate. A read-size assertion initially included reads from a larger, unrelated fixture. Each group now checks against its own input length.
+
+Reproduce this historical comparison from the local 71 checkout with Astropy, NumPy, SciPy, Node 22+, Playwright, a built CLI and site. Set `field` to `ls-her`, `holomon` or `whirlpool`, `raw` to the corresponding directory, `cli` to the binary and `out` to a fresh directory. The first command creates the reference and CSV. Later versions must reject unsafe star matches.
+
+```sh
+python3 -B tests/registered_nights.py "$field" "$raw" "$out/$field.fit" "$cli"
+node tests/night_ranges.mjs "$field" "$raw" "$out/$field.fit" build/site/engine.wasm shift "$out/$field.csv"
+node tests/night_browser.cjs "$field" "$raw" "$cli" "$out/$field.fit" chrome desktop shift "$out/$field.csv"
+node tests/night_browser.cjs "$field" "$raw" "$cli" "$out/$field.fit" webkit phone shift "$out/$field.csv"
+```
+
+### The Holomon flip
+
+The independent Astropy, SciPy and NumPy [implementation](../tests/registered_nights.py) reproduced all 5,760,000 LS Her, 2,174,144 Holomon and 18,776,064 Whirlpool samples. A separate correlation of the central 512 pixels agreed within 1.5 pixels on 8/8 LS Her, 41/41 Whirlpool and **only 136/353 Holomon**. Median disagreement on Holomon was 19.31 px. The arithmetic result is reproducible. It fails as a full-night alignment.
+
+A diagnostic used the entire Holomon frame, averaged 2 × 2 pixels, clipped relative to the median, and compared the difference of 1.3 and 10 pixel Gaussian filters at both orientations. From light 098 to 290 the normalized correlation increased from 0.13 to 0.67 after a half turn. The old similarity report instead claimed 15 matches at 0.021944 px RMS, almost no translation and a scale of 1.000004. All 15 of those common top-32 coordinates had at most one neighboring pixel above 15% of peak contrast. They are consistent with fixed detector defects. Even on LS Her the raw report described zero displacement where calibrated lights moved by up to two pixels.
+
+Reject false zero shifts before trusting a mixed night. Detect supported star profiles, use sky pairs for rotation and compare the selected transform against independent stars and both orientations. Never auto-change the selected alignment mode. A translation-only run must refuse a confident flip, preserve existing output and offer rotation. Keep the 0.5 px held-out RMS and corner requirements in the [original gates](verification.md#decision-criteria). Require all accepted orientation labels to agree on well-constrained pairs, no false accepts on blank, repeated or impulse controls, and agreement across hosts. A calibrated report must use the exact same masters and transform as the integration. Preserve the independence of held-out star apertures. These observations informed problem discovery, so they cannot serve as a new independent field.

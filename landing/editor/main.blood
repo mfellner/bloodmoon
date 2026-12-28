@@ -6,6 +6,7 @@ pub struct File {
     size: u64 = 0
     modified: str = ""
     digest: str = ""
+    bayer: bool = false
     role: str = "L"
     assigned: bool = false
     band: str = ""

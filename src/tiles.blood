@@ -74,7 +74,7 @@ priv fn retain_phase(mut a: FitsLayout, index:u64, roles:str, align:Alignment, m
 
 priv fn detector_samples(a: FitsLayout) -> u64 { a.w*a.h*a.planes }
 
-priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: str, sky: Vec<str>) -> Frame fails { Problem } {
+priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: str, sky: Vec<str>, allocate: bool = true) -> Frame fails { Problem } {
     if layouts.len() < 2 { fail .Empty }
     let a = layouts[0]
     let check = uses_masters(roles)
@@ -85,7 +85,8 @@ priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: 
         if a.w != b.w || a.h != b.h || a.planes != b.planes || a.pattern != b.pattern { fail .Mismatch }
     }
     let rgb = aligned && !a.pattern.is_empty()
-    let out = blank(a.w,a.h,if rgb { 3 } else { a.planes })
+    let channels = if rgb { 3u64 } else { a.planes }
+    let out = if allocate { blank(a.w,a.h,channels) } else { Frame {w:a.w,h:a.h,planes:channels,data:[]} }
     let raw = !aligned && mode != "rejection"
     if raw { tag_sensor(mut out,a.pattern) }
     stack_grid(mut out,a.cards,common,raw)

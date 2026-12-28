@@ -113,10 +113,10 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
       argument:'source-key',a:0,b:0,header:8192,capacity:0}).then(result=>result.message))
     return keys.get(file)
   }
-  async function streamed(files,settings='mean,off',pixels=24,reviewed=files) {
+  async function streamed(files,settings='mean,off',pixels=24,reviewed=files,a=4) {
     const wanted=(await Promise.all(reviewed.map(key))).join('')
     return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\nverify='+wanted,
-      ranges:16777216,a:4,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
+      ranges:16777216,a,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
   }
   // Identity must survive review, preflight, and later reads. A reader
   // can return different bytes even with the same size, name and date.
@@ -152,7 +152,64 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   assert.deepEqual((await streamed([fz,new Blob([science])])).bytes,mixed.bytes)
   await assert.rejects(streamed([fz.slice(0,5762),fz]))
   await assert.rejects(streamed([fz,a]))
-  await assert.rejects(streamed([fz,fz],'mean,shift'))
+  // The range path must use the selected model and reference, with
+  // identical calibration before registration. Exercise RGB and Rice separately.
+  function points(dx,dy,pattern) {
+    const n=96, bytes=Buffer.alloc(n*n*4)
+    for (let j=0;j<n*n;j++) bytes.writeFloatBE(10+(j%17)/17,j*4)
+    for(const [x,y] of [[15,15],[33,11],[47,40],[19,70],[77,65],[85,23],[6,22],[64,84],[52,16],[47,61]])
+      for(let j=-2;j<=2;j++) for(let i=-2;i<=2;i++)
+        bytes.writeFloatBE(15+(50+x+y)*Math.exp(-(i*i+j*j)/2),4*((y+j+dy)*n+x+dx+i))
+    const cards={SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:n,NAXIS2:n}
+    if(pattern)cards.BAYERPAT="'RGGB'"
+    return new Blob([fzHeader(cards),bytes])
+  }
+  function calibration(k,pattern) {
+    const bytes=Buffer.alloc(96*96*4)
+    for(let i=0;i<96*96;i++) bytes.writeFloatBE(k+i%37/64,4*i)
+    const cards={SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:96,NAXIS2:96}
+    if(pattern)cards.BAYERPAT="'RGGB'"
+    return new Blob([fzHeader(cards),bytes])
+  }
+  const light=points(0,0), other=points(2,-2), third=points(-2,1)
+  const triple=[light,other,third], np=96*96
+  for(const opts of ['mean,shift','trim,subpixel','sum,track:0.25:-0.8','rejection,correlation','sigma,similarity']) {
+    assert.deepEqual((await streamed(triple,opts,np)).bytes,(await run(triple,4,'',np,opts)).bytes,opts)
+  }
+  const digits=Buffer.from(await light.arrayBuffer())
+  for(const turn of [3,4]){
+    const late=swap(light,turn,altered(digits,6000))
+    await assert.rejects(streamed([late,other,third],'mean,shift',np,triple),changed)
+  }
+  const report=await streamed(triple,'shift',np,triple,8)
+  const expectedReport=await execute(wasm,{files:triple,symbol:'bm_run',argument:'shift',a:8,b:0,header:8192,capacity:16384})
+  assert.deepEqual(report.bytes,expectedReport.bytes)
+  for(const bayer of [false,true]) {
+    const set=[points(2,-2,bayer),calibration(3,bayer),points(0,0,bayer),calibration(45,bayer),calibration(1,bayer)]
+    const opts='median,shift,LDLFB'
+    const result=await streamed(set,opts,3*np)
+    assert.deepEqual(result.bytes,(await run(set,4,'',np,opts)).bytes)
+    if(bayer) assert.match(Buffer.from(result.bytes).subarray(0,2880).toString(),/NAXIS3\s*=\s*3/)
+  }
+  const mono=await streamed(Array(33).fill(light),'mean,shift',np)
+  assert.deepEqual(mono.bytes,(await run([light,light],4,'',np,'mean,shift')).bytes)
+  // The registration plane is green. Give red and blue different
+  // distributions and keep a well resolved set of green stars.
+  const rgb=[light,other].map(file=>new Blob([
+    fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:3,NAXIS1:96,NAXIS2:96,NAXIS3:3}),
+    calibration(5).slice(2880),file.slice(2880),calibration(30).slice(2880)]))
+  assert.equal((await run([rgb[0]],0,'',np)).meta[2],3)
+  assert.deepEqual((await streamed(rgb,'mean,shift',3*np)).bytes,(await run(rgb,4,'',np,'mean,shift')).bytes)
+  assert.deepEqual((await streamed([fz,fz],'mean,track:0.4:0.3')).bytes,
+    (await run([fz,fz],4,'',24,'mean,track:0.4:0.3')).bytes)
+  await assert.rejects(streamed(triple,'mean,off,Lé',np))
+  await assert.rejects(streamed(triple,'mean,shift,LLZ',np))
+  await assert.rejects(streamed(triple,'mean,shift,LLF,bad',np))
+  const empty=[calibration(2),calibration(2)]
+  await assert.rejects(streamed(empty,'mean,shift',np),/star signal/)
+  assert.ok(updates.some(v=>v.includes('Registering')))
+  assert.ok(updates.some(v=>v.includes('Building masters')))
+
   await assert.rejects(streamed([fz,fz],'mean,off,LD'))
   await assert.rejects(streamed([fz,fz],'mean,off,LLD'))
   await assert.rejects(streamed([fz,fz],'mean,off,LLD,median:median:median:night'))
@@ -183,6 +240,22 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   const large=await streamed(Array(175).fill(five[0]),'mean,off',pixels)
   assert.deepEqual(large.bytes,(await run([five[0],five[0]],4,'',pixels)).bytes)
   assert.ok(Math.max(...read)<five[0].size)
+  const splitReads=read.length
+  // Multiple requests across the first image then another split image.
+  // Change the tail during registration, then compare an intact retry
+  // with the ordinary path through a short final tile.
+  const wide=1040, many=wide*wide
+  const head=fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:wide,NAXIS2:wide})
+  const bytes=Buffer.alloc(many*4)
+  for(let i=0;i<many;i++)bytes.writeFloatBE((i*73%203)/127,i*4)
+  const full=new Blob([head,bytes])
+  const part=await full.arrayBuffer()
+  const fresh=[full,full]
+  const badTail=swap(full,Math.ceil(full.size/524288)+3,altered(part,part.byteLength-1))
+  await assert.rejects(streamed([badTail,full],'mean,track:1:0',many,fresh),changed)
+  assert.deepEqual((await streamed(fresh,'mean,track:1:0',many)).bytes,
+    (await run(fresh,4,'',many,'mean,track:1:0')).bytes)
+  assert.ok(Math.max(...read.slice(splitReads))<full.size)
   // A larger than usual header in the middle must not shift later
   // entries or discard a calibration group already examined.
   const medium=Buffer.from(await five[1].arrayBuffer())
@@ -979,7 +1052,19 @@ while(job(scan)){
   scan=event('done',request[1],'',metadata+'\n[]\nL\n'+'a'.repeat(64))
 }
 assert.equal(seen,420)
-assert.ok(!job(event('click','integrate')))
+event('change','align','shift')
+event('click','pin-401')
+const pinned=job(event('click','integrate'))
+assert.equal(pinned[3],'bm_ranges')
+assert.equal(pinned[4].split(',')[0],'401')
+assert.match(pinned[5],/^mean,shift\nverify=/)
+event('click','cancel')
+const largeReport=job(event('click','alignmentReport'))
+assert.equal(largeReport[3],'bm_ranges')
+assert.equal(largeReport[4],pinned[4])
+assert.equal(largeReport[6],'8')
+assert.ok(+largeReport[9]>=420*256)
+event('click','cancel')
 const unaligned=event('change','align','off')
 assert.ok(unaligned.some(c=>c[1]==='stackCount' && /420 of 420/.test(c[2])))
 assert.ok(unaligned.some(c=>c[1]==='integrate' && c[2]==='disabled' && c[3]==='false'))

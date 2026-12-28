@@ -5,13 +5,20 @@ namespace bloodmoon
 priv const INPUT_SPAN:u64 = 16777216
 priv const NEXT_READ:u32 = 4294967295
 
-priv enum RangePhase { Verify, Headers, Tables, Pixels }
+priv enum RangePhase { Verify, Headers, Tables, Register, Pixels }
 priv struct RangeRequest {
     index:u64
     at:u64
     length:u64
     skip:u64=0
     used:u64=0
+    slot:u64=0
+    sample:u64=0
+    amount:u64=0
+    start:u64=0
+    total:u64=0
+    first:u64=0
+    rows:u64=0
 }
 
 priv struct RangeStack {
@@ -26,6 +33,13 @@ priv struct RangeStack {
     next:u64=0
     expected:u64=0
     mode:str=""
+    align:Alignment=.Off
+    reference:Frame=Frame {w:0,h:0,data:[]}
+    models:Vec<Transform>=[]
+    partial:Vec<f32>=[]
+    partial_index:u64=0
+    partial_start:u64=0
+    csv:str=""
     plan:MasterTiles=MasterTiles {}
     layouts:Vec<FitsLayout>=[]
     obs:Vec<Vec<str>>=[]
@@ -39,7 +53,7 @@ priv struct RangeStack {
 }
 
 priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Problem} {
-    if mode!=4 || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
+    if (mode!=4 && mode!=8) || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
     if sizes.len()>512*4 { fail .Size }
     for i in 0..sizes.len()/4 {
         let n=std.bytes.load_u32_le(sizes,i*4).to_u64()
@@ -51,14 +65,25 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
     let lines=text.lines()
     if lines.len()!=2 || !lines[1].starts_with("verify=") || lines[1].len()!=7+64*s.sizes.len() { fail .ChangedInput }
     s.wanted=lines[1].clone()
+    if mode==8 {
+        s.align=report_method(lines[0])?
+        s.csv=registration_header(s.align).clone()
+        s.mode="mean"
+        return
+    }
     let parts=lines[0].split(",")
-    if parts.len()<2 || parts.len()>4 || !tile_mode(parts[0]) || parts[1]!="off" { fail .Arguments }
+    if parts.len()<2 || parts.len()>4 || !tile_mode(parts[0]) { fail .Arguments }
     s.mode=parts[0].clone()
+    s.align=web_alignment(parts[1])?
     if parts.len()>2 {
         s.plan.roles=parts[2].clone()
         if s.plan.roles.len()!=s.sizes.len() { fail .Arguments }
     }
     if parts.len()==4 { s.plan.methods=master_methods(parts[3]) ?? { fail .Arguments } }
+    for i in 0..s.plan.roles.len() {
+        let v=s.plan.roles.byte(i)
+        if v!=76 && v!=70 && v!=66 && v!=68 { fail .Arguments }
+    }
 }
 
 priv fn table_indices(a:FitsLayout,start:u64,n:u64) -> (u64,u64) {
@@ -105,7 +130,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                 if a.w>32768 || a.h>32768 { fail .Size }
                 fits_extent(a,s.sizes[i])?
                 if s.plan.methods.len()==4 { s.obs.push(header_obs(a)) }
-                retain_phase(mut a,i,s.plan.roles,.Off,s.mode,mut s.sky)?
+                retain_phase(mut a,i,s.plan.roles,s.align,s.mode,mut s.sky)?
                 if a.rice>0 { s.table_bytes+=a.h*8 }
                 if s.table_bytes>2*INPUT_SPAN { fail .Size }
                 s.layouts.push(move a)
@@ -118,70 +143,166 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                 for byte in data { table.push(byte) }
                 s.tables[i]=move table
             }
-            .Pixels=>{
+            .Register | .Pixels=>{
                 let a=s.layouts[i]
-                if a.rice==0 {
-                    s.pieces[i]=fits_samples(data,0,a,s.count)?
+                let piece=if a.rice==0 {
+                    fits_samples(data,0,a,request.amount)?
                 } else {
-                    let (first,past)=table_indices(a,s.offset,s.count)
-                    s.pieces[i]=rice_piece(s.tables[i][8*first..8*past],data,a,s.offset,s.count)?
+                    let (first,past)=table_indices(a,request.sample,request.amount)
+                    rice_piece(s.tables[i][8*first..8*past],data,a,request.sample,request.amount)?
                 }
+                receive_samples(mut s,request,move piece)?
             }
         }
     }
 }
 
-priv fn range_for(s:RangeStack,i:u64) -> RangeRequest fails {Problem} {
+// A registration frame or rotated strip can span several transfers.
+// Keep one unfinished piece, never the entire light sequence.
+priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fails {Problem} {
+    let i=r.index
+    if r.amount<r.total {
+        if s.partial.is_empty() {
+            s.partial_index=i
+            s.partial_start=r.start
+            s.partial=Vec.with_capacity<f32>(r.total)
+        }
+        if i!=s.partial_index || r.start!=s.partial_start || r.sample!=r.start+s.partial.len() { fail .Truncated }
+        for v in piece { s.partial.push(v) }
+        if s.partial.len()<r.total { return }
+        piece=std.mem.replace(mut s.partial,[])
+    }
+    if piece.len()!=r.total { fail .Truncated }
+    let a=s.layouts[i]
+    if s.phase is .Register {
+        apply_map(s.plan,i,0,mut piece)?
+        let f=registration_frame(a,move piece)?
+        if !s.csv.is_empty() {
+            let line=if r.slot==0 { registration_row(f,f,s.align,1)? }
+                else { registration_row(s.reference,f,s.align,r.slot+1)? }
+            s.csv.push("\n")
+            s.csv.push(line)
+        } else if r.slot==0 { s.models.push(Transform {}) }
+        else { s.models.push(tile_transform(s.reference,f,s.align,r.slot)?) }
+        if r.slot==0 { s.reference=move f }
+        return
+    }
+    if !s.models.is_empty() {
+        apply_map(s.plan,i,r.start,mut piece)?
+        if r.rows>0 {
+            let channel=sensor_plane(move piece,a,r.start,r.first,r.rows,s.offset)
+            piece=registered_tile(move channel,a,r.first,s.offset,s.count,s.models[r.slot])
+        }
+    }
+    s.pieces[r.slot]=move piece
+}
+
+priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
     if s.phase is .Verify {
-        let n=std.num.min(64*VERIFY_BYTES,s.sizes[i]-s.verify_at)
-        return RangeRequest {index:i,at:s.verify_at,length:n}
+        let n=std.num.min(64*VERIFY_BYTES,s.sizes[slot]-s.verify_at)
+        return RangeRequest {index:slot,at:s.verify_at,length:n}
     }
     if s.phase is .Headers {
-        return RangeRequest {index:i,at:0,length:std.num.min(s.prefix,s.sizes[i])}
+        return RangeRequest {index:slot,at:0,length:std.num.min(s.prefix,s.sizes[slot])}
     }
-    let a=s.layouts[i]
     if s.phase is .Tables {
-        return RangeRequest {index:i,at:a.at,length:if a.rice>0 { a.h*8 } else { 0 }}
+        let a=s.layouts[slot]
+        return RangeRequest {index:slot,at:a.at,length:if a.rice>0 { a.h*8 } else { 0 }}
     }
-    if !needs_piece(s.plan,i) { return RangeRequest {index:i,at:0,length:0} }
+    let i=if (s.phase is .Register) || !s.models.is_empty() { s.plan.lights[slot] } else { slot }
+    let a=s.layouts[i]
+    let r=RangeRequest {index:i,at:0,length:0,slot,start:s.offset,total:s.count}
+    if s.phase is .Register {
+        r.start=0
+        r.total=detector_samples(a)
+    } else if !s.models.is_empty() {
+        if slot!=0 || !a.pattern.is_empty() {
+            let (first,rows)=row_window(a,s.offset,s.count,s.models[slot])
+            let (start,length)=sensor_window(a,first,rows,s.offset)
+            r.start=start
+            r.total=length
+            r.first=first
+            r.rows=rows
+        }
+    } else if !needs_piece(s.plan,i) { return r }
+    r.sample=r.start+s.partial.len()
+    r.amount=std.num.min(1048576,r.total-s.partial.len())
     if a.rice==0 {
-        return RangeRequest {index:i,at:a.at+s.offset*a.stride,length:s.count*a.stride}
+        r.at=a.at+r.sample*a.stride
+        r.length=r.amount*a.stride
+    } else {
+        let (first,past)=table_indices(a,r.sample,r.amount)
+        let (start,end)=rice_span(s.tables[i][8*first..8*past],a,first)?
+        r.at=a.at+8*a.h+start
+        r.length=end-start
     }
-    let (first,past)=table_indices(a,s.offset,s.count)
-    let (start,end)=rice_span(s.tables[i][8*first..8*past],a,first)?
-    RangeRequest {index:i,at:a.at+8*a.h+start,length:end-start}
+    r
+}
+
+// Two full correction planes per detector channel and group can be
+// expensive. Reserve only the subtractors and flats actually supplied,
+// and reject an over-budget plan before consuming any calibration pixel.
+priv fn reserve_corrections(mut plan:MasterTiles,n:u64) fails {Problem} {
+    let total=0u64
+    for k in 0..plan.maps.len() {
+        let dark=false
+        let flat=false
+        for i in plan.groups[k] {
+            if plan.roles.byte(i)==70 { flat=true }
+            if plan.roles.byte(i)==66 || plan.roles.byte(i)==68 { dark=true }
+        }
+        if dark { total+=n }
+        if flat { total+=n }
+        if total>25165824 { fail .Size }
+        if dark { plan.maps[k].subtract=Vec.with_capacity<f32>(n) }
+        if flat { plan.maps[k].flat=Vec.with_capacity<f32>(n) }
+    }
+}
+
+priv fn range_slots(s:RangeStack) -> u64 {
+    if (s.phase is .Register) || !s.models.is_empty() { s.plan.lights.len() }
+    else { s.sizes.len() }
 }
 
 priv fn range_tile(mut s:RangeStack) {
+    if !s.plan.measuring && !s.plan.building && !(s.align is .Off) && s.models.is_empty() {
+        s.phase=.Register
+        return
+    }
+    s.phase=.Pixels
     let plane=s.output.w*s.output.h
     // At most 4M float samples across the input slots of a tile.
-    let budget=std.num.min(131072,4194304/s.layouts.len())
+    let slots=range_slots(s)
+    let budget=std.num.min(131072,4194304/slots)
     s.count=std.num.min(budget,plane-s.offset%plane)
-    for _ in s.layouts { s.pieces.push([]) }
+    for _ in 0..slots { s.pieces.push([]) }
 }
 
 priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
     let plane=s.output.w*s.output.h
     let pieces=std.mem.replace(mut s.pieces,[])
-    let corrected=correct_tile(mut s.plan,move pieces,plane,s.offset,s.count)?
-    if s.plan.measuring {
-        finish_preparation(mut s.plan,s.count,s.output.data.len())
+    let corrected=if s.models.is_empty() { correct_tile(mut s.plan,move pieces,plane,s.offset,s.count)? }
+        else { move pieces }
+    if s.plan.measuring || s.plan.building {
+        finish_preparation(mut s.plan,s.count,detector_samples(s.layouts[0]))
         s.offset=s.plan.cursor
-    } else {
-        reduce_tile(mut s.output,s.offset,corrected,s.mode)
-        s.offset+=s.count
+        return false
     }
+    reduce_tile(mut s.output,s.offset,corrected,s.mode)
+    s.offset+=s.count
     s.offset==s.output.data.len()
 }
 
 priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
     let message=match s.phase {
-        .Verify=>"Checking originals · ${s.next} of ${s.sizes.len()}"
+        .Verify=>"Checking originals · ${s.requests[s.requests.len()-1].index+1} of ${s.sizes.len()}"
         .Headers=>"Reading headers · ${s.next} of ${s.sizes.len()}"
         .Tables=>"Checking compressed rows…"
+        .Register=>"Registering · ${s.requests[0].slot+1} of ${s.plan.lights.len()}"
         .Pixels=>{
-            let label=if s.plan.measuring { "Measuring flats" } else { "Stacking" }
-            "$label · ${100*s.offset/s.output.data.len()}%"
+            let label=if s.plan.measuring { "Measuring flats" } else if s.plan.building { "Building masters" } else { "Stacking" }
+            let n=if s.plan.measuring || s.plan.building { detector_samples(s.layouts[0]) } else { s.output.data.len() }
+            "$label · ${100*s.offset/n}%"
         }
     }
     let b=std.bytes.Bytes.with_capacity(4+12*s.requests.len())
@@ -203,7 +324,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
     s.requests.clear()
     s.expected=0
     while true {
-        while s.next<s.sizes.len() && s.requests.len()<512 {
+        while s.next<range_slots(s) && s.requests.len()<512 {
             let r=range_for(s,s.next)?
             if r.length==0 { s.next+=1; continue }
             let limit=s.sizes[r.index]
@@ -218,15 +339,16 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
             }
             if r.length>INPUT_SPAN { fail .Size }
             if s.expected+r.length>INPUT_SPAN { break }
+            let split=r.amount<r.total
             if (s.phase is .Verify) && r.at+r.length<limit {
                 s.verify_at=r.at+r.length
-            } else {
+            } else if !split || r.sample+r.amount==r.start+r.total {
                 s.verify_at=0
                 s.next+=1
             }
             s.expected+=r.length
             s.requests.push(r)
-            if (s.phase is .Headers) && s.prefix>92160 { break }
+            if split || (s.phase is .Register) || ((s.phase is .Headers) && s.prefix>92160) { break }
         }
         if !s.requests.is_empty() {
             range_query(s,mut out)?
@@ -236,12 +358,25 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
         match s.phase {
             .Verify=>{ s.phase=.Headers }
             .Headers=>{
-                s.output=tiled_output(s.layouts,false,s.mode,s.plan.roles,s.sky)?
-                plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.output.planes,false)?
+                let aligned=!(s.align is .Off)
+                if s.csv.is_empty() {
+                    s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!aligned)?
+                    plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.layouts[0].planes,aligned)?
+                    reserve_corrections(mut s.plan,detector_samples(s.layouts[0]))?
+                }
+                if aligned && s.plan.roles.is_empty() {
+                    for i in 0..s.layouts.len() { s.plan.lights.push(i) }
+                }
                 s.phase=.Tables
             }
-            .Tables=>{
-                s.phase=.Pixels
+            .Tables=>{ range_tile(mut s) }
+            .Register=>{
+                s.reference=blank(1,1,1)
+                if !s.csv.is_empty() {
+                    s.csv.push("\n")
+                    return put(std.bytes.of_str(s.csv),mut out,HEADER)?
+                }
+                s.output.data=Vec.filled<f32>(s.output.w*s.output.h*s.output.planes,0.0)
                 range_tile(mut s)
             }
             .Pixels=>{
@@ -266,7 +401,7 @@ fn bm_ranges(handle:u64,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8])
         err=>{
             let message=match err {
                 .Size=>"Check file size and dimensions. Use up to 512 FITS files of 12 MP each."
-                .Arguments=>"Choose an unaligned FITS reduction and check calibration roles."
+                .Arguments=>"Choose a tiled FITS reduction and check calibration roles."
                 _=>explain(err)
             }
             let _=put(std.bytes.of_str(message),mut out,0) ?? 0

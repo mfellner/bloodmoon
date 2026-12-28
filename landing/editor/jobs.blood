@@ -19,7 +19,7 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
     for f in files { ids.push(f.id.clone()); size += f.size+4 }
     s.task = key.clone()
     let invalid=if ranges {
-        key!="stack" || mode!=4 || files.len()>512 || files.len()<2 || files[0].meta.len()<3
+        !((key=="stack" && mode==4) || (key=="report" && mode==8)) || files.len()>512 || files.len()<2 || files[0].meta.len()<3
     } else { files.len()>32 || size>160*1024*1024 }
     if files.is_empty() || invalid || recipe.len() > 32768 {
         s.cmd(["stop",""])
@@ -40,7 +40,8 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
     }
     let capacity: u64 = if ranges {
         let m=files[0].meta
-        (m[0]*m[1]*m[2]).to_u64()*4+8*1024*1024
+        let planes=if files[0].bayer && s.align!="off" { 3.0 } else { m[2] }
+        if mode==8 { 8192+files.len()*512 } else { (m[0]*m[1]*planes).to_u64()*4+8*1024*1024 }
     } else if mode == 8 { 8192 } else if mode == 0 || mode == 6 || mode == 9 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
     s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
     s.status(message)

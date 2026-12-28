@@ -42,8 +42,8 @@ priv fn Editor.selection(s: Editor) -> Selection {
     run.ranges=run.files.len()>32 || run.size>160*1024*1024 || run.pixels>24000000
     if run.ranges {
         let available:Vec<str>=["mean","median","min","max","sum","trim","sigma","rejection"]
-        if s.align!="off" || !available.contains(s.method) {
-            run.message="For a large FITS stack, choose No alignment and a tiled method such as Mean or Sigma clipping."
+        if !available.contains(s.method) {
+            run.message="For a large FITS stack choose a tiled method such as Mean or Sigma clipping. Your alignment is unchanged."
             return run
         }
         for f in run.files {
@@ -356,6 +356,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     } else if meta.len() >= 10 && error.is_empty() {
         s.frames[i].meta = meta.clone()
         s.frames[i].digest = field(header.lines(),3)
+        s.frames[i].bayer = field(header.lines(),4)=="bayer"
         s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
         let role = field(header.lines(),2)
         if !s.frames[i].assigned && (role == "L" || role == "B" || role == "D" || role == "F") {
@@ -524,7 +525,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         for f in run.files { if f.role == "L" { lights.push(f.clone()) } }
         if !s.task.is_empty() { s.cancel() }
         let method = s.align.clone()
-        s.job("report","Checking alignment…",move lights,8,"",method,0)
+        s.job("report","Checking alignment…",move lights,8,"",method,0,93,run.ranges)
     }
     else if action == "applyLimit" {
         let v = quality_limit(s.metric,field(e,4)) ?? { s.text("limitStatus","Check the cutoff and try again."); return true }
