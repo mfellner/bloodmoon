@@ -7,30 +7,126 @@ priv struct Checkpoint {
     manifest: str = ""
     tag: u32 = 0
     restored: u64 = 0
+    scan: InputScan = InputScan {}
 }
 
-priv fn fingerprint(paths: [str], mode: str, size: u64) -> str needs { std.sys.Fs } fails { Problem } {
-    let names: Vec<str> = ["Blood Moon tiles 1",mode.clone(),"$size"]
-    for path in paths {
+// Stream file contents before trusting any tile, then again before publishing.
+// A short chunk or a few tiny files per turn keeps cancellation available.
+// The manifest records a digest only. Never read a path from another session.
+priv const VERIFY_BYTES: u64 = 8192
+
+priv struct InputScan {
+    header: std.hash.Blake3 = std.hash.Blake3.new()
+    hash: std.hash.Blake3 = std.hash.Blake3.new()
+    index: u64 = 0
+    at: u64 = 0
+    length: u64 = 0
+    modified: i64 = 0
+}
+
+priv fn scan_inputs(mut scan: InputScan, paths: [str], mode: str, size: u64, mut layouts: Vec<FitsLayout>, budget: u64 = 1048576) -> Option<str> needs { std.sys.Fs } fails { Problem } {
+    if !layouts.is_empty() && budget < VERIFY_BYTES { fail .Arguments }
+    if scan.index == 0 && scan.at == 0 {
+        let options: Vec<str> = ["Blood Moon tiles 2",mode.clone(),"$size","${paths.len()}"]
+        scan.hash.update(std.bytes.of_str(std.json.encode(options)))
+    }
+    let left = budget
+    let stop = std.num.min(scan.index+8,paths.len())
+    while scan.index < stop && left > 0 {
+        let path = paths[scan.index]
         let stat = std.sys.Fs.stat(path) ?? { fail .Read }
-        names.push("${stat.len}:${stat.modified.ns}:$path")
+        if !layouts.is_empty() && left < VERIFY_BYTES && scan.at == 0 && left < stat.len { break }
+        if scan.at == 0 {
+            scan.length = stat.len
+            scan.modified = stat.modified.ns
+            let item: Vec<str> = [path.clone(),"${stat.len}","${stat.modified.ns}"]
+            scan.hash.update(std.bytes.of_str(std.json.encode(item)))
+        } else if scan.length != stat.len || scan.modified != stat.modified.ns { fail .Mismatch }
+        let count = std.num.min(left,scan.length-scan.at)
+        if !layouts.is_empty() && count < scan.length-scan.at {
+            count = count/VERIFY_BYTES*VERIFY_BYTES
+            if count == 0 { break }
+        }
+        if count > 0 {
+            let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
+            defer { let _ = try std.sys.Fs.close(move fd) }
+            let bytes = std.sys.Fs.read_exact_at(fd,scan.at,count) ?? { fail .Truncated }
+            if !layouts.is_empty() {
+                record_blocks(mut scan,mut layouts[scan.index],bytes)?
+            }
+            scan.hash.update(bytes)
+            scan.at+=count
+            left-=count
+        }
+        if scan.at == scan.length {
+            scan.index+=1
+            scan.at=0
+        }
     }
-    std.json.encode(names)
+    if scan.index != paths.len() { return .None }
+    let digest = std.enc.hex_32(scan.hash.finish())
+    scan = InputScan {}
+    .Some("Blood Moon tiles 2\n$digest")
 }
 
-priv fn checkpoint_start(mut cp: Checkpoint, paths: [str], mode: str, size: u64) needs { std.sys.Fs } fails { Problem } {
-    if !cp.path.ends_with(".bmresume") { fail .Arguments }
-    for p in paths {
-        if p == cp.path || p.starts_with("${cp.path}.tile.") { fail .Exists }
+// Per-read checks also cover the case where a file is changed and put
+// back between scans, or a stack is interrupted before the final scan.
+priv fn record_blocks(mut scan: InputScan, mut a: FitsLayout, bytes: [u8]) fails { Problem } {
+    if scan.at < a.at {
+        let n = std.num.min(bytes.len(),a.at-scan.at)
+        scan.header.update(bytes[0..n])
+        if scan.at+n == a.at {
+            if std.enc.hex_32(scan.header.finish()) != a.header_digest { fail .Mismatch }
+            scan.header = std.hash.Blake3.new()
+        }
     }
-    cp.manifest = fingerprint(paths,mode,size)?
-    cp.tag = std.hash.crc32(std.bytes.of_str(cp.manifest))
+    let end = a.at+a.w*a.h*a.planes*a.stride
+    if scan.length < end { fail .Truncated }
+    if scan.at >= end { return }
+    if scan.at == 0 { a.blocks = Vec.with_capacity<u32>((end+VERIFY_BYTES-1)/VERIFY_BYTES) }
+    let n = std.num.min(bytes.len(),end-scan.at)
+    let at: u64 = 0
+    while at < n {
+        let next = std.num.min(at+VERIFY_BYTES,n)
+        a.blocks.push(std.hash.crc32(bytes[at..next]))
+        at = next
+    }
+}
+
+priv fn checkpoint_start(mut cp: Checkpoint, paths: [str], mode: str, size: u64, mut layouts: Vec<FitsLayout>) -> bool needs { std.sys.Fs } fails { Problem } {
+    if !cp.path.ends_with(".bmresume") { fail .Arguments }
+    if cp.scan.index == 0 && cp.scan.at == 0 {
+        if std.sys.Fs.exists("${cp.path}.changed") ?? { fail .Read } { fail .Mismatch }
+        for p in paths {
+            if p == cp.path || p.starts_with("${cp.path}.tile.") { fail .Exists }
+        }
+    }
+    let .Some(manifest) = scan_inputs(mut cp.scan,paths,mode,size,mut layouts)? else { return false }
     if std.sys.Fs.exists(cp.path) ?? { fail .Read } {
         let stat = std.sys.Fs.stat(cp.path) ?? { fail .Read }
-        if stat.len != cp.manifest.len() { fail .Mismatch }
+        if stat.len != manifest.len() { fail .Mismatch }
         let prior = std.sys.Fs.read_text(cp.path) ?? { fail .Read }
-        if prior != cp.manifest { fail .Mismatch }
-    } else { write_settings(cp.path,cp.manifest)? }
+        if prior != manifest { fail .Mismatch }
+    } else { write_settings(cp.path,manifest)? }
+    cp.tag = std.hash.crc32(std.bytes.of_str(manifest))
+    cp.manifest = move manifest
+    true
+}
+
+// If inputs changed during integration, saved tiles may contain a mix of
+// two source revisions. Keep them quarantined even after a later rollback.
+priv fn checkpoint_finish(mut cp: Checkpoint, paths: [str], mode: str, size: u64) -> bool needs { std.sys.Fs } fails { Problem } {
+    let skip: Vec<FitsLayout> = []
+    let result = try scan_inputs(mut cp.scan,paths,mode,size,mut skip)
+    if result is .Ok(answer) {
+        let .Some(current) = answer else { return false }
+        if current == cp.manifest { return true }
+    } else if result is .Err(err) {
+        if err != .Mismatch { fail err }
+    }
+    let marker = std.sys.Fs.open("${cp.path}.changed",.CreateNew) ?? { fail .Write }
+    std.sys.Fs.close(move marker) ?? { fail .Write }
+    fail .Mismatch
 }
 
 priv fn resume_tile_path(checkpoint: str, index: u64) -> str {
@@ -120,4 +216,92 @@ priv fn choose_checkpoint(mut s: Studio, mode: u64) needs { std.sys.Fs, ui.deskt
     if source_path(s,path) || !path.ends_with(".bmresume") { fail .Arguments }
     s.review.checkpoint = move path
     s.review.notice = "Checkpoint selected · stack to continue"
+}
+
+test "recovery scans every byte independent of chunk size and rejects changes before publication" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit"]
+        let f = blank(9,8,1)
+        save(paths[0],f,false)?
+        save(paths[1],f,false)?
+        let a = InputScan {}
+        let b = InputScan {}
+        let skip: Vec<FitsLayout> = []
+        let digest = scan_inputs(mut a,paths,"mean",70,mut skip)? ?? ""
+        assert !digest.is_empty() && !digest.contains(paths[0])
+        for i in 0..1000 {
+            if scan_inputs(mut b,paths,"mean",70,mut skip,53)? is .Some(other) {
+                assert other == digest
+                break
+            }
+        }
+        assert b.index == 0 && b.at == 0
+        let guarded: Vec<FitsLayout> = [disk_layout(paths[0])?,disk_layout(paths[1])?]
+        let c = InputScan {}
+        while true {
+            if scan_inputs(mut c,paths,"mean",70,mut guarded,8192)? is .Some(other) {
+                assert other == digest
+                break
+            }
+        }
+        let stale = DiskStack {cp:Checkpoint {path:"/stale.bmresume"}}
+        for _ in 0..2 { assert !disk_step(mut stale,paths,"mean",70)? }
+        save(paths[1],blank(8,9,1),true)?
+        assert (try disk_step(mut stale,paths,"mean",70)) is .Err(.Mismatch)
+        assert !(std.sys.Fs.exists("/stale.bmresume") ?? true)
+        save(paths[1],f,true)?
+        let d = DiskStack {cp:Checkpoint {path:"/cp.bmresume"}}
+        while d.offset < f.data.len() { assert !disk_step(mut d,paths,"mean",70)? }
+        f.data[71] = -9.0
+        save(paths[1],f,true)?
+        assert (try disk_step(mut d,paths,"mean",70)) is .Err(.Mismatch)
+        let old = "/old.bmresume"
+        write_settings(old,"[\"Blood Moon tiles 1\"]")?
+        let cp = Checkpoint {path:old.clone()}
+        assert (try checkpoint_start(mut cp,paths,"mean",70,mut skip)) is .Err(.Mismatch)
+        assert std.sys.Fs.read_text(old)? == "[\"Blood Moon tiles 1\"]"
+    }
+}
+
+test "a mid-stack replacement cannot poison a later retry after restoring the original" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit"]
+        let f = blank(8,8,1)
+        save(paths[0],f,false)?
+        save(paths[1],f,false)?
+        let d = DiskStack {cp:Checkpoint {path:"/res.bmresume"}}
+        while d.offset < 32 { assert !disk_step(mut d,paths,"mean",32)? }
+        assert !disk_step(mut d,paths,"mean",32)?
+        f.data[48] = 100.0
+        save(paths[1],f,true)?
+        assert (try disk_step(mut d,paths,"mean",32)) is .Err(.Mismatch)
+        f.data[48] = 0.0
+        save(paths[1],f,true)?
+        let retry = DiskStack {cp:Checkpoint {path:"/res.bmresume"}}
+        for _ in 0..2 { assert !disk_step(mut retry,paths,"mean",32)? }
+        assert (try disk_step(mut retry,paths,"mean",32)) is .Err(.Mismatch)
+        assert retry.cp.restored == 0
+        let fresh = checkpoint_stack(paths,"mean","/fresh.bmresume",.Off)?
+        assert fresh.data == f.data
+    }
+}
+
+test "discard an unverified tile if a changed exposure is put back before restart" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/one.fit","/two.fit"]
+        let f = blank(93,80,1)
+        save(paths[0],f,false)?
+        save(paths[1],f,false)?
+        let d = DiskStack {cp:Checkpoint {path:"/interrupted.bmresume"}}
+        while d.offset < 3000 { assert !disk_step(mut d,paths,"mean",3000)? }
+        f.data[5000] = 100.0
+        save(paths[1],f,true)?
+        assert (try disk_step(mut d,paths,"mean",3000)) is .Err(.Mismatch)
+        // No final scan. The working job disappears here.
+        f.data[5000] = 0.0
+        save(paths[1],f,true)?
+        let retry = DiskStack {cp:Checkpoint {path:"/interrupted.bmresume"}}
+        while !disk_step(mut retry,paths,"mean",3000)? {}
+        assert retry.output.data == f.data && retry.cp.restored == 3000
+    }
 }

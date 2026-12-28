@@ -28,11 +28,16 @@ priv struct StackJob {
 priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
-    if j.tiled && !j.disk.output.data.is_empty() {
+    if j.tiled {
+        if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
+            let action = if j.disk.cp.manifest.is_empty() { "Checking" } else { "Rechecking" }
+            return "$action source ${j.disk.cp.scan.index+1} of ${j.paths.len()}"
+        }
         if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
         if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/j.disk.output.data.len()}%" }
-        if !j.disk.plan.maps.is_empty() && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
-        if j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
+        if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
+        if j.disk.output.data.is_empty() { return "Preparing output" }
+        if j.disk.cp.restored > 0 && j.disk.cp.restored == j.disk.offset { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
         return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
     }
     if !j.tiled && !j.incremental {
@@ -124,7 +129,7 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
             let i = s.job.order[k]+1
             if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
         } else { "Integration" }
-        s.review.notice = if !s.job.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint or input mismatch · check files, order and method." } else { "$label · ${explain(err)}" }
+        s.review.notice = if !s.job.disk.cp.path.is_empty() && err == .Mismatch { "Checkpoint mismatch · check originals and settings or start a new checkpoint." } else { "$label · ${explain(err)}" }
         s.job = StackJob {}
     } else if state is .Ok(true) {
         let job = std.mem.replace(mut s.job,StackJob {})
@@ -136,9 +141,12 @@ priv fn tick_stack(mut s: Studio) needs { std.sys.Fs } {
 priv fn phase_fraction(j: StackJob) -> f32 {
     if j.times.len() < j.order.len() { return j.times.len().to_f32()/j.order.len().to_f32() }
     if j.tiled {
-        if j.disk.output.data.is_empty() { return 0.0 }
+        if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
+            return j.disk.cp.scan.index.to_f32()/j.paths.len().to_f32()
+        }
         if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/j.disk.output.data.len().to_f32() }
-        if !j.disk.plan.maps.is_empty() && j.disk.models.len() < j.lights { return j.disk.models.len().to_f32()/j.lights.to_f32() }
+        if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return j.disk.models.len().to_f32()/j.lights.to_f32() }
+        if j.disk.output.data.is_empty() { return 0.0 }
         return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32()
     }
     if j.frames.len() > j.lights {

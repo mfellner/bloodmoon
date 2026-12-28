@@ -12,6 +12,7 @@ test "$("$bin" --version)" = "Blood Moon $(plutil -extract CFBundleShortVersionS
 for asset in orion.jpg BloodMoon.icns Credits.rtf LICENSE; do
     test -s "$app/Contents/Resources/$asset"
 done
+python3 tests/recovery.py "$bin"
 cd "$scratch"
 mkdir "$scratch/home"
 export HOME="$scratch/home"

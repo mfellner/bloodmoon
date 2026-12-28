@@ -2,7 +2,7 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current preview is [v0.4.3](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.3), Mac build 33. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The current preview is [v0.4.4](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.4), Mac build 34. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
 
@@ -23,6 +23,7 @@ The current preview is [v0.4.3](https://github.com/mfellner/bloodmoon/releases/t
 - [x] Opt-in noon UTC grouping for mixed dates spanning midnight with portable sessions and per-group master checks
 - [ ] 0.4.2 · Verify a full cross-midnight acquisition with other camera-specific headers
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
+- [x] [Check the original bytes at restart and before publication](release-plan.md#content-checked-restart). Reject a same-size, same-time substitution and quarantine mixed tiles.
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
 - [x] Resume simultaneous FITS calibration and alignment across all alignment modes
 - [x] 0.4.3 · Pause or cancel in-memory registration and [row-by-row integration](m13.md#interruptible-drizzle), including weighted, drizzle and filter composites

@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.3 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.3) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.4 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.4) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -36,7 +36,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.3 (build 33) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.4 (build 34) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -54,13 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.3 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.3.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.4 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.4.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.3" &&
+cd "$HOME/Downloads/bloodmoon-0.4.4" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -138,6 +138,8 @@ For multiple nights, scan in **Quality** on Mac, then open **Frames → Calibrat
 **Match group** follows the selected boundary. Use **Match across nights** to include several groups. Each group needs the same calibration roles and enough frames for each master method. Check the target, sensor, gain, exposure, filter and temperature tags. Blood Moon corrects each light with its group’s masters, then combines all lights in order.
 
 For restartable stacks on Mac, use FITS inputs. In **Setup** choose the alignment for your lights. Translation, field correlation, moving targets and rotation with scale all work with calibration frames. Choose a supported method such as Sigma clipping, then **Restartable stack → New…**. Choose a new `.bmresume` file and stack. To recover after quitting, restore the same selection, roles, master settings, order, reference and method, choose **Resume…** and stack again. Keep the `.tile.*` files beside the checkpoint. They contain processed pixels. Save your master before deleting them.
+
+**Upgrading from 0.4.3 or earlier** — start a new checkpoint. The old format cannot verify the exposures. Blood Moon now reads every source before restoring tiles and rechecks the files before showing the result. Both checks can be paused or cancelled. If it reports a mismatch, check the source files, reference and settings. If any file changed during the stack, leave the checkpoint and its companions together and use **New…** with a different name. The last good image stays open.
 
 For long sequences, **Mean** can read one light at a time. FITS lights without calibration use tiles for mean, median, min, max, sum, trim, sigma and rejection with all alignment modes. FITS calibration uses the same tiled methods. Flat normalization reads the flats and bias twice. When aligning calibrated frames, allow memory for one dark or bias and one normalized flat per group. Other methods can require the entire set in memory. Browser limits still apply.
 

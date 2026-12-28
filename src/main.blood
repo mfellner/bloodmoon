@@ -1,9 +1,9 @@
 namespace bloodmoon
 
-priv const VERSION: str = "0.4.3"
+priv const VERSION: str = "0.4.4"
 
 priv const HELP: str = """
-Blood Moon 0.4.3  /  Astrophotography on macOS
+Blood Moon 0.4.4  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
@@ -404,6 +404,11 @@ pub fn main() -> u8 {
         }
         if (try cli(a)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
+            if e == .Mismatch && (a[0] == "resume" || a[0] == "calibrate") {
+                let checkpoint = a[0] == "resume"
+                for arg in a { if arg.starts_with("--checkpoint=") { checkpoint = true } }
+                if checkpoint { std.sys.Stdio.eprintln("Check the original files, order and options. For old or changed inputs start a new .bmresume file.") }
+            }
             return 1
         }
         0

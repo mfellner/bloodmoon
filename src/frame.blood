@@ -38,6 +38,8 @@ priv fn fits(bytes: [u8]) -> Frame fails { Problem } {
 priv struct FitsLayout {
     w: u64, h: u64, planes: u64, at: u64, bits: i64, stride: u64
     scale: f64, zero: f64, cards: Vec<str>
+    header_digest: str = ""
+    blocks: Vec<u32> = []
 }
 
 priv fn fits_layout(bytes: [u8], limit: u64) -> FitsLayout fails { Problem } {

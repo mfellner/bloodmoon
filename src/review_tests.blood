@@ -302,13 +302,26 @@ test "cancel and reopen a native stack with a completed tile" {
         s.align = .Off
         assert checkpoint_eligible(s)
         s.review.checkpoint = "/resume.bmresume"
+        let old_width = s.frame.w
+        let pin = s.review.reference
         action(mut s,.Integrate)?
         for i in 0..3 { tick_stack(mut s) }
+        assert s.job.disk.offset == 0 && s.job.disk.cp.scan.index == 1
+        assert progress(s.job) == "Checking source 2 of 2"
+        let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        assert s.frame.w == old_width && s.review.reference == pin
+        assert !(std.sys.Fs.exists("/resume.bmresume") ?? true)
+        action(mut s,.Integrate)?
+        for i in 0..4 { tick_stack(mut s) }
         assert s.job.disk.offset == 131072
         let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
         action(mut s,.Integrate)?
-        for i in 0..3 { tick_stack(mut s) }
+        for i in 0..4 { tick_stack(mut s) }
         assert s.job.disk.cp.restored == 131072
+        tick_stack(mut s)
+        assert s.frame.w == old_width && progress(s.job) == "Rechecking source 1 of 2"
+        tick_stack(mut s)
+        assert s.frame.w == old_width && s.job.active
         tick_stack(mut s)
         assert s.frame.w == 400 && s.frame.h == 400 && !s.job.active
     }
