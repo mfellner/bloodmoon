@@ -1,9 +1,9 @@
 namespace bloodmoon
 
-priv const VERSION: str = "0.4.5"
+priv const VERSION: str = "0.4.6"
 
 priv const HELP: str = """
-Blood Moon 0.4.5  /  Astrophotography on macOS
+Blood Moon 0.4.6  /  Astrophotography on macOS
 
 bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack

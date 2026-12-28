@@ -1,6 +1,6 @@
 # Astrophotography workflow compatibility
 
-Blood Moon 0.4.4 preview · 28 December 2026. **Measured** means the named operations ran on the same Apple silicon Mac. **Interface** means the input controls were inspected in Chrome at 390 × 844. A file chooser advertising a format does not establish decoding quality or speed.
+Blood Moon 0.4.6 preview · 28 December 2026. **Measured** means the named operations ran on the same Apple silicon Mac. **Interface** means the input controls were inspected in Chrome at 390 × 844. A file chooser advertising a format does not establish decoding quality or speed.
 
 | Workflow | Blood Moon Mac and CLI | Blood Moon web | Comparison and limits |
 | --- | --- | --- | --- |

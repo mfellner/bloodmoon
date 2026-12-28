@@ -10,8 +10,18 @@ done
 (
     cd build/web
     blood pkg fetch
-    blood build --target wasm32-unknown-unknown --emit cdylib -o ../site/engine.wasm
+    blood build --target wasm32-unknown-unknown --emit cdylib -o engine.wasm
 )
+# WABT is build-only. Keep the tool and unlinked binary out of Pages.
+mkdir -p build/link
+if ! cmp -s web/link/package-lock.json build/link/package-lock.json ||
+   ! cmp -s web/link/package.json build/link/package.json ||
+   [ ! -f build/link/node_modules/wabt/index.js ]; then
+    cp web/link/package*.json build/link/
+    (cd build/link && npm ci --no-fund --no-audit --ignore-scripts --prefer-offline)
+fi
+cp web/link/*.mjs build/link/
+node build/link/static-calls.mjs build/web/engine.wasm build/site/engine.wasm
 cp -R site/blood site/style.css site/guide.css site/moon.png site/cover-mobile.jpg build/site/
 cp assets/orion.jpg assets/banner.png LICENSE build/site/
 

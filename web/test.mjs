@@ -17,7 +17,8 @@ assert.match(html,/href="\/docs\/"/)
 for (const path of ['app/index.html','docs/index.html','cover-mobile.jpg','banner.png','moon.png','editor.wasm','host/dom.mjs','host/task.mjs','style.css','guide.css']) {
   assert.ok((await readFile('build/site/'+path)).length > 0)
 }
-const wasm = await WebAssembly.compile(await readFile('build/site/engine.wasm'))
+const engine = process.argv.includes('--unlinked') ? 'build/web/engine.wasm' : 'build/site/engine.wasm'
+const wasm = await WebAssembly.compile(await readFile(engine))
 assert.deepEqual(WebAssembly.Module.imports(wasm), [])
 // Only the reusable browser host ships script modules.
 const paths = await readdir('build/site',{recursive:true})

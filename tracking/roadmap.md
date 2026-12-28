@@ -2,9 +2,11 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The current preview is [v0.4.5](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.5), Mac build 35. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The current preview is [v0.4.6](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.6), Mac build 36. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
+
+- [x] [Retry a failed worker or engine load and cancel during compilation](web-ux.md#worker-startup-and-recovery)
 
 - [x] [Compare every quality row on 420 exposures and time keyboard review through offscreen Metal submission](holomon.md#whole-night-quality-and-review)
 

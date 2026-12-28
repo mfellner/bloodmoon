@@ -2,6 +2,12 @@
 // Events and commands are UTF-8 JSON string arrays. Binary data stays out
 // of the UI heap. A result buffer is valid only during its completion event.
 const by = id => document.getElementById(id)
+const revision = new URL(import.meta.url).search
+function versioned(path) {
+  const url = new URL(path,import.meta.url)
+  url.search = revision
+  return url.href
+}
 const encoder = new TextEncoder(), decoder = new TextDecoder()
 const files = new Map()
 let sequence = 0, worker, active, latest
@@ -15,25 +21,45 @@ function remember(file) {
 function select(id, list) {
   if (list.length) send('files',id,...Array.from(list).flatMap(remember))
 }
-function run(job) {
+// Compile the module in the document realm. Only the module crosses to
+// the worker. Instances and their mutable heaps belong to individual jobs.
+let compiled
+async function run(job) {
   if (active) { latest = job; return }
-  active = job
-  worker ??= new Worker(new URL('./task.mjs'+new URL(import.meta.url).search,import.meta.url), {type:'module'})
-  worker.onmessage = e => {
+  const ticket = new AbortController()
+  active = ticket
+  function finish(error='',message='',bytes) {
+    if (active !== ticket) return
     active = null
+    if (worker) worker.onmessage = worker.onerror = worker.onmessageerror = null
     if (latest) {
       const next = latest
       latest = null
       run(next)
-    } else send('done',job.id,e.data.error || '',e.data.message || '',e.data.bytes)
+    } else send('done',job.id,error,message,bytes)
   }
-  worker.onerror = () => {
-    stop()
-    send('done',job.id,'Worker unavailable. Please reload.')
+  function failed() {
+    if (active !== ticket) return
+    ticket.abort()
+    worker?.terminate()
+    worker = null
+    finish('Could not start the worker. Try again.')
   }
-  worker.postMessage(job)
+  try {
+    worker ??= new Worker(versioned('./task.mjs'), {type:'module'})
+    worker.onmessage = ({data})=>finish(data.error,data.message,data.bytes)
+    worker.onerror = worker.onmessageerror = failed
+    if (compiled?.url !== job.url) {
+      const response = fetch(job.url,{signal:ticket.signal})
+      const module = await WebAssembly.compileStreaming(response)
+      if (active !== ticket) return
+      compiled = {url:job.url,module}
+    }
+    worker.postMessage({...job,module:compiled.module})
+  } catch { failed() }
 }
 function stop() {
+  active?.abort()
   worker?.terminate()
   worker = active = latest = null
 }
@@ -75,7 +101,7 @@ function perform([op,id,x,y,...p], bytes, event) {
       break
     case 'run': {
       const [keys,argument,a,b,header,capacity] = p
-      run({id,url:x+new URL(import.meta.url).search,files:keys.split(',').map(k=>files.get(k)),symbol:y,argument,
+      run({id,url:versioned(x),files:keys.split(',').map(k=>files.get(k)),symbol:y,argument,
            a:+a,b:+b,header:+header,capacity:+capacity})
       break
     }

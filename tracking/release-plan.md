@@ -171,3 +171,7 @@ A third test interrupts the process before the final scan. After a successful fi
 ## Review throughput
 
 Use the [whole-night experiment](holomon.md#whole-night-quality-and-review). Require a lower median elapsed time on five alternating pairs, byte-identical CSV, matching selection and reference, and identical green-plane star detection when unrelated red and blue planes change. Compare mono and RGB on the same artificial field. After an automatic preview, the linear FITS download must be unchanged. Record the slowest step with the p95. An offscreen measurement alone leaves the live interaction milestone open.
+
+### Worker startup
+
+Use the [cold launch and retry procedure](web-ux.md#worker-startup-and-recovery) after a change to the engine or browser adapter. Keep the 30-start gate, count hidden restarts as failures, record the runtime and distinguish live deployments from loopback checks. Preserve CLI and native regression checks even for changes confined to the browser.

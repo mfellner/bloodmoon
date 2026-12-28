@@ -48,3 +48,31 @@ In production build 32, clicking Stack during startup sometimes left Orion in De
 Safari on an iPhone 17 Pro simulator with iOS 26.3.1 showed an accessible release link on each production route. Open editor, tap Measure and rotate. The selected tab and sample remained visible. In landscape (874 × 402 points with browser controls), the fitted square sample was only about 90 points wide. With the Safari tab strip visible it shrank to about 50 points. Keep this gap open. Reclaim image area from the header and caption on short screens. Test the histogram, table and aperture panes, long filenames and a flipped device. Require a fitted square of at least 150 points at that size, all controls reachable, unchanged point of interest, no horizontal page overflow and legible release information.
 
 On a later cold run Safari showed a page failure. The two WebContent reports broke in JavaScriptCore while instantiating the worker's Wasm function table. Reopening the direct editor URL recovered. The adapter was unchanged since build 31. Local loopback trials using the default Orion sample completed 12/12 reloads on build 31, 10/10 with build 34's deployed engine and 12/12 on the build 35 candidate. A test adapter using a synchronous constructor in the worker also completed 12/12. Those comparisons do not isolate the failure. Keep the existing adapter until there is evidence of improvement. Repeat cold starts from Safari, including across a simulator reboot and after following a text fragment. Require zero page exits and a ready, editable image in 30 independent cold launches per supported environment. Keep real devices, spoken feedback and emulation in separate rows.
+
+## Worker startup and recovery
+
+On an iPhone 17 Pro simulator with iOS 26.3.1, the editor could appear ready even after Safari had restarted its content process and requested the page twice. Some runs stopped at Safari's repeated failure screen. JavaScriptCore reports showed worker initialization of a WebAssembly function table. A synchronous constructor, a new worker on every request and compiling every time each reproduced the failure. Do not count warm frame reloads as independent cold starts.
+
+The browser now streams and compiles the engine from the document, then passes the resulting module to a worker. That worker retains the compiled module by versioned URL. Every task instantiates its own mutable memory. Abort the pending fetch and terminate the worker on cancellation. A late compile must leave the new task alone. Keep only the newest queued request. After a load or worker error the user can retry in the same tab.
+
+Prototype runs loading only the image passed 30 and 35 starts, but a build which sent a fresh module to every job still reloaded on the first attempt. With worker reuse there were 60 consecutive ready states. Adding a live Screen stretch action exposed further page failures. Separate reports involved the dynamic loader and JavaScriptCore string operations. Keep URLs as complete URL values and retain one compiled module per active URL. This is a tested change to the host. The platform cause has not been established.
+
+### Repeat the tests
+
+- Run `make web-test`. The Node worker check transfers a real compiled Wasm module by structured clone and checks all rendered samples. There must be no download by the worker.
+- With Playwright, Chrome and WebKit installed, run `node tests/startup.cjs` locally, then `node tests/startup.cjs https://bloodmoonastro.com`. The local test serves only the generated site on loopback. A delayed request, a failed engine request and a failed worker request each have to leave Open usable in the same tab. Check that the selected input remains after another display operation and that same-origin requests are reads.
+- For iOS use a disposable simulator named with the prefix `BloodMoon-Release-`. Boot it, complete Safari's first-run setup, start the serve-sim CLI for that device only, then pass its UDID and the path to `serve-sim-cli.js`. The trial used serve-sim 0.1.50. Use the same revision as the generated pages. Never target a personal simulator. Each trial terminates MobileSafari on that device, opens an independent page, requires the current version and ready image, taps Screen stretch once and checks the updated preview state through the accessibility tree. The local check also requires one document and one engine request per launch. Record any crash reports from the device. Close the helper and shut down and delete the test simulator after testing.
+
+```sh
+rev=$(git rev-parse --short=8 HEAD)
+python3 tests/safari-cold.py "$QA_DEVICE" "$SERVE_SIM_CLI" "$rev" --count 30
+python3 tests/safari-cold.py "$QA_DEVICE" "$SERVE_SIM_CLI" "$rev" --count 30 --live
+```
+
+An accessibility tree is useful for detecting state changes. Spoken feedback, physical input and timing to actual display require separate checks. Production requests are observed through Safari's UI and crash reports. Only the local server can count requests directly.
+
+### Fixed worker table
+
+Retaining the module and changing URL construction still allowed a failure in `Wasm::Table::set` during another set of trials. The import-free image engine has eight immutable function slots and a reserved null. At build time, use the [locked tool](../web/link/static-calls.mjs) to replace each indirect call with a checked direct dispatch. The browser does no linking. Unsupported table layouts stop the build. Null, wrong-type and out-of-range calls must still trap. The worker tests exercise the original and published module on the same fixtures.
+
+A pair of iPhone 17 Pro simulators on iOS 26.3.1 each passed 30 consecutive cold starts with the linked module. Median times to the observed ready state were 2.040 and 2.058 seconds. Both trials included a working Screen stretch action, one local HTML request and one engine request per launch, and no new matching crash reports. Repeat after any worker build change. Count a diagnostic by its capture time because the system can update old reports. Simulator results cannot rule out failures in other Safari environments.

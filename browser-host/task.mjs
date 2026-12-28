@@ -25,11 +25,11 @@ export async function execute(module, {files, symbol, argument, a, b, header, ca
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  const cache = new Map()
+  let compiled
   self.onmessage = async ({data}) => {
     try {
-      if (!cache.has(data.url)) cache.set(data.url, await WebAssembly.compileStreaming(fetch(data.url)))
-      const result = await execute(cache.get(data.url), data)
+      if (!compiled || compiled.url !== data.url) compiled = {url:data.url,module:data.module}
+      const result = await execute(compiled.module, data)
       self.postMessage(result, result.bytes ? [result.bytes] : [])
     } catch (e) {
       self.postMessage({error: e instanceof WebAssembly.RuntimeError || e instanceof RangeError

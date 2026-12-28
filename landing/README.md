@@ -4,12 +4,14 @@
 
 ## Build and preview
 
-Install [Blood 0.0.25](../README.md#2-install-blood), Git, Make, Node.js 22 or later, Python 3 and LLD. On macOS, `brew install lld` supplies `wasm-ld`. Run these commands from the repository root.
+Install [Blood 0.0.25](../README.md#2-install-blood), Git, Make, Node.js 22 or later with npm, Python 3 and LLD. On macOS, `brew install lld` supplies `wasm-ld`. Run these commands from the repository root.
 
 ```sh
 make web-test
 python3 -m http.server 8759 --bind 127.0.0.1 --directory build/site
 ```
+
+The first build uses `npm ci` with lifecycle scripts disabled to install the locked WABT build tool under `build/link`. The [static call pass](../web/link/static-calls.mjs) replaces the fixed worker table with checked direct calls. A change to the linker's table shape can stop the build. Inspect that change before updating the pass. Run `make web-test` against both the original and shipped engines. Neither WABT nor the intermediate module ships on Pages.
 
 Open [the preview](http://127.0.0.1:8759/) and choose **Open editor**. Rebuild after changing source. A worker requires HTTP or HTTPS. The server must serve both modules as `application/wasm`.
 

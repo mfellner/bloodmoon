@@ -38,7 +38,10 @@ web:
 	sh web/build.sh
 
 web-test: web
+	node build/link/check.mjs
+	node web/test.mjs --unlinked
 	node web/test.mjs
+	node web/worker-check.mjs
 
 .PHONY: mac-test
 mac-test: test app
