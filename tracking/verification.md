@@ -98,3 +98,17 @@ Installed CLI restart on 353 Holomon lights took 5.936 seconds and 44,105,728 by
 [0.4.6](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.6) · [a8e22343](https://github.com/mfellner/bloodmoon/commit/a8e22343d071ddcdba3f0dffab103a5098674e60). [Pages](https://github.com/mfellner/bloodmoon/actions/runs/52327360711) and [Apple silicon](https://github.com/mfellner/bloodmoon/actions/runs/52327360959) passed. The first Mac attempt lacked capacity before checkout. The installed app, external CLI, production links and peeled annotated tag agreed. The downloaded ZIP SHA-256 was `1983c00c2ee48039424dce8fb7316e8b1276ff5700275e50eed6d51db01aecf4`. All 157 files matched. The source rebuilt and reproduced the calibration result.
 
 Next verify the Bayer preview on the installed app, CLI and production browsers, then continue the short-screen and calibration work. Keep launch reliability, keyboard use and physical accessibility in the verification queue.
+
+## Landscape interaction · build 38
+
+[Rotation, pinch and hit tests](web-ux.md#landscape-review-and-pinch-zoom) caught the 71-pixel fitted image, scale and pan loss, displaced pinch, short targets and obscured first file. Both browsers passed the updated checks at six sizes. Four short landscape layouts also passed the cross-midnight match, undo, pin, reverse relinking and master download. In the iPhone 17 Pro simulator a 0.4.8 development build retained Measure and the release link across rotation. Repeat on the release revision. Keep physical checks open.
+
+### More room for touch controls
+
+Adding portrait and compact checks to the landscape scenario found short targets, clipped status actions and a frame list less than 18 pixels tall at 320 × 568. [The expanded trial](web-ux.md#portrait-and-compact-controls) includes both tool layouts, a pinned frame and exclusion, the three workspace heights, the result and a two-contact zoom. Both browser engines passed. Keep the hardware and accessibility checks open.
+
+## Release receipt for build 37
+
+[0.4.7](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.7) · [19a63c7b](https://github.com/mfellner/bloodmoon/commit/19a63c7b3a72a5852af198daf202044f8aea0479). [Apple silicon](https://github.com/mfellner/bloodmoon/actions/runs/52332537960) and [Pages](https://github.com/mfellner/bloodmoon/actions/runs/52332537902) passed. The annotated tag, installed app and CLI, three deployed version links and published source agreed. The 161 tracked files matched the downloaded ZIP, SHA-256 `8683be5addc1281a060ff5da7e1fb43a303d966537664587ee978bb42b0affa8`. It rebuilt with the pinned compiler, passed the local signature check and reproduced the calibration fixture. This is a source preview. Distribution signing, live About and spoken VoiceOver still need verification.
+
+All 20 published files matched the deployment artifact and the deployed modules passed the smoke and worker suite. The installed [Bayer comparison](bayer.md) matched the nine charts, the raw master, transformed crop and both 18,776,064-value RGB outputs exactly. The Holomon restart again matched all 2,174,144 samples. Production passed relinking, rejection, cancellation, retry, undo and FITS reopen. Safari in simulation missed Ready at launch 25 on the first live run, without a corresponding WebContent report. A diagnostic repeat and another complete production run on a second simulator passed 30 consecutive launches each. Keep this intermittent timeout under investigation. Next check the viewport changes in build 38 on the installed and published revision.

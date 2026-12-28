@@ -764,11 +764,11 @@ priv fn docs_page() -> web.Document {
                 v.text("Adjust exposure, black and white points, midtones, asinh stretch and color. Type a value or double-click a slider to restore its starting value. Open Curves for finer control.")
             }
             v.el("li") { v =>
-                v.text("Tap or click the image to zoom and drag to pan. On a phone you can also pinch to zoom. Scroll the controls below the photo for more tools. ")
+                v.text("Tap a detail to zoom toward it or pinch with two fingers around a star. Drag to pan. In portrait, scroll below the photo for tools. On a short landscape screen, scroll the panel on the right. When reviewing frames, look for the frame type and Undo exclusion in the top bar. Look below the photo for the selected exposure, its inclusion state and the reference number. ")
                 v.el("strong") { v =>
                     v.text("Before")
                 }
-                v.text(" or B shows the input. Press again to restore your previous display. Fit scales relative to the available space. 1:1 maps one image pixel to one CSS pixel. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo, or expand Edit history below the inspector. On a portrait phone, drag the handle under the image or use More image, More tools and Split view in the footer to change the workspace height.")
+                v.text(" or B shows the input. Press again to restore your previous display. Fit scales relative to the available space. 1:1 keeps one image pixel per CSS pixel as you rotate. The same point stays centered when the edges allow it. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo, or expand Edit history below the inspector. On a portrait phone, drag the handle under the image or use More image, More tools and Split view in the footer to change the workspace height.")
             }
         }
         v.el("h2") { v =>

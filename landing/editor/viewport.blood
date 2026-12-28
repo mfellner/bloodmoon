@@ -4,6 +4,8 @@ pub struct Viewport {
     width: f64 = 0.0
     height: f64 = 0.0
     zoom: f64 = 1.0
+    scale: f64 = 0.0
+    actual: bool = false
     x: f64 = 0.0
     y: f64 = 0.0
     point: bool = false
@@ -21,12 +23,26 @@ pub struct Viewport {
     bx: f64 = 0.0
     by: f64 = 0.0
     distance: f64 = 0.0
+    start_zoom: f64 = 1.0
+    anchor_x: f64 = 0.0
+    anchor_y: f64 = 0.0
+    dragged: bool = false
 }
 
 pub fn Editor.layout(mut s: Editor) {
     let info = if s.reviewing { s.frame_info() } else { s.info.clone() }
     if info.is_empty() || s.viewport.width < 13.0 || s.viewport.height < 3.0 { return }
-    let scale = std.num.min((s.viewport.width-12.0)/info[0],(s.viewport.height-2.0)/info[1])*s.viewport.zoom
+    let fit = std.num.min((s.viewport.width-12.0)/info[0],(s.viewport.height-2.0)/info[1])
+    if s.viewport.actual { s.viewport.zoom = 1.0/fit }
+    let scale = if s.viewport.actual { 1.0 } else { fit*s.viewport.zoom }
+    // Store offsets in CSS pixels, but keep the same detector location
+    // under the center through a resize, zoom, or a switch of workspaces.
+    if s.viewport.scale > 0.0 && scale != s.viewport.scale {
+        let factor = scale/s.viewport.scale
+        s.viewport.x*=factor
+        s.viewport.y*=factor
+    }
+    s.viewport.scale = scale
     let w = info[0]*scale
     let h = info[1]*scale
     let mx = std.num.max(0.0,(w-s.viewport.width)/2.0)
@@ -42,9 +58,39 @@ pub fn Editor.layout(mut s: Editor) {
     s.cmd(["style","canvas","cursor",if s.tab == "measure" { "crosshair" } else if factor > 1.0 { "grab" } else { "zoom-in" }])
 }
 
-pub fn Editor.zoom(mut s: Editor, factor: f64) {
+priv fn Editor.change_scale(mut s: Editor, factor: f64) {
+    s.viewport.actual = false
     if factor == 0.0 { s.viewport.zoom = 1.0 }
     else { s.viewport.zoom = std.num.clamp(s.viewport.zoom*factor,std.num.min(s.viewport.zoom,1.0),std.num.max(s.viewport.zoom,32.0)) }
+}
+
+pub fn Editor.zoom(mut s: Editor, factor: f64) {
+    s.change_scale(factor)
+    s.layout()
+}
+
+// The canvas reports the pointer as a fraction of the displayed image.
+// Record the vector from the image center to a finger or pinch midpoint.
+// Keep this image position under that midpoint until the gesture ends.
+priv fn Editor.anchor_view(mut s: Editor, e: Vec<str>, x: f64, y: f64) {
+    let info = if s.reviewing { s.frame_info() } else { s.info.clone() }
+    if info.len() < 2 { return }
+    s.viewport.start_x = x
+    s.viewport.start_y = y
+    s.viewport.start_zoom = s.viewport.zoom
+    s.viewport.origin_x = s.viewport.x
+    s.viewport.origin_y = s.viewport.y
+    s.viewport.anchor_x = (num(e,5)-0.5)*info[0]*s.viewport.scale+(x-num(e,3))
+    s.viewport.anchor_y = (num(e,6)-0.5)*info[1]*s.viewport.scale+(y-num(e,4))
+}
+
+priv fn Editor.anchored_zoom(mut s: Editor, factor: f64, x: f64, y: f64) {
+    let old = s.viewport.zoom
+    s.change_scale(factor)
+    let change = 1.0-s.viewport.zoom/s.viewport.start_zoom
+    s.viewport.x = s.viewport.origin_x+(x-s.viewport.start_x)+s.viewport.anchor_x*change
+    s.viewport.y = s.viewport.origin_y+(y-s.viewport.start_y)+s.viewport.anchor_y*change
+    s.viewport.scale*=s.viewport.zoom/old
     s.layout()
 }
 
@@ -53,8 +99,10 @@ pub fn Editor.pixel_view(mut s: Editor, star: bool) {
     if info.is_empty() || s.viewport.width < 13.0 || s.viewport.height < 3.0 { return }
     let fit = std.num.min((s.viewport.width-12.0)/info[0],(s.viewport.height-2.0)/info[1])
     let ratio = if star { std.num.max(fit,std.num.min(s.viewport.width,s.viewport.height)/(s.viewport.radius.to_f64()*10.0)) } else { 1.0 }
+    s.viewport.actual = !star
     s.viewport.zoom = ratio/fit
     if star {
+        s.viewport.scale = ratio
         s.viewport.x = (info[0]*0.5-s.viewport.px.to_f64()-0.5)*ratio
         s.viewport.y = (info[1]*0.5-s.viewport.py.to_f64()-0.5)*ratio
     }
@@ -65,12 +113,20 @@ priv fn distance(x: f64, y: f64) -> f64 { std.f64.sqrt(x*x+y*y) }
 
 pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
     if e[0] == "resize" {
+        if s.viewport.width != num(e,2) || s.viewport.height != num(e,3) {
+            s.viewport.first = ""
+            s.viewport.second = ""
+        }
         s.viewport.width = num(e,2)
         s.viewport.height = num(e,3)
         s.layout()
         return
     }
-    if s.busy || (!s.reviewing && s.info.is_empty()) { return }
+    if s.busy || (!s.reviewing && s.info.is_empty()) {
+        s.viewport.first = ""
+        s.viewport.second = ""
+        return
+    }
     if e[0] == "wheel" {
         s.cmd(["prevent",""])
         s.zoom(std.f64.exp(-num(e,2)*0.002))
@@ -82,6 +138,7 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
     if e[0] == "pointerdown" {
         if s.viewport.first.is_empty() {
             s.viewport.first = id.clone()
+            s.viewport.dragged = false
             s.viewport.start_x = x
             s.viewport.start_y = y
             s.viewport.origin_x = s.viewport.x
@@ -91,11 +148,12 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
     if id == s.viewport.first { s.viewport.ax = x; s.viewport.ay = y }
     else if id == s.viewport.second { s.viewport.bx = x; s.viewport.by = y }
     else { return }
+    if distance(x-s.viewport.start_x,y-s.viewport.start_y) > 4.0 { s.viewport.dragged = true }
     if e[0] == "pointerup" || e[0] == "pointercancel" {
         let single = s.viewport.second.is_empty()
         s.viewport.first = ""
         s.viewport.second = ""
-        if !single || e[0] == "pointercancel" || distance(x-s.viewport.start_x,y-s.viewport.start_y) > 4.0 { return }
+        if !single || e[0] == "pointercancel" || s.viewport.dragged { return }
         if s.reviewing && s.align == "track" {
             let at = s.position(s.selected)
             if at >= s.frames.len() || s.shown != s.selected || !s.frames[at].on || s.frames[at].role != "L" {
@@ -119,8 +177,10 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
             }
             s.recap()
         } else if s.reviewing || s.tab != "measure" {
-            let factor = if s.viewport.zoom == 1.0 { 2.0 } else { 0.0 }
-            s.zoom(factor)
+            if s.viewport.zoom == 1.0 {
+                s.anchor_view(e,x,y)
+                s.anchored_zoom(2.0,x,y)
+            } else { s.zoom(0.0) }
         } else if s.history.view == "original" {
             s.status("Turn off Before to measure the processed frame.",true)
         } else if s.task.is_empty() {
@@ -131,8 +191,15 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
         }
     } else if !s.viewport.second.is_empty() {
         let d = std.num.max(1.0,distance(s.viewport.ax-s.viewport.bx,s.viewport.ay-s.viewport.by))
-        if e[0] == "pointermove" { let factor = d/s.viewport.distance; s.zoom(factor) }
-        s.viewport.distance = d
+        let cx = (s.viewport.ax+s.viewport.bx)*0.5
+        let cy = (s.viewport.ay+s.viewport.by)*0.5
+        if e[0] == "pointerdown" {
+            s.anchor_view(e,cx,cy)
+            s.viewport.distance = d
+        } else if e[0] == "pointermove" && s.viewport.distance > 0.0 {
+            let factor = (d/s.viewport.distance)*(s.viewport.start_zoom/s.viewport.zoom)
+            s.anchored_zoom(factor,cx,cy)
+        }
     } else {
         s.viewport.x = s.viewport.origin_x+x-s.viewport.start_x
         s.viewport.y = s.viewport.origin_y+y-s.viewport.start_y

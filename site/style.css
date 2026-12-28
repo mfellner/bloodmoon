@@ -193,7 +193,8 @@ dialog .primary{width:100%;padding:11px}
 #rows button:first-of-type{background:none;font-size:13px}
 #rows button{padding:6px;min-height:36px;font-size:12px}
 #rows small{display:block;overflow:hidden;text-overflow:ellipsis;margin-top:3px;font-size:10px}
-#rows input:not(:checked)+button small{color:#ffb49d}
+#rows label{display:grid;place-items:center;cursor:pointer}
+#rows label:has(input:not(:checked))+button small{color:#ffb49d}
 #reference,#frameState{font:12px/1.5 var(--mono);color:#ffc1b5;overflow-wrap:anywhere}
 #empty{text-align:center;width:min(88%,360px);padding:14px}
 #empty h2{margin-top:0;font-size:20px}
@@ -348,7 +349,7 @@ dialog .primary{width:100%;padding:11px}
  #reviewTabs button{min-height:35px}
 }
 @media(max-width:730px) and (orientation:portrait){
- #main.stacking[data-sheet="1"]{grid-template-rows:minmax(0,1fr) min(39%,225px)}
+ #main.stacking[data-sheet="1"]{grid-template-rows:minmax(0,1fr) 245px}
 }
 
 @media(max-width:730px) and (orientation:portrait){
@@ -381,3 +382,136 @@ dialog .primary{width:100%;padding:11px}
 }
 #prediction{position:absolute;width:24px;height:24px;border:1.5px solid #6affdb;border-radius:50%;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;transform:translate(-50%,-50%);pointer-events:none}
 #main:not(.stacking) #prediction{display:none}
+
+/* With the browser bars visible, a landscape phone can have less than
+   300 points of vertical space. Put the tools beside the photograph. */
+@media(max-height:460px) and (orientation:landscape){
+ #bar{height:46px;padding:0 10px;gap:8px}
+ #bar button{min-height:44px;padding:4px 8px;font-size:12px}
+ #bar .brand{font-size:0;gap:0}
+ #bar .brand img{width:28px;height:28px}
+ #bar nav{display:none}
+ #bar #export{margin-left:auto}
+ #bar .files{gap:4px;margin:0}
+ main{grid-template-columns:minmax(0,1fr) clamp(254px,38%,332px);grid-template-rows:minmax(0,1fr)}
+ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ footer{height:calc(28px + env(safe-area-inset-bottom));padding:0 12px env(safe-area-inset-bottom);font-size:11px}
+ #privacy{display:none}
+ .stage{grid-template-columns:68px minmax(0,1fr) 59px;grid-template-rows:repeat(4,minmax(0,1fr));align-items:stretch}
+ .stage .toolbar,.stacking #reviewNav{display:contents}
+ .toolbar .divider,.toolbar .spacer,.toolbar #before svg,.toolbar #screen svg{display:none}
+ .toolbar button,#reviewNav button,.toolbar #fit,.toolbar #actual{
+   grid-column:1;min-height:0;min-width:0;padding:1px 3px;white-space:normal;
+   font-size:11px;line-height:1.15;align-self:stretch
+ }
+ .toolbar #minus,.toolbar #plus{font-size:20px}
+ .toolbar :is(#minus,#fit,#plus,#actual),.toolbar #fit,.toolbar #actual{grid-column:3}
+ #undo,#prev,#minus{grid-row:1}
+ #redo,#next,#fit{grid-row:2}
+ #before,#includeCurrent,#plus{grid-row:3}
+ #screen,#actual{grid-row:4}
+ #viewport{grid-area:1/2/5/3;margin-bottom:44px}
+ .caption{grid-area:4/2/5/3;align-self:end;height:44px;padding:0 3px;gap:4px}
+ .stacking .caption{display:contents}
+ .stacking #reviewCaption{grid-area:4/2/5/3;align-self:end;height:44px;padding:6px 3px}
+ .stacking #match{grid-area:4/1/5/2;white-space:normal;padding:3px}
+ #tabs button,#resultActions button{min-height:44px}
+ #reviewBody #rows>div{padding:1px}
+ #reviewBody #rows label{flex:0 0 44px;min-height:44px}
+ #reviewBody #role{appearance:none;min-height:44px;margin:0;padding:4px 20px 4px 8px}
+ #workspacePane0>label:has(#role){position:relative}
+ #workspacePane0>label:has(#role)::after{
+   content:"";position:absolute;right:10px;top:calc(50% - 5px);
+   width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;
+   transform:rotate(45deg);pointer-events:none
+ }
+ #reviewBody #rows button{min-width:44px;min-height:44px;padding:4px}
+ #runStack #stackSummary{min-height:44px}
+ #runStack{padding:1px 0;gap:1px 4px}
+ .caption strong{font-size:12px}
+ #displayMode,#dimensions,#frameState{font-size:10px}
+ .caption a{display:none}
+ #tabs{margin:4px 8px 0}
+ .scroll{padding:0 12px 12px}
+ #review{padding:0 9px}
+ #reviewTabs button{min-height:44px}
+ #review .heading{margin:2px 0}
+ #review .heading h2{font-size:13px}
+ #review .heading button{min-height:44px;padding:5px 8px}
+ #resultActions{gap:3px;width:100%}
+ #resultActions button{flex:1;padding:2px 3px;font-size:11px;white-space:normal;line-height:1.15}
+ #runStack #integrate{min-height:44px;padding:4px}
+}
+@media(max-height:360px) and (orientation:landscape){
+ /* Move the review actions into the space left by disabled file
+    controls. In wide enough windows the role fits between the groups. */
+ body:has(#main.stacking) #bar :is(#open,#export):disabled{display:none}
+ #main.stacking #review .heading{
+   display:flex;position:absolute;top:1px;right:calc(10px + env(safe-area-inset-right));
+   margin:0;height:44px;gap:6px
+ }
+ #main.stacking #review .heading h2{display:none}
+ #review .heading button{min-height:44px}
+ #runStack #stackSummary{max-width:112px}
+ #reviewBody label{font-size:12px}
+ #reviewBody{padding:2px;scroll-padding-block:3px}
+ #reviewBody .pair button{white-space:normal;line-height:1.15}
+}
+@media(min-width:568px) and (max-height:360px) and (orientation:landscape){
+ #workspacePane0>label:has(#role){
+   position:absolute;top:1px;left:50%;transform:translateX(-50%);
+   width:174px;height:44px;margin:0;gap:4px
+ }
+ #workspacePane0>label #role{width:78px}
+ #workspacePane0:has(#undoChoice:not([hidden]))>label:has(#role){
+   width:78px;left:calc(50% - 48px);font-size:0
+ }
+ #workspacePane0 #undoChoice{
+   position:absolute;top:1px;left:calc(50% - 4px);width:100px;
+   height:44px;padding:2px 3px;white-space:normal;line-height:1.15;font-size:12px
+ }
+}
+
+/* Keep the toolbar reachable on portrait phones and compact tablets. */
+@media(max-width:850px) and (min-height:461px),(pointer:coarse) and (min-height:461px){
+ #bar button,.toolbar button,.toolbar #fit,.toolbar #actual,#reviewNav button,
+ #tabs button,#reviewTabs button,#review .heading button,#runStack button,
+ #runStack #stackSummary,#resultActions button,.caption #match{min-width:44px;min-height:44px}
+ #reviewBody #rows label{flex:0 0 44px;min-height:44px}
+ #reviewBody #undoChoice{min-height:44px}
+ #reviewBody #rows button{min-width:44px;min-height:44px}
+ #reviewBody select,#reviewBody .pair button{min-height:44px}
+ #plot button{min-width:44px}
+}
+@media(max-width:850px) and (min-height:461px){
+ .toolbar{gap:0;padding:0 4px}
+ .toolbar .divider{display:none}
+ .toolbar button,.toolbar #fit,#reviewNav button{padding:3px}
+ .toolbar #screen{white-space:normal;line-height:1.15;max-width:76px}
+ #reviewNav{gap:0}
+}
+@media(max-width:730px) and (min-height:461px){
+ .stage{grid-template-rows:44px minmax(0,1fr) 44px}
+ #review .heading button{padding:4px 6px}
+}
+@media(max-width:389px) and (min-height:461px){
+ .toolbar{padding:0}
+ .toolbar #screen{width:44px;font-size:10px;padding:2px}
+}
+@media(max-width:351px) and (min-height:461px){
+ .stage{position:relative}
+ .toolbar #actual{position:absolute;right:0;bottom:0;z-index:2}
+ .caption{padding:0 48px 0 6px}
+}
+/* A long source name may shrink the text next to an action, never
+   the action itself. Preserve the full label while loading or pinned. */
+.caption #match,footer button{flex:none}
+footer #status{min-width:0;overflow-wrap:anywhere}
+@media(max-width:730px) and (orientation:portrait){
+ footer{height:calc(46px + env(safe-area-inset-bottom))}
+ footer #sheet{min-height:44px}
+}
+@media(max-width:850px),(pointer:coarse){
+ footer:has(#cancel:not([hidden])){min-height:calc(46px + env(safe-area-inset-bottom))}
+ footer #cancel{min-height:44px}
+}

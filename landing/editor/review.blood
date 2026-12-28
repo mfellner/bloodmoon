@@ -231,7 +231,8 @@ pub fn Editor.recap(mut s: Editor) {
     if index < amount {
         let f = s.frames[index].clone()
         let inclusion = if f.on { "Included" } else { "Excluded" }
-        let state = if f.id == run.reference { " · Reference" } else { "" }
+        let state = if s.align == "track" || s.align == "off" || ref >= amount { "" }
+            else if f.id == run.reference { " · Reference" } else { " · Ref ${ref+1}" }
         s.text("frameState","${index+1} / $amount · $inclusion$state")
         s.text("frameName",f.name)
         s.text("includeCurrent",if f.on { "Exclude" } else { "Include" })
@@ -263,10 +264,12 @@ priv fn Editor.rows(mut s: Editor) {
     for f in s.frames {
         let id = f.id.clone()
         v.div { v =>
-            v.el("input") { v =>
-                v.id("include-$id")
-                v.type_attr("checkbox")
-                v.aria_label("Include ${f.name}")
+            v.el("label") { v =>
+                v.el("input") { v =>
+                    v.id("include-$id")
+                    v.type_attr("checkbox")
+                    v.aria_label("Include ${f.name}")
+                }
             }
             v.button { v =>
                 v.id("pickframe-$id")

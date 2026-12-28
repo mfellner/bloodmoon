@@ -81,8 +81,16 @@ def trial(args):
         return result.stdout.decode() if result.returncode==0 else ''
 
     def wait_for(*labels):
+        began = time.monotonic()
+        observed = []
+        markers = ('Loading Orion', 'Processing', 'Cancel', 'Cannot load', 'Failed',
+                   'Could not', 'Ready', 'Automatic display stretch', 'offline')
         for _ in range(16):
             tree = control('ax','--refs','--text')
+            # Log only known states of the test app, never a full screen tree.
+            state = tuple(key for key in markers if key in tree) if tree else ('AX unavailable',)
+            if not observed or state != observed[-1][1]:
+                observed.append((round(time.monotonic()-began, 2), state))
             if 'A problem repeatedly' in tree:
                 raise RuntimeError('Safari reported a failed page')
             if not args.live and '/engine.wasm' not in calls:
@@ -90,7 +98,8 @@ def trial(args):
             if all(label in tree for label in labels):
                 return tree
         missing=[x for x in labels if x not in tree]
-        raise RuntimeError(f"Missing {missing}, documents {calls.count('/app/')}, engines {calls.count('/engine.wasm')}")
+        traffic = "live" if args.live else f"documents {calls.count('/app/')}, engines {calls.count('/engine.wasm')}"
+        raise RuntimeError(f"Missing {missing}, {traffic}, states by elapsed seconds {observed}")
 
     # Terminate only MobileSafari in the explicitly named disposable simulator.
     cmd = ['xcrun','simctl']

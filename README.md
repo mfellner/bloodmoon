@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.7 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.7) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.8 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.8) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -16,13 +16,15 @@ The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The 
 
 Once **Open** and **Stack** become available you can start immediately, even while Orion is loading. Choosing a local file or entering Stack stops the initial sample. A load you started yourself still has a **Cancel** button. If the engine or worker fails to start, retry **Open** or **Stack** without reloading the tab. No photo is sent to the server.
 
-1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch to zoom and scroll the controls below the photo. Choose **Open** for a local image, or drop multiple exposures to review a stack.
+1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch around a star to zoom. Scroll the tools below the photo in portrait or beside it in landscape. Choose **Open** for a local image, or drop multiple exposures to review a stack.
 2. Try **Auto** and adjust **Exposure**. Use **Before** to compare. For linear FITS, **Screen stretch** reveals faint signal without changing the underlying samples.
 3. Choose **Export** and decide what to keep. **Share picture** uses Light. **Save processed master** keeps enabled Process steps and skips Light and Screen stretch. **Save input samples** keeps the original values. **Save screen stretch** makes the preview a picture. **Save recipe** preserves settings without pixels. Choose the file type and a name, then download.
 
 The web editor asks before replacing edits or a new stack. **Keep current** preserves your undo history. Save important files before leaving the tab.
 
 Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. **Save history** stores up to 64 undo and redo states in a portable `.bmedits` file. Reopen the original pixels and choose **Restore history** on Mac or web. Save the original master separately. History files exclude external-file operations and have a 256 KiB limit. For crash recovery, enable **Auto-save edits** in History for the open image. Reopen the same pixels in a fresh editor and choose **Recover last**. There is one local slot per Mac account or browser profile. Editing another image with auto-save enabled can replace it. Keep separate history files for projects you want to revisit.
+
+Tap a detail at **Fit** to zoom toward it. Drag to pan. **1:1** keeps one image pixel per CSS pixel through rotation. The viewer keeps the same point centered until it reaches the edge. In a short landscape window, look under the image for the selected exposure, its inclusion state and the reference number. **Add frames** and **Clear** move to the top on the shortest screens. The frame type and **Undo exclusion** can also appear there.
 
 On a portrait phone, drag the divider below the image or tap **More image** or **More tools** in the footer to change how much space each gets.
 
@@ -36,7 +38,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.7 (build 37) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.8 (build 38) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -54,13 +56,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.7 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.7.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.8 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.8.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.7" &&
+cd "$HOME/Downloads/bloodmoon-0.4.8" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"

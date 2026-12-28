@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.7 build 37
+## Current preview · 0.4.8 build 38
+
+[Landscape review and pinch zoom](web-ux.md#landscape-review-and-pinch-zoom) keep the photo, selection and reference visible on short screens. Verify small targets with assistive technology and repeat on physical phones.
+
+## Prior preview · 0.4.7 build 37
 
 [Raw color and calibrated registration](bayer.md) use the same stored phase for CLI, app and Wasm. Validate independent fields with matched darks before closing the camera and color goals. Keep full-sequence web capacity and the [short Safari layout](web-ux.md#simulated-iphone-safari--build-34) open.
 

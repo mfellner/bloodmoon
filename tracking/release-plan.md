@@ -179,3 +179,7 @@ Use the [cold launch and retry procedure](web-ux.md#worker-startup-and-recovery)
 ## Bayer FITS through registration
 
 Use the [Whirlpool comparison](bayer.md). Refuse mixed sensor phases and duplicate metadata, preserve raw masters and verify direct color conversion leaves the WCS intact. Require exact native and Wasm fixture agreement, field error at most one float32 rounding step and identical bytes after checkpoint replay. Repeat on a different camera with dark, bias and flat controls before making a field-color claim.
+
+### Landscape review
+
+Run the [viewport and contact checks](web-ux.md#landscape-review-and-pinch-zoom), then test both orientations on a phone. Require an unobscured selected frame, reference and inclusion state. Verify that pinch, pan and rotation never create an aperture or change an exposure flag. Record any target smaller than 44 CSS pixels and confirm access with touch and assistive technology.

@@ -76,3 +76,32 @@ An accessibility tree is useful for detecting state changes. Spoken feedback, ph
 Retaining the module and changing URL construction still allowed a failure in `Wasm::Table::set` during another set of trials. The import-free image engine has eight immutable function slots and a reserved null. At build time, use the [locked tool](../web/link/static-calls.mjs) to replace each indirect call with a checked direct dispatch. The browser does no linking. Unsupported table layouts stop the build. Null, wrong-type and out-of-range calls must still trap. The worker tests exercise the original and published module on the same fixtures.
 
 A pair of iPhone 17 Pro simulators on iOS 26.3.1 each passed 30 consecutive cold starts with the linked module. Median times to the observed ready state were 2.040 and 2.058 seconds. Both trials included a working Screen stretch action, one local HTML request and one engine request per launch, and no new matching crash reports. Repeat after any worker build change. Count a diagnostic by its capture time because the system can update old reports. Simulator results cannot rule out failures in other Safari environments.
+
+## Landscape review and pinch zoom
+
+The WebKit 874 × 296 viewport originally fit the square Orion sample into 71 CSS pixels. A portrait rotation at 1:1 enlarged the 1280-pixel sample to 5012 CSS pixels. Resizing a zoomed preview by half retained the old translation, changing the star at the center. A two-contact gesture displaced its midpoint by 25 pixels vertically. Dragging back to the starting position also looked like a tap.
+
+Short landscape windows now use side controls and a scrollable tool column. The caption shows the selected exposure, inclusion and reference number. A smaller header makes Add and Clear available while reviewing. The Blood viewport stores image scale separately from the Fit multiplier. It keeps pan in image coordinates through changes in scale, constrains it at the image boundary and cancels contact tracking on a resize. A tap at Fit zooms toward the chosen detail. A pinch keeps its target under the moving midpoint. A drag of more than four CSS pixels stays a drag even if it ends at the starting point.
+
+After `make web-test`, use Node with Playwright, WebKit and Chrome available.
+
+```sh
+node tests/landscape.cjs --touch
+node tests/landscape.cjs --touch https://bloodmoonastro.com
+```
+
+Require a fitted width of at least 150 CSS pixels at 874 × 296. Check that the full document fits the viewport and that controls in the test stay visible and hit-testable. Require an exact 1280-pixel width through rotation at 1:1. Keep the third long-named item excluded and the second pinned in all nine layouts. At Fit, start a pinch away from the image center, translate and widen both contacts. Require at most one CSS pixel of midpoint drift, then at most one pixel of center drift after rotating where neither axis is clamped.
+
+WebKit measured 184 pixels at 874 × 296 and 160 at 568 × 272 in the local build. The Chrome emulation recorded 0.0011 pixels of midpoint error and 0.0113 pixels or less of center drift through rotation. These values include CSS layout rounding. The native iOS Safari simulator and physical handsets are distinct tests. Physical touch comfort, browser zoom and VoiceOver still need evaluation. Scrollable sections can contain additional controls.
+
+### Landscape targets
+
+The first redesign fit the image but left controls 34 to 38 pixels tall and a 21 × 20 checkbox. The next layout let header hit areas extend half a pixel outside the document. After enlarging the primary actions, Undo exclusion hid most of the first file. Test with and without that button. At 568 × 272 the hit target for the checkbox must toggle one file, including at a point four pixels from the top left. A second tap must restore the file. The pin and selected filename must survive every resize.
+
+With taller targets, the measured square at Fit was 176 CSS pixels at 874 × 296 and 152 at 568 × 272 in Chrome and WebKit emulation. The test covers the main landscape buttons, the frame type selector and the first row when the selector moves to the header. Each tested landscape action measured at least 44 × 44 and accepted a center hit. The release link remains 28 pixels tall. In that trial the 390 × 844 portrait toolbar and the 760 × 590 compact toolbar retained smaller buttons, including 24 × 36 and 26 × 36 zoom controls. We next extended the test to those toolbars. Pinch drift was under 0.002 CSS pixels. Center shift through rotation was below 0.001 CSS pixels in this trial.
+
+### Portrait and compact controls
+
+Repeat Develop, Stack and the integrated result in both engines at 320 × 568, 355 × 667, 375 × 667, 390 × 844 and 760 × 590 as well as the four landscape sizes. Include height changes using **More image**, **More tools** and **Split view**. Require 44 × 44 CSS pixels per tested button, visible text and a hit at its center. Long filenames may use an ellipsis with the complete original in the title and accessibility text. The release link uses the earlier 28-pixel minimum. Require at least 60 pixels of vertical space in the scrollable frame list, with a complete checkbox reachable after scrolling.
+
+The 320-pixel layout originally shrank **More image** into the status area during loading. **Lock stretch** overflowed its button. Keeping both buttons at their natural width and moving **1:1** beside the caption below 352 pixels made room for the label, status and Cancel. A first pass left only 17.77 pixels for the frame list when **More image** was selected. Reserving 245 pixels for review left 80 for the list. A second WebKit inspection found no clipped action labels in Develop, review or the result at the four widths checked. At 320 × 568 the square sample fits into 88 pixels during split review. Use **More image** or rotate to inspect a star. The final Chrome trial measured under 0.001 CSS pixel of pinch drift and 0.006 CSS pixel of center shift. Other tools in scrolling panels, browser page zoom, screen reader navigation and physical comfort still need checks.
