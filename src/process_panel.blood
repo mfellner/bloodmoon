@@ -103,6 +103,9 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     if key == "debayer" {
         section(mut v,"pattern","SENSOR PATTERN")
         v.row("patterns",ui.Box { gap: 4.0 }) { v =>
+            button(mut v,"sensorAuto","Use file pattern",.Field(3,"auto"),s.command == "auto")
+        }
+        v.row("manualPattern",ui.Box {gap:4.0}) { v =>
             for pattern in ["RGGB","BGGR","GRBG","GBRG"] {
                 button(mut v,pattern,pattern,.Field(3,pattern.clone()),s.command == pattern)
             }

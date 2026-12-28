@@ -1,0 +1,116 @@
+namespace bloodmoon
+
+// Inspect the primary directory before decoding any pixels. A DNG can
+// present a small RGB preview first. Never return that as a raw exposure.
+priv fn dng_directory(b: [u8], at: u64, le: bool) -> (u64,str) fails { Problem } {
+    let count = tiff_number(b,at,true,le)?
+    if at+6+count*12 > b.len() { fail .Format }
+    let version = false
+    let children: Vec<u64> = []
+    for i in 0..count {
+        let p = at+2+i*12
+        if tiff_number(b,p,true,le)? == 50706 {
+            if tiff_number(b,p+2,true,le)? != 1 || tiff_number(b,p+4,false,le)? != 4 || b[p+8] != 1 { fail .Format }
+            version = true
+        }
+    }
+    if !version { return (at,"") }
+    for i in 0..count {
+        let p = at+2+i*12
+        if tiff_number(b,p,true,le)? != 330 { continue }
+        let kind = tiff_number(b,p+2,true,le)?
+        let n = tiff_number(b,p+4,false,le)?
+        if (kind != 4 && kind != 13) || n == 0 || n > 16 || !children.is_empty() { fail .Format }
+        let start = if n == 1 { p+8 } else { tiff_number(b,p+8,false,le)? }
+        for j in 0..n { children.push(tiff_number(b,start+j*4,false,le)?) }
+    }
+    children.push(at)
+    let raw: u64 = 0
+    let pattern = ""
+    for dir in children {
+        let n = tiff_number(b,dir,true,le)?
+        if dir < 8 || dir+6+n*12 > b.len() || n > 4096 { fail .Format }
+        let mosaic = false
+        let full = true
+        for i in 0..n {
+            let p = dir+2+12*i
+            let key = tiff_number(b,p,true,le)?
+            if key == 262 { mosaic = tiff_number(b,p+8,true,le)? == 32803 }
+            if key == 254 { full = tiff_number(b,p+8,false,le)? == 0 }
+        }
+        if !mosaic || !full { continue }
+        if raw != 0 { fail .Format }
+        raw = dir
+        let square = false
+        for i in 0..n {
+            let p = dir+2+12*i
+            let key = tiff_number(b,p,true,le)?
+            let kind = tiff_number(b,p+2,true,le)?
+            let amount = tiff_number(b,p+4,false,le)?
+            match key {
+                33421 => square = kind == 3 && amount == 2 && tiff_number(b,p+8,true,le)? == 2 && tiff_number(b,p+10,true,le)? == 2
+                33422 => {
+                    if kind != 1 || amount != 4 { fail .Format }
+                    for j in 0..4 {
+                        pattern.push(match b[p+8+j] { 0 => "R",1 => "G",2 => "B",_ => { fail .Format } })
+                    }
+                }
+                50710 => if kind != 1 || amount != 3 || b[p+8] != 0 || b[p+9] != 1 || b[p+10] != 2 { fail .Format }
+                266 | 317 | 50711 => if kind != 3 || amount != 1 || tiff_number(b,p+8,true,le)? != 1 { fail .Format }
+                322 | 323 | 324 | 325 | 50712 => { fail .Format }
+                _ => {}
+            }
+        }
+        if !square { fail .Format }
+    }
+    if raw == 0 || (pattern != "RGGB" && pattern != "GBRG" && pattern != "GRBG" && pattern != "BGGR") { fail .Format }
+    (raw,pattern)
+}
+
+test "DNG keeps unsigned counts and CFA phase through FITS" {
+    let b = std.bytes.Bytes.new()
+    b.push_str("II")
+    b.push_u16_le(42)
+    b.push_u32_le(8)
+    b.push_u16_le(12)
+    tag(mut b,256,4,1,2)
+    tag(mut b,257,4,1,2)
+    tag(mut b,258,3,1,16)
+    tag(mut b,259,3,1,1)
+    tag(mut b,262,3,1,32803)
+    tag(mut b,273,4,1,158)
+    tag(mut b,277,3,1,1)
+    tag(mut b,278,4,1,2)
+    tag(mut b,279,4,1,8)
+    tag(mut b,33421,3,2,0x00020002)
+    tag(mut b,33422,1,4,0x00010102)
+    tag(mut b,50706,1,4,0x00000401)
+    b.push_u32_le(0)
+    for x in [60000u16,100,100,65535] { b.push_u16_le(x) }
+    let v = std.bytes.Bytes.into_vec(move b)
+    let f = decode_frame(v,4)?
+    assert f.data == [60000.0,100.0,100.0,65535.0]
+    let g = fits(encode_fits(f)?)?
+    assert wcs_ctype(g,"BAYERPAT")? == "BGGR"
+    process_token(mut g,"debayer=auto")?
+    assert g.data[0] == 65535.0 && g.data[8] == 60000.0
+    assert (try decode_frame(v,3)) is .Err(.Size)
+    v[54] = 7
+    assert (try decode_frame(v,4)) is .Err(.Format)
+    v[54] = 1
+    assert (try decode_frame(v[0..165],4)) is .Err(.Format)
+}
+
+// DNG sensor counts remain intact through calibration. Interpolate each
+// light only after subtracting and dividing its calibration masters.
+pub fn prepare_light(mut f: Frame) fails { Problem } {
+    if f.mosaic { f = debayer(f,wcs_ctype(f,"BAYERPAT")?)? }
+}
+
+test "DNG lights subtract the mosaic dark before demosaicing" {
+    let a = Frame {w:2,h:2,mosaic:true,cards:[sky_card("BAYERPAT","'RGGB'")],data:[20.0,12.0,12.0,6.0]}
+    let d = Frame {w:2,h:2,mosaic:true,cards:a.cards.clone(),data:[2.0,1.0,1.0,3.0]}
+    let frames: Vec<Frame> = [a.clone(),a,d]
+    let out = calibrated(move frames,"LLD",.Off,"mean")?
+    assert out.planes == 3 && out.data[0] == 18.0 && out.data[4] == 11.0 && out.data[8] == 3.0
+}

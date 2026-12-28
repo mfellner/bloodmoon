@@ -70,3 +70,7 @@ An independent Astropy TAN fixture at RA 359.999°, Dec 23.5° with CD rows (-0.
 ## Estimating the point-spread function
 
 The circular profile estimator measured 2.9786 px on the eight-star Astropy fixture with Gaussian variance 1.6 px² (expected 2.97864). It returned 2.1419 on the Orion JPEG, where the processing history is unknown. All five M13 frames and their field-correlated mean failed the isolated-star check. Do not rely on automatic PSF fitting on crowded or noisy data. The Mac and browser pipelines support an explicit width for these cases. No quantitative transfer claim follows from the JPEG check.
+
+## DNG input check
+
+Independent tifffile fixtures used 80 × 60 uint16 samples in five-row strips, BGGR, both byte orders and both direct and preview-plus-SubIFD layouts. Astropy confirmed all 4,800 sample values and BAYERPAT for each of the four FITS outputs. Chromium opened the big-endian SubIFD, selected the file pattern, produced RGB and undid to the mosaic. Native tests reject compressed, truncated and oversized fixtures. Check a camera-produced negative separately. The [Library of Congress TIFF tag reference](https://www.loc.gov/preservation/digital/formats/content/tiff_tags.shtml) documents the directory fields.

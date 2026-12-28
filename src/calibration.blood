@@ -2,6 +2,9 @@ namespace bloodmoon
 
 pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: str, methods: Vec<str> = ["median","median","median"]) -> Frame fails { Problem } {
     if methods.len() != 3 || frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
+    for f in frames {
+        if f.mosaic && frames[0].mosaic && wcs_ctype(f,"BAYERPAT")? != wcs_ctype(frames[0],"BAYERPAT")? { fail .Mismatch }
+    }
     let lights: Vec<Frame> = []
     let biases: Vec<Frame> = []
     let darks: Vec<Frame> = []
@@ -45,6 +48,7 @@ pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: s
             }
         }
         for value in g.data { if !std.f32.is_finite(value) { fail .NonFinite } }
+        prepare_light(mut g)?
         if mode == "mean" { stream.add(move g)? } else { out.push(move g) }
     }
     if mode == "mean" { return RunningMean.finish(move stream)? }

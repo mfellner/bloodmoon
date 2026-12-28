@@ -39,6 +39,24 @@ for (const mode of ['mean','median','sigma','trim','rejection','sum','min','max'
   assert.deepEqual(tiled.bytes,full.bytes,mode+' tiled FITS')
 }
 await assert.rejects(run([fitsFrames[0].slice(0,2882),fitsFrames[1]],4,'',6,'sigma,off'))
+const raw = Buffer.alloc(166)
+raw.write('II')
+raw.writeUInt16LE(42,2)
+raw.writeUInt32LE(8,4)
+raw.writeUInt16LE(12,8)
+const dngTags = [[256,4,1,2],[257,4,1,2],[258,3,1,16],[259,3,1,1],[262,3,1,32803],
+  [273,4,1,158],[277,3,1,1],[278,4,1,2],[279,4,1,8],[33421,3,2,0x20002],[33422,1,4,0x10102],[50706,1,4,0x401]]
+dngTags.forEach(([tag,type,count,value],i)=>{
+  const p=10+12*i
+  raw.writeUInt16LE(tag,p);raw.writeUInt16LE(type,p+2);raw.writeUInt32LE(count,p+4);raw.writeUInt32LE(value,p+8)
+})
+;[60000,100,100,65535].forEach((x,i)=>raw.writeUInt16LE(x,158+2*i))
+const mosaic=new Blob([raw])
+const rgbDng=await run([mosaic],4,'debayer=auto',4)
+assert.equal(new DataView(rgbDng.bytes).getFloat32(2880),65535)
+assert.deepEqual((await run([mosaic,mosaic],4,'',4)).bytes,rgbDng.bytes)
+raw[54]=7
+await assert.rejects(run([new Blob([raw])],0))
 const original = await run([a], 1)
 assert.equal(original.bytes.byteLength, 24)
 const rot = await run([a], 1, 'rotate=270')

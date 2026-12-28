@@ -465,6 +465,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
 
         .Apply(i) => {
             let op = tool_name(i)
+            if i == 7 && wcs_card(s.frame,"BAYERPAT").is_some() { op = "debayer=auto" }
             if i >= 8 && i <= 10 {
                 let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Choose master $op") }) ?? { fail .Read }
                 let .Some(paths) = files else { return }

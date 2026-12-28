@@ -73,7 +73,7 @@ pub fn Editor.params(mut s: Editor, key: str, value: str = "") {
     s.flag("psfControls","hidden",key != "deconv")
     s.flag("bayerLabel","hidden",key != "debayer")
     s.flag("paramLabel","hidden",t.hint.is_empty() || key == "crop" || key == "debayer")
-    if key == "debayer" { s.value("bayer",if value.is_empty() { "RGGB" } else { value.clone() }) }
+    if key == "debayer" { s.value("bayer",if value.is_empty() && std.text.lower(s.current.name).ends_with(".dng") { "auto" } else if value.is_empty() { "RGGB" } else { value.clone() }) }
     if key == "crop" {
         let fields: Vec<str> = if value.is_empty() {
             let w = std.num.min(512,s.info[0].to_u64())

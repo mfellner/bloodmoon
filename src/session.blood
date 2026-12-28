@@ -70,7 +70,7 @@ pub fn valid_motion(value: str) -> bool {
 
 pub fn importable(name: str) -> bool {
     let ext = std.text.lower(std.path.extension(name) ?? "")
-    let formats: Vec<str> = ["fit","fits","fts","jpg","jpeg","png","tif","tiff","ppm"]
+    let formats: Vec<str> = ["fit","fits","fts","jpg","jpeg","png","tif","tiff","dng","ppm"]
     !name.starts_with(".") && formats.contains(ext)
 }
 

@@ -37,6 +37,7 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { std.sys.Fs } fails {
             let _ = disk_step(mut j.disk,j.paths,j.mode)?
         } else {
             let f = exposure_frame(r.rows[j.order[k]])?
+            if j.lights == j.paths.len() { prepare_light(mut f)? }
             if j.incremental { j.stream.add(move f)? }
             else {
                 if !j.frames.is_empty() && !compatible(j.frames[0],f) { fail .Mismatch }
@@ -104,6 +105,7 @@ priv fn alignment_dialog(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fa
     let .Some(path) = result else { return }
     if source_path(s,path) { fail .Exists }
     let ref = exposure_frame(s.review.rows[s.review.reference])?
+    prepare_light(mut ref)?
     let text = "$REGISTRATION_HEADER\n${registration_row(ref,ref,s.align,1)?}\n"
     let k: u64 = 1
     for i in 0..s.review.rows.len() {
@@ -111,6 +113,7 @@ priv fn alignment_dialog(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fa
         if i == s.review.reference || !row.included || row.role != "L" { continue }
         k += 1
         let f = exposure_frame(row)?
+        prepare_light(mut f)?
         text.push("${registration_row(ref,f,s.align,k)?}\n")
     }
     write_settings(path,text)?

@@ -77,7 +77,10 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
             }
         }
         "background" => background(mut f)?
-        "debayer" => f = debayer(f,val)?
+        "debayer" => {
+            let pattern = if val == "auto" { wcs_ctype(f,"BAYERPAT") ?? { fail .Arguments } } else { val.clone() }
+            f = debayer(f,pattern)?
+        }
         "cropbottom" => {
             if parts.len() != 4 { fail .Arguments }
             let bottom = positive(parts[1])?

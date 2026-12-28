@@ -28,7 +28,7 @@ bloodmoon rgb OUTPUT RED GREEN BLUE
 
 Modes    mean, median, trim, sigma, sum, min, max, weighted, rejection, drizzle
 Operations run left to right
-  bias=FILE dark=FILE flat=FILE debayer=RGGB background
+  bias=FILE dark=FILE flat=FILE debayer=auto|RGGB|BGGR|GRBG|GBRG background
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
   cosmetic=SIGMA[,cfa] (3 to 30) lens=K1,K2 (corner radius 1)
   crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
@@ -113,6 +113,7 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) 
         for i in first..end {
             let f = load(a[i])?
             for op in ops { operation(mut f,op)? }
+            prepare_light(mut f)?
             if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
         }
     }
@@ -171,9 +172,14 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             if n < 4 { fail .Arguments }
             let method = report_method(a[1])?
             let ref = load(a[2])?
+            prepare_light(mut ref)?
             print_line(REGISTRATION_HEADER)?
             print_line(registration_row(ref,ref,method,1)?)?
-            for i in 3..n { print_line(registration_row(ref,load(a[i])?,method,i-1)?)? }
+            for i in 3..n {
+                let f = load(a[i])?
+                prepare_light(mut f)?
+                print_line(registration_row(ref,f,method,i-1)?)?
+            }
         }
         "psf" => {
             if n != 2 { fail .Arguments }

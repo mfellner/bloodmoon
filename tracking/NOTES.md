@@ -6,7 +6,7 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 
 | Area | Available | Main gaps |
 | --- | --- | --- |
-| Data | Single primary FITS, SER frame access, PNG16, uncompressed TIFF, common 8-bit raster formats | RAW, compressed TIFF, XISF, compressed FITS, FITS sequences, extensions |
+| Data | Single primary FITS, SER frame access, PNG16, uncompressed TIFF, uncompressed 16-bit Bayer DNG strips, common 8-bit raster formats | Other RAW, compressed TIFF, XISF, compressed FITS, FITS sequences, extensions |
 | Calibration | Bias, dark, per-plane normalized flat, four Bayer patterns | Dark optimization, bad-pixel maps, X-Trans |
 | Alignment | Integer and subpixel translation, centroid-based rotation and uniform scale, constant target drift | Distortion, variable motion, mosaics |
 | Integration | Mean, median, trimmed and robust means, sum, min, max, noise weighting, median sky matching, rejection map and similarity drizzle | Distorted fields, disk-backed aligned rejection |

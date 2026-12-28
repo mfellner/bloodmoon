@@ -29,6 +29,8 @@ These instructions cover the Mac app. For touch controls and browser downloads, 
 
 ## Review a stack
 
+**Frames** holds the roles, session controls and master settings. Use **Quality** to scan, compare and match exposures. **Setup** controls alignment, residual overlays, integration and restartable jobs. The footer totals valid exposure times for included lights.
+
 ![Frame list, preview and stacking controls](../assets/stack.png)
 
 *Frame review demonstrated with four copies of the [Orion sample](../README.md#about-the-project), stretched for display.*
@@ -47,7 +49,7 @@ Use **Scan** to measure stars and read FITS headers, then select a light. **Matc
 
 After **Scan**, choose the metric under Selected Frame, enter a minimum star count or a maximum for the other measurements and click **Apply**. The cut only affects included lights with valid measurements. **Undo** beside Apply restores lights removed by these filters. Recheck the reference before stacking.
 
-Click **Stack** once at least two lights are included. During processing choose **Pause** or **Resume** without closing the app. **Cancel** or Escape discards partial results. The window checks between frames and FITS tiles. Final calibration, registration or integration can still block it. The result opens in Develop. Export the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
+Click **Stack** once at least two lights are included. During processing choose **Pause** or **Resume** without closing the app. **Cancel** or Escape discards the in-memory result. An optional `.bmresume` checkpoint keeps completed tiles for unaligned FITS runs. Choose it under Setup, then reopen the same ordered selection and use Resume to continue. The window checks between frames and FITS tiles. Final calibration, registration or integration can still block it. The result opens in Develop. Export the master before replacing it or closing the app. You can return to Stack to refine your choices until you quit. Files are reread when you combine them. Keep them available and allow enough memory for the included frames.
 
 ## Edit a processing recipe
 

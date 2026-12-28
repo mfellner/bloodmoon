@@ -364,6 +364,7 @@ priv fn app_page() -> web.Document {
                         v.text("Sensor pattern")
                         v.el("select") { v =>
                             v.id("bayer")
+                            v.el("option") { v => v.attr("value","auto"); v.text("Use file pattern") }
                             let patterns: Vec<str> = ["RGGB","GRBG","GBRG","BGGR"]
                             for pattern in patterns {
                                 v.el("option") { v => v.attr("value",pattern); v.text(pattern) }
@@ -647,13 +648,13 @@ priv fn app_page() -> web.Document {
     v.el("input") { v =>
         v.id("pick")
         v.attr("type","file")
-        v.attr("accept",".fits,.fit,.fts,.tif,.tiff,.png,.jpg,.jpeg,.ppm")
+        v.attr("accept",".fits,.fit,.fts,.tif,.tiff,.dng,.png,.jpg,.jpeg,.ppm")
         v.bool_attr("hidden",true)
     }
     v.el("input") { v =>
         v.id("multi")
         v.attr("type","file")
-        v.attr("accept",".fits,.fit,.fts,.tif,.tiff,.png,.jpg,.jpeg,.ppm")
+        v.attr("accept",".fits,.fit,.fts,.tif,.tiff,.dng,.png,.jpg,.jpeg,.ppm")
         v.bool_attr("multiple",true)
         v.bool_attr("hidden",true)
     }
@@ -721,7 +722,7 @@ priv fn docs_page() -> web.Document {
                 v.el("strong") { v =>
                     v.text("Open")
                 }
-                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
+                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For a 16-bit uncompressed Bayer DNG stored in strips, open Process and choose Debayer, then Use file pattern. DNG lights convert to RGB after calibration when stacking. Compressed or tiled DNGs require external conversion. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
             }
             v.el("li") { v =>
                 v.text("FITS often looks black before stretching. ")

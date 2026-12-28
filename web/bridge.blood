@@ -72,6 +72,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         let f = decode_frame(data[pos..pos+size],std.num.min(12000000,24000000-pixels))?
         pixels += f.w*f.h
         if pixels > 24000000 || f.w > 32768 || f.h > 32768 { fail .Size }
+        if multiple && options.split(",").len() == 2 { prepare_light(mut f)? }
         if !frames.is_empty() && !compatible(frames[0],f) { fail .Mismatch }
         if incremental { stream.add(move f)? } else { frames.push(move f) }
         pos += size
@@ -116,6 +117,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             if f.w > 32768 || f.h > 32768 { fail .Size }
             pixels += f.w*f.h
             n += 1
+            prepare_light(mut f)?
             if n == 1 { ref = f.clone() }
             if mode == 9 {
                 if n == 2 {
