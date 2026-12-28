@@ -1,6 +1,6 @@
 # Path to replacing Siril
 
-[Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
+[Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
 The current source version is 0.4.0. Several later features are available for early use. Each open item still needs implementation or validation. A version number records a release, not a claim of Siril compatibility.
 
@@ -23,7 +23,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Noise weighting, sky normalization, rejection maps and translation or similarity drizzle
 - [x] Field correlation and [five real M13 exposures](m13.md) checked against independent shifts
 - [x] Per-light star alignment CSV with match counts and inlier RMS
-- [ ] Distortion model and residual overlays
+- [x] Centered two-coefficient lens correction and isolated sensor pixel repair in both editors and CLI
+- [ ] Registration residual overlays and joint field distortion estimation
 - [ ] Compare residuals and SNR on dithered and rotated real fields
 
 ## 0.6 · Astronomy

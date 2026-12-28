@@ -156,16 +156,7 @@ pub fn solve_tan(mut f: Frame, ties: Vec<f64>) -> f64 fails { Problem } {
         }
     }
     let rms = std.f64.sqrt(sum/n.to_f64())*3600.0
-    let cards: Vec<str> = []
-    for c in f.cards {
-        if c.len() != 80 { fail .Header }
-        let key = c[0..8].clone().trim()
-        let keep = true
-        for prefix in ["CRVAL","CRPIX","CTYPE","CDELT","CD1_","CD2_","PC1_","PC2_","CROTA","PV1_","PV2_","CUNIT","A_","B_","AP_","BP_","WCS","RADESYS","EQUINOX","LONPOLE","LATPOLE","BMRMS"] {
-            if key.starts_with(prefix) { keep = false }
-        }
-        if keep { cards.push(c.clone()) }
-    }
+    let cards = without_wcs(f)?
     cards.push(sky_card("CTYPE1","'RA---TAN'"))
     cards.push(sky_card("CTYPE2","'DEC--TAN'"))
     cards.push(sky_card("RADESYS","'ICRS'"))
@@ -189,4 +180,18 @@ test "three-star TAN fit survives FITS including wrap through RA zero" {
     assert std.f64.abs(p.x-0.01) < 0.000001 && std.f64.abs(p.y) < 0.000001
     assert (try solve_tan(mut f,[1.0,1.0,10.0,10.0,2.0,2.0,10.1,10.0,3.0,3.0,10.0,10.1])) is .Err(.Arguments)
     assert f.cards == g.cards
+}
+
+priv fn without_wcs(f: Frame) -> Vec<str> fails { Problem } {
+    let cards: Vec<str> = []
+    for c in f.cards {
+        if c.len() != 80 { fail .Header }
+        let key = c[0..8].clone().trim()
+        let keep = true
+        for prefix in ["CRVAL","CRPIX","CTYPE","CDELT","CD1_","CD2_","PC1_","PC2_","CROTA","PV1_","PV2_","CUNIT","A_","B_","AP_","BP_","WCS","RADESYS","EQUINOX","LONPOLE","LATPOLE","BMRMS"] {
+            if key.starts_with(prefix) { keep = false }
+        }
+        if keep { cards.push(c.clone()) }
+    }
+    cards
 }

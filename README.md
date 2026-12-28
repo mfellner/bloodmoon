@@ -91,6 +91,8 @@ In **Develop → Process**, select a rotation angle or flip an axis. Expand a to
 
 Measure also reports sky coordinates on a supported TAN image. Use **Process → Fit sky coordinates** on the web or **Process → Advanced** on Mac with [known catalog stars](docs/command-line.md#sky-coordinates-and-reference-color). Export the processed FITS master to keep the solution.
 
+In **Process → Calibration & optics**, use **Hot & cold pixels** on individual exposures. Start at 6 sigma. Enter `6,cfa` on a raw Bayer mosaic before Debayer. Compare at 100% because unresolved stars can resemble defects. Use **Lens distortion** after Debayer and before sky fitting, with coefficients calibrated for your lens.
+
 Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include small nebular details. Inspect them before export.
 
 Both editors can import [a limited set of Siril geometry commands](docs/command-line.md#siril-geometry-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.

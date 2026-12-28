@@ -1,0 +1,87 @@
+namespace bloodmoon
+
+// Compare each sample with eight neighbours of the same filter phase.
+// The gap to the nearest neighbour must dominate the whole local spread.
+// This deliberately misses clustered defects to protect resolved stars.
+pub fn cosmetic(f: Frame, threshold: f64, bayer: bool) -> Frame fails { Problem } {
+    if !std.f64.is_finite(threshold) || threshold < 3.0 || threshold > 30.0 { fail .Arguments }
+    if bayer && f.planes != 1 { fail .Arguments }
+    let stride: u64 = if bayer { 2 } else { 1 }
+    let n = f.w*f.h
+    if n == 0 || f.planes == 0 || f.data.len() != n*f.planes { fail .Size }
+    for v in f.data { if !std.f32.is_finite(v) { fail .NonFinite } }
+    let out = f.clone()
+    if f.w <= 2*stride || f.h <= 2*stride { return out }
+    let row = f.w*stride
+    let offsets: Vec<u64> = [0,stride,2*stride,row,row+2*stride,2*row,2*row+stride,2*row+2*stride]
+    let neighbours: Vec<f64> = []
+    for c in 0..f.planes {
+        let base = c*n
+        let differences: Vec<f64> = []
+        let i: u64 = 0
+        while i < n {
+            if i%f.w >= stride { differences.push(std.f64.abs(f.data[base+i].to_f64()-f.data[base+i-stride].to_f64())) }
+            i += 1+2*(n/131072)
+        }
+        // Median absolute difference for a pair of independent Gaussian samples.
+        let limit = if differences.is_empty() { 0.0 } else { threshold*median(mut differences)/0.9538725524 }
+        for y in stride..f.h-stride {
+            for x in stride..f.w-stride {
+                let at = base+y*f.w+x
+                let v = f.data[at].to_f64()
+                let start = at-row-stride
+                let lo = f.data[start].to_f64()
+                let hi = lo
+                for off in offsets {
+                    let a = f.data[start+off].to_f64()
+                    lo = std.num.min(lo,a)
+                    hi = std.num.max(hi,a)
+                    if lo <= v && v <= hi { break }
+                }
+                if std.num.max(v-hi,lo-v) <= std.num.max(limit,3.0*(hi-lo)) { continue }
+                neighbours.clear()
+                for off in offsets { neighbours.push(f.data[start+off].to_f64()) }
+                out.data[at] = median(mut neighbours).to_f32()
+            }
+        }
+    }
+    out
+}
+
+test "isolated sensor defects across every Bayer phase and signed RGB" {
+    let f = blank(16,16,1)
+    for i in 0..256 { f.data[i] = (2*((i/16)%2)+i%2).to_f32()-2.0 }
+    let bad = f.clone()
+    for i in [68u64,69,84,85] { bad.data[i] = if i%2 == 0 { -400.0 } else { 400.0 } }
+    assert cosmetic(bad,5.0,true)?.data == f.data
+    assert bad.data[68] == -400.0
+    let g = blank(9,9,3)
+    g.data[122] = 123.0
+    assert cosmetic(g,6.0,false)?.data == blank(9,9,3).data
+    assert (try cosmetic(g,6.0,true)) is .Err(.Arguments)
+    assert (try cosmetic(g,1.0,false)) is .Err(.Arguments)
+}
+
+test "cosmetic preserves a real Gaussian star" {
+    let f = blank(41, 41, 1)
+    for y in 0..41u64 {
+        for x in 0..41u64 {
+            let dx = x.to_f64()-20.0
+            let dy = y.to_f64()-20.0
+            f.data[y*41+x] = (100.0*std.f64.exp(-(dx*dx+dy*dy)/(2.0*2.0*2.0))).to_f32()
+        }
+    }
+    let out = cosmetic(f, 5.0, false)?
+    for i in 0..f.data.len() { assert out.data[i] == f.data[i] }
+}
+
+test "cosmetic preserves a sharp edge" {
+    let f = blank(16, 16, 1)
+    for y in 0..16 {
+        for x in 0..16 {
+            f.data[y*16+x] = if x < 8 { 0.0 } else { 100.0 }
+        }
+    }
+    let out = cosmetic(f, 5.0, false)?
+    for i in 0..f.data.len() { assert out.data[i] == f.data[i] }
+}

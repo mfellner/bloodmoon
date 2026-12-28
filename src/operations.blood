@@ -37,6 +37,16 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
     let parts = val.split(",")
     match op {
         "denoise" | "starmask" | "range" | "stars" | "starless" | "stargain" => f = masked(f,op,scalar(val)?)?
+        "cosmetic" => {
+            if parts.is_empty() || parts.len() > 2 || (parts.len() == 2 && parts[1] != "cfa") { fail .Arguments }
+            f = cosmetic(f,scalar(parts[0])?.to_f64(),parts.len() == 2)?
+        }
+        "lens" => {
+            if parts.len() != 2 { fail .Arguments }
+            let k1 = std.num.parse_f64(parts[0]) ?? { fail .Arguments }
+            let k2 = std.num.parse_f64(parts[1]) ?? { fail .Arguments }
+            f = undistort(f,k1,k2)?
+        }
         "solve" => {
             let ties: Vec<f64> = []
             for entry in parts { ties.push(number(entry)?) }

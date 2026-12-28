@@ -26,6 +26,7 @@ Modes    mean, median, trim, sigma, sum, min, max, weighted, rejection, drizzle
 Operations run left to right
   bias=FILE dark=FILE flat=FILE debayer=RGGB background
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
+  cosmetic=SIGMA[,cfa] (3 to 30) lens=K1,K2 (corner radius 1)
   crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
   median blur sharpen mono red green blue scnr
   denoise=0.5 starmask=0.5 range=0.5 stars=1 starless=1 stargain=1.2

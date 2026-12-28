@@ -128,6 +128,10 @@ pub fn similarity(reference: Frame, source: Frame) -> Transform fails { Problem 
 
 pub fn interpolate(f: Frame, c: u64, x: u64, y: u64, t: Transform) -> Option<f32> {
     let p = project(t,Point { x: x.to_f64(), y: y.to_f64() })
+    sample_at(f,c,p)
+}
+
+priv fn sample_at(f: Frame, c: u64, p: Point) -> Option<f32> {
     let right = (f.w-1).to_f64()
     let bottom = (f.h-1).to_f64()
     if p.x < -0.000001 || p.y < -0.000001 || p.x > right+0.000001 || p.y > bottom+0.000001 { return .None }

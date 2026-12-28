@@ -22,6 +22,8 @@ priv fn tools() -> Vec<Tool> {
         Tool {key:"starless",label:"Reduce stars",hint:"Strength · 0 to 1",initial:"1"},
         Tool {key:"stargain",label:"Star brightness",hint:"Gain · 0 to 3",initial:"0.6"},
         Tool {key:"wavelet",label:"Wavelets",hint:"Band gains · finest first",initial:"0.4,1.1,1.2"},
+        Tool {key:"cosmetic",label:"Hot & cold pixels",hint:"3–30 σ · use 6,cfa before Debayer",initial:"6"},
+        Tool {key:"lens",label:"Lens distortion",hint:"Calibrated k1,k2 · 0,0 leaves pixels intact",initial:"0,0"},
         Tool {key:"debayer",label:"Debayer",hint:"Pattern · RGGB, GRBG, GBRG or BGGR",initial:"RGGB"},
         Tool {key:"crop",label:"Crop",hint:"Left, top, width, height",initial:"0,0,512,512"},
         Tool {key:"cropbottom",label:"Crop from bottom",hint:"Left, bottom, width, height",initial:"0,0,512,512"},
@@ -39,10 +41,26 @@ priv fn tool(key: str) -> Tool {
 }
 pub fn Editor.tools(mut s: Editor) {
     let v = web.View.new<web.NoMsg>()
-    for t in tools() {
-        v.el("option") { v =>
-            v.attr("value",t.key)
-            v.text(t.label)
+    let list = tools()
+    for group in ["Sky & color","Calibration & optics","Detail & noise","Stars & masks","Geometry","Channels"] {
+        v.el("optgroup") { v =>
+            v.attr("label",group)
+            for t in list {
+                let category = match t.key {
+                    "solve" | "starcolor" | "background" | "scnr" | "mono" => "Sky & color"
+                    "cosmetic" | "debayer" | "lens" => "Calibration & optics"
+                    "starmask" | "range" | "stars" | "starless" | "stargain" => "Stars & masks"
+                    "crop" | "cropbottom" | "bin" => "Geometry"
+                    "invert" | "red" | "green" | "blue" => "Channels"
+                    _ => "Detail & noise"
+                }
+                if category == group {
+                    v.el("option") { v =>
+                        v.attr("value",t.key)
+                        v.text(t.label)
+                    }
+                }
+            }
         }
     }
     s.cmd(["html","tool",v.render_html(.Static)])

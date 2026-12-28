@@ -358,7 +358,8 @@ priv fn tool_name(i: u64) -> str {
         0 => "rotate", 1 => "mirror", 2 => "median", 3 => "sharpen", 4 => "background",
         5 => "mono", 6 => "scnr", 7 => "debayer=RGGB", 8 => "bias", 9 => "dark",
         10 => "flat", 11 => "wavelet=0.4,1.1,1.2", 13 => "flip", 14 => "denoise=0.5",
-        15 => "starmask=0.5", 16 => "range=0.5", 17 => "stars=1", 18 => "starless=1", 19 => "stargain=0.6", _ => "deconv=3"
+        15 => "starmask=0.5", 16 => "range=0.5", 17 => "stars=1", 18 => "starless=1", 19 => "stargain=0.6",
+        20 => "cosmetic=6", 21 => "lens=0,0", _ => "deconv=3"
     }
 }
 
@@ -466,6 +467,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
 
             if i == 64 { op = s.command.trim() }
             set_tool(mut s,op,i == 64)?
+            if i == 20 || i == 21 { modify_step(mut s,tool_index(s,step_key(op)),4)? }
         }
         _ => {}
     }
