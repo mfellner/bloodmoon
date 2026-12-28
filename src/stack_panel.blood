@@ -41,6 +41,25 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 field(mut v,limit_label(s.review.metric),s.review.limit,5)
                 rule(mut v,"limitRule")
             }
+            let names: Vec<str> = ["BIAS","DARK","FLAT"]
+            let codes: Vec<str> = ["B","D","F"]
+            let modes: Vec<str> = ["median","mean","mad"]
+            let labels: Vec<str> = ["Median","Mean","MAD"]
+            for i in 0..3 {
+                let total: u64 = 0
+                for row in s.review.rows { if row.included && row.role == codes[i] { total += 1 } }
+                if total == 0 { continue }
+                section(mut v,"master$i","${names[i]} MASTER · $total")
+                v.row("choices$i",ui.Box {gap:4.0}) { v =>
+                    for j in 0..3 {
+                        button(mut v,modes[j],labels[j],.Review(.Master(i,j)),s.review.masters[i] == modes[j])
+                    }
+                }
+                if s.review.masters[i] == "mad" {
+                    label(mut v,"clip$i",if total < 3 { "MAD needs at least 3 frames." } else { "Average within 3 robust σ." },11.0,if total < 3 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                }
+                rule(mut v,"masterRule$i")
+            }
             section(mut v,"registration","ALIGNMENT")
             choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
             choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true)

@@ -105,6 +105,8 @@ For a comet or asteroid with known drift, select **Moving target** and enter mot
 
 For FITS sequences, **Scan** on Mac reads quality and headers one file at a time. The web app checks files as they load. Select a light and choose **Match** or **Match group** to replace the current inclusion list with exposures sharing its target, date, filter, exposure and camera settings. Review matches before stacking. **Best reference** favors sharp, round stars and more detections. You can override it.
 
+When you include bias, dark or flat frames, choose how to build each master. **Median** is the default. **Mean** keeps every sample. **MAD** averages values within three robust standard deviations of the median and needs at least three frames of that type. Save a session to keep these choices.
+
 For long sequences, **Mean** can read one light at a time. Unaligned FITS stacks with no calibration also use small tiles for median, trim, sigma, maximum and rejection. Aligned stacks with other methods and calibrated stacks can load the entire set in memory. Browser limits still apply.
 
 On Mac, use **Pause**, **Resume** or **Cancel** while processing. Pause keeps the partial stack in memory until you quit. Cancellation takes effect between frames or tiles. The final combination can take time on large images.

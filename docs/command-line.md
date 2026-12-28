@@ -62,7 +62,7 @@ Try `bloodmoon stack weighted master.fit --subpixel light*.fit` for translations
 
 Use `bloodmoon quality *.fit` for CSV measurements in input order. Unknown FWHM or eccentricity is reported as −1. Measurements use the mono or green plane. The width is an estimate based on moments of bright peaks above a local sky level.
 
-Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat.fit` for prealigned exposures. Supply one role per file in order. L means light, B bias, D raw dark and F flat. Use at least two lights. Calibration groups combine by median. Confirm exposure, sensor, gain and temperature compatibility before running.
+Use `bloodmoon calibrate LLDF mean master.fit first.fit second.fit dark.fit flat.fit` for prealigned exposures. Supply one role per file in order. L means light, B bias, D raw dark and F flat. Use at least two lights. Calibration groups combine by median by default. Insert `--masters=median:mad:mean` after the output path to combine bias by median, dark by MAD clipping and flat by mean. Each group can use any of the three methods. MAD requires at least three inputs for each group that uses it and averages values within 3 × 1.4826 median absolute deviations of the pixel median. Confirm exposure, sensor, gain and temperature compatibility before running.
 
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing files are protected unless the last argument is `--force`.
 

@@ -10,7 +10,7 @@ bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
-bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F flat
+bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon catalog IMAGE STARS.csv RADIUS
@@ -181,8 +181,10 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         }
         "calibrate" => {
             if n < 6 { fail .Arguments }
-            let frames = read_many(a[4..n])?
-            save(a[3],calibrated(move frames,a[1],.Off,a[2])?,force)?
+            let start: u64 = if a[4].starts_with("--masters=") { 5 } else { 4 }
+            let methods: Vec<str> = if start == 5 { master_methods(a[4][10..a[4].len()].clone()) ?? { fail .Arguments } } else { ["median","median","median"] }
+            let frames = read_many(a[start..n])?
+            save(a[3],calibrated(move frames,a[1],.Off,a[2],methods)?,force)?
         }
         "frame" => {
             if n != 4 { fail .Arguments }

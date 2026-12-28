@@ -80,12 +80,13 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     if frames.is_empty() { fail .Empty }
     if frames.len() == 1 { return frames.pop() ?? { fail .Empty } }
     let parts = options.split(",")
-    if parts.len() != 2 && parts.len() != 3 { fail .Arguments }
+    if parts.len() < 2 || parts.len() > 4 { fail .Arguments }
     let align: Alignment = if parts[1].starts_with("track:") {
         motion(parts[1][6..parts[1].len()].clone().replace(":",","))?
     } else { match parts[1] {
         "shift" => .Shift, "subpixel" => .Subpixel, "similarity" => .Similarity, "correlation" => .Correlation, "off" => .Off, _ => { fail .Arguments }
     } }
+    if parts.len() == 4 { return calibrated(move frames,parts[2],align,parts[0],parts[3].split(":"))? }
     if parts.len() == 3 { return calibrated(move frames,parts[2],align,parts[0])? }
     stack(frames,align,parts[0])?
 }

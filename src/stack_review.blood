@@ -21,6 +21,7 @@ priv struct Review {
     strip_keys: Vec<str> = []
     strip_start: u64 = 0
     metric: u64 = 0
+    masters: Vec<str> = ["median","median","median"]
     limit: str = ""
     w: u64 = 0
     h: u64 = 0
@@ -92,7 +93,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Clear,
-    Align(Alignment), Method(u64), Role(u64), Scan, Match, Best, Cancel, Metric, Filter, UndoFilter
+    Align(Alignment), Master(u64,u64), Method(u64), Role(u64), Scan, Match, Best, Cancel, Metric, Filter, UndoFilter
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -177,6 +178,10 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
         .Clear => r.rows.clear()
         .Stretch => { r.stretch = !r.stretch
             reload = true }
+        .Master(i,j) => {
+            let options: Vec<str> = ["median","mean","mad"]
+            r.masters[i] = options[j].clone()
+        }
         .Align(_) | .Method(_) | .Cancel => {}
     }
     update_review(mut r,reload)
@@ -237,6 +242,11 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
         if row.role != "L" || !fits_name(row.path) { job.tiled = false }
+    }
+    job.masters = s.review.masters.clone()
+    if master_warning(job.roles,job.masters) is .Some(message) {
+        s.review.notice = message.clone()
+        return
     }
     job.incremental = job.mode == "mean" && job.order.len() == n
     s.job = move job

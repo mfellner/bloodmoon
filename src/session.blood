@@ -9,6 +9,7 @@ pub struct Session {
     reference: u64 = 0
     align: str = "shift"
     method: str = "mean"
+    masters: Vec<str> = ["median","median","median"]
 }
 
 pub fn identity(leaf: str, bytes: u64, modified: str, index: u64) -> str {
@@ -17,6 +18,7 @@ pub fn identity(leaf: str, bytes: u64, modified: str, index: u64) -> str {
 
 pub fn session_text(p: Session) -> str {
     let a: Vec<str> = ["Blood Moon 1",p.align.clone(),p.method.clone(),"${p.selected}","${p.reference}"]
+    if p.masters != ["median","median","median"] { a.push(std.text.join(p.masters,":")) }
     let rows: Vec<Vec<str>> = [move a,p.keys.clone(),p.flags.clone()]
     std.json.encode(rows)
 }
@@ -25,7 +27,7 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
     if text.len() > 4194304 || keys.is_empty() { return .None }
     let rows = std.json.decode<Vec<Vec<str>>>(text) ?? { return .None }
     let n = keys.len()
-    if rows.len() != 3 || rows[0].len() != 5 || rows[1].len() != n || rows[2].len() != n { return .None }
+    if rows.len() != 3 || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
     let h = rows[0]
     let aligns: Vec<str> = ["off","shift","similarity","subpixel","correlation"]
     let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle"]
@@ -42,6 +44,7 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
         positions.insert(keys[i].clone(),i)
     }
     let result = Session { align:h[1].clone(),method:h[2].clone(),reference:pin,selected:at }
+    if h.len() == 6 { result.masters = master_methods(h[5]) ?? { return .None } }
     let seen = Set.new<str>()
     for i in 0..n {
         let j = positions.get(rows[1][i]) ?? { return .None }
@@ -244,4 +247,34 @@ test "quality cutoffs preserve unmeasured shapes, accept signed sky and include 
     assert outside_quality(q,1,-1.0) && outside_quality(q,0,3.0)
     assert quality_limit(0,"1.2").is_none() && quality_limit(3,"1.1").is_none()
     assert quality_limit(1,"-2.5") == .Some(-2.5)
+}
+
+pub fn master_methods(value: str) -> Option<Vec<str>> {
+    let parts = value.split(":")
+    if parts.len() != 3 { return .None }
+    for method in parts {
+        if method != "mean" && method != "median" && method != "mad" { return .None }
+    }
+    .Some(move parts)
+}
+
+pub fn master_warning(roles: str, methods: Vec<str>) -> Option<str> {
+    let labels: Vec<str> = ["bias","dark","flat"]
+    let ids = "BDF"
+    for i in 0..3 {
+        if methods[i] != "mad" { continue }
+        let count: u64 = 0
+        for j in 0..roles.len() { if roles.byte(j) == ids.byte(i) { count += 1 } }
+        if count > 0 && count < 3 { return .Some("Include 3+ ${labels[i]} files for MAD or choose Median.") }
+    }
+    .None
+}
+
+test "session retains master settings across relinking" {
+    let p = Session {keys:["a","b"],flags:["on","onD"],masters:["mean","mad","median"]}
+    let .Some(q) = relink(session_text(p),["b","a"]) else { assert false; return }
+    assert p.masters == q.masters
+    assert master_warning("LLD",q.masters) is .Some(_)
+    assert master_warning("LLDDD",q.masters) is .None
+    assert master_methods("mean:unknown:median") is .None
 }

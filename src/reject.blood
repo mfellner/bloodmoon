@@ -1,0 +1,71 @@
+namespace bloodmoon
+
+pub fn calibration_master(frames: Vec<Frame>, method: str) -> Frame fails { Problem } {
+    if frames.is_empty() { fail .Empty }
+    let first = frames[0]
+    if first.w == 0 || first.h == 0 || first.planes == 0 { fail .Size }
+    for f in frames {
+        if !compatible(first, f) || f.data.len() != first.w*first.h*first.planes { fail .Mismatch }
+        for v in f.data {
+            if !std.f32.is_finite(v) { fail .NonFinite }
+        }
+    }
+    let n = first.w * first.h * first.planes
+    let count = frames.len()
+    let min_samples: u64 = match method {
+        "mean" => 1
+        "median" => 1
+        "mad" => 3
+        _ => { fail .Arguments }
+    }
+    if count < min_samples { fail .Arguments }
+    let out = blank(first.w, first.h, first.planes)
+    out.cards = first.cards.clone()
+    let scratch: Vec<f64> = []
+    let deviations: Vec<f64> = []
+    for i in 0..n {
+        scratch.clear()
+        for f in frames { scratch.push(f.data[i].to_f64()) }
+        if method == "median" {
+            out.data[i] = median(mut scratch).to_f32()
+            continue
+        }
+        let center: f64 = 0.0
+        let limit: f64 = 0.0
+        if method == "mad" {
+            center = median(mut scratch)
+            deviations.clear()
+            for x in scratch { deviations.push(std.f64.abs(x-center)) }
+            limit = 3.0*1.4826*median(mut deviations)
+        }
+        let sum: f64 = 0.0
+        let kept: u64 = 0
+        for x in scratch {
+            if method == "mean" || std.f64.abs(x-center) <= limit {
+                sum += x
+                kept += 1
+            }
+        }
+        out.data[i] = if kept == 0 { center.to_f32() } else { (sum/kept.to_f64()).to_f32() }
+    }
+    out
+}
+
+test "MAD rejects positive and negative outliers including zero scatter" {
+    let a = Frame {w:1,h:1,planes:3,data:[-2.0,1.0,5.0]}
+    let b = Frame {w:1,h:1,planes:3,data:[-1.0,1.0,6.0]}
+    let c = Frame {w:1,h:1,planes:3,data:[-300.0,90.0,200.0]}
+    assert calibration_master([a.clone(),b.clone(),c.clone()],"mad")?.data == [-1.5,1.0,5.5]
+    assert calibration_master([a.clone(),b.clone(),c],"median")?.data == [-2.0,1.0,6.0]
+    assert (try calibration_master([a,b],"mad")) is .Err(.Arguments)
+}
+
+test "independent master estimators and invalid flats" {
+    let l = Frame { w:1,h:1,data:[20.0] }
+    let b = Frame { w:1,h:1,data:[1.0] }
+    let d = Frame { w:1,h:1,data:[2.0] }
+    let frames: Vec<Frame> = [l.clone(),l.clone(),b.clone(),b.clone(),d.clone(),l.clone(),d]
+    assert calibrated(move frames,"LLBDDDF",.Off,"mean",["mean","mad","median"])?.data == [18.5]
+    let bad: Vec<Frame> = [l.clone(),l,b.clone(),b]
+    assert (try calibrated(move bad,"LLBF",.Off,"mean")) is .Err(.BadFlat)
+}

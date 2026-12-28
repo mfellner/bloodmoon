@@ -51,6 +51,9 @@ priv fn Editor.selection(s: Editor) -> Selection {
         }
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
+    let roles = ""
+    for f in run.files { roles.push(f.role) }
+    if master_warning(roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
     if s.align == "track" && !valid_motion(s.motion) { run.message = "Enter the shift as X,Y pixels per included light."; return run }
     if s.method == "drizzle" && !run.files.is_empty() {
         let m = run.files[0].meta
@@ -105,6 +108,16 @@ priv fn Editor.recap(mut s: Editor) {
     let amount = s.frames.len()
     let index = s.position(s.selected)
     let message = run.message.clone()
+    let ids: Vec<str> = ["B","D","F"]
+    let names: Vec<str> = ["Bias","Dark","Flat"]
+    s.flag("masterBox","hidden",n == run.lights)
+    for i in 0..3 {
+        let total: u64 = 0
+        for f in run.files { if f.role == ids[i] { total += 1 } }
+        s.flag("masterRow$i","hidden",total == 0)
+        s.text("masterName$i","${names[i]} master · $total")
+        s.value("master$i",s.masters[i])
+    }
     s.text("stackError",message)
     s.text("stackCount","$n of $amount included · ${std.text.fmt_f64_fixed(run.pixels.to_f64()/1000000.0,1)} MP")
     s.text("integrate",if n < 2 { "Include at least 2 frames" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack $n frames" })
@@ -268,6 +281,7 @@ pub fn Editor.integrate(mut s: Editor) {
     if count > run.lights {
         settings.push(",")
         for f in run.files { settings.push(f.role) }
+        if s.masters != ["median","median","median"] { settings.push(",${std.text.join(s.masters,":")}") }
     }
     s.job("stack","Stacking $count frames…",move run.files,4,"",settings)
 }
@@ -315,6 +329,11 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             s.frames[at].filtered = false
             s.frames[at].role = e[2].clone()
             if s.pin == s.selected { s.pin = "" }
+            s.recap()
+        }
+        else if id == "master0" || id == "master1" || id == "master2" {
+            let i: u64 = if id == "master0" { 0 } else if id == "master1" { 1 } else { 2 }
+            s.masters[i] = e[2].clone()
             s.recap()
         }
         else if id == "align" { s.align = e[2].clone(); s.recap() }

@@ -14,7 +14,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Pause and cancel native stacks between inputs and tiles, cancel browser workers
 - [x] Apply quality limits across included lights and undo filtered exclusions
 - [ ] 0.4.1 · Verify a full night of exposures, accessibility and device layouts
-- [ ] 0.4.2 · Review multi-night calibration groups, per-master rejection, sensor defects and flat quality
+- [x] Per-master combination and MAD rejection with portable session settings
+- [ ] 0.4.2 · Review multi-night calibration groups, sensor defect maps and flat quality
 - [ ] 0.4.3 · Persist integration checkpoints and interrupt long in-memory reductions
 
 ## 0.5 · Registration and integration

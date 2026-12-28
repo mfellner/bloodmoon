@@ -1,7 +1,7 @@
 namespace astro_editor
 
 priv fn Editor.manifest(s: Editor) -> Session {
-    let p = Session { align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
+    let p = Session { masters:s.masters.clone(),align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
     if s.align == "track" { p.align = "track:${s.motion}" }
     for f in s.frames {
         p.keys.push(identity(f.name,f.size,f.modified,0))
@@ -37,6 +37,7 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     }
     s.frames = move frames
     s.align = p.align.clone()
+    s.masters = p.masters.clone()
     s.method = p.method.clone()
     if p.align.starts_with("track:") {
         s.align = "track"

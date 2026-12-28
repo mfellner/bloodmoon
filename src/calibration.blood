@@ -1,13 +1,12 @@
 namespace bloodmoon
 
-pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: str) -> Frame fails { Problem } {
-    if frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
+pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: str, methods: Vec<str> = ["median","median","median"]) -> Frame fails { Problem } {
+    if methods.len() != 3 || frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
     let lights: Vec<Frame> = []
     let biases: Vec<Frame> = []
     let darks: Vec<Frame> = []
     let flats: Vec<Frame> = []
     // Pop in reverse so a second pop restores the input order of lights.
-    // Order does not affect the per-pixel median calibration masters.
     while !frames.is_empty() {
         let r = roles.byte(frames.len()-1)
         let item = frames.pop() ?? { fail .Empty }
@@ -24,9 +23,9 @@ pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: s
     for f in biases { if !compatible(lights[0],f) { fail .Mismatch } }
     for f in darks { if !compatible(lights[0],f) { fail .Mismatch } }
     for f in flats { if !compatible(lights[0],f) { fail .Mismatch } }
-    let bias: Option<Frame> = if biases.is_empty() { .None } else { .Some(stack(biases,.Off,"median")?) }
-    let dark: Option<Frame> = if darks.is_empty() { .None } else { .Some(stack(darks,.Off,"median")?) }
-    let flat: Option<Frame> = if flats.is_empty() { .None } else { .Some(master_flat(flats,bias)?) }
+    let bias: Option<Frame> = if biases.is_empty() { .None } else { .Some(calibration_master(biases,methods[0])?) }
+    let dark: Option<Frame> = if darks.is_empty() { .None } else { .Some(calibration_master(darks,methods[1])?) }
+    let flat: Option<Frame> = if flats.is_empty() { .None } else { .Some(master_flat(flats,bias,methods[2])?) }
     biases.clear()
     darks.clear()
     flats.clear()
@@ -52,8 +51,8 @@ pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: s
     stack(out,align,mode)?
 }
 
-priv fn master_flat(flats: Vec<Frame>, bias: Option<Frame>) -> Frame fails { Problem } {
-    let out = stack(flats,.Off,"median")?
+priv fn master_flat(flats: Vec<Frame>, bias: Option<Frame>, method: str) -> Frame fails { Problem } {
+    let out = calibration_master(flats,method)?
     let n = out.w*out.h
     for c in 0..out.planes {
         let start = c*n
