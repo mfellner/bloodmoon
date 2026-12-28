@@ -2,6 +2,8 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
+To follow a uniformly moving target, try `bloodmoon stack mean comet.fit --track=2,-1 t1.fit t2.fit t3.fit`. The displacement describes each successive source relative to the preceding one. Time intervals must be equal. The first light defines the grid. This method does not estimate orbital motion, frame times or camera drift.
+
 ## Siril geometry import
 
 Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.

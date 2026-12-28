@@ -31,7 +31,8 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
             for i in 0..s.sums.len() { s.sums[i] += f.data[i].to_f64() }
         } else {
             let ref = s.reference[0]
-            let model = if s.alignment is .Similarity { similarity(ref,f)? } else {
+            let model = if s.alignment is .Track(dx,dy) { target_shift(dx,dy,s.count,s.w,s.h)? }
+                else if s.alignment is .Similarity { similarity(ref,f)? } else {
                 let shift = register(stars(ref),stars(f))?
                 if s.alignment is .Subpixel { fine_shift(ref,f,shift)? }
                 else { Transform { dx:shift.x.to_f64(),dy:shift.y.to_f64() } }
@@ -82,4 +83,19 @@ test "incremental means agree with batch including borders, RGB and a rejected i
         let output = RunningMean.finish(move s)?
         assert batch.data == output.data
     }
+}
+
+test "tracking a moving point preserves its flux in the first frame" {
+    let frames: Vec<Frame> = []
+    let stream = RunningMean { alignment:motion("2,-1")? }
+    for k in 0..4 {
+        let f = blank(32,32,1)
+        f.data[(15-k)*32+10+2*k] = 100.0
+        stream.add(f.clone())?
+        frames.push(move f)
+    }
+    let average = RunningMean.finish(move stream)?
+    assert average.data[15*32+10] == 100.0 && average.data[14*32+12] == 0.0
+    assert average.data == stack(frames,.Track(2.0,-1.0),"mean")?.data
+    assert stack(frames,.Off,"mean")?.data[15*32+10] == 25.0
 }

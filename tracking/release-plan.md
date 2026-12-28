@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- Constant drift registration restored a peak of 100 from four moving impulses whose unregistered peak was 25. A 96 × 96 three-frame translated field produced byte-identical downloaded Chromium and CLI FITS masters. This assumes evenly spaced sources and known motion in the input grid.
+
 - On synthetic FITS with three Gaussian stars, Match group kept the two M42 exposures and excluded M45. Best reference selected the sharper M42 exposure at 2.35 pixels. Matching uses the DATE-OBS calendar date without a local observing-night offset. The ranking is a heuristic based on square root of count, eccentricity and major-axis width.
 
 Run `make app web-test` and then `SIRIL_CLI=/path/to/siril-cli node web/compare.mjs` to repeat the offline reference checks. The harness generates all fixtures in a temporary directory with an isolated Siril configuration. The following comparisons used Blood 0.0.25, Siril 1.4.6 and Apple silicon.

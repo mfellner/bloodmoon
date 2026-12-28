@@ -95,6 +95,8 @@ Both editors can import [a limited set of Siril geometry commands](docs/command-
 
 ## Stack exposures
 
+For a comet or asteroid with known drift, select **Moving target** and enter motion in pixels per included light, such as `2,-1`. The first light fixes the position. X increases right and Y increases down. Use equal time intervals and check the file order before running.
+
 For FITS sequences, **Scan** on Mac reads quality and headers one file at a time. The web app checks files as they load. Select a light and choose **Match** or **Match group** to replace the current inclusion list with exposures sharing its target, date, filter, exposure and camera settings. Review matches before stacking. **Best reference** favors sharp, round stars and more detections. You can override it.
 
 For long sequences, **Mean** decodes one light at a time. Registration also keeps a reference and coverage counts. Other methods and stacks with separate calibration files still load the set in memory. Browser limits continue to apply.

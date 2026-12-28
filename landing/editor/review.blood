@@ -35,7 +35,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         run.size += f.size+4
         if !f.meta.is_empty() {
             run.pixels += (f.meta[0]*f.meta[1]).to_u64()
-            if f.role == "L" && s.align != "off" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
+            if f.role == "L" && s.align != "off" && s.align != "track" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
         }
     }
     if run.size > 160*1024*1024 { run.message = "Over 160 MiB. Exclude files or use the Mac app."; return run }
@@ -51,6 +51,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         }
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
+    if s.align == "track" && !valid_motion(s.motion) { run.message = "Enter the shift as X,Y pixels per included light."; return run }
     if s.method == "drizzle" && !run.files.is_empty() {
         let m = run.files[0].meta
         if s.align == "similarity" || m[0]*m[1] > 3000000.0 { run.message = "Drizzle needs translation or no alignment and inputs up to 3 MP."; return run }
@@ -112,7 +113,8 @@ priv fn Editor.recap(mut s: Editor) {
     let group = if index < amount { group_label(s.frames[index].obs) } else { "" }
     s.text("groupLabel",group)
     s.flag("groupOnly","disabled",group.is_empty() || index >= amount || s.frames[index].role != "L")
-    s.flag("bestRef","disabled",s.align == "off" || n < 2)
+    s.flag("motionBox","hidden",s.align != "track")
+    s.flag("bestRef","disabled",s.align == "track" || s.align == "off" || n < 2)
     s.plot()
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
     s.flag("prev","disabled",index == 0 || index >= amount)
@@ -124,12 +126,13 @@ priv fn Editor.recap(mut s: Editor) {
     s.text("match",if s.locked_tone.is_empty() { "Lock stretch" } else { "Stretch locked" })
     s.press("match",!s.locked_tone.is_empty())
     let ref = s.position(run.reference)
-    let note = if s.align == "off" { "No reference · already aligned" }
+    let note = if s.align == "track" { "First included light fixes the target position." } else if s.align == "off" { "No reference · already aligned" }
         else if ref >= amount { "Reference · awaiting a valid frame" }
         else if s.pin.is_empty() { "Automatic reference · ${s.frames[ref].name}" }
         else { "Pinned reference · ${s.frames[ref].name}" }
     s.text("reference",note)
     let hint = match s.align {
+        "track" => "Use equal time intervals in list order. X increases right and Y down."
         "subpixel" => "Refine translation with matched star centroids."
         "shift" => "Translation corrects small shifts between shots."
         "similarity" => "Rotation + scale matches a rotating star field."
@@ -158,7 +161,7 @@ priv fn Editor.recap(mut s: Editor) {
         let viewing = s.selected == id
         let status = if !f.on { "Excluded" } else if reference { "Reference" } else { "Included" }
         s.flag("include-$id","checked",f.on)
-        s.flag("pin-$id","hidden",s.align == "off" || f.role != "L")
+        s.flag("pin-$id","hidden",s.align == "track" || s.align == "off" || f.role != "L")
         s.flag("pin-$id","disabled",!f.on || f.meta.is_empty())
         s.text("pin-$id",if pin { "Unpin" } else { "Pin" })
         s.text("desc-$id","${role_title(f.role)} · $status · ${shape(f)}")
@@ -258,6 +261,7 @@ pub fn Editor.integrate(mut s: Editor) {
     s.name = "stack-${run.lights}.fits"
     s.summary_text = "${run.lights} lights · ${count-run.lights} calibration · ${s.method} · ${s.align}"
     let settings = "${s.method},${s.align}"
+    if s.align == "track" { let delta = s.motion.replace(",",":"); settings.push(":$delta") }
     if count > run.lights {
         settings.push(",")
         for f in run.files { settings.push(f.role) }
@@ -296,7 +300,8 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         }
         s.cmd(["prevent",""])
     } else if kind == "change" {
-        if key == "include" { s.toggle(row) }
+        if id == "motion" { s.motion = e[2].trim(); s.recap() }
+        else if key == "include" { s.toggle(row) }
         else if id == "role" && at < n {
             s.frames[at].role = e[2].clone()
             if s.pin == s.selected { s.pin = "" }

@@ -56,6 +56,7 @@ pub struct Editor {
     shown: str = ""
     pin: str = ""
     align: str = "shift"
+    motion: str = "0,0"
     method: str = "mean"
     locked_tone: str = ""
     undo_exclude: str = ""

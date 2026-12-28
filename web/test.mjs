@@ -208,6 +208,9 @@ const stars = (delta,bg) => {
   return new Blob(['P6\n20 20\n255\n',Buffer.from([...pixels].flatMap(x=>[x,x,x]))])
 }
 const refA=stars(0,40), refB=stars(-19,0)
+const moving = await run([refA,refB],4,'',400,'mean,track:1:-1')
+assert.equal(new Uint8Array((await run([new Blob([moving.bytes])],1,'',400)).bytes)[45*4],70)
+await assert.rejects(run([refA,refB],4,'',400,'mean,track:20:0'))
 for(const [list,index] of [[[refA,refB],45],[[refB,refA],26]]) {
   const aligned = await run(list,4,'',400,'mean,shift')
   const drawn = await run([new Blob([aligned.bytes])],1,'',400)

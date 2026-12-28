@@ -24,6 +24,7 @@ priv struct Review {
     notice: str = "Add two or more exposures of the same target."
     confirm: bool = false
     scanning: bool = false
+    motion: str = "0,0"
     cursor: u64 = 0
 }
 
@@ -195,12 +196,13 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
     }
     s.review.confirm = false
     let frames: Vec<Frame> = []
-    let stream = RunningMean { alignment:s.align }
+    let align = if s.align is .Track(_,_) { motion(s.review.motion)? } else { s.align }
+    let stream = RunningMean { alignment:align }
     let incremental = s.mode == 0
     for row in s.review.rows { if row.included && row.role != "L" { incremental = false } }
     let roles = ""
     // Registration always uses element zero. Preserve the visible list order.
-    let first = s.review.reference
+    let first = if align is .Track(_,_) { 0u64 } else { s.review.reference }
     for j in 0..s.review.rows.len() {
         let i = if j == 0 { first } else if j <= first { j-1 } else { j }
         let row = s.review.rows[i]
@@ -222,8 +224,8 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
         } else { frames.push(move f) }
     }
     let f = if incremental { RunningMean.finish(move stream)? }
-        else if frames.len() == n { stack(frames,s.align,stack_mode(s.mode))? }
-        else { calibrated(frames,roles,s.align,stack_mode(s.mode))? }
+        else if frames.len() == n { stack(frames,align,stack_mode(s.mode))? }
+        else { calibrated(frames,roles,align,stack_mode(s.mode))? }
     replace_frame(mut s,move f,"Stack · $n frames")
     for row in s.review.rows {
         if row.included { let _ = s.stack_sources.insert(row.path.clone()) }

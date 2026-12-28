@@ -29,7 +29,10 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
     let h = rows[0]
     let aligns: Vec<str> = ["off","shift","similarity","subpixel"]
     let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle"]
-    if h[0] != "Blood Moon 1" || !aligns.contains(h[1]) || !methods.contains(h[2]) { return .None }
+    if h[0] != "Blood Moon 1" || !methods.contains(h[2]) { return .None }
+    if !aligns.contains(h[1]) {
+        if !h[1].starts_with("track:") || !valid_motion(h[1][6..h[1].len()].clone()) { return .None }
+    }
     let at = std.num.parse_u64(h[3]) ?? n
     let pin = std.num.parse_u64(h[4]) ?? n+1
     if at >= n || pin > n { return .None }
@@ -50,6 +53,16 @@ pub fn relink(text: str, keys: Vec<str>) -> Option<Session> {
         result.flags.push(flag.clone())
     }
     .Some(move result)
+}
+
+pub fn valid_motion(value: str) -> bool {
+    let fields = value.split(",")
+    if fields.len() != 2 { return false }
+    for part in fields {
+        let n = std.num.parse_f64(part) ?? { return false }
+        if !std.f64.is_finite(n) || std.f64.abs(n) > 100000.0 { return false }
+    }
+    true
 }
 
 pub fn importable(name: str) -> bool {

@@ -733,6 +733,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
+        v.p { v => v.text("For a moving target, put equally spaced exposures in time order. Choose Moving target and enter the shift in pixels per included light. For example, 2,-1 means two pixels right and one up. Excluding an intermediate frame changes the interval.") }
         v.p { v => v.text("Match group replaces the checked selection using the chosen light’s FITS target, observation date, exposure, filter and camera settings. It also suggests compatible calibration frames when metadata permits. Verify matches, especially near midnight. Best reference pins an included light with many sharp, round stars.") }
         v.p { v => v.text("Subpixel translation refines shifts using matched star centers. Noise weighted adjusts sky medians and favors quieter exposures. Rejection map gives per-pixel counts of discarded samples. Drizzle 2× uses dithered translations up to 3 MP per input with a drop width of 0.8 pixels.") }
         v.p { v => v.text("Select a bar to inspect an exposure. Height shows detected star count. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
@@ -933,6 +934,7 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                     v.text("Alignment")
                     v.el("select") { v =>
                         v.id("align")
+                        v.el("option") { v => v.attr("value","track"); v.text("Moving target") }
                         v.el("option") { v => v.attr("value","subpixel"); v.text("Subpixel translation") }
                         v.el("option") { v =>
                             v.attr("value","shift")
@@ -977,6 +979,11 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                         }
                     }
                 }
+            }
+            v.el("label") { v =>
+                v.id("motionBox"); v.bool_attr("hidden",true)
+                v.text("Motion X,Y · pixels per included light")
+                v.el("input") { v => v.id("motion"); v.attr("value","0,0"); v.attr("maxlength","36") }
             }
             v.p { v => v.id("settingsHint") }
             v.p { v => v.text("32 files · 24 MP total · under 160 MiB. Check the suggested roles. Match raw darks to lights and use bias for flats.") }

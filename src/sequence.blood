@@ -111,7 +111,23 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Subpixel, Similarity }
+pub enum Alignment { Off, Shift, Subpixel, Similarity, Track(f64,f64) }
+
+pub fn motion(raw: str) -> Alignment fails { Problem } {
+    let parts = raw.split(",")
+    if parts.len() != 2 { fail .Arguments }
+    let x = number(parts[0]) ?? { fail .Arguments }
+    let y = number(parts[1]) ?? { fail .Arguments }
+    if std.f64.abs(x) > 100000.0 || std.f64.abs(y) > 100000.0 { fail .Arguments }
+    .Track(x,y)
+}
+
+priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fails { Problem } {
+    let x = dx*k.to_f64()
+    let y = dy*k.to_f64()
+    if std.f64.abs(x) >= w.to_f64() || std.f64.abs(y) >= h.to_f64() { fail .Size }
+    Transform { dx:x,dy:y }
+}
 
 pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { Problem } {
     if frames.is_empty() { fail .Empty }
@@ -126,6 +142,7 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
     for i in 1..frames.len() {
         if !compatible(frames[0], frames[i]) { fail .Mismatch }
         let t = match align {
+            .Track(dx,dy) => target_shift(dx,dy,i,w,h)?
             .Off => Transform {}
             .Similarity => similarity(frames[0],frames[i])?
             .Shift | .Subpixel => {
