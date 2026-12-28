@@ -204,7 +204,15 @@ priv fn app_page() -> web.Document {
                     v.el("strong") { v => v.id("frameName") }
                 }
                 v.button { v => v.id("match"); v.attr("aria-pressed","false"); v.text("Lock stretch") }
-                v.button { v => v.id("saveMaster"); v.bool_attr("hidden",true); v.text("Save master") }
+                v.el("div") { v =>
+                    v.id("resultActions")
+                    v.attr("role","group")
+                    v.attr("aria-label","Integrated master")
+                    v.bool_attr("hidden",true)
+                    v.button { v => v.id("saveMaster"); v.text("Save master") }
+                    v.button { v => v.id("developResult"); v.text("Develop result") }
+                    v.button { v => v.id("reviewResult"); v.text("Review frames") }
+                }
                 v.el("div") { v =>
                     v.span { v => v.id("displayMode") }
                     v.el("strong") { v =>
@@ -615,7 +623,7 @@ priv fn app_page() -> web.Document {
                 v.el("select") { v =>
                     v.id("source")
                     v.el("option") { v => v.attr("value","edited"); v.text("Share picture · edited") }
-                    v.el("option") { v => v.attr("value","pipeline"); v.text("Save master · before Light") }
+                    v.el("option") { v => v.attr("value","pipeline"); v.text("Save processed master · before Light") }
                     v.el("option") { v => v.attr("value","original"); v.text("Save input samples") }
                     v.el("option") { v => v.attr("value","screen"); v.text("Save screen stretch") }
                     v.el("option") { v => v.attr("value","recipe"); v.text("Save recipe · settings only") }
@@ -813,7 +821,7 @@ priv fn docs_page() -> web.Document {
             v.text("The first included frame with a valid preview is the automatic alignment reference. Pin another frame to use it instead. Excluding a pinned frame chooses a replacement. Undo exclusion restores it. Exclude mismatched frames before starting. Return to Develop to see the current image without losing your list.")
         }
         v.el("p") { v =>
-            v.text("Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master below the result downloads the integrated samples before edits.")
+            v.text("Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master opens a 32-bit FITS download of the integrated samples before edits. Develop result returns to Light. Review frames reopens the selection to refine it.")
         }
         v.el("p") { v =>
             v.text("Use up to 32 files, under 160 MiB combined and 24 million pixels total. Smaller stacks work best on mobile. If the browser runs short of memory, try fewer frames or use the Mac app.")
@@ -826,7 +834,7 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Export")
             }
-            v.text(", choose what to save, then pick the format and file name. Share picture applies Process and Light. Save master skips Light and Screen stretch. Save input samples preserves the original values, including those of a new stack. Select Save screen stretch explicitly for an automatic display copy. PNG and JPEG clip values outside 0–1. Save recipe downloads settings without pixels. Before, zoom and overlays stay out of exports.")
+            v.text(", choose what to save, then pick the format and file name. Share picture applies Process and Light. Save processed master skips Light and Screen stretch. Save input samples preserves the original values, including those of a new stack. Select Save screen stretch explicitly for an automatic display copy. PNG and JPEG clip values outside 0–1. Save recipe downloads settings without pixels. Before, zoom and overlays stay out of exports.")
         }
         v.el("h2") { v =>
             v.text("Mac app and CLI")

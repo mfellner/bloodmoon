@@ -86,8 +86,8 @@ priv fn write_output(path: str, move f: Frame, o: Output, replace: bool) needs {
     encode_output(path,out,replace,depth,o.quality,profile,o.compact)?
 }
 
-priv fn export_image(s: Studio) -> Frame {
-    if s.output.source == 1 {
+priv fn export_image(s: Studio, master: bool = false) -> Frame {
+    if master || s.output.source == 1 {
         if !s.original.is_empty() { return s.original[0].clone() }
         return s.frame.clone()
     }
@@ -102,19 +102,20 @@ priv fn source_path(s: Studio, path: str) -> bool {
     false
 }
 
-priv fn export_one(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
-    let o = s.output.clone()
+priv fn export_one(mut s: Studio, master: bool = false) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    let o = if master { Output { format:4, source:1, directory:s.output.directory.clone(), name:"Master_v{version}" } } else { s.output.clone() }
     let dir = if o.directory.is_empty() { std.path.parent(s.path) ?? "" } else { o.directory.clone() }
     let leaf = available(o,s.frame,s.name,dir)?
     let ext = suffix(o.format)
     let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {
-        title: .Some("Export image"), default_name: .Some(leaf), allowed_extensions: [ext.clone()]
+        title: .Some(if master { "Save integrated master · 32-bit FITS" } else { "Export image" }), default_name: .Some(leaf), allowed_extensions: [ext.clone()]
         directory: if dir.is_empty() { .None } else { .Some(dir) }
     }) ?? { fail .Write }
     let .Some(path) = result else { return }
     if source_path(s,path) { fail .Exists }
     if std.text.lower(std.path.extension(path) ?? "") != ext { fail .Format }
-    write_output(path,export_image(s),o,true)?
+    write_output(path,export_image(s,master),o,true)?
+    if master { s.receipt = "" }
     s.output.directory = std.path.parent(path) ?? ""
     s.status = "Exported  ·  ${std.path.file_name(path) ?? "Image"}"
     if (try store_preferences(s)) is .Err(_) { s.status = "Exported · settings could not be saved" }

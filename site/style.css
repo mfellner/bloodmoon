@@ -192,7 +192,16 @@ dialog .primary{width:100%;padding:11px}
 #empty{text-align:center;width:min(88%,360px);padding:14px}
 #empty h2{margin-top:0;font-size:20px}
 #empty button{min-height:42px}
-#match,#saveMaster{font-size:12px}
+#match,#resultActions button{font-size:12px}
+#resultActions{display:flex;gap:6px;flex-shrink:0;order:2}
+#resultActions button{white-space:nowrap;min-height:36px;padding:4px 10px}
+#resultActions #saveMaster{color:#230f10;background:#ff806d}
+.caption:has(#resultActions:not([hidden])) #dimensions{display:none}
+@media(max-width:1050px){
+ .caption:has(#resultActions:not([hidden]))>div:has(#title){display:none}
+ #resultActions{width:100%;gap:3px}
+ #resultActions button{flex:1;padding:3px 1px;font-size:clamp(10px,3vw,12px)}
+}
 #bar .files{gap:4px}
 #open{margin-right:12px}
 #bar :is(#stack,#develop):not([aria-pressed=true]){background:transparent}

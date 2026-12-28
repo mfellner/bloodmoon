@@ -108,6 +108,14 @@ test "review excludes outliers, skips duplicates and never deletes source files"
         action(mut s,.Integrate)?
         while s.job.active { tick_stack(mut s) }
         assert s.frame.data == [50.5]
+        assert !s.receipt.is_empty()
+        s.output = Output {source:0,format:0,bin:2,crop:"1,2,3,4"}
+        action(mut s,.SaveMaster)?
+        assert !s.receipt.is_empty()
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/master.fits"))
+        action(mut s,.SaveMaster)?
+        assert s.receipt.is_empty() && load("/master.fits")?.data == [50.5]
+        assert s.output.bin == 2 && s.output.format == 0 && s.output.crop == "1,2,3,4"
         review_action(mut s,.Include(1))
         assert s.review.reference == 0
         review_action(mut s,.Clear)

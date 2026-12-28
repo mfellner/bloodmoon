@@ -196,9 +196,15 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         if s.task == "review" { s.cancel() }
     } else if kind == "click" && id == "sample" { s.fetch_sample() }
     else if kind == "click" && id == "open" { s.cmd(["click","pick"]) }
-    else if kind == "click" && id == "stack" { s.review() }
+    else if kind == "click" && (id == "stack" || id == "reviewResult") { s.review() }
+    else if kind == "click" && id == "developResult" {
+        s.flag("resultActions","hidden",true)
+        s.switch_tab("light")
+        s.cmd(["focus","tab-light"])
+    }
     else if kind == "click" && id == "saveMaster" {
         s.output(["click","export"])
+        if !s.task.is_empty() { return }
         s.value("source","original")
         s.output(["change","source","original"])
     }

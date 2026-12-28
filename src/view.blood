@@ -500,7 +500,8 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
     let compact = vw < 900.0
     let sidebar = s.sidebar && (vw >= 910.0 || !s.inspector)
     let w = vw-(if sidebar { 178.0f32 } else { 0.0f32 })-(if s.inspector { 318.0f32 } else { 0.0f32 })
-    let h = vh-TOOLBAR_HEIGHT-33.0
+    let ready = s.page == 2 && !s.receipt.is_empty()
+    let h = vh-TOOLBAR_HEIGHT-33.0-(if ready { 46.0f32 } else { 0.0f32 })
     if s.night {
         let ratio = std.num.min(vw/s.frame.w.to_f32(),(vh-90.0)/s.frame.h.to_f32())
         v.col("night",ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 12.0, pad: ui.Insets { top: TITLEBAR_HEIGHT }, style: fill(mut v,0x000000,0.0,0.0) }) { v =>
@@ -552,6 +553,16 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             }
         }
         rule(mut v,"topline")
+        if ready {
+            v.row("result",ui.Box {h:.Fixed(46.0),align:.Center,gap:9.0,style:fill(mut v,PANEL,16.0,0.0)}) { v =>
+                label(mut v,"ready","Master ready",14.0,CORAL,ui.FACE_SEMIBOLD)
+                label(mut v,"detail",shorten(s.receipt,if compact { 16 } else { 34 }),12.0,MUTED,ui.FACE_MEDIUM)
+                v.space()
+                button(mut v,"review","Review frames",.Page(1),false)
+                button(mut v,"develop","Develop result",.DevelopResult,false)
+                button(mut v,"save","Save master…",.SaveMaster,true)
+            }
+        }
         if s.page == 1 { stack_workspace(s,mut v,vw,h) }
         else if s.page == 0 { library(s,mut v,vw,vh) }
         else {

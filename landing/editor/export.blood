@@ -77,7 +77,7 @@ priv fn Editor.purpose_controls(mut s: Editor, purpose: str) {
     s.format = if recipe { 0 } else if floating { 4 } else { 2 }
     if !s.named {
         let suffix = match purpose {
-            "pipeline" => "master", "original" => "input", "recipe" => "recipe", "toned" => "processed", _ => purpose.clone()
+            "pipeline" => "master", "original" => if s.current.id.starts_with("master-") { "master" } else { "input" }, "recipe" => "recipe", "toned" => "processed", _ => purpose.clone()
         }
         let name = stem(s.current.name)
         s.value("filename","$name-$suffix")

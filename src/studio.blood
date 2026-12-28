@@ -1,7 +1,7 @@
 namespace bloodmoon
 
 pub enum Msg {
-    None, Open, PasteFiles, Export, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
+    None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
     Zoom(f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, FieldColor, History(bool), Recovery(bool),
@@ -68,6 +68,7 @@ pub struct Studio {
     film: bool = false
     target: Option<Star> = .None
     radius: u64 = 6
+    receipt: str = ""
     stack_sources: Set<str> = Set.new<str>()
     review: Review = Review {}
     job: StackJob = StackJob {}
@@ -98,6 +99,7 @@ priv fn replace_frame(mut s: Studio, move f: Frame, move name: str) {
     s.steps.clear()
     s.at = 0
     s.path = ""
+    s.receipt = ""
     s.stack_sources = Set.new<str>()
     s.editing = 64
     s.command = ""
@@ -263,6 +265,13 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             s.numeric = 99
             s.dirty = true
         }
+        .DevelopResult => {
+            s.receipt = ""
+            s.tab = 0
+            s.inspector = true
+            s.proof = false
+            s.dirty = true
+        }
         .Export => {
             s.page = 2
             s.tab = 4
@@ -379,6 +388,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
         .Undo => if s.at > 0 { restore(mut s,s.at-1)? }
         .Redo => restore(mut s,s.at+1)?
         .Visit(i) => restore(mut s,i)?
+        .SaveMaster => if !s.receipt.is_empty() { export_one(mut s,true)? }
         .Save => export_one(mut s)?
         .Batch => export_batch(mut s)?
         .Demo => {

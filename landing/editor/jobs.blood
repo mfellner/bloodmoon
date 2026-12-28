@@ -148,7 +148,7 @@ priv fn Editor.begin(mut s: Editor) {
     s.unsaved_master = s.current.id.starts_with("master-")
     s.opening = File {}
     let master = s.unsaved_master
-    s.flag("saveMaster","hidden",!master)
+    s.flag("resultActions","hidden",!master)
     if master { s.result_text = s.summary_text.clone() }
     s.base = s.incoming.clone()
     let edit = defaults(s.base)

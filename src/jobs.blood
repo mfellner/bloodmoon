@@ -65,6 +65,7 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
         else { calibrated(std.mem.replace(mut j.frames,[]),j.roles,align,j.mode,j.masters)? }
     replace_frame(mut s,move f,"Stack · $n frames")
     for path in j.paths { let _ = s.stack_sources.insert(path.clone()) }
+    s.receipt = "$n lights · ${j.mode}"
     s.status = "Stacked $n frames · ${j.mode}"
     s.review.notice = "Change the selection to build another stack."
 }

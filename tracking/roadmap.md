@@ -12,6 +12,7 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Frame roles, master calibration and suggested references
 - [x] Native review strip and clickable quality comparisons in both editors
 - [x] Pause and cancel native stacks between inputs and tiles, cancel browser workers
+- [x] Save the untouched integrated master, develop it or return to the same selection on Mac and web
 - [x] Apply quality limits across included lights and undo filtered exclusions
 - [ ] 0.4.1 · Verify a full night of exposures, accessibility and device layouts
 - [x] Per-master combination and MAD rejection with portable session settings
