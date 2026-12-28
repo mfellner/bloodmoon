@@ -119,6 +119,9 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
             let pattern = if val == "auto" { wcs_ctype(f,"BAYERPAT") ?? { fail .Arguments } } else { val.clone() }
             f = debayer(f,pattern)?
         }
+        "trimsec" => {
+            f = trim_sensor(f,val)?
+        }
         "cropbottom" => {
             if parts.len() != 4 { fail .Arguments }
             let bottom = positive(parts[1])?
@@ -187,4 +190,68 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
         _ => { fail .Arguments }
     }
     for x in f.data { if !std.f32.is_finite(x) { fail .NonFinite } }
+}
+
+// FITS sections use one-based inclusive limits along the stored axes.
+priv fn section_axis(text: str, extent: u64) -> (u64,u64) fails { Problem } {
+    let v = text.trim()
+    if v == ":" { return (0,extent) }
+    let parts = v.split(":")
+    if parts.len() != 2 { fail .Header }
+    let first = std.num.parse_u64(parts[0].trim()) ?? { fail .Header }
+    let last = std.num.parse_u64(parts[1].trim()) ?? { fail .Header }
+    if first == 0 || last < first || last > extent { fail .Size }
+    (first-1,last-first+1)
+}
+
+priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
+    let section = (wcs_card(f,"TRIMSEC") ?? { fail .Header }).replace("'","").trim()
+    if !section.starts_with("[") || !section.ends_with("]") { fail .Header }
+    let axes = section[1..section.len()-1].clone().split(",")
+    if axes.len() != 2 { fail .Header }
+    let (left,w) = section_axis(axes[0],f.w)?
+    let (top,h) = section_axis(axes[1],f.h)?
+    if !margins.is_empty() {
+        let edges = margins.split(",")
+        if edges.len() != 4 { fail .Arguments }
+        let x = positive(edges[0])?
+        let y = positive(edges[1])?
+        let right = positive(edges[2])?
+        let bottom = positive(edges[3])?
+        if x >= w || y >= h || right >= w-x || bottom >= h-y { fail .Size }
+        left+=x
+        top+=y
+        w-=x+right
+        h-=y+bottom
+    }
+    if (f.mosaic || wcs_card(f,"BAYERPAT").is_some()) && (left%2 != 0 || top%2 != 0) { fail .Mismatch }
+    let out = geometry(f,"crop",left,top,w,h)?
+    out.mosaic=f.mosaic
+    let keep: Vec<str> = ["OBJECT","DATE-OBS","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","BUNIT","BAYERPAT","GAIN","EGAIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
+    for card in f.cards {
+        if card.len() == 80 && keep.contains(card[0..8].clone().trim()) { out.cards.push(card.clone()) }
+    }
+    let note="HISTORY Blood Moon trim $left,$top $w x $h"
+    note.push(std.text.repeat(" ",80-note.len()))
+    out.cards.push(move note)
+    out
+}
+
+test "trimsec retains camera identity and removes stale sections and sky coordinates" {
+    let f = Frame {w:4,h:3,data:[1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0]}
+    f.cards=[sky_card("TRIMSEC","'[2:3, 2:3]'"),sky_card("EXPOSURE","90"),sky_card("CRPIX1","2"),sky_card("IMAGETYP","'Light Frame'")]
+    let g=trim_sensor(f)?
+    assert g.data == [6.0,7.0,10.0,11.0]
+    assert acquisition_role(g) == "L" && light_duration(observation(g)) == 90.0
+    assert wcs_card(g,"CRPIX1").is_none() && wcs_card(g,"TRIMSEC").is_none()
+    assert trim_sensor(f,"1,0,0,0")?.data == [7.0,11.0]
+    assert (try trim_sensor(f,"0,1,0,1")) is .Err(.Size)
+    f.cards.push(sky_card("BAYERPAT","'RGGB'"))
+    assert (try trim_sensor(f)) is .Err(.Mismatch)
+    f.cards[0]=sky_card("TRIMSEC","'[1:3, :]'")
+    assert trim_sensor(f)?.data == [1.0,2.0,3.0,5.0,6.0,7.0,9.0,10.0,11.0]
+    for v in ["[1:5,:]","[0:2,1:3]","[3:1,:]","[1:3:2,:]","[,3]"] {
+        f.cards[0]=sky_card("TRIMSEC","'$v'")
+        assert (try trim_sensor(f)) is .Err(_)
+    }
 }

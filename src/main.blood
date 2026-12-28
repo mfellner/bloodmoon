@@ -10,7 +10,7 @@ bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
 bloodmoon noise IMAGE...
-bloodmoon flats IMAGE...
+bloodmoon flats [--bias=MASTER.fit] IMAGE...
 bloodmoon psf IMAGE
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity REFERENCE LIGHT...
@@ -200,10 +200,18 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         }
         "flats" => {
             if n < 2 { fail .Arguments }
-            print_line("frame,center,corner_ratio,nonpositive_samples")?
-            for i in 1..n {
-                let q = flat_metrics(load(a[i])?)
-                print_line("$i,${q[0]},${q[1]},${q[2].to_u64()}")?
+            let corrected = a[1].starts_with("--bias=")
+            if corrected && n < 3 { fail .Arguments }
+            let bias = if corrected { load(a[1][7..a[1].len()].clone())? } else { blank(1,1,1) }
+            let columns = "frame,center,corner_ratio,nonpositive_samples"
+            if corrected { columns.push(",min_x,min_y,max_x,max_y") }
+            print_line(columns)?
+            let start: u64 = if corrected { 2 } else { 1 }
+            for i in start..n {
+                let f = load(a[i])?
+                let bounds = if corrected { flat_bounds(mut f,bias)? } else { "" }
+                let q = flat_metrics(f)
+                print_line("${i-start+1},${q[0]},${q[1]},${q[2].to_u64()}$bounds")?
             }
         }
         "noise" => {

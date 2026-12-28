@@ -168,6 +168,7 @@ priv fn observation(f: Frame) -> Vec<str> {
     let fields: Vec<str> = []
     for key in ["OBJECT","DATE-OBS","FILTER","EXPTIME","INSTRUME","GAIN","XBINNING","SET-TEMP"] {
         let v = (wcs_card(f,key) ?? "").replace("'","").trim()
+        if key == "EXPTIME" && v.is_empty() { v = (wcs_card(f,"EXPOSURE") ?? "").replace("'","").trim() }
         if key == "DATE-OBS" { v = v.split("T")[0].clone() }
         if key == "EXPTIME" || key == "GAIN" || key == "SET-TEMP" {
             if (try number(v)) is .Ok(z) { v = "$z" }
@@ -179,4 +180,31 @@ priv fn observation(f: Frame) -> Vec<str> {
         fields.push(move v)
     }
     fields
+}
+
+// Only recognize explicit acquisition types. A dark flat or a processed
+// master is ambiguous and should be checked by the observer.
+priv fn acquisition_role(f: Frame) -> str {
+    for key in ["IMAGETYP","OBSTYPE","FRAME"] {
+        let v = std.text.lower((wcs_card(f,key) ?? "").replace("'","").trim())
+        if v.is_empty() { continue }
+        return match v {
+            "bias" | "bias frame" | "zero" => "B"
+            "dark" | "dark frame" => "D"
+            "flat" | "flat frame" | "flat field" | "flatfield" | "sky flat" | "dome flat" => "F"
+            "light" | "light frame" | "science" | "object" => "L"
+            _ => ""
+        }
+    }
+    ""
+}
+
+test "FITS acquisition type precedes ambiguous file names and fallback labels" {
+    let f = blank(8,8,1)
+    f.cards = [sky_card("OBSTYPE","'object'")]
+    assert acquisition_role(f) == "L"
+    f.cards.push(sky_card("IMAGETYP","'Dark Frame '"))
+    assert acquisition_role(f) == "D"
+    f.cards[1] = sky_card("IMAGETYP","'Dark Flat'")
+    assert acquisition_role(f).is_empty()
 }

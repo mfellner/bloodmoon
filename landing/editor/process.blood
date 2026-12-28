@@ -26,6 +26,7 @@ priv fn tools() -> Vec<Tool> {
         Tool {key:"wavelet",label:"Wavelets",hint:"Band gains · finest first",initial:"0.4,1.1,1.2"},
         Tool {key:"cosmetic",label:"Hot & cold pixels",hint:"3–30 σ · use 6,cfa before Debayer",initial:"6"},
         Tool {key:"badpixels",label:"Bad pixel map",hint:"X,Y pairs from top left · append ,cfa for raw Bayer"},
+        Tool {key:"trimsec",label:"Trim sensor · FITS TRIMSEC",hint:"Extra margins · left,top,right,bottom",initial:"0,0,0,0"},
         Tool {key:"lens",label:"Lens distortion",hint:"Calibrated k1,k2 · 0,0 leaves pixels intact",initial:"0,0"},
         Tool {key:"debayer",label:"Debayer",hint:"Pattern · RGGB, GRBG, GBRG or BGGR",initial:"RGGB"},
         Tool {key:"crop",label:"Crop",hint:"Left, top, width, height",initial:"0,0,512,512"},
@@ -55,7 +56,7 @@ pub fn Editor.tools(mut s: Editor) {
             for t in list {
                 let category = match t.key {
                     "identify" | "solve" | "fieldcolor" | "starcolor" | "background" | "scnr" | "mono" => "Sky & color"
-                    "cosmetic" | "badpixels" | "debayer" | "lens" => "Calibration & optics"
+                    "cosmetic" | "badpixels" | "debayer" | "lens" | "trimsec" => "Calibration & optics"
                     "starmask" | "range" | "stars" | "starless" | "stargain" => "Stars & masks"
                     "crop" | "cropbottom" | "bin" => "Geometry"
                     "fmul" | "offset" | "threshhi" | "threshlo" => "Pixel math"

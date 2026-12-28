@@ -310,6 +310,11 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     if meta.len() >= 10 && error.is_empty() {
         s.frames[i].meta = meta.clone()
         s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
+        let role = field(header.lines(),2)
+        if !s.frames[i].assigned && (role == "L" || role == "B" || role == "D" || role == "F") {
+            s.frames[i].role = role.clone()
+            if role != "L" && s.frames[i].id == s.pin { s.pin = "" }
+        }
         s.frames[i].error = ""
         if key == "review" && s.frames[i].id == s.selected {
             s.shown = s.selected.clone()
@@ -417,6 +422,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         else if id == "role" && at < n {
             s.frames[at].filtered = false
             s.frames[at].role = e[2].clone()
+            s.frames[at].assigned = true
             if s.pin == s.selected { s.pin = "" }
             s.recap()
         }

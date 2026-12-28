@@ -435,3 +435,30 @@ test "Mac review keeps the same star and stretch across previews and clears hidd
         assert !s.review.locked.is_some()
     }
 }
+
+test "Mac assigns FITS roles before integration and keeps manual overrides" {
+    provide { std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let paths: Vec<str> = ["/dark.fit","/2.fit","/3.fit","/4.fit","/5.fit"]
+        let types: Vec<str> = ["BIAS","DARK","FLAT","LIGHT FRAME","OBJECT"]
+        let levels: Vec<f32> = [2.0,6.0,19.0,15.0,17.0]
+        for i in 0..5 {
+            let f=blank(6,5,1)
+            f.cards=[sky_card("IMAGETYP","'${types[i]}'"),sky_card("EXPOSURE","55")]
+            f.data=Vec.filled<f32>(30,levels[i])
+            save(paths[i],f,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        assert included_count(s.review) == 2 && s.review.reference == 3
+        assert s.review.rows[0].role == "B" && light_duration(s.review.rows[3].obs) == 55.0
+        review_action(mut s,.Role(3))
+        review_action(mut s,.Scan)
+        while s.review.scanning { scan_next(mut s.review) }
+        assert s.review.rows[0].role == "F"
+        review_action(mut s,.Role(1))
+        review_action(mut s,.Align(.Off))
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data == Vec.filled<f32>(30,10.0)
+    }
+}

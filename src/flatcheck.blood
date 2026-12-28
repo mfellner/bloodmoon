@@ -44,3 +44,34 @@ test "flat ratio resists isolated defects and counts all channels" {
     assert flat_metrics(f) == [10.0,0.5,2.0]
     assert flat_metrics(blank(1,1,1)) == [0.0,-1.0,1.0]
 }
+
+priv fn flat_bounds(mut f: Frame, bias: Frame) -> str fails { Problem } {
+    if !compatible(f,bias) { fail .Mismatch }
+    let left=f.w
+    let top=f.h
+    let right:u64=0
+    let bottom:u64=0
+    for i in 0..f.data.len() {
+        f.data[i]-=bias.data[i]
+        if !std.f32.is_finite(f.data[i]) { fail .NonFinite }
+        if f.data[i] > 0.0 { continue }
+        let x=i%f.w
+        let y=(i/f.w)%f.h
+        left=std.num.min(left,x)
+        top=std.num.min(top,y)
+        right=std.num.max(right,x)
+        bottom=std.num.max(bottom,y)
+    }
+    if left == f.w { return ",,,," }
+    ",$left,$top,$right,$bottom"
+}
+
+test "flat check reports all affected channels in sensor coordinates" {
+    let a=blank(3,3,3)
+    let b=blank(3,3,3)
+    for i in 0..27 { a.data[i]=5.0 }
+    b.data[0]=6.0
+    b.data[24]=5.0
+    assert flat_bounds(mut a,b)? == ",0,0,0,2"
+    assert flat_metrics(a)[2] == 2.0
+}

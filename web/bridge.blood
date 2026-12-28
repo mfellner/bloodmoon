@@ -238,7 +238,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         let q = frame_quality(f)
         let flat = flat_metrics(f)
         let obs = std.json.encode(observation(f))
-        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs"
+        info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(f)}"
     }
     if mode == 6 {
         let p = lines[0].split(",")

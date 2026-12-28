@@ -160,6 +160,8 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             }
         }
         let total: f64 = 0.0
+        let calibration: u64 = 0
+        for row in s.review.rows { if row.included && row.role != "L" { calibration+=1 } }
         for row in s.review.rows {
             if !row.included || row.role != "L" { continue }
             let t = light_duration(row.obs)
@@ -181,7 +183,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             else if s.review.confirm {
                 button(mut v,"replace","Replace & stack",.Integrate,true)
                 button(mut v,"cancel","Cancel",.Review(.Cancel),false)
-            } else { button(mut v,"go","Stack $count frames",.Integrate,true) }
+            } else { button(mut v,"go",if calibration > 0 { "Calibrate & stack $count lights" } else { "Stack $count frames" },.Integrate,true) }
         }
     }
 }
@@ -229,7 +231,7 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                     v.row("preview",ui.Box { h: .Fill, align: .Center, gap: 5.0 }) { v =>
                         v.on_click(.Review(.Select(i)))
                         if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,CORAL,ui.FACE_MONO) }
-                        label(mut v,"name",exposure_label(row,if composing { 18 } else { 22 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
+                        label(mut v,"name",exposure_label(row,if composing { 17 } else { 20 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
                         v.space()
                         if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
                         else if !tracking && !unaligned && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
@@ -249,7 +251,7 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
         rule(mut v,"bottom")
         v.row("manage",ui.Box { gap: 6.0 }) { v =>
             if tracking { label(mut v,"ref","First light fixed",12.0,MUTED,ui.FACE_MEDIUM) }
-            else if !unaligned { button(mut v,"ref","Set reference",.Review(.Reference),false) }
+            else if !unaligned && r.rows[r.current].role == "L" { button(mut v,"ref","Set reference",.Review(.Reference),false) }
             v.space()
             button(mut v,"remove","Remove",.Review(.Remove),false)
         }

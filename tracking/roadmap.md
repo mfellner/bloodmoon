@@ -19,7 +19,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Cross-date light matching and flat sample and illumination checks
 - [x] Portable sensor defect maps with Bayer and RGB repair and CSV import
 - [x] Opt-in separate calibration masters for each UTC date, then integrate lights in original order
-- [ ] 0.4.2 · Check real flats, mixed nights spanning midnight and camera-specific headers
+- [x] [Real CCD calibration and header checks](feder.md), TRIMSEC, detector border diagnostics and 32-file checkpoint replay
+- [ ] 0.4.2 · Check mixed nights spanning midnight and other camera-specific headers
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
 - [x] Resume simultaneous FITS calibration and alignment across all alignment modes
