@@ -65,6 +65,7 @@ pub struct Editor {
     pin: str = ""
     align: str = "shift"
     motion: str = "0,0"
+    anchor: str = ""
     method: str = "mean"
     masters: Vec<str> = ["median","median","median"]
     locked_tone: str = ""

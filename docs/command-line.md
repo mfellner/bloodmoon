@@ -4,6 +4,8 @@
 
 To follow a uniformly moving target, try `bloodmoon stack mean comet.fit --track=2,-1 t1.fit t2.fit t3.fit`. The displacement describes each successive source relative to the preceding one. Time intervals must be equal. The first light defines the grid. This method does not estimate orbital motion, frame times or camera drift.
 
+For a compact target supply its approximate starting pixel after the shift. For example, `bloodmoon stack mean tracked.fit --track=12,9.66667,178,701 ah-demo-*.fits` predicts (178,701) in the first frame and refines the position in each image. The search uses the mono or green plane. The peak must be within 12 pixels of the prediction, above the local sky by six robust standard deviations and supported by neighboring pixels. Ambiguous, edge and empty regions can fail. The output follows the measured first centroid. Use a constant shift for diffuse targets. See the [exercise and measurements](../tracking/moving-target.md).
+
 ## Siril geometry import
 
 Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.

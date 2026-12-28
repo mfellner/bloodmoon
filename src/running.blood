@@ -31,8 +31,7 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
             for i in 0..s.sums.len() { s.sums[i] += f.data[i].to_f64() }
         } else {
             let ref = s.reference[0]
-            let model = if s.alignment is .Track(dx,dy) { target_shift(dx,dy,s.count,s.w,s.h)? }
-                else { star_model(ref,f,s.alignment)? }
+            let model = tile_transform(ref,f,s.alignment,s.count)?
             for y in 0..s.h {
                 for x in 0..s.w {
                     let i = y*s.w+x

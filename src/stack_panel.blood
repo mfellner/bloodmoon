@@ -97,9 +97,15 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
                 choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
                 choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true)
-                if s.align is .Track(_,_) { field(mut v,"Motion X,Y",s.review.motion,4) }
+                if s.align is .Track(_,_) {
+                    label(mut v,"rateTitle","Shift per light · X,Y",11.0,MUTED,ui.FACE_MEDIUM)
+                    field(mut v,"Motion X,Y",s.review.motion,4)
+                    label(mut v,"anchorTitle","First position · optional",11.0,MUTED,ui.FACE_MEDIUM)
+                    field(mut v,"Start X,Y",s.review.anchor,6)
+                    if !s.review.anchor.is_empty() { button(mut v,"clearTarget","Use constant drift",.Field(6,""),false) }
+                }
                 let hint = match s.align {
-                    .Track(_,_) => "X,Y pixels per light · first light fixed."
+                    .Track(_,_) | .Follow(_,_,_,_) => "Click target on first and last light."
                     .Subpixel => "Refine shifts with star centroids."
                     .Shift => "Match stars shifted between frames."
                     .Correlation => "Faint fields · shifts up to 64 px."
@@ -146,7 +152,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
         }
         let method = match s.align {
             .Off => "Unaligned", .Shift => "Translation", .Subpixel => "Subpixel",
-            .Correlation => "Correlation", .Similarity => "Rotation", .Track(_,_) => "Moving"
+            .Correlation => "Correlation", .Similarity => "Rotation", .Track(_,_) | .Follow(_,_,_,_) => "Moving"
         }
         if count > 0 {
             label(mut v,"summary","$method · ${stack_mode(s.mode)}",12.0,INK,ui.FACE_MEDIUM)
@@ -266,6 +272,12 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                     if r.w > 0 && !r.preview.is_none() {
                         let ratio = std.num.min((width-20.0)/r.w.to_f32(),(h-(if strip { 274.0 } else { 194.0 }))/r.h.to_f32())
                         v.image("image",ui.Size { w: r.w.to_f32()*ratio, h: r.h.to_f32()*ratio },r.preview)
+                        if s.align is .Track(_,_) {
+                            v.on_drag { ev =>
+                                if !(ev.kind is .End) { return .None }
+                                .Some(.Review(.Target(ev.ratio_x(),(ev.y-ev.rect.y)/std.num.max(1.0,ev.rect.h))))
+                            }
+                        }
                     } else { label(mut v,"failed","Preview unavailable",13.0,MUTED,ui.FACE_MEDIUM) }
                 }
                 if r.w > 0 {

@@ -59,7 +59,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         if date_warning(obs,roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
     }
     if master_warning(roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
-    if s.align == "track" && !valid_motion(s.motion) { run.message = "Enter the shift as X,Y pixels per included light."; return run }
+    if s.align == "track" && !valid_motion(track_settings(s.motion,s.anchor)) { run.message = "Enter X,Y for the shift and optional first position."; return run }
     if s.method == "drizzle" && !run.files.is_empty() {
         let m = run.files[0].meta
         if m[0]*m[1] > 3000000.0 { run.message = "Drizzle supports inputs up to 3 MP."; return run }
@@ -107,7 +107,7 @@ pub fn Editor.develop(mut s: Editor) {
     s.status("Ready")
 }
 
-priv fn Editor.recap(mut s: Editor) {
+pub fn Editor.recap(mut s: Editor) {
     let run = s.selection()
     let n = run.files.len()
     let amount = s.frames.len()
@@ -156,6 +156,21 @@ priv fn Editor.recap(mut s: Editor) {
     }
     s.flag("groupOnly","disabled",group.is_empty() || index >= amount || s.frames[index].role != "L")
     s.flag("motionBox","hidden",s.align != "track")
+    s.flag("targetBox","hidden",s.align != "track")
+    s.flag("prediction","hidden",true)
+    if s.align == "track" && index < amount && s.shown == s.selected && s.frames[index].on && s.frames[index].role == "L" {
+        let k: u64 = 0
+        for i in 0..index { if s.frames[i].on && s.frames[i].role == "L" { k+=1 } }
+        let m = s.frames[index].meta
+        if prediction(s.motion,s.anchor,k) is .Some(point) {
+            let (x,y) = point
+            if m.len() >= 2 && x >= 0.0 && y >= 0.0 && x < m[0] && y < m[1] {
+                s.cmd(["style","prediction","left","${100.0*(x+0.5)/m[0]}%"])
+                s.cmd(["style","prediction","top","${100.0*(y+0.5)/m[1]}%"])
+                s.flag("prediction","hidden",false)
+            }
+        }
+    }
     s.flag("bestRef","disabled",s.align == "track" || s.align == "off" || n < 2)
     s.plot()
     s.residuals = false
@@ -313,7 +328,7 @@ pub fn Editor.integrate(mut s: Editor) {
     s.name = "stack-${run.lights}.fits"
     s.summary_text = "${run.lights} lights · ${count-run.lights} calibration · ${s.method} · ${s.align}"
     let settings = "${s.method},${s.align}"
-    if s.align == "track" { let delta = s.motion.replace(",",":"); settings.push(":$delta") }
+    if s.align == "track" { let delta = track_settings(s.motion,s.anchor).replace(",",":"); settings.push(":$delta") }
     if count > run.lights {
         if s.masters.len() == 4 { s.summary_text.push(" · per date") }
         settings.push(",")
@@ -370,6 +385,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             s.metric = std.num.min(3,std.num.parse_u64(e[2]) ?? 0)
             s.plot()
         }
+        else if id == "startTarget" { s.anchor = e[2].trim(); s.recap() }
         else if id == "motion" { s.motion = e[2].trim(); s.recap() }
         else if key == "include" { s.toggle(row) }
         else if id == "role" && at < n {

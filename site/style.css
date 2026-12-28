@@ -364,3 +364,5 @@ dialog .primary{width:100%;padding:11px}
  #main[style*="--split"]{grid-template-rows:min(var(--split),100% - 185px) minmax(0,1fr)!important}
  #main.stacking[style*="--split"]{grid-template-rows:min(var(--split),100% - 245px) minmax(0,1fr)!important}
 }
+#prediction{position:absolute;width:24px;height:24px;border:1.5px solid #6affdb;border-radius:50%;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;transform:translate(-50%,-50%);pointer-events:none}
+#main:not(.stacking) #prediction{display:none}

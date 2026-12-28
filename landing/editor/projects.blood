@@ -2,7 +2,7 @@ namespace astro_editor
 
 priv fn Editor.manifest(s: Editor) -> Session {
     let p = Session { masters:s.masters.clone(),align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
-    if s.align == "track" { p.align = "track:${s.motion}" }
+    if s.align == "track" { p.align = "track:${track_settings(s.motion,s.anchor)}" }
     for f in s.frames {
         p.keys.push(identity(f.name,f.size,f.modified,0))
         p.flags.push(saved_flag(f.on,f.role))
@@ -14,7 +14,7 @@ pub fn Editor.session_action(mut s: Editor, id: str) {
     if id == "addFolder" { s.cmd(["click","folder"]); return }
     if s.frames.is_empty() { s.status("Add the original exposures first.",true); return }
     if id == "restoreList" { s.cmd(["click","manifest"]); return }
-    if s.align == "track" && !valid_motion(s.motion) { s.status("Check motion before saving.",true); return }
+    if s.align == "track" && !valid_motion(track_settings(s.motion,s.anchor)) { s.status("Check motion before saving.",true); return }
     let text = session_text(s.manifest())
     s.cmd(["download","Session.bmoon",move text,"application/json"])
     s.status("Session saved · keep the source files")
@@ -41,7 +41,10 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     s.method = p.method.clone()
     if p.align.starts_with("track:") {
         s.align = "track"
-        s.motion = p.align[6..p.align.len()].clone()
+        let (rate,anchor) = track_fields(p.align[6..p.align.len()].clone())
+        s.motion = rate
+        s.anchor = anchor
+        s.value("startTarget",s.anchor)
         s.value("motion",s.motion)
     }
     s.value("align",s.align)

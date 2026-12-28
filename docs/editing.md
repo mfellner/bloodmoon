@@ -79,3 +79,7 @@ A filename can include `{name}`, `{object}`, `{date}`, `{filter}` and `{version}
 **Share** selects a half-size JPEG at quality 92. **Print** selects a full-size 16-bit TIFF. **Archive** selects Pipeline with 32-bit FITS. Choose a preset first, then customize the other options.
 
 For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selected quality. The size estimate is for uncompressed pixels. Assigning an sRGB or Display P3 profile labels the existing RGB samples without converting them. See [the format notes](../tracking/NOTES.md) for metadata and precision limits.
+
+## Follow a compact moving target
+
+In **Stack → Setup** choose **Moving target**. Include equally spaced exposures in chronological order. Click the object on the first included light, then the last. X increases to the right, Y down. Step through intermediate frames to check the marker. The app looks for a compact peak within 12 pixels of the predicted position. For a diffuse comet, choose **Use constant drift** and enter a shift in pixels per included light. Check both marks again if you change the selected lights.

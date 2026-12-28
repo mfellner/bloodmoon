@@ -1,0 +1,30 @@
+# Moving target registration
+
+Use the [Schools’ Observatory exercise](https://www.schoolsobservatory.org/discover/activities/hunting_for_asteroids) and its [four FITS files](https://www.schoolsobservatory.org/media/1076) as a demonstration fixture. Keep the files outside Git. The archive SHA-256 is `a34c169f3fd6300423a6dbf5e840501f618bc9ab0a297b6be820ac6dfa52de20`. Its headers label the object Asteroid Epoch 0 through 3. Treat this as educational data. Independent science exposures are a separate release requirement.
+
+## Workflow
+
+1. Preserve constant-rate shifts for diffuse objects. Use the first included light as the origin.
+2. Let the observer mark a compact target on the first frame and a later frame. Derive a drift in pixels per included light. Retain the origin and rate in session files and CLI options.
+3. Recenter near the predicted position independently in each exposure. Reject empty, ambiguous or off-frame positions. Keep the original unchanged if any frame fails.
+4. Compare peak, aperture flux and width with constant motion. Check agreement between native, streamed, tiled and browser outputs.
+
+## Independent positions
+
+SciPy Gaussian smoothing at sigma 1.5 and a 9 × 9 maximum filter, excluding peaks near the stationary field in other images, found the brighter moving peak at (178,701), (192,710), (204,720) and (214,730) in zero-based array coordinates. The field drifts up to about two pixels. The fainter candidate near (302,108) requires separate verification.
+
+## Repeat the comparison
+
+Extract ah-demo-1.fits through ah-demo-4.fits into one directory. Keep their original names. Run `make app web-test`, then `ASTEROID_DIR=/path/to/files SIRIL_CLI=/path/to/siril-cli node web/compare.mjs`. The runner checks each file hash, runs Siril on copies, compares unaligned means and checks the native and WebAssembly tracking paths.
+
+In Setup, choose Moving target, mark (178,701) on the first light and (214,730) on the fourth. Use Mean. The equivalent CLI option is `--track=12,9.66667,178,701`. Clear the start position to compare constant motion. Check the predicted path carefully after excluding or reordering frames.
+
+| Method | Peak | Flux at radius 6 | FWHM in pixels |
+| --- | ---: | ---: | ---: |
+| Fixed drift, mean | 123.83 | 2101.73 | 4.945 |
+| Refined centroid, mean | 143.72 | 2149.04 | 4.815 |
+| Refined centroid, sigma | 148.37 | 2149.14 | 4.812 |
+
+All three methods match byte for byte between the CLI and browser engine. A 134-pixel-wide WebKit phone preview gave approximate taps at (177,694) and (207,724). Refinement recovered the exact same FITS master as the CLI using the integer peak positions. In a separate unregistered integration, multiplying the Siril 1.4.6 normalized mean by 65535 gave a maximum absolute difference of 0.000027 input units. No Siril motion comparison is implied.
+
+The search assumes nearly equal intervals, isolated compact sources, and a prediction at least 14 pixels inside the image. Use constant drift for diffuse or crowded targets. Inspect the result. Motion tracking does not identify a physical object or infer its orbit.

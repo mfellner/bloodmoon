@@ -25,6 +25,7 @@ priv fn draw_residuals(mut im: image.Image, f: Frame, points: Vec<Vec<f64>>) -> 
                 if d >= 32.0 && d <= 56.0 { preview_dot(mut im,x.to_i64()+i-r,y.to_i64()+j-r,false) }
             }
         }
+        if p[2] == 0.0 && p[3] == 0.0 { continue }
         let count = (40.0*unit).to_u64()
         for i in 0..=count {
             let t = i.to_f64()*16.0*unit/count.to_f64()

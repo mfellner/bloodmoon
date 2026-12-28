@@ -31,6 +31,7 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] Per-light star alignment CSV with match counts and inlier RMS
 - [x] Centered two-coefficient lens correction and isolated sensor pixel repair in both editors and CLI
 - [x] Per-light alignment residual overlays on Mac and web
+- [x] Two-position [moving target tracking](moving-target.md) with local centroid refinement and recovery
 - [ ] Joint field distortion estimation
 - [ ] Compare residuals and SNR on dithered and rotated real fields
 

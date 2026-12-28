@@ -279,8 +279,9 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             }
         }
         .Field(k,text) => match k {
+            6 => { s.review.anchor = text.clone(); s.review.dirty = true }
             5 => s.review.limit = text.clone()
-            4 => s.review.motion = text.clone()
+            4 => { s.review.motion = text.clone(); s.review.dirty = true }
             0 => s.digits = text.clone()
             1 => s.output.name = text.clone()
             2 => { s.output.crop = text.clone()

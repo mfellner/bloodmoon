@@ -336,3 +336,28 @@ test "Mac date grouping blocks incomplete masters and completes the scanned job"
         assert s.frame.w == 32 && std.f32.abs(s.frame.data[0]-32.0/3.0) < 0.00001
     }
 }
+
+test "Mac stack preview picks the two target positions in both layouts" {
+    for w in [760.0f32,1170.0] {
+        let s = review_fixture()
+        s.page = 1
+        s.align = .Track(0.0,0.0)
+        s.review = Review {w:100,h:100,preview:ui.ImageId {raw:1},pane:2}
+        for i in 0..4 { s.review.rows.push(Exposure {path:"image_$i.fit",included:i!=1}) }
+        let scene = ui.Scene.open<Msg>(1536,w,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText {advance:7.0}
+        let image = ui.key("root").child("stacking").child("viewer").child("preview").child("image")
+        for i in 0..2 {
+            s.review.current=i*3
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(box) = scene.rect_of(image) else { assert false; return }
+            let x = box.x+box.w*(0.305+i.to_f32()*0.2)
+            let y = box.y+box.h*(0.405+i.to_f32()*0.1)
+            scene.input_with(mut s,.Down {x,y},draw,change)
+            scene.input_with(mut s,.Up {x,y},draw,change)
+        }
+        assert s.review.anchor == "30,40"
+        assert s.review.motion == "10.00000,5.00000"
+    }
+}

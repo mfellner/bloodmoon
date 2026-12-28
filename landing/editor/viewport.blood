@@ -96,7 +96,29 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
         s.viewport.first = ""
         s.viewport.second = ""
         if !single || e[0] == "pointercancel" || distance(x-s.viewport.start_x,y-s.viewport.start_y) > 4.0 { return }
-        if s.reviewing || s.tab != "measure" {
+        if s.reviewing && s.align == "track" {
+            let at = s.position(s.selected)
+            if at >= s.frames.len() || s.shown != s.selected || !s.frames[at].on || s.frames[at].role != "L" {
+                s.status("Select an included light first.",true)
+                return
+            }
+            let m = s.frames[at].meta
+            if m.len() < 2 { return }
+            let px = std.num.clamp(num(e,5)*m[0],0.0,m[0]-1.0).to_u64()
+            let py = std.num.clamp(num(e,6)*m[1],0.0,m[1]-1.0).to_u64()
+            let k: u64 = 0
+            for i in 0..at { if s.frames[i].on && s.frames[i].role == "L" { k+=1 } }
+            if k == 0 {
+                s.anchor = "$px,$py"
+                s.value("startTarget",s.anchor)
+                s.status("Start at $px,$py · mark the same object on a later light.")
+            } else {
+                s.motion = target_rate(s.anchor,k,px,py) ?? { s.status("Mark the first included light first.",true); return }
+                s.value("motion",s.motion)
+                s.status("Motion · ${s.motion} px per light.")
+            }
+            s.recap()
+        } else if s.reviewing || s.tab != "measure" {
             let factor = if s.viewport.zoom == 1.0 { 2.0 } else { 0.0 }
             s.zoom(factor)
         } else if s.history.view == "original" {

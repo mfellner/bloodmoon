@@ -37,6 +37,7 @@ priv struct Review {
     confirm: bool = false
     scanning: bool = false
     motion: str = "0,0"
+    anchor: str = ""
     cursor: u64 = 0
 }
 
@@ -97,7 +98,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), GroupDates, Method(u64), Role(u64), Scan, Match, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -122,6 +123,23 @@ priv fn edit_selection(mut r: Review, event: ReviewAction) {
     if event is .Role(_) { if r.current < r.rows.len() { r.rows[r.current].filtered = false } }
     let reload = false
     match event {
+        .Target(mx,my) => {
+            if r.current >= r.rows.len() || r.w == 0 || r.h == 0 { return }
+            if !r.rows[r.current].included || r.rows[r.current].role != "L" { r.notice = "Choose an included light."; return }
+            let k: u64 = 0
+            for i in 0..r.current { if r.rows[i].included && r.rows[i].role == "L" { k+=1 } }
+            let x = std.num.min(r.w-1,(std.num.clamp(mx,0.0,1.0)*r.w.to_f32()).to_u64())
+            let y = std.num.min(r.h-1,(std.num.clamp(my,0.0,1.0)*r.h.to_f32()).to_u64())
+            r.dirty = true
+            if k == 0 {
+                r.anchor = "$x,$y"
+                r.notice = "Start at $x,$y · mark the same object on a later light."
+            } else {
+                r.motion = target_rate(r.anchor,k,x,y) ?? { r.notice = "Mark the target on the first light first."; return }
+                r.notice = "Motion · ${r.motion} px per included light."
+            }
+            return
+        }
         .Pane(i) => { if i < 3 { r.pane = i }; return }
         .Metric => { r.metric = (r.metric+1)%4; r.limit = ""; return }
         .Filter => {
@@ -228,6 +246,17 @@ priv fn review_preview(mut r: Review, align: Alignment, mut sh: ui.Window) needs
             }
         }
     }
+    if (align is .Track(_,_)) && r.rows[r.current].included && r.rows[r.current].role == "L" {
+        let k: u64 = 0
+        for i in 0..r.current { if r.rows[i].included && r.rows[i].role == "L" { k+=1 } }
+        if prediction(r.motion,r.anchor,k) is .Some(pair) {
+            let (x,y) = pair
+            if (try target_center(f,x,y)) is .Ok(p) {
+                let _ = draw_residuals(mut im,f,[[p.x,p.y,0.0,0.0]])
+                r.residual = "Target · ${std.text.fmt_f64_fixed(p.x,1)}, ${std.text.fmt_f64_fixed(p.y,1)}"
+            } else { r.residual = "Target unclear · check position" }
+        }
+    }
     r.preview = sh.replace_image(r.preview,im.pixels,rw,rh)
     r.w = f.w
     r.h = f.h
@@ -258,8 +287,8 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         return
     }
     s.review.confirm = false
-    let align = if s.align is .Track(_,_) { motion(s.review.motion)? } else { s.align }
-    let first = if align is .Track(_,_) { 0u64 } else { s.review.reference }
+    let align = if s.align is .Track(_,_) { motion(track_settings(s.review.motion,s.review.anchor))? } else { s.align }
+    let first = if (align is .Track(_,_)) || (align is .Follow(_,_,_,_)) { 0u64 } else { s.review.reference }
     let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
     job.tiled = translation_tiles(align,job.mode)
     job.disk.align = align

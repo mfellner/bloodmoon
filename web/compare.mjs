@@ -94,6 +94,46 @@ try {
     run(dir,cli,'stack','mean','bm'+scene+'.fit',...inputs)
     await compare(dir,scene,inputs,'mean,off\n')
   }
+  if (process.env.ASTEROID_DIR) {
+    const dir=join(root,'asteroid')
+    mkdirSync(dir)
+    const inputs=[
+      '0f5105e5c90e7d7a38c8aea81112dcf8aef5ef06efe2be7a2443ff10f387f7f1',
+      'a8e428f34f162cb9db9839743088f9685600998d5e185822443a0d3e4f99f01d',
+      'b880722679d5f7d4e344104557de0e9b9a22d10877d2a0285cebb74cc178180e',
+      '6feec1a6e68899b54b7a25c2f36c471ac3d4fe69aa6d8993af615bf602e375f9'
+    ].map((hash,i)=>{
+      const name='ah-demo-'+(i+1)+'.fits'
+      const data=readFileSync(join(process.env.ASTEROID_DIR,name))
+      assert.equal(createHash('sha256').update(data).digest('hex'),hash,name)
+      writeFileSync(join(dir,name),data)
+      return name
+    })
+    reference(dir,'convert seq -out=.\nstack seq rej 0 0 -nonorm -out=reference')
+    run(dir,cli,'stack','mean','plain.fit',...inputs)
+    const baseline=decode(readFileSync(join(dir,'reference.fit')))
+    const plain=decode(readFileSync(join(dir,'plain.fit')))
+    assert.deepEqual(baseline.shape,[1024,1024,1])
+    let worst=0
+    for(let i=0;i<plain.samples.length;i++) worst=Math.max(worst,Math.abs(baseline.samples[i]*65535-plain.samples[i]))
+    console.log('Asteroid unregistered mean, Siril max error in input units',worst)
+    assert.ok(worst<0.001)
+    const files=inputs.map(name=>new Blob([readFileSync(join(dir,name))]))
+    const measurements=[]
+    for(const [name,mode,rate] of [['fixed','mean','12,9.66667'],['follow','mean','12,9.66667,178,701'],['tiled','sigma','12,9.66667,178,701']]) {
+      const file=name+'.fit'
+      run(dir,cli,'stack',mode,file,'--track='+rate,...inputs)
+      const master=readFileSync(join(dir,file))
+      const {bytes}=await execute(engine,{files,symbol:'bm_run',argument:mode+',track:'+rate.replaceAll(',',':')+'\n',a:4,b:93,header:8192,capacity:5000000})
+      assert.ok(master.equals(Buffer.from(bytes)),name+' asteroid output mismatch')
+      const row=run(dir,cli,'photometry',file,'178','701','6').split('\n')[1].split(',').map(Number)
+      console.log('Asteroid',name,'flux',row[4],'FWHM',row[8],'native and Wasm identical')
+      measurements.push(row)
+    }
+    assert.ok(measurements[1][8]<measurements[0][8])
+    assert.ok(Math.abs(measurements[1][4]/measurements[0][4]-1)<0.05)
+    assert.ok(Math.abs(measurements[1][1]-178)<0.5)
+  }
   if (process.env.M13_DIR) {
     const dir=join(root,'M13')
     mkdirSync(dir)

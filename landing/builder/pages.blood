@@ -176,6 +176,7 @@ priv fn app_page() -> web.Document {
                         v.bool_attr("hidden",true)
                     }
                     v.div { v => v.id("marks") }
+                    v.div { v => v.id("prediction"); v.attr("aria-hidden","true"); v.bool_attr("hidden",true) }
                     v.div { v => v.id("residuals"); v.attr("aria-hidden","true") }
                     v.div { v =>
                         v.id("target")
@@ -793,7 +794,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
-        v.p { v => v.text("For a moving target, put equally spaced exposures in time order. Choose Moving target and enter the shift in pixels per included light. For example, 2,-1 means two pixels right and one up. Excluding an intermediate frame changes the interval.") }
+        v.p { v => v.text("For a moving target, put equally spaced exposures in time order. Choose Moving target and tap the object on the first and last included lights. Check the predicted position on the frames in between. The search recenters a compact peak within 12 source pixels. Zoom in to mark small targets. For constant drift clear the first position and enter the shift in pixels per included light. For example, 2,-1 means two pixels right and one up. Excluding an intermediate frame changes the interval.") }
         v.p { v => v.text("Match group replaces the checked selection using the chosen light’s FITS target, observation date, exposure, filter and camera settings. It also suggests compatible calibration frames when metadata permits. Verify matches, especially near midnight. Best reference pins an included light with many sharp, round stars.") }
         v.p { v => v.text("Use Frames to assign roles and choose a reference. Quality compares included and excluded frames. Setup controls calibration, registration and integration. The summary shows the total exposure time when every included light has a valid EXPTIME. Tap the method in the summary to jump to Setup.") }
         v.p { v => v.text("Match across nights keeps matching lights from other dates. Check the suggested calibration frames. Select a flat to compare its corners with its center and check for nonpositive samples. Include a bias, dark or flat to choose its master method. Median resists isolated outliers. Mean uses every sample. MAD clipping averages samples within three robust standard deviations of the median and needs three or more frames per group. Session files remember each choice. In Setup → Calibration groups, choose Separate masters by FITS date to correct each light before merging. Each UTC date needs all included roles. Check DATE-OBS when a night crosses midnight.") }
@@ -1094,6 +1095,14 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                     v.id("motionBox"); v.bool_attr("hidden",true)
                     v.text("Motion X,Y · pixels per included light")
                     v.el("input") { v => v.id("motion"); v.attr("value","0,0"); v.attr("maxlength","36") }
+                }
+                v.div { v =>
+                    v.id("targetBox"); v.bool_attr("hidden",true)
+                    v.el("label") { v =>
+                        v.text("First position · optional X,Y")
+                        v.el("input") { v => v.id("startTarget"); v.attr("maxlength","36"); v.attr("placeholder","Use constant drift") }
+                    }
+                    v.p { v => v.text("Tap a compact object on the first and last light to estimate motion. Clear the first position for constant drift.") }
                 }
                 v.div { v =>
                     v.id("masterBox")

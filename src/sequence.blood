@@ -112,14 +112,15 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Subpixel, Similarity, Correlation, Track(f64,f64) }
+pub enum Alignment { Off, Shift, Subpixel, Similarity, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64) }
 
 pub fn motion(raw: str) -> Alignment fails { Problem } {
     let parts = raw.split(",")
-    if parts.len() != 2 { fail .Arguments }
+    if !valid_motion(raw) { fail .Arguments }
     let x = number(parts[0]) ?? { fail .Arguments }
     let y = number(parts[1]) ?? { fail .Arguments }
     if std.f64.abs(x) > 100000.0 || std.f64.abs(y) > 100000.0 { fail .Arguments }
+    if parts.len() == 4 { return .Follow(x,y,number(parts[2])?,number(parts[3])?) }
     .Track(x,y)
 }
 
@@ -142,7 +143,7 @@ pub fn stack(frames: Vec<Frame>, align: Alignment, mode: str) -> Frame fails { P
     for i in 1..frames.len() {
         if !compatible(frames[0], frames[i]) { fail .Mismatch }
         let t = match align {
-            .Track(dx,dy) => target_shift(dx,dy,i,w,h)?
+            .Track(_,_) | .Follow(_,_,_,_) => tile_transform(frames[0],frames[i],align,i)?
             .Off => Transform {}
             .Correlation => correlate(frames[0],frames[i])?
             .Similarity => similarity(frames[0],frames[i])?
@@ -202,4 +203,82 @@ test "median and trimmed mean reject outliers" {
     assert reduce(mut samples,"median") == 2.5
     assert reduce(mut samples,"trim") == 2.5
     assert reduce(mut samples,"sigma") == 2.0
+}
+
+// Refine a compact target close to the estimated linear trajectory.
+// The sky ring is measured outside the search patch. Do not select
+// another bright object if two comparable peaks are present.
+priv fn target_center(f: Frame, x: f64, y: f64) -> Point fails { Problem } {
+    if x < 13.0 || y < 13.0 || x+14.0 >= f.w.to_f64() || y+14.0 >= f.h.to_f64() { fail .Size }
+    let cx = (x+0.5).to_u64()
+    let cy = (y+0.5).to_u64()
+    let c: u64 = if f.planes == 3 { 1 } else { 0 }
+    let base = c*f.w*f.h
+    let sky: Vec<f64> = []
+    let px = cx
+    let py = cy
+    let peak = f.data[base+cy*f.w+cx]
+    for j in cy-12..=cy+12 {
+        for i in cx-12..=cx+12 {
+            let v = f.data[base+j*f.w+i]
+            let dx = i.to_f64()-x
+            let dy = j.to_f64()-y
+            let d2 = dx*dx+dy*dy
+            if d2 > 144.0 { sky.push(v.to_f64()) }
+            if d2 <= 144.0 && v > peak { peak = v; px=i; py=j }
+        }
+    }
+    let floor = median(mut sky)
+    for v in mut sky { v = std.f64.abs(v-floor) }
+    let sigma = 1.4826*median(mut sky)
+    if peak.to_f64() <= floor+6.0*sigma { fail .NoStars }
+    let bright: u64 = 0
+    for j in py-1..=py+1 {
+        for i in px-1..=px+1 {
+            let v = f.data[base+j*f.w+i]
+            if v > peak { fail .NoStars }
+            if v.to_f64() > floor+2.0*sigma { bright+=1 }
+        }
+    }
+    if bright < 4 { fail .NoStars }
+    for j in cy-12..=cy+12 {
+        for i in cx-12..=cx+12 {
+            let dx = i.to_f64()-px.to_f64()
+            let dy = j.to_f64()-py.to_f64()
+            if dx*dx+dy*dy >= 16.0 && f.data[base+j*f.w+i].to_f64() > floor+0.75*(peak.to_f64()-floor) { fail .NoStars }
+        }
+    }
+    let m = measure(f,c,px,py,4)?
+    let dx = m.x-px.to_f64()
+    let dy = m.y-py.to_f64()
+    if dx*dx+dy*dy > 2.25 || m.fwhm < 0.6 { fail .NoStars }
+    Point {x:m.x,y:m.y}
+}
+
+test "refining a moving source tolerates camera shift and rejects empty or ambiguous positions" {
+    let a = blank(80,80,1)
+    let b = blank(80,80,1)
+    for j in 0..9 {
+        let v: f32 = if j == 4 { 40.0 } else { 10.0 }
+        a.data[(39+j/3)*80+39+j%3] = v
+        b.data[(43+j/3)*80+51+j%3] = v
+    }
+    let align = motion("10,5,40,40")?
+    let model = tile_transform(a,b,align,1)?
+    assert model.dx == 12.0 && model.dy == 4.0
+    assert (try target_center(a,20.0,20.0)) is .Err(.NoStars)
+    assert (try target_center(a,0.0,10.0)) is .Err(.Size)
+    assert stack([a.clone(),b],align,"mean")?.data[3240] == 40.0
+    a.data[3244] = 39.0
+    assert (try target_center(a,40.0,40.0)) is .Err(.NoStars)
+    assert !valid_motion("1,2,3")
+}
+
+test "derive a rate and carry an optional anchor with the session" {
+    let rate = target_rate("178,701",3,214,730) ?? { assert false; return }
+    assert rate == "12.00000,9.66667"
+    let raw = track_settings(rate,"178,701")
+    let (a,b) = track_fields(raw)
+    assert a == rate && b == "178,701"
+    assert track_settings(rate,"") == rate
 }

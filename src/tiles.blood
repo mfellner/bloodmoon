@@ -94,5 +94,11 @@ priv fn translation_tiles(align: Alignment, mode: str) -> bool {
 
 priv fn tile_transform(ref: Frame, f: Frame, align: Alignment, k: u64) -> Transform fails { Problem } {
     if align is .Track(x,y) { return target_shift(x,y,k,f.w,f.h)? }
+    if align is .Follow(dx,dy,x,y) {
+        if !compatible(ref,f) { fail .Mismatch }
+        let start = target_center(ref,x,y)?
+        let next = target_center(f,x+k.to_f64()*dx,y+k.to_f64()*dy)?
+        return Transform {dx:next.x-start.x,dy:next.y-start.y}
+    }
     star_model(ref,f,align)?
 }
