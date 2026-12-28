@@ -108,7 +108,7 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
     let checkpoints = !d.cp.path.is_empty()
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
-    if aligned { key.push("/bilinear64") }
+    if d.align is .Field { key.push("/cubic64") } else if aligned { key.push("/bilinear64") }
     if d.output.data.is_empty() && (!aligned || !d.plan.roles.is_empty()) {
         d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned)?

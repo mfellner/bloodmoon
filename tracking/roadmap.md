@@ -73,7 +73,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] Two-position [moving target tracking](moving-target.md) with local centroid refinement and recovery
 - [x] [Estimate relative field distortion on solved images and compare disjoint check stars](omega-centauri.md#relative-field-registration)
 - [ ] Joint field distortion estimation across the full sequence, including unsolved inputs
-- [ ] Compare residuals and SNR on dithered and rotated real fields
+- [x] [Compare residuals and sky-only SNR on dithered and rotated real fields](omega-centauri.md#held-out-mean-stacks)
+- [ ] Compare core width and flux to an independently registered external master
 
 ## 0.6 · Astronomy
 

@@ -1,4 +1,4 @@
-"""Reproduce the solved-field mean with SciPy and measure stars excluded from all fits."""
+"""Reproduce the solved-field mean with NumPy and measure stars excluded from all fits."""
 import argparse
 from pathlib import Path
 import re
@@ -8,7 +8,6 @@ import warnings
 from astropy.io import fits
 from astropy.wcs import FITSFixedWarning,WCS
 import numpy as np
-from scipy import ndimage
 from scipy.optimize import least_squares
 
 import field
@@ -27,7 +26,22 @@ def independent(a,b,c):
     y,x=np.indices(a.shape,dtype='f8')
     u,v=np.einsum('ijk,kl->lij',np.stack([1+x*0,x,y,x*x,x*y,y*y],axis=-1),c)
     valid=(u>=-1e-6)&(v>=-1e-6)&(u<=a.shape[1]-1+1e-6)&(v<=a.shape[0]-1+1e-6)
-    moved=ndimage.map_coordinates(b,[v,u],order=1,mode='nearest',prefilter=False,output=np.float32)
+    # Independent separable Keys convolution kernel with a = -1/2.
+    # Work in distances from each tap, without using the application polynomial.
+    def axis(t,size):
+        t=t.clip(0,size-1)
+        for k in (-1,0,1,2):
+            pos=t.astype(int)+k
+            r=np.abs(t-pos)
+            weight=np.where(r<1,1+1.5*r**3-2.5*r**2,
+                            np.where(r<2,2-4*r+2.5*r**2-.5*r**3,0))
+            yield pos.clip(0,size-1),weight
+    moved=np.zeros(a.shape)
+    cols=list(axis(u,b.shape[1]))
+    for j,wj in axis(v,b.shape[0]):
+        for i,wi in cols:
+            moved+=wi*wj*b[j,i]
+    moved=moved.astype('f4')
     return np.where(valid,(a.astype(float)+moved)*.5,a).astype('f4'),valid
 
 
@@ -89,7 +103,7 @@ def compare(img,affine,a,b,points,q):
           np.round([np.median(s[mask]) for s in (s0,s1)],3),'difference 95%',np.round(ci,3),
           'sky MAD sigma',np.round([np.median(s[mask]) for s in (n0,n1)],3),
           'FWHM',int(both.sum()),np.round([np.median(w[both]) for w in (w0,w1)],4))
-    return ci[1]>=0 and both.sum()>=50
+    return abs(flux-1)<=.01 and ci[1]>=0 and both.sum()>=50
 
 
 def stack(cli,root,out,a,b,extra):

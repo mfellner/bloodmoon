@@ -81,3 +81,32 @@ The first solved-field stack implementation used bilinear interpolation with a d
 The initial development CLI `ae84eff886164d3d2911a6ee3638e413bb5e41b14e3ebea2a92aa97c4c48db22` with test `749f22e18f1b6d8930ce7c71351a636ef96fdd74590c013f7218c45132b9e3d5` matched SciPy exactly on all 5,140,980 samples. Coverage was 570,190, 858,163, 672,951, 818,720 and 560,902 second-frame contributions. The 3-pixel aperture retained median fractions 0.980541, 0.989198, 0.987418, 0.984105 and 0.981952 of the mean of the input apertures. These exceed the desired one percent flux error. Chrome desktop and mobile WebKit agreed with the CLI on the second pair, including 60 displayed check stars at 0.069 pixel RMS.
 
 For the next sampler, keep the same star selection, 3-pixel circular aperture and 5–7 pixel local annulus. Require median aperture flux within 1% of the mean of independent input measurements on each pair. Require no SNR loss beyond measurement uncertainty relative to the affine with the same sampler. Estimate sky-only SNR as net flux divided by 1.4826 times the sky median absolute deviation and the square root of aperture pixels. Calculate the paired median difference interval by 2,000 resamples with seed 42. A negative upper endpoint fails. Estimate circular Gaussian FWHM by nonlinear least squares inside three pixels for the first 128 external positions with edge clearance, requiring 50 usable paired fits after rejecting parameters at their bounds. Separate stars can enter the fit in a crowded field. Report the fractions and widths. The metric excludes shot noise and correlated resampling noise. It is not a calibrated magnitude measurement. Keep the validation stacks unopened until freezing the sampler.
+
+### Cubic sampling protocol
+
+The initial bilinear mean left between 1.08% and 1.95% less flux inside a radius of three pixels. Use separable Catmull–Rom cubic convolution only for solved-field alignment. Preserve negative lobes, evaluate with double precision and extend the nearest edge for supported coordinates within the image. Never extend the coverage mask itself. If overshoot alone would exceed the finite float32 range, use the convex bilinear sample. Retain the former interpolation for all existing modes. The checkpoint key separates the two samplers.
+
+An impulse initially missed both negative lobes. Extending the kernel increased an interior-extremum test from below 24 to 24 occupied rows including offset. Bounding the squared terms by sign kept the original limit. The cubic implementation passed 227 tests including the signed impulse, constant-gradient, extreme-value and edge cases. A separate NumPy calculation uses the piecewise convolution kernel as a function of distance from each tap. The five development means were identical at all 5,140,980 samples. The same apertures returned 0.990506, 1.000093, 0.998380, 0.997673 and 0.992423 of the input mean. All passed the preceding SNR and width controls.
+
+Freeze CLI `c6b8b4a14b6abe3ad23d158871c73ae50b69760de9732734aa9b4f0c04cefac6` and test `e54a5145e67d3faf8a73cc68baa2e075c568cd6491a78081708550651425096d`. Run both splits on the prepared images from `tests/field.py`. Use an empty results directory.
+
+```sh
+python3 tests/field_stack.py "$CLI" "$RESULTS" "$STACKS" --split development
+python3 tests/field_stack.py "$CLI" "$RESULTS" "$STACKS" --split validation
+node tests/field.cjs "$RESULTS" "$CLI"
+```
+
+### Held-out mean stacks
+
+The frozen sampler matched the independent calculation exactly on 6,169,176 float32 samples. The second exposure covered 756,257, 838,297, 791,702, 838,886, 845,488 and 886,816 pixels respectively. The other pixels were exactly the reference. Each single CLI mean took 0.05–0.06 s, using 28,770,304–28,819,456 bytes peak RSS. The same six pairs appear in the same order as in the [coordinate test](#held-out-differential-results). SNR, local sky scatter and FWHM each give the affine baseline followed by the solved-field result. Scatter is in electrons per second and FWHM in pixels.
+
+| Pair | Stars | Flux ratio | SNR | Median SNR difference interval | Sky scatter | Paired widths | FWHM |
+| --- | ---: | ---: | --- | --- | --- | ---: | --- |
+| 1 | 807 | 0.991717 | 36.011 → 35.737 | −0.023 to 0.074 | 22.534 → 22.610 | 128 | 1.4177 → 1.4168 |
+| 2 | 889 | 1.001503 | 21.652 → 38.013 | 11.595 to 14.713 | 25.867 → 22.437 | 116 | 1.2740 → 1.4378 |
+| 3 | 821 | 0.999220 | 29.657 → 38.267 | 5.030 to 6.574 | 23.416 → 21.546 | 113 | 1.3908 → 1.4641 |
+| 4 | 858 | 0.998231 | 20.218 → 37.494 | 12.456 to 15.363 | 25.406 → 22.060 | 119 | 1.2746 → 1.4734 |
+| 5 | 868 | 0.995056 | 26.517 → 35.409 | 4.994 to 6.982 | 24.626 → 22.487 | 117 | 1.3235 → 1.4694 |
+| 6 | 926 | 1.001153 | 18.159 → 38.518 | 15.880 to 19.352 | 26.432 → 21.826 | 120 | 1.2642 → 1.4407 |
+
+The median of paired differences differs from subtracting two medians. On the dither the two SNR medians decreased slightly, and the paired interval contains zero. All rotated pairs improved in sky-only SNR, but their fitted cores were wider. A poor alignment can leave the core of one exposure with a displaced companion. The single Gaussian and a small aperture cannot establish better resolution. Repeat against a well registered external reference. All six median aperture errors were below 1%. No broad photometric or cross-camera accuracy claim follows.

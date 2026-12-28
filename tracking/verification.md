@@ -262,3 +262,7 @@ Both offscreen layouts and both CLI paths replayed the 420-file session. The com
 ## Sample solved fields · local 61
 
 The CLI refused the option, and the original row bounds missed interior extrema on a curved row. Check a maximum inside the output strip, both axes of rotation, a wrong checkpoint and missing or stale headers. The [first registered development means](omega-centauri.md#sampling-a-registered-pair) agreed with SciPy on every pixel. The small-aperture flux check failed. Improve sampling before the held-out stack trial. The browser, local suites and all 225 Blood tests passed. A separate direct SER test failed after consolidating alignment parsing. Keep `--ser` available without an alignment switch. Both CLI session and exclusive export suites then passed.
+
+## Preserve stellar aperture flux · local 62
+
+The bilinear development means missed the 1% median flux bound. Replace only solved-field sampling with two-axis cubic convolution, change the checkpoint key, test signed lobes, all tile neighbors, extreme values and gradients. The extra rows initially exceeded the strip test. A sign-aware bound passed the original limit. The [six held-out stacks](omega-centauri.md#held-out-mean-stacks) met the prospective thresholds, with zero sample differences and worst median aperture error 0.8283%. Fitted core widths increased on five rotated pairs. Investigate against independently aligned images before claiming a resolution advantage.

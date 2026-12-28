@@ -177,7 +177,7 @@ bloodmoon registration field reference.fit light02.fit light03.fit > models.csv
 bloodmoon registration pairs reference.fit light02.fit light03.fit > stars.csv
 ```
 
-Once the report looks good, use `bloodmoon stack mean registered.fit --field reference.fit light02.fit light03.fit`. The same option works with `calibrate` and `resume`. Choose **Solved field** in either editor. The saved observing list keeps this setting. Both the overlay and CSV use uncalibrated lights. Applying master frames can change the matches and residuals. The registered FITS carries the reference sky grid.
+Once the report looks good, use `bloodmoon stack mean registered.fit --field reference.fit light02.fit light03.fit`. The same option works with `calibrate` and `resume`. Choose **Solved field** in either editor. The saved observing list keeps this setting. Both the overlay and CSV use uncalibrated lights. Applying master frames can change the matches and residuals. The registered FITS carries the reference sky grid. Solved field uses cubic convolution and can produce negative lobes near sharp edges. Its restart files are specific to this sampler.
 
 The guide must locate each candidate within 1.25 pixels. The fit uses measured star centers from the green or mono plane. It needs at least 32 unique pairs spread across the image. Every fourth pair is a check. `model` says whether the affine or the quadratic predicted those checks better by the required margin. `fit_rms_px` and `check_rms_px` use separate stars. `linear_check_px` is the baseline. `unmatched` means the field failed the coverage, accuracy or stability check. Inspect that row before using the result.
 
