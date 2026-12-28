@@ -618,7 +618,7 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { std.sys.Fs, s
     {
         let path = if paths.is_empty() || panel == "stack" { "" } else { paths[0].clone() }
         let home = std.sys.Env.var("HOME") ?? ""
-        let demo = if std.sys.Fs.exists("assets/orion.jpg") ?? false { "assets/orion.jpg" } else { "$home/Applications/Blood Moon.app/Contents/Resources/orion.jpg" }
+        let demo = demo_image()
         let target = if path.is_empty() { demo } else { path.clone() }
         let f = load(target) ?? {
             std.sys.Stdio.eprintln("Could not open $target")

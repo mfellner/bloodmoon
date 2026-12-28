@@ -21,7 +21,7 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Checkpoint · 0.4.0 build 26
+## Checkpoint · 0.4.0 build 27
 
 The Mac app is installed from source with a local ad-hoc signature. Pages serves the [editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/). Reproduce the local checks with `make mac-test web-test` and the [regression corpus](corpus-v1.md). The latest local run passed 136 Blood tests, type checking, lint, bundle relocation, two headless renders, worker and editor integration, and native comparisons with Siril and WebAssembly. Live checks used an isolated Mac test bundle, Chromium and WebKit phone emulation. See [FITS stacks](m13.md), [CCD calibration, stellar fits and aperture flux](feder.md), [camera mosaics and distorted coordinates](release-plan.md) and [keyboard and touch checks](web-ux.md).
 

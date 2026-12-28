@@ -13,6 +13,8 @@ for asset in orion.jpg BloodMoon.icns Credits.rtf LICENSE; do
     test -s "$app/Contents/Resources/$asset"
 done
 cd "$scratch"
+mkdir "$scratch/home"
+export HOME="$scratch/home"
 "$bin" process "$app/Contents/Resources/orion.jpg" light.fit mono
 "$bin" info light.fit | grep '1280 x 1280 x 1'
 cp light.fit second.fit
