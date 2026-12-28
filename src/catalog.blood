@@ -4,22 +4,16 @@ namespace bloodmoon
 pub fn locate(f: Frame, ra: f64, dec: f64) -> Point fails { Problem } {
     if !std.f64.is_finite(ra) || !std.f64.is_finite(dec) { fail .NonFinite }
     if ra < 0.0 || ra >= 360.0 || dec <= -90.0 || dec >= 90.0 { fail .Arguments }
-    if wcs_ctype(f,"CTYPE1")? != "RA---TAN" || wcs_ctype(f,"CTYPE2")? != "DEC--TAN" { fail .Unsupported }
-    for key in ["CUNIT1","CUNIT2"] {
-        if wcs_card(f,key).is_some() && wcs_ctype(f,key)? != "deg" { fail .Unsupported }
-    }
-    for key in ["A_ORDER","B_ORDER","PV1_0","PV2_0","PV1_1","PV2_1"] {
-        if wcs_card(f,key).is_some() { fail .Unsupported }
-    }
+    let matrix = linear_wcs(f)?
     let ra0 = wcs_num(f,"CRVAL1")?*std.f64.PI/180.0
     let dec0 = wcs_num(f,"CRVAL2")?*std.f64.PI/180.0
     if ra0 < 0.0 || ra0 >= 2.0*std.f64.PI || dec0 <= -std.f64.PI/2.0 || dec0 >= std.f64.PI/2.0 { fail .Header }
     let crpix1 = wcs_num(f,"CRPIX1")?
     let crpix2 = wcs_num(f,"CRPIX2")?
-    let cd1 = wcs_num(f,"CD1_1")?
-    let cd2 = wcs_num(f,"CD1_2")?
-    let cd3 = wcs_num(f,"CD2_1")?
-    let cd4 = wcs_num(f,"CD2_2")?
+    let cd1 = matrix[0]
+    let cd2 = matrix[1]
+    let cd3 = matrix[2]
+    let cd4 = matrix[3]
     let det = cd1*cd4-cd2*cd3
     if det == 0.0 || !std.f64.is_finite(det) { fail .Header }
     let d = dec*std.f64.PI/180.0
@@ -29,8 +23,9 @@ pub fn locate(f: Frame, ra: f64, dec: f64) -> Point fails { Problem } {
     let yr = xi.y*180.0/std.f64.PI
     let dx = (cd4*xr-cd2*yr)/det
     let dy = (-cd3*xr+cd1*yr)/det
-    let x = dx+crpix1-1.0
-    let y = dy+crpix2-1.0
+    let sensor = sip_offset(f,Point {x:dx,y:dy},true)?
+    let x = sensor.x+crpix1-1.0
+    let y = sensor.y+crpix2-1.0
     if !std.f64.is_finite(x) || !std.f64.is_finite(y) { fail .NonFinite }
     Point { x, y }
 }

@@ -1,0 +1,140 @@
+namespace bloodmoon
+
+// Shared CD equivalent for both directions. PC acts before the row scales.
+priv fn linear_wcs(f: Frame) -> Vec<f64> fails { Problem } {
+    let a = wcs_ctype(f,"CTYPE1")?
+    let b = wcs_ctype(f,"CTYPE2")?
+    let sip = a == "RA---TAN-SIP" && b == "DEC--TAN-SIP"
+    if !sip && (a != "RA---TAN" || b != "DEC--TAN") { fail .Unsupported }
+    if sip != wcs_card(f,"A_ORDER").is_some() || sip != wcs_card(f,"B_ORDER").is_some() { fail .Unsupported }
+    for key in ["CUNIT1","CUNIT2"] {
+        if wcs_card(f,key).is_some() && wcs_ctype(f,key)? != "deg" { fail .Unsupported }
+    }
+    for card in f.cards {
+        if card.len() != 80 { fail .Header }
+        let key = card[0..8].clone().trim()
+        if !sip && (key.starts_with("A_") || key.starts_with("B_") || key.starts_with("AP_") || key.starts_with("BP_")) { fail .Unsupported }
+        if key.starts_with("PV1_") || key.starts_with("PV2_") || key.starts_with("CROTA") || key.starts_with("CPDIS") || key.starts_with("D2IMDIS") { fail .Unsupported }
+    }
+    if wcs_card(f,"LONPOLE").is_some() && wcs_num(f,"LONPOLE")? != 180.0 { fail .Unsupported }
+    let cd = wcs_card(f,"CD1_1").is_some() || wcs_card(f,"CD1_2").is_some() || wcs_card(f,"CD2_1").is_some() || wcs_card(f,"CD2_2").is_some()
+    let matrix: Vec<f64> = []
+    for i in 1..3 {
+        let scale = if cd { 1.0 } else { wcs_num(f,"CDELT$i")? }
+        for j in 1..3 {
+            let pc = wcs_card(f,"PC${i}_$j")
+            if cd && pc.is_some() { fail .Unsupported }
+            let term = if cd { wcs_num(f,"CD${i}_$j")? } else if pc is .Some(s) { number(s)? } else if i == j { 1.0 } else { 0.0 }
+            matrix.push(scale*term)
+        }
+    }
+    matrix
+}
+
+@derive(Copy)
+priv struct SipTerm { i: u64, j: u64, a: f64, b: f64 }
+
+priv fn sip_order(f: Frame, key: str) -> u64 fails { Problem } {
+    let n = axis(wcs_card(f,key) ?? { fail .Header })?
+    if n < 2 || n > 5 { fail .Unsupported }
+    n
+}
+
+// Offsets from CRPIX in pixels. A and B transform measured detector
+// positions onto the tangent plane. Invert that same map for catalogs,
+// including when the file contains low-precision AP and BP approximations.
+priv fn sip_offset(f: Frame, p: Point, inverse: bool) -> Point fails { Problem } {
+    if !wcs_card(f,"A_ORDER").is_some() { return p }
+    let a = sip_order(f,"A_ORDER")?
+    let b = sip_order(f,"B_ORDER")?
+    let terms: Vec<SipTerm> = []
+    for card in f.cards {
+        let key = card[0..8].clone().trim()
+        let x = key.starts_with("A_")
+        if !x && !key.starts_with("B_") { continue }
+        if key.ends_with("_ORDER") || key.ends_with("_DMAX") { continue }
+        let parts = key.split("_")
+        if parts.len() != 3 { fail .Header }
+        let i = axis(parts[1])?
+        let j = axis(parts[2])?
+        if i > 5 || j > 5 || i+j > (if x { a } else { b }) { fail .Header }
+        let c = wcs_num(f,key)?
+        if c == 0.0 { continue }
+        if i+j < 2 || terms.len() >= 36 { fail .Header }
+        for t in terms {
+            if t.i == i && t.j == j && ((x && t.a != 0.0) || (!x && t.b != 0.0)) { fail .Header }
+        }
+        terms.push(SipTerm { i,j,a:if x { c } else { 0.0 },b:if x { 0.0 } else { c } })
+    }
+    let q = p
+    let u = Vec.filled<f64>(6,1.0)
+    let v = Vec.filled<f64>(6,1.0)
+    for _ in 0..15 {
+        for k in 1..6 {
+            u[k] = u[k-1]*q.x
+            v[k] = v[k-1]*q.y
+        }
+        let out = q
+        let xx: f64 = 1.0
+        let yy: f64 = 1.0
+        let xy: f64 = 0.0
+        let yx: f64 = 0.0
+        for t in terms {
+            let z = u[t.i]*v[t.j]
+            out.x += t.a*z
+            out.y += t.b*z
+            if t.i > 0 {
+                let du = t.i.to_f64()*u[t.i-1]*v[t.j]
+                xx += t.a*du
+                yx += t.b*du
+            }
+            if t.j > 0 {
+                let dv = t.j.to_f64()*u[t.i]*v[t.j-1]
+                xy += t.a*dv
+                yy += t.b*dv
+            }
+        }
+        let det = xx*yy-xy*yx
+        if !std.f64.is_finite(det) || !std.f64.is_finite(out.x) || !std.f64.is_finite(out.y) || det <= 1.0e-12 { fail .Arguments }
+        if !inverse { return out }
+        let dx = out.x-p.x
+        let dy = out.y-p.y
+        if dx*dx+dy*dy <= 1.0e-18 { return q }
+        q.x -= (yy*dx-xy*dy)/det
+        q.y -= (xx*dy-yx*dx)/det
+    }
+    fail .Arguments
+}
+
+test "SIP handles axes, mixed terms, ignored inverse approximations and unequal PC scales" {
+    let f = blank(256,256,1)
+    f.cards = [sky_card("CTYPE1","'RA---TAN-SIP'"),sky_card("CTYPE2","'DEC--TAN-SIP'"),
+        sky_card("CRVAL1","359.998"),sky_card("CRVAL2","30"),sky_card("CRPIX1","128"),sky_card("CRPIX2","128"),
+        sky_card("PC1_2","0.1"),sky_card("PC2_1","-0.1"),sky_card("CDELT1","-0.001"),sky_card("CDELT2","0.002"),
+        sky_card("A_ORDER","2"),sky_card("B_ORDER","3"),sky_card("A_2_0","0.0001"),sky_card("A_1_1","-0.0002"),
+        sky_card("B_0_3","0.000001"),sky_card("AP_0_0","42")]
+    let g = fits(encode_fits(f)?)?
+    let p = sip_offset(g,Point {x:100.0,y:50.0},false)?
+    assert p.x == 100.0 && std.f64.abs(p.y-50.125) < 1.0e-12
+    for x in [0.0f64,127.0,227.0] {
+        for y in [0.0f64,127.0,177.0] {
+            let sky = sky_position(g,x,y)?
+            let hit = locate(g,sky.x,sky.y)?
+            assert std.f64.abs(hit.x-x) < 1.0e-7 && std.f64.abs(hit.y-y) < 1.0e-7
+        }
+    }
+    f.cards.push(sky_card("PV2_4","1"))
+    assert (try sky_position(f,0.0,0.0)) is .Err(.Unsupported)
+}
+
+test "SIP rejects missing orders, a local fold and unsupported powers" {
+    let f = blank(8,8,1)
+    f.cards = [sky_card("A_ORDER","2"),sky_card("A_2_0","-0.5")]
+    let p = Point {x:1.0,y:0.0}
+    assert (try sip_offset(f,p,false)) is .Err(.Header)
+    f.cards.push(sky_card("B_ORDER","2"))
+    assert (try sip_offset(f,p,false)) is .Err(.Arguments)
+    assert (try sip_offset(f,p,true)) is .Err(.Arguments)
+    f.cards.push(sky_card("B_3_0","1"))
+    assert (try sip_offset(f,p,false)) is .Err(.Header)
+}

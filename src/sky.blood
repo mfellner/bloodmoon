@@ -61,26 +61,21 @@ priv fn wcs_project(p: Point, ra0: f64, dec0: f64) -> Point {
 
 pub fn sky_position(f: Frame, x: f64, y: f64) -> Point fails { Problem } {
     if !std.f64.is_finite(x) || !std.f64.is_finite(y) { fail .NonFinite }
-    if wcs_ctype(f,"CTYPE1")? != "RA---TAN" || wcs_ctype(f,"CTYPE2")? != "DEC--TAN" { fail .Unsupported }
-    for key in ["CUNIT1","CUNIT2"] {
-        if wcs_card(f,key).is_some() && wcs_ctype(f,key)? != "deg" { fail .Unsupported }
-    }
-    for key in ["A_ORDER","B_ORDER","PV1_0","PV2_0","PV1_1","PV2_1"] {
-        if wcs_card(f,key).is_some() { fail .Unsupported }
-    }
+    let matrix = linear_wcs(f)?
     let ra0 = wcs_num(f,"CRVAL1")?*std.f64.PI/180.0
     let dec0 = wcs_num(f,"CRVAL2")?*std.f64.PI/180.0
     if ra0 < 0.0 || ra0 >= 2.0*std.f64.PI || dec0 <= -std.f64.PI/2.0 || dec0 >= std.f64.PI/2.0 { fail .Header }
     let crpix1 = wcs_num(f,"CRPIX1")?
     let crpix2 = wcs_num(f,"CRPIX2")?
-    let cd1 = wcs_num(f,"CD1_1")?
-    let cd2 = wcs_num(f,"CD1_2")?
-    let cd3 = wcs_num(f,"CD2_1")?
-    let cd4 = wcs_num(f,"CD2_2")?
+    let cd1 = matrix[0]
+    let cd2 = matrix[1]
+    let cd3 = matrix[2]
+    let cd4 = matrix[3]
     let det = cd1*cd4-cd2*cd3
     if det == 0.0 || !std.f64.is_finite(det) { fail .Header }
-    let dx = x+1.0-crpix1
-    let dy = y+1.0-crpix2
+    let plane = sip_offset(f,Point { x:x+1.0-crpix1,y:y+1.0-crpix2 },false)?
+    let dx = plane.x
+    let dy = plane.y
     let xi = (cd1*dx+cd2*dy)*std.f64.PI/180.0
     let eta = (cd3*dx+cd4*dy)*std.f64.PI/180.0
     let rho = std.f64.sqrt(xi*xi+eta*eta)

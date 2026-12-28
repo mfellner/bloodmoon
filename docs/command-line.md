@@ -75,7 +75,7 @@ bloodmoon sky solved.fit 8.25 8
 bloodmoon header solved.fit
 ```
 
-The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports plain RA/Dec TAN in degrees with explicit CD elements. It does not interpret SIP distortion. Geometry changes discard WCS. Apply the fit after geometry adjustments. A manual solution needs independent check stars.
+The fit writes a TAN projection with a CD matrix. BMRMS is the tangent-plane RMS residual in arcseconds. The reader supports RA/Dec TAN and TAN-SIP in degrees with an explicit CD matrix or both CDELT values and optional PC elements. Use `bloodmoon sky image.fit X Y` to read a zero-based detector position. Both SIP axes must declare orders 2–5. Catalog positions use the numerical inverse of the forward polynomials. Ambiguous headers, unsupported distortions and failed convergence stop measurement. The fit itself remains a linear TAN fit. Geometry changes discard WCS. Apply the fit after geometry adjustments. A manual solution needs independent check stars.
 
 Calibrate several reference stars with `bloodmoon fieldcolor solved.fit colors.csv 6 balanced.fit`. Use a linear RGB image with a TAN solution. Set the aperture radius in pixels, here 6. The CSV header must be `ra,dec,red_green,blue_green`. Each following row contains ICRS degrees and expected **linear flux ratios** in the instrument's bands. For example, `359.999,23.5,1.25,0.875` describes a standard with red flux 1.25 times green and blue flux 0.875 times green. Supply 3–32 stars. Keep them unsaturated, more than four radii apart and at least two radii from the image edge.
 

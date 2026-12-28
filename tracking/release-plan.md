@@ -100,3 +100,9 @@ Test a 1024 × 768 synthetic RGB frame with NumPy default_rng(108), independent 
 ## Mac accessibility pass
 
 Build 19 exposes named toolbar buttons, frame and adjustment checkboxes, and selected states for registration choices and thumbnails. In a separate test copy with the [Feder crops](feder.md), the Mac accessibility tree reported frame 2 changing from checked to unchecked, its preview changed to excluded, and activating that preview kept it excluded. Switching from Translation to No alignment moved the selected state. All seven icon controls in Develop reported names. Check spoken feedback with VoiceOver separately, including the image canvas, keyboard zoom and focus order.
+
+## Distorted sky coordinates
+
+Use the [Astropy SIP test header](https://github.com/astropy/astropy/blob/main/astropy/wcs/tests/data/sip.fits) on a 256 × 256 float image. Set the 25 centers to the Cartesian product of x = 16.2, 70.3, 127, 185.11, 239.005 and y = 16.3, 85.88, 127, 167, 241.7. Add a Gaussian at each with height 500 and variance 1.6. Use Astropy `WCS.all_pix2world` at origin zero, assign every standard magnitude 12 and measure at radius 4.
+
+Ignoring distortion displaced the predicted positions by up to 1.4032 pixels. The Mac CLI's maximum per-axis sky difference was below 3 × 10⁻¹⁴ degrees. Inverting the catalog recovered all 25 detector positions within 10⁻⁹ pixels. Chromium downloaded the same 25 measurements as the CLI across all ten numeric columns. The display caps annotations at 24. This checks an existing solution on synthetic stars. It leaves fitting new distortion coefficients and on-sky accuracy open. See [Astropy on inconsistent headers](https://docs.astropy.org/en/stable/wcs/note_sip.html) for why the reader requires matching CTYPE and SIP metadata.
