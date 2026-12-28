@@ -391,7 +391,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { std.sys.Fs, ui.desktop.Host } fa
             let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Load a trusted processing recipe") }) ?? { fail .Read }
             let .Some(paths) = files else { return }
             if paths.is_empty() { return }
-            apply_preset(mut s,std.sys.Fs.read_text(paths[0]) ?? { fail .Read })?
+            apply_preset(mut s,recipe_text(paths[0])?)?
         }
         .SavePreset => {
             let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name: .Some("My look.txt"), allowed_extensions: ["txt"] }) ?? { fail .Write }

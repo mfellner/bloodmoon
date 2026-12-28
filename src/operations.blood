@@ -62,6 +62,13 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
         }
         "background" => background(mut f)?
         "debayer" => f = debayer(f,val)?
+        "cropbottom" => {
+            if parts.len() != 4 { fail .Arguments }
+            let bottom = positive(parts[1])?
+            let height = positive(parts[3])?
+            if height > f.h || bottom > f.h-height { fail .Size }
+            f = geometry(f,"crop",positive(parts[0])?,f.h-bottom-height,positive(parts[2])?,height)?
+        }
         "crop" => {
             if parts.len() != 4 { fail .Arguments }
             f = geometry(f,op,positive(parts[0])?,positive(parts[1])?,positive(parts[2])?,positive(parts[3])?)?

@@ -13,6 +13,7 @@ pub fn Editor.fetch_sample(mut s: Editor) {
 
 pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     if e[0] == "error" {
+        if e[1] == s.script_id { s.script_id = ""; s.cmd(["release",e[1].clone()]) }
         if e[1] == s.manifest_id { s.manifest_id = ""; s.cmd(["release",e[1].clone()]) }
         s.status("Cannot load this file. Open a local file or reload.",true)
         return
@@ -20,6 +21,14 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     if e[0] == "read" {
         s.cmd(["release",e[1].clone()])
         if e[1] == s.manifest_id { s.manifest_id = ""; s.restore_list(e[2]) }
+        else if e[1] == s.script_id {
+            s.script_id = ""
+            let .Some(recipe) = migrate_ssf(e[2]) else {
+                s.status("Unsupported Siril script. Use geometry commands only, without load or save.",true)
+                return
+            }
+            if !s.busy { s.load_recipe(recipe) }
+        }
         else if !s.busy { s.load_recipe(e[2]) }
         return
     }
@@ -38,7 +47,10 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             else { s.manifest_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "recipe" {
             if f.size > 32768 { s.cmd(["release",f.id.clone()]); s.status("Choose a recipe under 32 KiB.",true) }
-            else { s.cmd(["read",f.id.clone()]) }
+            else {
+                if std.text.lower(f.name).ends_with(".ssf") { s.script_id = f.id.clone() }
+                s.cmd(["read",f.id.clone()])
+            }
         } else if many || e[1] == "folder" {
             f.role = role_hint(f.name)
             if e[1] == "folder" && !importable(f.name) { s.cmd(["release",f.id.clone()]); skipped += 1; continue }

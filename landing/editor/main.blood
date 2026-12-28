@@ -48,6 +48,7 @@ pub struct Editor {
     editing: u64 = 99
     frames: Vec<File> = []
     manifest_id: str = ""
+    script_id: str = ""
     selected: str = ""
     reviewing: bool = false
     checking: str = ""

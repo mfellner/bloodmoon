@@ -91,6 +91,8 @@ Measure also reports sky coordinates on a supported TAN image. Use **Process →
 
 Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include small nebular details. Inspect them before export.
 
+Both editors can import [a limited set of Siril geometry commands](docs/command-line.md#siril-geometry-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
+
 ## Stack exposures
 
 For long sequences, **Mean** decodes one light at a time. Registration also keeps a reference and coverage counts. Other methods and stacks with separate calibration files still load the set in memory. Browser limits continue to apply.

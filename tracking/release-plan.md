@@ -19,6 +19,16 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+Run `make app web-test` and then `SIRIL_CLI=/path/to/siril-cli node web/compare.mjs` to repeat the offline reference checks. The harness generates all fixtures in a temporary directory with an isolated Siril configuration. The following comparisons used Blood 0.0.25, Siril 1.4.6 and Apple silicon.
+
+| Input and operation | Native vs Siril maximum absolute error | Native vs Wasm |
+| --- | ---: | ---: |
+| 16 × 16 RGB pattern, each mirror, 180° rotation, crop | 0 | 0 |
+| Same pattern, 2 × 2 average binning | 5.96 × 10⁻⁸ | 0 |
+| Four 64 × 64 frames each of synthetic RGB, mono and moving signal, unregistered mean | 0 | 0 |
+
+The moving fixture averages a shifting signal. It tests neither moving-object registration nor a real comet workflow. These checks do not qualify the 1.0 release.
+
 - The unaligned CLI mean of twelve copies of the 1280 × 1280 Orion RGB sample dropped from 268,992,512 to 72,187,904 bytes of maximum resident memory on Apple silicon. The input command was `/usr/bin/time -l bloodmoon stack mean output.fit` followed by the same input path twelve times. The FITS files compared byte for byte with `cmp`. This measures one process, not GPU speed or browser memory. Disk tiling and GPU validation remain open.
 
 - The native and Wasm tests reconstruct a synthetic field from complementary detail layers. A uniform field stayed constant after three Gaussian deconvolution iterations. Chromium restored RGB when undoing a star mask. Test nebula contamination and real noise before quantitative use.

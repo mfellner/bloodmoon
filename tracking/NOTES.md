@@ -2,7 +2,7 @@
 
 ## Baseline
 
-The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/45cfd57). Its [command table](https://gitlab.com/free-astro/siril/-/blob/45cfd57/src/core/command_list.h) includes over 200 entries including platform variants. This project implements an independent subset. It does not execute Siril or consume Siril scripts.
+The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/45cfd57). Its [command table](https://gitlab.com/free-astro/siril/-/blob/45cfd57/src/core/command_list.h) includes over 200 entries including platform variants. Blood Moon implements an independent subset and translates [five geometry commands](../docs/command-line.md#siril-geometry-import). Only the optional comparison tests run Siril.
 
 | Area | Available | Main gaps |
 | --- | --- | --- |

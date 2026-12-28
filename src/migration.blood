@@ -1,0 +1,46 @@
+namespace bloodmoon
+
+// Translate just the geometric subset with a verified pixel mapping.
+// Never execute scripts or accept file paths, shell commands or network requests.
+pub fn migrate_ssf(source: str) -> Option<str> {
+    let output: Vec<str> = []
+    if source.len() > 32768 { return .None }
+    for raw in source.lines() {
+        let line = raw.trim()
+        if line.is_empty() || line.starts_with("#") { continue }
+        let parts: Vec<str> = []
+        for p in line.replace("\t"," ").split(" ") {
+            if !p.is_empty() { parts.push(p.clone()) }
+        }
+        if parts.is_empty() { continue }
+        let name = std.text.lower(parts[0])
+        if name == "requires" && parts.len() == 2 && parts[1] == "1.4.0" { continue }
+        if name == "set32bits" && parts.len() == 1 { continue }
+        if output.len() >= 64 { return .None }
+        if name == "mirrorx" && parts.len() == 1 { output.push("flip") }
+        else if name == "mirrory" && parts.len() == 1 { output.push("mirror") }
+        else if name == "rotate" && parts.len() == 2 && parts[1] == "180" { output.push("rotate=180") }
+        else if name == "binxy" && parts.len() == 2 {
+            let k = std.num.parse_u64(parts[1]) ?? { return .None }
+            if k < 2 || k > 16 { return .None }
+            output.push("bin=$k")
+        } else if name == "crop" && parts.len() == 5 {
+            let values: Vec<str> = []
+            for i in 1..5 {
+                let v = std.num.parse_u64(parts[i]) ?? { return .None }
+                if i > 2 && v == 0 { return .None }
+                values.push("$v")
+            }
+            output.push("cropbottom=${std.text.join(values,",")}")
+        } else { return .None }
+    }
+    if output.is_empty() { return .None }
+    .Some(std.text.join(output,"\n"))
+}
+
+test "Siril geometric recipe is all or nothing and keeps repeated commands" {
+    let result = migrate_ssf("requires 1.4.0\nset32bits\nmirrorx\nmirrorx\nmirrory\nrotate 180\ncrop 1 2 6 6\nbinxy 2")
+    assert result == .Some("flip\nflip\nmirror\nrotate=180\ncropbottom=1,2,6,6\nbin=2")
+    assert migrate_ssf("mirrorx\nload other.fit").is_none()
+    assert migrate_ssf("crop 0 0 3 2\nbinxy 2 -sum").is_none()
+}

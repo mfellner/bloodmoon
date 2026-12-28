@@ -2,6 +2,23 @@
 
 [Back to the user guide](../README.md) · [Formats and limitations](../tracking/NOTES.md)
 
+## Siril geometry import
+
+Use `bloodmoon migrate geometry.ssf` to print a Blood Moon recipe or `bloodmoon process input.fit result.fit @geometry.ssf` to apply one. **Load recipe** also accepts these files on Mac and web.
+
+Only the following lines are recognized. Blank lines and full-line comments are allowed. Remove file handling commands yourself and work from a copy of the script. Unrecognized syntax, script I/O and unsupported options reject the entire import.
+
+| Siril | Blood Moon |
+| --- | --- |
+| `mirrorx` | `flip` |
+| `mirrory` | `mirror` |
+| `rotate 180` | `rotate=180` |
+| `crop x y w h` | `cropbottom=x,y,w,h` using the input height at this step |
+| `binxy n` | `bin=n` for integer factors 2–16 |
+| `requires 1.4.0`, `set32bits` | Accepted as declarations |
+
+These conversions were tested with plain float FITS in storage order. Check orientation on files with special row-order conventions. Use even dimensions divisible by the bin factor.
+
 ## Detail and masks
 
 Use `denoise=0.5` for two-scale soft thresholding based on the median absolute high-frequency residual. For nonnegative data try `deconv=3,2.5` for three Richardson–Lucy iterations with a Gaussian FWHM of 2.5 pixels (0.5 to 12). Omitting the width keeps the original B-spline kernel.

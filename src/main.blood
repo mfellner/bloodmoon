@@ -12,6 +12,7 @@ bloodmoon quality IMAGE...
 bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
+bloodmoon migrate GEOMETRY.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
 bloodmoon stack MODE OUTPUT [--align|--subpixel|--similarity] [@recipe.txt] INPUT INPUT...
@@ -59,8 +60,14 @@ pub fn read_many(paths: [str]) -> Vec<Frame> needs { std.sys.Fs } fails { Proble
     frames
 }
 
+priv fn recipe_text(path: str) -> str needs { std.sys.Fs } fails { Problem } {
+    let source = std.sys.Fs.read_text(path) ?? { fail .Read }
+    if std.text.lower(path).ends_with(".ssf") { return migrate_ssf(source) ?? { fail .Arguments } }
+    source
+}
+
 priv fn recipe(path: str) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
-    let source = std.sys.Fs.read_text(path[1..path.len()].clone()) ?? { fail .Read }
+    let source = recipe_text(path[1..path.len()].clone())?
     let ops: Vec<str> = []
     for line in source.lines() {
         let op = line.trim()
@@ -174,6 +181,10 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
                     print_line("plane ${c+1}  min ${s.low}  max ${s.high}  mean ${s.mean}  median ~${s.median}  sigma ${s.sigma}")?
                 }
             }
+        }
+        "migrate" => {
+            if n != 2 || !std.text.lower(a[1]).ends_with(".ssf") { fail .Arguments }
+            print_line(recipe_text(a[1])?)?
         }
         "sky" => {
             if n != 4 { fail .Arguments }

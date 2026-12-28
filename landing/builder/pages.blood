@@ -618,7 +618,7 @@ priv fn app_page() -> web.Document {
     v.el("input") { v =>
         v.id("recipe")
         v.attr("type","file")
-        v.attr("accept",".txt")
+        v.attr("accept",".txt,.ssf")
         v.bool_attr("hidden",true)
     }
     v.el("noscript") { v =>
@@ -706,6 +706,7 @@ priv fn docs_page() -> web.Document {
         v.el("h2") { v =>
             v.text("Process and measure")
         }
+        v.p { v => v.text("Load recipe accepts Blood Moon text recipes and a limited Siril .ssf subset. Use mirrorx, mirrory, rotate 180, crop or binxy without file commands. Unsupported lines cancel the import. Siril crop uses the bottom edge for Y.") }
         v.p { v => v.text("For faint structure, start with Multiscale denoise. Use Star brightness to adjust the estimated stellar layer. Range mask and Star mask show grayscale masks. Reduce stars and Stars only produce complementary layers at strength 1. Save them as FITS masters to retain negative values. Deconvolution accepts an iteration count and optional Gaussian FWHM in pixels, such as 3,2.5.") }
         v.el("p") { v =>
             v.text("In ")

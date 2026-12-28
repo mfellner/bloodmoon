@@ -24,6 +24,7 @@ priv fn tools() -> Vec<Tool> {
         Tool {key:"wavelet",label:"Wavelets",hint:"Band gains · finest first",initial:"0.4,1.1,1.2"},
         Tool {key:"debayer",label:"Debayer",hint:"Pattern · RGGB, GRBG, GBRG or BGGR",initial:"RGGB"},
         Tool {key:"crop",label:"Crop",hint:"Left, top, width, height",initial:"0,0,512,512"},
+        Tool {key:"cropbottom",label:"Crop from bottom",hint:"Left, bottom, width, height",initial:"0,0,512,512"},
         Tool {key:"bin",label:"Bin pixels",hint:"Factor",initial:"2"},
         Tool {key:"invert",label:"Invert"}, Tool {key:"red",label:"Red plane"},
         Tool {key:"green",label:"Green plane"}, Tool {key:"blue",label:"Blue plane"}
