@@ -22,9 +22,9 @@ test "calibration recipe runs on each exposure before integration" {
         save("/b.fit",Frame { w: 2, h: 1, data: [5.0,7.0] },false)?
         std.sys.write_text("/ops","dark=/dark.fit\n")?
         let paths: Vec<str> = ["@/ops","/a.fit","/b.fit"]
-        let frames = prepare(paths,0,3)?
-        let result = stack(frames,.Off,"mean")?
+        let result = prepare(paths,0,3,.Off,"mean")?
         assert result.data[0] == 3.0 && result.data[1] == 4.0
+        assert prepare(paths,0,3,.Off,"median")?.data == result.data
     }
 }
 

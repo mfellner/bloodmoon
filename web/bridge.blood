@@ -20,8 +20,14 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let frames: Vec<Frame> = []
     let pos: u64 = 0
     let pixels: u64 = 0
+    let stream = RunningMean {}
+    let multiple = data.len() >= 4 && std.bytes.load_u32_le(data,0).to_u64()+4 < data.len()
+    let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity")
+    stream.alignment = match options {
+        "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,similarity" => .Similarity,_ => .Off
+    }
     while pos < data.len() {
-        if pos+4 > data.len() || frames.len() >= 32 { fail .Size }
+        if pos+4 > data.len() || frames.len()+stream.count >= 32 { fail .Size }
         let size = std.bytes.load_u32_le(data,pos).to_u64()
         pos += 4
         if pos+size > data.len() { fail .Truncated }
@@ -29,9 +35,10 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         pixels += f.w*f.h
         if pixels > 24000000 || f.w > 32768 || f.h > 32768 { fail .Size }
         if !frames.is_empty() && !compatible(frames[0],f) { fail .Mismatch }
-        frames.push(move f)
+        if incremental { stream.add(move f)? } else { frames.push(move f) }
         pos += size
     }
+    if incremental { return RunningMean.finish(move stream)? }
     if frames.is_empty() { fail .Empty }
     if frames.len() == 1 { return frames.pop() ?? { fail .Empty } }
     let parts = options.split(",")

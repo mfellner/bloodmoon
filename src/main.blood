@@ -69,7 +69,7 @@ priv fn recipe(path: str) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
     ops
 }
 
-priv fn prepare(a: Vec<str>, start: u64, end: u64) -> Vec<Frame> needs { std.sys.Fs } fails { Problem } {
+priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) -> Frame needs { std.sys.Fs } fails { Problem } {
     let first = start
     let ops: Vec<str> = []
     if first < end && a[first].starts_with("@") {
@@ -78,6 +78,7 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64) -> Vec<Frame> needs { std.sys
     }
     if first+2 > end { fail .Empty }
     let frames: Vec<Frame> = []
+    let stream = RunningMean { alignment:align }
     if a[first] == "--ser" {
         if end != first+4 { fail .Arguments }
         let seq = sequence(a[first+1])?
@@ -87,16 +88,17 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64) -> Vec<Frame> needs { std.sys
         for i in at..at+count {
             let f = read_ser(a[first+1],seq,i)?
             for op in ops { operation(mut f,op)? }
-            frames.push(f)
+            if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
         }
     } else {
         for i in first..end {
             let f = load(a[i])?
             for op in ops { operation(mut f,op)? }
-            frames.push(f)
+            if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
         }
     }
-    frames
+    if mode == "mean" { return RunningMean.finish(move stream)? }
+    stack(frames,align,mode)?
 }
 
 priv fn print_line(s: str) needs { std.sys.Stdio } fails { Problem } {
@@ -217,8 +219,8 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             let align: Alignment = match a[3] { "--subpixel" => .Subpixel, "--align" => .Shift, "--similarity" => .Similarity, _ => .Off }
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
-            let frames = prepare(a,start,n)?
-            save(a[2],stack(frames,align,a[1])?,force)?
+            let result = prepare(a,start,n,align,a[1])?
+            save(a[2],result,force)?
         }
         "rgb" => {
             if n != 5 { fail .Arguments }

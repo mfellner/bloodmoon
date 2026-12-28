@@ -1,0 +1,85 @@
+namespace bloodmoon
+
+// Decode one exposure at a time. Coverage is shared between color planes.
+// Preserve summation order and float64 intermediates from the batch reducer.
+pub struct RunningMean {
+    alignment: Alignment = .Off
+    reference: Vec<Frame> = []
+    sums: Vec<f64> = []
+    coverage: Vec<u64> = []
+    count: u64 = 0
+    w: u64 = 0
+    h: u64 = 0
+    channels: u64 = 0
+}
+
+pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
+    let n = f.w*f.h
+    if s.count == 0 {
+        s.w = f.w
+        s.h = f.h
+        s.channels = f.planes
+        s.sums = Vec.with_capacity<f64>(f.data.len())
+        for v in f.data { s.sums.push(v.to_f64()) }
+        if !(s.alignment is .Off) {
+            s.reference.push(move f)
+            s.coverage = Vec.filled<u64>(n,1)
+        }
+    } else {
+        if f.w != s.w || f.h != s.h || f.planes != s.channels { fail .Mismatch }
+        if s.alignment is .Off {
+            for i in 0..s.sums.len() { s.sums[i] += f.data[i].to_f64() }
+        } else {
+            let ref = s.reference[0]
+            let model = if s.alignment is .Similarity { similarity(ref,f)? } else {
+                let shift = register(stars(ref),stars(f))?
+                if s.alignment is .Subpixel { fine_shift(ref,f,shift)? }
+                else { Transform { dx:shift.x.to_f64(),dy:shift.y.to_f64() } }
+            }
+            for y in 0..s.h {
+                for x in 0..s.w {
+                    let i = y*s.w+x
+                    for c in 0..s.channels {
+                        let value = interpolate(f,c,x,y,model) ?? { break }
+                        s.sums[c*n+i] += value.to_f64()
+                        if c == 0 { s.coverage[i] += 1 }
+                    }
+                }
+            }
+        }
+    }
+    s.count += 1
+}
+
+pub fn RunningMean.finish(move s: RunningMean) -> Frame fails { Problem } {
+    if s.count < 2 { fail .Empty }
+    s.reference.clear()
+    let frame = blank(s.w,s.h,s.channels)
+    for i in 0..frame.data.len() {
+        let n = if s.coverage.is_empty() { s.count } else { s.coverage[i%s.coverage.len()] }
+        frame.data[i] = (s.sums[i]/n.to_f64()).to_f32()
+    }
+    frame
+}
+
+test "incremental means agree with batch including borders, RGB and a rejected input" {
+    let a = blank(20,20,3)
+    let b = blank(20,20,3)
+    for c in 0..3 {
+        for j in [45u64,155,322] {
+            a.data[c*400+j] = 8.0+c.to_f32()
+            b.data[c*400+j-19] = 6.0+c.to_f32()
+        }
+        a.data[c*400] = -1.5
+    }
+    let frames: Vec<Frame> = [move a,move b]
+    for align in [Alignment.Off,Alignment.Shift,Alignment.Subpixel] {
+        let s = RunningMean { alignment:align }
+        s.add(frames[0].clone())?
+        assert (try s.add(blank(3,2,1))) is .Err(.Mismatch)
+        s.add(frames[1].clone())?
+        let batch = stack(frames,align,"mean")?
+        let output = RunningMean.finish(move s)?
+        assert batch.data == output.data
+    }
+}

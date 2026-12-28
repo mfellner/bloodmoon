@@ -93,6 +93,8 @@ Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brig
 
 ## Stack exposures
 
+For long sequences, **Mean** decodes one light at a time. Registration also keeps a reference and coverage counts. Other methods and stacks with separate calibration files still load the set in memory. Browser limits continue to apply.
+
 For small shifts with at least two matching stars, try **Subpixel**. **Noise weighted** matches each channel’s median sky to the reference and gives quieter frames more weight. **Rejection map** produces counts of rejected samples instead of a photograph. **Drizzle 2×** works with dithered translations up to 3 MP per input. It cannot correct rotation.
 
 Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. A dash means insufficient signal. In the web editor each bar shows the detected star count. Select a bar to inspect its image.

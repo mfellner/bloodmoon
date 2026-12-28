@@ -147,6 +147,9 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
     }
     s.review.confirm = false
     let frames: Vec<Frame> = []
+    let stream = RunningMean { alignment:s.align }
+    let incremental = s.mode == 0
+    for row in s.review.rows { if row.included && row.role != "L" { incremental = false } }
     let roles = ""
     // Registration always uses element zero. Preserve the visible list order.
     let first = s.review.reference
@@ -163,9 +166,15 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
             s.review.notice = "Frame ${i+1} has different dimensions or channels."
             return
         }
-        frames.push(move f)
+        if incremental {
+            if (try stream.add(move f)) is .Err(err) {
+                s.review.notice = "Frame ${i+1} · ${explain(err)}"
+                return
+            }
+        } else { frames.push(move f) }
     }
-    let f = if frames.len() == n { stack(frames,s.align,stack_mode(s.mode))? }
+    let f = if incremental { RunningMean.finish(move stream)? }
+        else if frames.len() == n { stack(frames,s.align,stack_mode(s.mode))? }
         else { calibrated(frames,roles,s.align,stack_mode(s.mode))? }
     replace_frame(mut s,move f,"Stack · $n frames")
     for row in s.review.rows {
