@@ -54,7 +54,8 @@ def trial(tool, paths, reference, flag, cli):
         assert len(metrics['Cancel'])==len(metrics['Total'])==1
         assert len(metrics['Pause'])==2 and len(metrics['Quiescent'])==1
         assert max(metrics['Cancel']+metrics['Pause']+metrics['Quiescent'])<=500
-        for k in ('Key','Stack','Verify'):
+        assert len(metrics['Duration'])==3
+        for k in ('Key','Stack','Verify','Duration'):
             assert sorted(metrics[k])[math.ceil(len(metrics[k])*.95)-1]<=100
         peak=re.search(r'(\d+)\s+maximum resident set size',p.stderr)
         assert peak

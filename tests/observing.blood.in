@@ -81,6 +81,29 @@ priv fn night_trial(paths:[str], width:f32, height:f32, input:std.sync.Channel<F
     if !last || included_count(s.review)!=353 || s.review.reference!=pin { fail .Mismatch }
     if s.frame.data!=old { fail .Mismatch }
     edit_selection(mut s.review,.Select(pin+1))
+    // Compare the shortcut with the independent 52 manual exclusions.
+    let manual:Vec<bool>=[]
+    for row in s.review.rows { manual.push(row.included) }
+    edit_selection(mut s.review,.All(true))
+    s.review.pane=1
+    let cmd=ui.Mods {cmd:true}
+    for k in 0..3 {
+        scene.invalidate()
+        let kind=scene.step_host_with(s,mut sh,draw)
+        if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+        let start_cut=std.time.Timer.start()
+        if k==1 { scene.input_with(mut s,.Key {key:.Char {ch:'z'},mods:cmd},draw,change) }
+        else { scene.input_with(mut s,.Key {key:.Char {ch:'k'},mods:cmd},draw,change) }
+        scene.invalidate()
+        let after=scene.step_host_with(s,mut sh,draw)
+        if !(after is .Idle) { let _=sh.present(mut scene,after,scene.wants_frame()) }
+        night_time("Duration",start_cut)?
+        for j in 0..manual.len() {
+            if s.review.rows[j].included!=(k==1 || manual[j]) { fail .Mismatch }
+        }
+        if s.review.reference!=pin || s.review.current!=pin+1 || s.review.locked.is_none() ||
+            !s.review.detail || s.review.cx!=0.25 || s.review.cy!=0.75 { fail .Mismatch }
+    }
     // Use the same unregistered reference arithmetic for all three replays.
     s.align=.Off
     let state=std.time.Timer.start()

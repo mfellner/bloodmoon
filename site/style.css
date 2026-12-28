@@ -328,7 +328,7 @@ dialog .primary{width:100%;padding:11px}
 #plot button small{color:var(--soft);font:11px var(--mono)}
 #plot button[aria-pressed=true]{border-color:#ff806d99;background:#302226}
 #plot button[aria-pressed=true] small{color:var(--coral)}
-#workspacePane1 #nights{width:100%;margin-bottom:8px}
+#workspacePane1 #duration,#workspacePane1 #nights{width:100%;margin-bottom:8px}
 #masterBox{padding-top:10px;border-top:1px solid var(--line);margin-top:12px}
 #masterBox label{display:grid;align-items:center;grid-template-columns:1fr 54%;margin-bottom:6px;font-size:12px}
 #workspacePane2 .pair label{flex:1;min-width:0}

@@ -181,6 +181,11 @@ pub fn Editor.recap(mut s: Editor) {
     let group = if index < amount { review_group(s.frames[index].obs,s.masters) } else { "" }
     s.text("groupLabel",group)
     let nights = index < amount && s.frames[index].role == "L" && across_nights(s.frames[index].obs,s.frames[index].obs,"L")
+    let seconds=if index<amount && s.frames[index].role=="L" && s.frames[index].on {
+        light_duration(s.frames[index].obs)
+    } else { -1.0 }
+    s.flag("duration","hidden",seconds<=0.0)
+    s.text("duration",duration_button(seconds))
     s.flag("undoMatch","hidden",s.undo_match.included.is_empty())
     let summary=""
     if !s.undo_match.included.is_empty() {
@@ -545,6 +550,29 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         for f in mut s.frames { if f.filtered { f.on = true; f.filtered = false } }
         s.text("limitStatus","Restored filtered lights.")
         s.recap()
+    }
+    else if action=="duration" && at<n {
+        if s.frames[at].role!="L" || !s.frames[at].on { return true }
+        let rows:Vec<DurationRow>=[]
+        for f in s.frames {
+            rows.push(DurationRow {light:f.role=="L",included:f.on,seconds:light_duration(f.obs)})
+        }
+        let reference=s.position(s.pin)
+        let .Some(cut)=duration_cut(rows,reference,light_duration(s.frames[at].obs)) else {
+            s.status("Wait for all checks. Each included light needs a valid exposure time.",true)
+            return true
+        }
+        if cut.removed==0 { s.status("All included lights have this exposure time."); return true }
+        s.undo_match=MatchUndo {reference}
+        for i in 0..n {
+            s.undo_match.included.push(s.frames[i].on)
+            s.undo_match.filtered.push(s.frames[i].filtered)
+            s.frames[i].on=cut.included[i]
+        }
+        s.pin=if cut.reference<n { s.frames[cut.reference].id.clone() } else { "" }
+        s.undo_exclude=""
+        s.recap()
+        s.cmd(["reveal","groupResult"])
     }
     else if (action == "groupOnly" || action == "nights") && at < n {
         let group = s.frames[at].obs.clone()

@@ -723,3 +723,55 @@ pub fn match_row(anchor:Vec<str>,row:Vec<str>,role:str,methods:Vec<str>,multiple
     if methods.len()!=4 { return true }
     valid_date(row[1]) && days.contains(master_day(row,methods))
 }
+
+// Narrow only the currently included lights. A sentinel at rows.len()
+// denotes an unpinned reference on the web or in a portable session.
+pub struct DurationRow {
+    light:bool
+    included:bool
+    seconds:f64
+}
+
+pub struct DurationCut {
+    included:Vec<bool>=[]
+    reference:u64
+    removed:u64=0
+}
+
+pub fn duration_cut(rows:[DurationRow],reference:u64,seconds:f64) -> Option<DurationCut> {
+    if !std.f64.is_finite(seconds) || seconds<=0.0 || seconds>8640000.0 || reference>rows.len() { return .None }
+    let cut=DurationCut {reference}
+    let first=rows.len()
+    for i in 0..rows.len() {
+        let row=rows[i]
+        let keep=row.included
+        if row.light && keep {
+            if !std.f64.is_finite(row.seconds) || row.seconds<=0.0 || row.seconds>8640000.0 { return .None }
+            if row.seconds!=seconds { keep=false; cut.removed+=1 }
+            else if first==rows.len() { first=i }
+        }
+        cut.included.push(keep)
+    }
+    if first==rows.len() { return .None }
+    if reference<rows.len() && (!cut.included[reference] || !rows[reference].light) { cut.reference=first }
+    .Some(move cut)
+}
+
+pub fn duration_button(t:f64) -> str {
+    if t<=0.0 { return "Keep same exposure time" }
+    "Keep $t s lights"
+}
+
+test "unknown duration blocks a partial cut and omitted timestamps on excluded rows do not" {
+    let rows:Vec<DurationRow>=[
+        DurationRow {light:true,included:true,seconds:0.5},
+        DurationRow {light:true,included:true,seconds:0.499999},
+        DurationRow {light:true,included:true,seconds:-1.0},
+        DurationRow {light:false,included:true,seconds:0.0}]
+    assert duration_cut(rows,0,0.5).is_none()
+    rows[2].included=false
+    let .Some(cut)=duration_cut(rows,4,0.5) else { assert false; return }
+    assert cut.included==[true,false,false,true] && cut.removed==1 && cut.reference==4
+    assert duration_cut(rows,0,99.0).is_none()
+    assert duration_cut(rows,0,-1.0).is_none()
+}

@@ -95,6 +95,9 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         button(mut v,"best","Best ref",.Review(.Best),false)
                         button(mut v,"match","Match",.Review(.Match),false)
                     }
+                    if row.role=="L" && row.included && light_duration(row.obs)>0.0 {
+                        button(mut v,"duration",duration_button(light_duration(row.obs)),.Review(.Duration),false)
+                    }
                     if row.role == "L" && across_nights(row.obs,row.obs,"L") {
                         button(mut v,"nights","Match across nights",.Review(.Nights),false)
                     }

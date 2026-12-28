@@ -178,3 +178,7 @@ The browser test serves the generated site on loopback. Reload and relink in rev
 | Holomon · WebKit 27.2 phone emulation | 8.586 / 9.004 s | touch | 36.69 ms | 9.846 s |
 
 All four downloads matched both the saved-list CLI reduction and the independently checked reference. One trial per combination, run concurrently on one Mac. The fresh `tests/holomon.py` run took 3.390 s in the CLI with 39,911,424 bytes peak RSS. After interruption at one tile it resumed in 5.294 s with 45,678,592 bytes peak RSS. NumPy maximum absolute difference was zero. Keep the 52 manual exclusions, large aligned jobs, late file changes during reduction, physical phones and live release verification as separate work.
+
+### Local browser integration after the larger session limit
+
+At `bf64c199463c594e209d57fdfc7731cc29d74109` the loopback iOS 26.3.1 simulator run stopped on start 13 after 12 passed. It saw one page and one engine request, the sample, revision, measurement and stretch controls, and the token Ready. It did not find the precise accessibility text label within the observation window. That attempt failed. A diagnostic run logged only role, line length and exact label match, using the same build, device and 16-observation limit. All 30 new launches returned the exact text label and completed the stretch tap. Minimum, median and maximum times were 2.093, 2.148 and 2.274 seconds. The transient missing label remains unexplained. Require another 30 cold starts on the integrated revision and recheck the deployed site separately.

@@ -31,7 +31,7 @@ Allow up to 12 million pixels per frame, 32,768 pixels per side and under 160 Mi
 
 ## Large FITS stacks
 
-1. Choose **Stack → Add frames** and select up to 512 FITS files, including supported Rice compressed FITS. Check the suggested roles, dimensions and exposure lengths. Exclude mismatches. Pin a reference if you want to keep it for later.
+1. Choose **Stack → Add frames** and select up to 512 FITS files, including supported Rice compressed FITS. Check the suggested roles, dimensions and exposure lengths. Exclude mismatches. To filter the checked lights by exposure time, select a light and use the button labeled with its duration in **Quality**. **Undo match** restores the prior selection. Pin a reference if you want to keep it for later.
 2. Choose **No alignment** for exposures already on the same grid, calibration masters or trails. Use Mean, Median, Maximum, Sigma clipping, Trimmed mean or Rejection map. To register a larger sequence, use the Mac or CLI. The browser never changes alignment automatically.
 3. Include matching calibration frames for a corrected result. Choose **Night** for a UTC evening and the following morning. Check that the selected date, equipment and master groups really match. A shared master requires your own compatibility check.
 4. Save **Session** after the checks finish. Choose **Calibrate & stack** or **Stack**. The browser reads the required parts of each file in batches of at most 16 MiB. Measuring flats needs an extra pass. Keep the originals unchanged. The output, working arrays and compressed row directories still need memory. Some phones may require smaller groups.

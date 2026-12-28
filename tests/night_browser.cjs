@@ -79,7 +79,26 @@ async function trial(base,page,dir){
   if(!her){
     const remove=rows.flatMap((r,i)=>r[2]==='Light Frame'&&r[5]!==60?[i]:[])
     assert.equal(remove.length,52)
-    for(const i of remove) await press(row('include').nth(i))
+    await click('workspace-1')
+    assert.match(await id('duration').textContent(),/60(\.0)? s lights/)
+    const apply=async()=>{
+      if(mobile) await click('duration')
+      else {
+        await id('duration').press('Enter')
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'duration')
+      }
+    }
+    await apply()
+    assert.match(await id('groupResult').textContent(),/353 lights/)
+    const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
+    assert.deepEqual(await flags(),rows.map((_,i)=>!remove.includes(i)))
+    await click('undoMatch')
+    assert.ok((await flags()).every(Boolean))
+    assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+    await apply()
+    assert.deepEqual(await flags(),rows.map((_,i)=>!remove.includes(i)))
+    console.log('Duration cut, undo, repeat and 420 flags matched')
+
   }
   await click('workspace-2')
   await id('align').selectOption('off')

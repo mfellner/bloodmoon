@@ -558,6 +558,10 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
                 v.key(.Down,ui.Mods {},.Review(.Next))
                 let cmd = ui.Mods { cmd: true }
                 let shift = ui.Mods { shift: true }
+                v.key(.Char { ch: 'k' },cmd,.Review(.Duration))
+                if !s.review.undo_match.included.is_empty() {
+                    v.key(.Char { ch: 'z' },cmd,.Review(.UndoMatch))
+                }
                 v.key(.Char { ch: 'l' },cmd,.Review(.LockStretch))
                 if !(s.align is .Off | .Track(_,_)) {
                     v.key(.Char { ch: 'r' },cmd,.Review(.Reference))

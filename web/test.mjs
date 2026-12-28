@@ -972,3 +972,59 @@ console.log('Full night roster, explicit alignment choice and retry passed')
   assert.ok(oversize.some(c=>c[0]==='release'&&c[1]==='701'))
   console.log('Long session restore passed',list.length)
 }
+
+// Filtering by exposure length is independent of target/date matching.
+// Protect earlier edits, including manual exclusions and calibration roles.
+{
+  handle=w.ui_open()
+  event('init')
+  event('click','stack')
+  const rows=['50','60.0001','60','60.0','60','','20','0.5']
+  let commands=event('files','multi',...rows.flatMap((_,i)=>[String(i+1),'t'+i+'.fit','6000',String(i+1)]))
+  const inspected=(i,role='L')=>'[100,100,1,1,1,0,1,0,1,1]\n'+
+    JSON.stringify(['',i>2?'2026-03-02':'2026-03-01','Ha',rows[i],'','','camera','','2026-03-01'])+
+    '\n'+role+'\n'+'a'.repeat(64)
+  for(const [i,role] of [...'LLLLLDBF'].entries()){
+    commands=event('done',job(commands)[1],'',inspected(i,role))
+  }
+  event('click','pin-1')
+  event('change','include-5','false')
+  event('change','include-7','false')
+  const change=event('click','pickframe-3')
+  event('done',job(change)[1],'',inspected(2))
+  const save=()=>JSON.parse(event('click','saveList').find(c=>c[0]==='download')[2])
+  const prior=save()
+  const cut=event('click','duration')
+  assert.ok(cut.some(c=>c[1]==='groupResult' && /2 lights/.test(c[2])))
+  const next=save()
+  assert.deepEqual(next[2],['off','off','on','on','off','onD','offB','onF'])
+  assert.deepEqual(next[0].slice(3,5),['2','2'])
+  event('click','duration')
+  event('click','undoMatch')
+  assert.deepEqual(save(),prior)
+  event('change','role','L')
+  event('change','include-6','false')
+  const before=save()
+  event('click','duration')
+  assert.equal(save()[2][5],'offD')
+  event('click','undoMatch')
+  assert.deepEqual(save(),before)
+  // The missing time on row 6 is harmless for a dark. Changing that
+  // excluded row to Light must leave it out until explicitly included.
+  let select=event('click','pickframe-6')
+  event('done',job(select)[1],'',inspected(5,'D'))
+  event('change','role','L')
+  select=event('click','pickframe-3')
+  event('done',job(select)[1],'',inspected(2))
+  const unknown=save()
+  event('click','duration')
+  assert.equal(save()[2][5],'off')
+  event('click','undoMatch')
+  assert.deepEqual(save(),unknown)
+  event('change','include-6','true')
+  const invalid=save()
+  const error=event('click','duration')
+  assert.ok(error.some(c=>c[1]==='status' && /exposure time/.test(c[2])))
+  assert.deepEqual(save(),invalid)
+  console.log('Reversible light duration and pin restoration passed')
+}

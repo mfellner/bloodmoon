@@ -122,6 +122,18 @@ bloodmoon session stack Night.bmoon result.fit --checkpoint=night.bmresume incom
 bloodmoon session stack Night.bmoon fresh.fit incoming/*.fit
 ```
 
+### Keep one exposure length
+
+To keep checked lights of exactly 60 seconds, write a new session and verify it before integrating. Include all the original files again, even exposures you excluded earlier.
+
+```sh
+bloodmoon session duration Night.bmoon Sixty.bmoon 60 incoming/*.fit
+bloodmoon session verify Sixty.bmoon incoming/*.fit
+bloodmoon session stack Sixty.bmoon Sixty.fit incoming/*.fit
+```
+
+Each included light needs a readable positive FITS exposure time in seconds. A missing, repeated or conflicting value, no matching lights, a changed source or an existing destination stops the command. The new list keeps the order, view, bands, selected row, existing exclusions and all calibration choices. An excluded reference moves to the first retained light. An unpinned list stays unpinned. Reopen the original list to undo. Verify the target, filter, camera settings and calibration compatibility independently. [Full-night verification](../tracking/holomon.md#filter-lights-by-duration).
+
 Apply the same detector crop and orientation to each role. To [reuse a saved median dark](../tracking/detector-window.md#reuse-a-saved-dark), leave alignment off and use shared masters with an explicit D role. A [mismatched window](../tracking/detector-window.md) stops calibration before the checkpoint is created. Keep outputs outside the input glob. To restart after interruption, repeat the second command with the same list, paths and checkpoint. If the previous result exists, choose another output. The checkpoint option works for eligible tiled FITS jobs only. Omit it for SER, camera RAW and in-memory methods. See [Stack and resume](#stack-and-resume) for checkpoint storage.
 
 `verify` matches the complete version 3 list, including each file’s content digest. An excluded frame may be unreadable as an image. Verification does not certify metadata, alignment or calibration. `stack` applies the saved inclusion flags, roles, filters, master methods, grouping, registration and integration order. Night still requires matching metadata. A display stretch, zoom and pan never enter the linear FITS. Existing outputs are protected even if you supply `--force`. Avoid editing inputs or writing to the destination while processing.

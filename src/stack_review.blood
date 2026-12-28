@@ -127,7 +127,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 @derive(Copy)
 priv enum ReviewAction {
     Previous, Next, Toggle, Fit, Inspect, Pan(f32,f32), Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
-    Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Match, UndoMatch, Nights, Best, Cancel, Metric, Filter, UndoFilter
+    Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Duration, Match, UndoMatch, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
 priv fn review_action(mut s: Studio, event: ReviewAction) {
@@ -261,6 +261,29 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
             if row.filtered { row.included = true; row.filtered = false }
         }
         .Scan => {}
+        .Duration => if r.current<r.rows.len() {
+            let item=r.rows[r.current]
+            if item.role!="L" || !item.included || light_duration(item.obs)<=0.0 {
+                r.notice="Choose an included light with an exposure time."
+                return
+            }
+            let rows:Vec<DurationRow>=[]
+            for row in r.rows {
+                rows.push(DurationRow {light:row.role=="L",included:row.included,seconds:light_duration(row.obs)})
+            }
+            let .Some(cut)=duration_cut(rows,r.reference,light_duration(item.obs)) else {
+                r.notice="Scan first. Check each light’s exposure time."
+                return
+            }
+            if cut.removed==0 { r.notice="All included lights have this exposure time."; return }
+            r.undo_match=MatchUndo {reference:r.reference}
+            for i in 0..r.rows.len() {
+                r.undo_match.included.push(r.rows[i].included)
+                r.undo_match.filtered.push(r.rows[i].filtered)
+                r.rows[i].included=cut.included[i]
+            }
+            r.reference=cut.reference
+        }
         .Match | .Nights => if r.current < r.rows.len() {
             let current = r.rows[r.current]
             if current.role != "L" || group_label(current.obs).is_empty() { r.notice = "Choose a light with FITS metadata."; return }
@@ -343,7 +366,7 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
         .Previous | .Next | .Toggle | .Cancel => {}
     }
     update_review(mut r,reload)
-    if event is .Match || event is .Nights {
+    if event is .Match || event is .Nights || event is .Duration {
         let offered=""
         let chosen=""
         for row in r.rows {

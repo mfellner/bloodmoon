@@ -58,6 +58,8 @@ Click **Add frames…** to select matching exposures. Add more files later with 
 - **Alignment report…** compares the raw included lights to the reference, which comes first in the CSV. Use it with Translation, Subpixel, Field correlation, Rotation + scale or Solved field. Check the match count as well as the residuals. Calibration can change the matches.
 - **Mean** averages samples. **Median** uses the middle value. **Trimmed mean** discards one high and one low sample when at least three are available. **Sigma clipping** rejects outliers around the median. **Maximum** preserves the brightest samples for star trails.
 
+For a series with mixed exposure lengths, scan first and choose an included light. In **Quality** use the button labeled with its time, for example **Keep 60 s lights**. Press **⌘K** to apply the same filter. It keeps checked lights with that exact duration and leaves calibration frames and previous exclusions untouched. If the reference drops out, the first remaining light takes its place. Use **Undo match** or **⌘Z** in the frame reviewer to restore the prior selection. Check the target and calibration groups as a separate step.
+
 Use **Scan** to measure stars and read FITS headers, then select a light. **Match** selects matching exposures and **Best ref** ranks the included lights. Verify roles before continuing. Use **Session → Save** to record frame order, roles and exclusions. To restore, add the same source files first.
 
 After **Scan**, choose the metric under Selected Frame, enter a minimum star count or a maximum for the other measurements and click **Apply**. The cut only affects included lights with valid measurements. **Undo** beside Apply restores lights removed by these filters. Recheck the reference before stacking.

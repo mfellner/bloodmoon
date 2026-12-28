@@ -1297,3 +1297,45 @@ test "an unreadable report row keeps a previous CSV and identifies the failed li
         assert s.frame.data==old
     }
 }
+
+test "duration cut preserves calibrations, earlier exclusions and view across UTC midnight" {
+    let r=Review {current:2,reference:0,detail:true,detail_zoom:2.5,cx:0.23,cy:0.71}
+    for t in ["50","60.0001","60","6e1","60.0","", "0","0.1"] {
+        r.rows.push(Exposure {path:"frame",obs:["","2026-03-01","Ha",t.clone()]})
+    }
+    r.rows[3].obs[1]="2026-03-02"
+    r.rows[4].included=false
+    r.rows[4].filtered=true
+    r.rows[5].role="B"
+    r.rows[6].role="D"
+    r.rows[6].included=false
+    r.rows[7].role="F"
+    edit_selection(mut r,.Duration)
+    assert !r.rows[0].included && !r.rows[1].included
+    assert r.rows[2].included && r.rows[3].included && !r.rows[4].included
+    assert r.rows[4].filtered && r.rows[5].included && !r.rows[6].included && r.rows[7].included
+    assert r.current==2 && r.reference==2 && r.detail && r.detail_zoom==2.5 && r.cx==0.23 && r.cy==0.71
+    edit_selection(mut r,.Duration)
+    edit_selection(mut r,.UndoMatch)
+    assert r.rows[0].included && r.rows[1].included && r.reference==0 && r.current==2
+    assert !r.rows[4].included && r.rows[4].filtered && !r.rows[6].included
+    r.reference=3
+    r.rows[3].obs[3]=""
+    edit_selection(mut r,.Duration)
+    assert r.rows[0].included && r.reference==3 && r.undo_match.included.is_empty()
+    r.rows[3].obs[3]="60"
+    edit_selection(mut r,.Duration)
+    assert !r.rows[0].included && r.reference==3
+}
+
+test "exposure duration refuses repeated and inconsistent time cards" {
+    let f=blank(3,3,1)
+    f.cards=[sky_card("EXPTIME","60.0"),sky_card("EXPOSURE","6.0D+1")]
+    assert light_duration(observation(f))==60.0
+    f.cards[1]=sky_card("EXPOSURE","61")
+    assert light_duration(observation(f))<0.0
+    f.cards[1]=sky_card("EXPTIME","60.0")
+    assert light_duration(observation(f))<0.0
+    f.cards[1]=sky_card("EXPOSURE","broken")
+    assert light_duration(observation(f))<0.0
+}
