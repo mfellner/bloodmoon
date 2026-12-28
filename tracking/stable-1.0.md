@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Current preview · 0.4.2 build 32
+## Current preview · 0.4.3 build 33
+
+[Web startup](web-ux.md) lets a local image or stack take priority over Orion. Review and distribution gates remain open.
+
+## Prior preview · 0.4.2 build 32
 
 See [verification and next steps](verification.md), [cross-midnight field check](holomon.md), [compatibility](../docs/compatibility.md) and [stable setup](../docs/stable-setup.md). The real CCD exposures have separate date and time cards. Master frames belong to another night. Strict same-night validation remains open.
 

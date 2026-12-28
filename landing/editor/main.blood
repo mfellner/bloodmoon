@@ -116,6 +116,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     let id = field(e,1)
     let val = field(e,2)
     if kind == "init" {
+        for button in ["open","develop","stack"] { s.flag(button,"disabled",false) }
+        s.flag("main","inert",false)
         s.controls()
         s.value("method","mean")
         s.value("align","shift")
@@ -144,6 +146,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if (kind == "click" && (id == "keep" || id == "replace")) || (kind == "dismiss" && id == "confirm") {
         s.resolve(id == "replace")
     }
+    else if s.starting_sample() && kind == "click" && id == "stack" { s.review() }
+    else if s.starting_sample() && kind == "click" && id == "open" { s.cmd(["click","pick"]) }
     else if s.busy { return }
     else if kind == "click" && id == "recoverEdits" { s.cmd(["get","bloodmoonRecovery"]) }
     else if kind == "click" && id == "forgetEdits" {

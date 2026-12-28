@@ -8,11 +8,12 @@ pub fn stem(name: str) -> str {
 
 pub fn Editor.fetch_sample(mut s: Editor) {
     s.request += 1
-    s.cmd(["fetch","${s.request}","/orion.jpg","Orion.jpg"])
+    s.cmd(["fetch","sample-${s.request}","/orion.jpg","Orion.jpg"])
 }
 
 pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     if e[0] == "error" {
+        if e[1].starts_with("sample-") && e[1] != "sample-${s.request}" { return }
         if e[1] == s.edits_id { s.edits_id = ""; s.cmd(["release",e[1].clone()]) }
         if e[1] == s.catalog_id { s.catalog_id = ""; s.cmd(["release",e[1].clone()]) }
         if e[1] == s.script_id { s.script_id = ""; s.cmd(["release",e[1].clone()]) }
@@ -70,7 +71,10 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         return
     }
     let sample = e[0] == "fetched"
-    let rejected = s.busy || !s.waiting.id.is_empty() || s.replace_stack || e[1] == "output" || e[1] == "confirm" || (sample && e[1] != "${s.request}")
+    if e[0] == "files" && s.starting_sample() && (e[1] == "pick" || e[1] == "multi" || e[1].is_empty()) {
+        s.cancel()
+    }
+    let rejected = s.busy || !s.waiting.id.is_empty() || s.replace_stack || e[1] == "output" || e[1] == "confirm" || (sample && e[1] != "sample-${s.request}")
     let many = (s.reviewing && e[1].is_empty()) || e[1] == "multi" || e[1] == "review" || e.len() > 6
     let first = ""
     let skipped: u64 = 0

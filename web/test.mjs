@@ -436,3 +436,31 @@ const manual = manifest()
 event('click','undoMatch')
 assert.deepEqual(manifest(),manual)
 console.log('Blood editor and worker integration tests passed')
+
+// A cold start must never make the sample outrank a local observing session.
+function startSample(){
+  handle = w.ui_open()
+  const init = event('init')
+  const request = init.find(c=>c[0]==='fetch')[1]
+  const read = event('fetched',request,'90','Orion.jpg','29','1')
+  assert.equal(job(read)[1],'read')
+  return read
+}
+const readingSample = startSample()
+assert.ok(readingSample.some(c=>c[1]==='bar' && c[2]==='inert' && c[3]==='false'))
+const earlyStack = event('click','stack')
+assert.ok(earlyStack.some(c=>c[0]==='stop'))
+assert.ok(earlyStack.some(c=>c[1]==='review' && c[2]==='hidden' && c[3]==='false'))
+assert.equal(job(event('files','multi','91','a.ppm','29','1','92','b.ppm','29','2'))[4],'91')
+const openingSample = await complete(startSample())
+assert.equal(job(openingSample.ops)[1],'open')
+const earlyOpen = event('files','pick','93','my.ppm','29','3')
+assert.ok(earlyOpen.some(c=>c[0]==='release' && c[1]==='90'))
+assert.equal(job(earlyOpen)[4],'93')
+assert.ok(event('files','pick','94','other.ppm','29','4').some(c=>c[0]==='release' && c[1]==='94'))
+handle = w.ui_open()
+const late = event('init').find(c=>c[0]==='fetch')[1]
+event('click','stack')
+assert.ok(event('fetched',late,'95','Orion.jpg','29','1').some(c=>c[0]==='release' && c[1]==='95'))
+assert.ok(!event('error',late).some(c=>c[1]==='status'))
+console.log('Cold-start priority tests passed')

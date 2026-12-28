@@ -152,3 +152,8 @@ In Chromium, select Night, translation and mean. Pin the third light and exclude
 ### Build 32 · Reversible matching and split UTC cards
 
 [Real CCD run](holomon.md) · [Acceptance ledger](verification.md). The new test reproduces missing-target selection loss. The second fixture uses the two separate observation cards and refuses non-UTC clocks even after sensor trim. Calibration with next-night masters is a shared-mode arithmetic check only. No full-night interactive or strict calibration gate is closed.
+
+
+## Local files during startup
+
+The [startup sequence](web-ux.md) failed on build 32 when a quick Stack request lost to the Orion sample. Build 33 disables controls until the editor is initialized, then lets the first explicit Open, drop or Stack request interrupt the sample. Delay the initial engine load and release it after choosing a local file or two lights. Verify the selected document and frame list survive, with no error from an obsolete fetch. A second local read must leave the active job alone. Retest cancellation, reverse relinking, a failed input, Undo, export and reopen after startup. The [evidence ledger](verification.md) separates preview results from release gates.

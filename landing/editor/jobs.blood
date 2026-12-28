@@ -1,8 +1,14 @@
 namespace astro_editor
 
+// Only the unsolicited first sample may yield to Open or Stack. A later
+// replacement, master, export or local read keeps the ordinary busy guard.
+pub fn Editor.starting_sample(s: Editor) -> bool {
+    s.current.id.is_empty() && s.opening_sample && (s.task == "read" || s.task == "open")
+}
+
 priv fn Editor.lock(mut s: Editor, on: bool) {
     s.busy = on
-    s.flag("bar","inert",on)
+    s.flag("bar","inert",on && !s.starting_sample())
     s.flag("main","inert",on)
 }
 

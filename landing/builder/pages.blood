@@ -43,16 +43,19 @@ priv fn app_page() -> web.Document {
             v.class("files")
             v.el("button") { v =>
                 v.id("open")
+                v.bool_attr("disabled",true)
                 icon(mut v,"folder")
                 v.text("Open")
             }
             v.el("button") { v =>
                 v.id("develop")
+                v.bool_attr("disabled",true)
                 v.attr("aria-pressed","true")
                 v.text("Develop")
             }
             v.el("button") { v =>
                 v.id("stack")
+                v.bool_attr("disabled",true)
                 v.attr("aria-pressed","false")
                 icon(mut v,"layers")
                 v.text("Stack")
@@ -82,6 +85,7 @@ priv fn app_page() -> web.Document {
     }
     v.el("main") { v =>
         v.id("main")
+        v.bool_attr("inert",true)
         v.attr("data-resize","")
         v.el("section") { v =>
             v.class("stage")
@@ -800,6 +804,7 @@ priv fn docs_page() -> web.Document {
             v.id("stack")
             v.text("Combine exposures")
         }
+        v.p { v => v.text("Select Stack as soon as the button is available. You can add your exposures without waiting for the Orion sample to load. Choose Open for one local picture.") }
         v.p { v => v.text("For a moving target, put equally spaced exposures in time order. Choose Moving target and tap the object on the first and last included lights. Check the predicted position on the frames in between. The search recenters a compact peak within 12 source pixels. Zoom in to mark small targets. For constant drift clear the first position and enter the shift in pixels per included light. For example, 2,-1 means two pixels right and one up. Excluding an intermediate frame changes the interval.") }
         v.p { v => v.text("Match group replaces the checked selection using the chosen light’s FITS target, observation date, exposure, filter and camera settings. It also suggests compatible calibration frames when metadata permits. A compatible reference stays pinned. Choose Undo match before changing the checks, roles or reference to restore your previous selection. You can browse frames first. Date and Night matching need a target and a valid date. Best reference pins an included light with many sharp, round stars.") }
         v.p { v => v.text("Check roles in Frames before stacking. FITS headers can identify lights, bias, darks and flats even when the file names are ambiguous. Manual assignments take priority. Choose a light as reference. Quality compares included and excluded frames. Setup controls calibration, registration and integration. The summary shows the total exposure time when every included light has a valid EXPTIME. Tap the method in the summary to jump to Setup.") }

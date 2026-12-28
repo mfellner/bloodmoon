@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.2 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.2) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.3 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.3) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -13,6 +13,8 @@ The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The 
 ![The Develop workspace with the Orion Nebula, edit history, RGB histogram and light controls](assets/studio.png)
 
 ## Try it in your browser
+
+Once **Open** and **Stack** become available you can start immediately, even while Orion is loading. Choosing a local file or entering Stack stops the initial sample. A load you started yourself still has a **Cancel** button.
 
 1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch to zoom and scroll the controls below the photo. Choose **Open** for a local image, or drop multiple exposures to review a stack.
 2. Try **Auto** and adjust **Exposure**. Use **Before** to compare. For linear FITS, **Screen stretch** reveals faint signal without changing the underlying samples.
@@ -34,7 +36,7 @@ The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per fram
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-Blood Moon 0.4.2 (build 32) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+Blood Moon 0.4.3 (build 33) installs from source. This preview is locally signed. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -52,13 +54,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.2 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.2.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.3 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.3.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.2" &&
+cd "$HOME/Downloads/bloodmoon-0.4.3" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"

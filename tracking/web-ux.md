@@ -38,3 +38,7 @@ Linked quality plots select the corresponding frame. Verify them on full-night s
 ## Build 32 · Match and recover
 
 Choose Night on a set spanning leap midnight. Pin the second light. A light without OBJECT must leave the checks and reference intact on Match group. Pick the first light, match, undo and match again. Save the list, reload, add files in reverse order and restore. Verify the pin and compare the named master with the CLI. This passed on local Chrome desktop and emulated WebKit phone layouts in the [ledger](verification.md). CI also checks stale undo after a manual exclusion.
+
+## Cold start · build 33
+
+In production build 32, clicking Stack during startup sometimes left Orion in Develop. With the initial worker delayed, test that pressing Stack immediately exposes Add frames, or choosing Open loads the selected image. Reject a second input during an explicit local read. A stale sample success or failure must not change the new selection or status. After the fix Chrome 1440 × 900 and WebKit 390 × 844 emulation each loaded two local FITS in Stack and one local FITS in Develop while the sample worker was held. Repeat with a slow network, disabled cache, normal startup and a bad local file. Check both workspaces after cancelling the job.
