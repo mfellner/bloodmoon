@@ -40,6 +40,12 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
                 s.change()
                 return
             }
+            if s.csv_kind == "sipFile" {
+                let op = sip_recipe(e[2]) ?? { s.status("Use a CSV of 16–64 stars with x,y,ra,dec.",true); return }
+                s.set_step("fitsip",op)
+                s.change()
+                return
+            }
             if s.csv_kind == "identifyFile" {
                 let op = field_recipe(e[2]) ?? { s.status("Use a CSV of 5–24 bright stars with id,ra,dec,known_mag.",true); return }
                 s.set_step("identify",op)
@@ -76,7 +82,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         if e[1] == "editsFile" {
             if f.size > 262144 || !s.edits_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one history under 256 KiB.",true) }
             else { s.edits_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
-        } else if e[1] == "colorFile" || e[1] == "mapFile" || e[1] == "catalogFile" || e[1] == "identifyFile" {
+        } else if e[1] == "colorFile" || e[1] == "mapFile" || e[1] == "catalogFile" || e[1] == "identifyFile" || e[1] == "sipFile" {
             if f.size > 32768 || !s.catalog_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one CSV under 32 KiB.",true) }
             else { s.csv_kind = e[1].clone(); s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "manifest" {

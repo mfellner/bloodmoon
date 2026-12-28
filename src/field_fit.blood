@@ -1,0 +1,236 @@
+namespace bloodmoon
+
+// Columns are 1, x, y, x², xy, y² about the first star in units of
+// the image dimensions. Fit both tangent coordinates with the same QR.
+priv fn quadratic(rows: Vec<Vec<f64>>) -> Vec<Vec<f64>> fails { Problem } {
+    let n = rows.len()
+    let a: Vec<Vec<f64>> = []
+    let r: Vec<Vec<f64>> = []
+    for j in 0..8 {
+        let v: Vec<f64> = []
+        for row in rows { v.push(row[j]) }
+        a.push(move v)
+    }
+    for i in 0..6 {
+        let norm: f64 = 0.0
+        for x in a[i] { norm+=x*x }
+        norm = std.f64.sqrt(norm)
+        if norm < 1.0e-5*n.to_f64() || !std.f64.is_finite(norm) { fail .Arguments }
+        let q = a[i].clone()
+        for k in 0..n { q[k]/=norm }
+        let coeff = Vec.filled<f64>(8,0.0)
+        coeff[i] = norm
+        for j in i+1..8 {
+            let dot: f64 = 0.0
+            for k in 0..n { dot+=q[k]*a[j][k] }
+            coeff[j] = dot
+            for k in 0..n { a[j][k]-=q[k]*dot }
+        }
+        r.push(move coeff)
+    }
+    let result: Vec<Vec<f64>> = []
+    for j in 6..8 {
+        let p = Vec.filled<f64>(6,0.0)
+        for k in 0..6 {
+            let i = 5-k
+            let t = r[i][j]
+            for m in i+1..6 { t-=r[i][m]*p[m] }
+            p[i] = t/r[i][i]
+        }
+        result.push(move p)
+    }
+    result
+}
+
+priv fn quad_value(p: Vec<f64>, x: f64, y: f64) -> f64 {
+    p[0]+x*(p[1]+p[3]*x+p[4]*y)+y*(p[2]+p[5]*y)
+}
+
+priv fn quad_dx(p: Vec<f64>, x: f64, y: f64) -> f64 { p[1]+2.0*p[3]*x+p[4]*y }
+priv fn quad_dy(p: Vec<f64>, x: f64, y: f64) -> f64 { p[2]+p[4]*x+2.0*p[5]*y }
+
+// Move the origin to the root of the two fitted polynomials. Their
+// Jacobian there gives CD. Inverse CD converts curvature to pixel units.
+priv fn fit_header(f: Frame, ties: Vec<f64>) -> Vec<str> fails { Problem } {
+    let w = f.w.to_f64()
+    let h = f.h.to_f64()
+    let rad = std.f64.PI/180.0
+    let rows: Vec<Vec<f64>> = []
+    for i in 0..ties.len()/4 {
+        let x = (ties[4*i]-ties[0])/w
+        let y = (ties[4*i+1]-ties[1])/h
+        let sky = wcs_project(Point {x:ties[4*i+2],y:ties[4*i+3]},ties[2]*rad,ties[3]*rad)
+        rows.push([1.0,x,y,x*x,x*y,y*y,sky.x/rad,sky.y/rad])
+    }
+    let model = quadratic(rows)?
+    let a = model[0]
+    let b = model[1]
+    let x = 0.0
+    let y = 0.0
+    for _ in 0..10 {
+        let xx = quad_dx(a,x,y)
+        let xy = quad_dy(a,x,y)
+        let yx = quad_dx(b,x,y)
+        let yy = quad_dy(b,x,y)
+        let det = xx*yy-xy*yx
+        if std.f64.abs(det) < 1.0e-18 { fail .Arguments }
+        let u = quad_value(a,x,y)
+        let v = quad_value(b,x,y)
+        let dx = (yy*u-xy*v)/det
+        let dy = (xx*v-yx*u)/det
+        x-=dx
+        y-=dy
+        if std.f64.abs(dx)+std.f64.abs(dy) < 1.0e-13 { break }
+    }
+    if std.f64.abs(x)+std.f64.abs(y) > 0.05 || std.f64.abs(quad_value(a,x,y))+std.f64.abs(quad_value(b,x,y)) > 1.0e-11 { fail .Arguments }
+    let cx = ties[0]+x*w
+    let cy = ties[1]+y*h
+    let xx = quad_dx(a,x,y)/w
+    let xy = quad_dy(a,x,y)/h
+    let yx = quad_dx(b,x,y)/w
+    let yy = quad_dy(b,x,y)/h
+    let det = xx*yy-xy*yx
+    if std.f64.abs(det) < 1.0e-18 { fail .Arguments }
+    let cards = without_wcs(f)?
+    cards.push(sky_card("CTYPE1","'RA---TAN-SIP'"))
+    cards.push(sky_card("CTYPE2","'DEC--TAN-SIP'"))
+    cards.push(sky_card("RADESYS","'ICRS'"))
+    cards.push(sky_card("A_ORDER","2"))
+    cards.push(sky_card("B_ORDER","2"))
+    let keys: Vec<str> = ["CRVAL1","CRVAL2","CRPIX1","CRPIX2","CD1_1","CD1_2","CD2_1","CD2_2","A_2_0","B_2_0","A_1_1","B_1_1","A_0_2","B_0_2"]
+    let vals: Vec<f64> = [ties[2],ties[3],cx+1.0,cy+1.0,xx,xy,yx,yy]
+    let scales: Vec<f64> = [w*w,w*h,h*h]
+    for i in 0..3 {
+        vals.push((yy*a[3+i]-xy*b[3+i])/(det*scales[i]))
+        vals.push((xx*b[3+i]-yx*a[3+i])/(det*scales[i]))
+    }
+    // The correction Jacobian is affine. Bounding its Frobenius norm
+    // at all corners bounds it throughout the detector and prevents folds.
+    for u in [-cx,w-1.0-cx] {
+        for v in [-cy,h-1.0-cy] {
+            let norm = 0.0
+            for i in 8..10 {
+                let dx = 2.0*vals[i]*u+vals[i+2]*v
+                let dy = vals[i+2]*u+2.0*vals[i+4]*v
+                norm+=dx*dx+dy*dy
+            }
+            if norm >= 0.25 { fail .Arguments }
+        }
+    }
+    for i in 0..keys.len() {
+        let value = "${vals[i]}".replace("e","E")
+        if !std.f64.is_finite(vals[i]) || value.len() > 40 { fail .Arguments }
+        cards.push(sky_card(keys[i],value))
+    }
+    cards
+}
+
+// Keep every fourth point out of both fits. A SIP model must predict
+// their detector coordinates better than TAN with the same training data.
+priv fn solve_sip(mut f: Frame, ties: Vec<f64>) -> f64 fails { Problem } {
+    if ties.len() < 64 || ties.len() > 256 || ties.len()%4 != 0 { fail .Arguments }
+    let train: Vec<f64> = []
+    let n = ties.len()/4
+    let linear = Frame {w:f.w,h:f.h,planes:f.planes,data:[]}
+    let _ = solve_tan(mut linear,ties)?
+    for i in 0..n {
+        for j in 0..i {
+            if (ties[4*i] == ties[4*j] && ties[4*i+1] == ties[4*j+1]) ||
+               (ties[4*i+2] == ties[4*j+2] && ties[4*i+3] == ties[4*j+3]) { fail .Arguments }
+        }
+        if i%4 != 3 { for k in 0..4 { train.push(ties[4*i+k]) } }
+    }
+    // Require broad coverage in the training set along both axes.
+    for j in 0..2 {
+        let lo = train[j]
+        let hi = train[j]
+        for k in 1..train.len()/4 {
+            lo = std.num.min(lo,train[4*k+j])
+            hi = std.num.max(hi,train[4*k+j])
+        }
+        let length = if j == 0 { f.w } else { f.h }
+        if hi-lo < 0.5*length.to_f64() { fail .Arguments }
+    }
+    let _ = solve_tan(mut linear,train)?
+    let solution = Frame {w:f.w,h:f.h,planes:f.planes,data:[],cards:fit_header(f,train)?}
+    let base = 0.0
+    let check = 0.0
+    let fit = 0.0
+    let rad = std.f64.PI/180.0
+    for i in 0..n {
+        let x = ties[i*4]
+        let y = ties[i*4+1]
+        let ra = ties[i*4+2]
+        let dec = ties[i*4+3]
+        let p = locate(solution,ra,dec)?
+        let e = (p.x-x)*(p.x-x)+(p.y-y)*(p.y-y)
+        if e > 4.0 { fail .Arguments }
+        if i%4 == 3 {
+            let q = locate(linear,ra,dec)?
+            base+=(q.x-x)*(q.x-x)+(q.y-y)*(q.y-y)
+            check+=e
+        } else {
+            let d = wcs_project(sky_position(solution,x,y)?,ra*rad,dec*rad)
+            fit+=d.x*d.x+d.y*d.y
+        }
+    }
+    let hold = (n/4).to_f64()
+    let rms = std.f64.sqrt(fit/(n-n/4).to_f64())*3600.0/rad
+    let before = std.f64.sqrt(base/hold)
+    let after = std.f64.sqrt(check/hold)
+    if !std.f64.is_finite(rms+before+after) || after > 0.85*before || before-after < 0.001 { fail .Arguments }
+    solution.cards.push(sky_card("BMSTARS","${n-n/4}"))
+    solution.cards.push(sky_card("BMRMS","$rms".replace("e","E")))
+    solution.cards.push(sky_card("BMLRMS","$before".replace("e","E")))
+    solution.cards.push(sky_card("BMVRMS","$after".replace("e","E")))
+    f.cards = move solution.cards
+    after
+}
+
+test "quadratic field fit predicts independent positions and rejects unsafe models" {
+    let f = blank(501,401,1)
+    let rad = std.f64.PI/180.0
+    for scale in [1.0f64,0.0,160.0] {
+        let ties: Vec<f64> = []
+        for i in 0..25 {
+            let k = (12+7*i)%25
+            let x = (k%5).to_f64()*100.0+50.0
+            let y = (k/5).to_f64()*80.0+40.0
+            let u = x-250.0
+            let v = y-200.0
+            let dx = u+scale*(0.00002*u*u-0.00001*u*v)
+            let dy = v+scale*(0.00001*u*v-0.00003*v*v)
+            let p = wcs_deproject(-0.0004*dx*rad,0.0004*dy*rad,359.99*rad,2.0*rad)
+            for value in [x,y,p.x,p.y] { ties.push(value) }
+        }
+        if scale == 1.0 {
+            let rms = solve_sip(mut f,ties)?
+            assert rms < 1.0e-6
+            let g = fits(encode_fits(f)?)?
+            let p = wcs_deproject(-0.0004*250.75*rad,0.0004*199.3*rad,359.99*rad,2.0*rad)
+            let q = locate(g,p.x,p.y)?
+            assert std.f64.abs(q.x-500.0) < 1.0e-6 && std.f64.abs(q.y-400.0) < 1.0e-6
+            ties[12]+=8.0
+        }
+        let prior = f.cards.clone()
+        assert (try solve_sip(mut f,ties)) is .Err(_)
+        assert f.cards == prior
+    }
+}
+
+test "a repeated or poorly distributed field cannot replace existing coordinates" {
+    let f = blank(501,401,1)
+    let _ = solve_tan(mut f,[8.0,8.0,359.99,0.0,18.0,8.0,0.01,0.0,8.0,18.0,359.99,0.02])?
+    let old = f.cards.clone()
+    let csv = "x,y,ra,dec\n"
+    for i in 0..16 {
+        let x = (i%4)*30
+        let y = (i/4)*30
+        csv.push("$x,$y,${10.0+x.to_f64()/1000.0},${5.0+y.to_f64()/1000.0}\n")
+    }
+    let op = sip_recipe(csv) ?? { assert false; return }
+    assert (try process_token(mut f,op)) is .Err(.Distortion)
+    assert (try process_token(mut f,"$op,0,0,10,5")) is .Err(.Distortion)
+    assert sip_recipe(csv.replace("x,y","ra,dec")).is_none()
+    assert f.cards == old
+}

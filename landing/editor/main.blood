@@ -159,6 +159,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if kind == "click" && id == "restoreEdits" { s.cmd(["click","editsFile"]) }
     else if kind == "click" && id == "colorButton" { s.cmd(["click","colorFile"]) }
     else if kind == "click" && id == "mapButton" { s.cmd(["click","mapFile"]) }
+    else if kind == "click" && id == "sipButton" { s.cmd(["click","sipFile"]) }
     else if kind == "click" && id == "identifyButton" { s.cmd(["click","identifyFile"]) }
     else if kind == "click" && id == "catalogButton" { s.cmd(["click","catalogFile"]) }
     else if kind == "click" && id == "hideMarks" { s.cmd(["html","marks",""]); s.flag("hideMarks","hidden",true) }

@@ -229,6 +229,13 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
     }
     button(mut v,"solveField","Identify field from CSV…",.Identify,false)
     label(mut v,"starsHint","5–24 bright stars · brightest first",11.0,MUTED,ui.FACE_MEDIUM)
+    button(mut v,"fitSip","Fit distortion from CSV…",.FitSip,false)
+    label(mut v,"sipHint","16–64 matches · x,y,ra,dec",11.0,MUTED,ui.FACE_MEDIUM)
+    if (try wcs_num(s.frame,"BMVRMS")) is .Ok(check) {
+        if (try wcs_num(s.frame,"BMLRMS")) is .Ok(base) {
+            reading(mut v,"Check RMS","${std.text.fmt_f64_fixed(base,3)} → ${std.text.fmt_f64_fixed(check,3)} px")
+        }
+    }
     if (try sky_position(s.frame,0.0,0.0)) is .Ok(_) {
         if wcs_card(s.frame,"BMSTARS") is .Some(matches) {
             reading(mut v,"Matched stars",matches)

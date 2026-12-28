@@ -131,6 +131,10 @@ A separate local run unpacked the pinned release archive into a fresh environmen
 
 Build 28 resolves the running executable through macOS before finding Resources. This also covers the installed `~/.local/bin/bloodmoon` symlink, which the earlier bundle lookup treated as a standalone command. The relocated smoke test now checks direct and symlink launches. Separate installed symlink runs from an empty directory with a temporary HOME rendered Light and Process without the sandbox warning.
 
+## Quadratic astrometry
+
+[Field distortion experiments](field-fit.md) cover ideal, noisy and real measurements, two rejected fits against Gaia DR3 and an accepted fit with simulated extra distortion.
+
 ## Cross-midnight calibration
 
 Build 29 adds a noon UTC boundary alongside shared masters and calendar dates. Run `blood test` for timestamp validation, Gregorian rollover, missing metadata, unsupported time scales, session relinking and in-memory dark subtraction. For the editor check, prepare five constant 32 × 32 mono FITS frames. Give them the same OBJECT, INSTRUME, GAIN, EXPTIME of 60 and SET-TEMP of −10.

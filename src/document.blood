@@ -79,7 +79,7 @@ priv fn tool_index(s: Studio, key: str) -> u64 {
 
 priv fn tool_title(op: str) -> str {
     match step_key(op) {
-        "solve" => "Fit sky coordinates", "starcolor" => "Reference star color",
+        "solve" => "Fit sky coordinates", "fitsip" => "Fit distortion", "starcolor" => "Reference star color",
         "rotate" => "Rotation", "mirror" => "Flip horizontal", "flip" => "Flip vertical",
         "median" => "Median denoise", "sharpen" => "Sharpen", "background" => "Remove gradient",
         "mono" => "Monochrome", "scnr" => "Reduce green", "debayer" => "Debayer",
@@ -121,7 +121,7 @@ priv fn set_tool(mut s: Studio, op: str, custom: bool) needs { std.sys.Fs } fail
 }
 
 priv fn scalar_tool(key: str) -> bool {
-    let keys: Vec<str> = ["denoise","starmask","range","stars","starless","stargain","cosmetic","lens","identify","badpixels","fieldcolor","fmul","offset","threshlo","threshhi","trimsec"]
+    let keys: Vec<str> = ["denoise","starmask","range","stars","starless","stargain","cosmetic","lens","identify","fitsip","badpixels","fieldcolor","fmul","offset","threshlo","threshhi","trimsec"]
     keys.contains(key)
 }
 

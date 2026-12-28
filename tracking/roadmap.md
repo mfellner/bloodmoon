@@ -48,7 +48,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [x] [SHO, HOO and RGB composition](narrowband.md) with editable filter assignments and registered mono means
 - [x] TAN catalog color calibration using local standard flux ratios and a shared inlier set
 - [x] Read TAN-SIP distortion in both directions for Measure and catalog matching, including PC and CDELT
-- [ ] Blind plate identification and fitting distortion from observed stars
+- [x] [Fit quadratic TAN-SIP](field-fit.md) from matched stars with independent check positions in both editors and CLI
+- [ ] Blind plate identification and validation on a naturally distorted wide field
 - [ ] Validate against independent photometric standards and real moving objects
 
 ## 0.7 · Detail

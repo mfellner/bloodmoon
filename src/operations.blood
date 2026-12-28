@@ -14,6 +14,7 @@ pub fn explain(e: Problem) -> str {
         .Negative => "Deconvolution requires non-negative samples."
         .BadFlat => "Invalid divisor or non-positive flat sample."
         .NoStars => "No reliable star signal. Check alignment or aperture."
+        .Distortion => "Distortion fit rejected. Check star coverage and positions or use a linear fit."
         .Arguments => "Invalid arguments. Run bloodmoon --help."
         .Exists => "Output exists. Choose a new name or append --force."
         .Empty => "Choose at least two frames."
@@ -57,10 +58,11 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
             for i in 0..parts.len()/2 { catalog.push(Point {x:number(parts[2*i])?,y:number(parts[2*i+1])?}) }
             let _ = identify(mut f,catalog)?
         }
-        "solve" => {
+        "solve" | "fitsip" => {
             let ties: Vec<f64> = []
             for entry in parts { ties.push(number(entry)?) }
-            let _ = solve_tan(mut f,ties)?
+            if op == "fitsip" { let _ = solve_sip(mut f,ties) ?? { fail .Distortion } }
+            else { let _ = solve_tan(mut f,ties)? }
         }
         "fieldcolor" => {
             if parts.len() < 13 || parts.len() > 129 { fail .Arguments }

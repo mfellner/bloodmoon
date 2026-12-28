@@ -30,6 +30,7 @@ priv fn Editor.modes(mut s: Editor) {
     s.flag("marks","hidden",view == "original")
     s.flag("catalogButton","disabled",view == "original")
     s.flag("colorButton","disabled",view == "original")
+    s.flag("sipButton","disabled",view == "original")
     s.flag("identifyButton","disabled",view == "original")
     s.press("screen",view == "screen")
     s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
@@ -300,7 +301,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             }
         }
         s.text("measureContext",context)
-        let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= 24.0
+        let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= 48.0
         s.flag("colorControl","hidden",meta[2] != 3.0)
         s.flag("colorFit","hidden",before || meta.len() < 16)
         if !before && meta.len() >= 16 {
@@ -310,6 +311,10 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         if solved {
             let count = meta[10].to_u64()
             let detail = "Matched $count stars · fit RMS ${std.text.fmt_f64_fixed(meta[11],4)}″"
+            if meta.len() == 14 || meta.len() == 18 {
+                let n = meta.len()
+                detail.push(" · Check RMS ${std.text.fmt_f64_fixed(meta[n-2],3)} → ${std.text.fmt_f64_fixed(meta[n-1],3)} px")
+            }
             s.text("solution",detail)
             if s.tab == "measure" { s.status(detail) }
         } else { s.text("solution","") }

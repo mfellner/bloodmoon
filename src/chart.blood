@@ -60,23 +60,32 @@ test "pixel CSV maps are portable and reject mixed content" {
 }
 
 pub fn color_recipe(data: str, radius: u64) -> Option<str> {
-    if radius == 0 || radius > 100 || data.len() > 32768 { return .None }
+    if radius == 0 || radius > 100 { return .None }
+    quad_recipe(data,"ra,dec,red_green,blue_green","fieldcolor=$radius,",3,32)
+}
+
+pub fn sip_recipe(data: str) -> Option<str> {
+    quad_recipe(data,"x,y,ra,dec","fitsip=",16,64)
+}
+
+priv fn quad_recipe(data: str, header: str, prefix: str, minimum: u64, maximum: u64) -> Option<str> {
+    if data.len() > 32768 { return .None }
     let lines = data.lines()
-    if lines.len() < 4 || lines[0].trim() != "ra,dec,red_green,blue_green" { return .None }
+    if lines.len() <= minimum || lines[0].trim() != header { return .None }
     let fields: Vec<str> = []
     for i in 1..lines.len() {
         let line = lines[i].trim()
         if line.is_empty() { continue }
         let row = line.split(",")
-        if row.len() != 4 || fields.len() >= 128 { return .None }
+        if row.len() != 4 || fields.len() >= maximum*4 { return .None }
         for item in row {
             let v = std.num.parse_f64(item.trim()) ?? { return .None }
             if !std.f64.is_finite(v) { return .None }
             fields.push("$v")
         }
     }
-    if fields.len() < 12 { return .None }
-    let op = "fieldcolor=$radius,${std.text.join(fields,",")}"
+    if fields.len() < minimum*4 { return .None }
+    let op = "$prefix${std.text.join(fields,",")}"
     if op.len() > 4096 { return .None }
     .Some(move op)
 }

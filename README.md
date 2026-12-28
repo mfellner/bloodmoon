@@ -95,6 +95,8 @@ For a solved linear RGB image, open **Measure → Calibrate color from CSV**. Pr
 
 Measure also reports sky coordinates on a supported TAN or TAN-SIP image. Use **Process → Fit sky coordinates** on the web or **Process → Advanced** on Mac with [known catalog stars](docs/command-line.md#sky-coordinates-and-reference-color). Export the processed FITS master to keep the solution.
 
+If stars near the edges still miss their catalog positions, use **Measure → Fit distortion from CSV** with [16–64 measured stars](docs/command-line.md#fit-field-distortion). Every fourth row checks the fit. Compare the pixel errors under **Check RMS** before saving. This changes sky coordinates and preserves every image sample.
+
 In **Process → Calibration & optics**, use **Hot & cold pixels** on individual exposures. Start at 6 sigma. Enter `6,cfa` on a raw Bayer mosaic before Debayer. Compare at 100% because unresolved stars can resemble defects. For mapped defects choose **Bad pixel map**. Supply a CSV with the header `x,y` or `cfa_x,cfa_y` for a raw Bayer frame and one zero-based column,row pair per line from the top left. The recipe stores the coordinates. Use **Lens distortion** after Debayer and before sky fitting, with coefficients calibrated for your lens.
 
 On a nonnegative frame, choose **Deconvolution → Estimate from stars** to fit the blur width from three or more isolated stellar profiles. Enter the number of iterations, then `,auto`, or supply a width in pixels such as `3,2.5`. Start with few iterations and check for halos.

@@ -232,6 +232,13 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             let fit = f.color_fit
             info = "${info[0..info.len()-1].clone()},${fit[0]},${fit[1]},${fit[2]},${fit[3]}]"
         }
+        if fit_report && wcs_card(f,"BMVRMS").is_some() && wcs_card(f,"BMLRMS").is_some() {
+            if (try wcs_num(f,"BMVRMS")) is .Ok(check) {
+                if (try wcs_num(f,"BMLRMS")) is .Ok(base_rms) {
+                    info = "${info[0..info.len()-1].clone()},$base_rms,$check]"
+                }
+            }
+        }
     }
     if mode == 0 && lines[0] != "inspect" { info = "${info[0..info.len()-1].clone()},${pixel_id(f)}]" }
     if lines[0] == "inspect" {

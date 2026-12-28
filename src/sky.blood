@@ -183,7 +183,7 @@ priv fn without_wcs(f: Frame) -> Vec<str> fails { Problem } {
         if c.len() != 80 { fail .Header }
         let key = c[0..8].clone().trim()
         let keep = true
-        for prefix in ["CRVAL","CRPIX","CTYPE","CDELT","CD1_","CD2_","PC1_","PC2_","CROTA","PV1_","PV2_","CUNIT","A_","B_","AP_","BP_","WCS","RADESYS","EQUINOX","LONPOLE","LATPOLE","BMRMS","BMSTARS"] {
+        for prefix in ["CRVAL","CRPIX","CTYPE","CDELT","CD1_","CD2_","PC1_","PC2_","CROTA","PV1_","PV2_","CUNIT","A_","B_","AP_","BP_","WCS","RADESYS","RADECSYS","EQUINOX","LONPOLE","LATPOLE","BMRMS","BMSTARS","BMVRMS","BMLRMS"] {
             if key.starts_with(prefix) { keep = false }
         }
         if keep { cards.push(c.clone()) }

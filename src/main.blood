@@ -18,6 +18,7 @@ bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] 
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
+bloodmoon fitsip IMAGE TIES.csv OUTPUT.fit    16–64 x,y,ra,dec rows including check stars
 bloodmoon catalog IMAGE STARS.csv RADIUS
 bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
 bloodmoon migrate RECIPE.ssf
@@ -299,11 +300,14 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
             if n != 2 || !std.text.lower(a[1]).ends_with(".ssf") { fail .Arguments }
             print_line(recipe_text(a[1])?)?
         }
-        "identify" => {
+        "identify" | "fitsip" => {
             if n != 4 { fail .Arguments }
+            let stat = std.sys.Fs.stat(a[2]) ?? { fail .Read }
+            if stat.len > 32768 { fail .Size }
             let f = load(a[1])?
             let csv = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
-            let op = field_recipe(csv) ?? { fail .Arguments }
+            let recipe = if a[0] == "fitsip" { sip_recipe(csv) } else { field_recipe(csv) }
+            let op = recipe ?? { fail .Arguments }
             process_token(mut f,op)?
             save(a[3],f,force)?
         }
