@@ -4,9 +4,9 @@
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
-**The Mac app, CLI, image engine and homepage generator are written 100% in [Blood](https://blood-lang.org/).** The same code runs natively on your Mac and as WebAssembly in the browser. Tune a stretch on your phone, save the recipe and [apply it to a folder of exposures](docs/command-line.md#apply-one-recipe-to-a-folder) on your Mac.
+**100% of the application logic is written in [Blood](https://blood-lang.org/).** That includes the Mac app, CLI, web editor and all three page generators. The same image engine runs natively on your Mac and as WebAssembly in the browser. Tune a stretch on your phone, save the recipe and [apply it to a folder of exposures](docs/command-line.md#apply-one-recipe-to-a-folder) on your Mac.
 
-The [homepage](https://bloodmoonastro.com/#blood) ships zero JavaScript. [Blood Web generates the HTML](landing/builder/main.blood) and CSS handles the Orion magnifier. Opening the editor loads the engine and the JavaScript that connects it to browser controls and local files.
+The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. [Blood Web generates the HTML](landing/builder/) and CSS handles the Orion magnifier. Opening the editor loads two Blood modules and a [reusable JavaScript adapter](browser-host/) for events, files, workers and the canvas.
 
 [Install](#install-on-macos) · [Try the Orion Nebula](#your-first-image) · [Stack exposures](#stack-exposures) · [Export](#choose-what-to-export) · [Command line](docs/command-line.md)
 
@@ -16,9 +16,9 @@ The [homepage](https://bloodmoonastro.com/#blood) ships zero JavaScript. [Blood 
 
 1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch to zoom and scroll the controls below the photo. Choose **Open** for a local image, or drop multiple exposures to review a stack.
 2. Try **Auto** and adjust **Exposure**. Use **Before** to compare. For linear FITS, **Screen stretch** reveals faint signal without changing the underlying samples.
-3. Choose **Export** for PNG, JPEG, FITS or TIFF. Save a recipe in **Process** to reuse your edits. Closing the tab ends the session.
+3. Choose **Export** for PNG, JPEG, FITS or TIFF. FITS and TIFF default to **Pipeline** to skip the final tone adjustments unless you select another source. Save a recipe in **Process** to reuse your edits. Closing the tab ends the session.
 
-The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. For larger sets, SER capture review, calibration masters or batch exports, use the Mac app and CLI. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](docs/web.md).
+The web app needs JavaScript and WebAssembly. Allow up to 12 megapixels per frame and 24 megapixels per stack, with at most 32 files and under 160 MiB of input. For larger sets, SER capture review, calibration masters or batch exports, use the Mac app and CLI. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
 
 ## Install on macOS
 
@@ -117,7 +117,7 @@ The CLI protects existing outputs by default. Run `bloodmoon --help` or see the 
 
 ## About the project
 
-[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The browser editor runs the engine as WebAssembly with an HTML, CSS and JavaScript interface. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
+[Blood Moon](https://github.com/mfellner/bloodmoon) is an independent project by [mfellner](https://github.com/mfellner), written in [Blood](https://blood-lang.org/). The Mac app and CLI use the 32-bit floating-point engine directly. The [landing page](https://bloodmoonastro.com/) is generated in Blood with [blood-web](https://github.com/anomalyco/blood-web). The [web editor](landing/editor/) runs the controls and edit history in one Blood WebAssembly module and processes images in a separate worker. The project aims to cover the workflows photographers use in [Siril](https://gitlab.com/free-astro/siril/). If you need camera RAW import, plate solving, drizzle or Siril scripts, keep your current tools for those steps. Large stacks currently need enough memory for the whole sequence.
 
 [Roadmap](tracking/roadmap.md) · [Release history and test results](tracking/README.md) · [Report an issue](https://github.com/mfellner/bloodmoon/issues)
 

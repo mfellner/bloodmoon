@@ -1,0 +1,201 @@
+namespace astro_editor
+
+priv fn Editor.lock(mut s: Editor, on: bool) {
+    s.busy = on
+    s.flag("bar","inert",on)
+    s.flag("main","inert",on)
+}
+
+pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, mode: u64,
+    recipe: str, options: str = "mean,off", pixels: u64 = 12000000, quality: u64 = 93) {
+    let ids: Vec<str> = []
+    let size: u64 = 0
+    for f in files { ids.push(f.id.clone()); size += f.size+4 }
+    s.task = key.clone()
+    if files.is_empty() || files.len() > 32 || size > 160*1024*1024 || recipe.len() > 32768 {
+        s.cmd(["stop",""])
+        s.finish(key,if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
+        return
+    }
+    let capacity: u64 = if mode == 0 || mode == 6 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
+    s.lock(key == "read" || key == "open" || key == "export" || key == "stack")
+    s.status(message)
+    s.flag("cancel","hidden",false)
+    s.cmd(["run",key.clone(),"/engine.wasm","bm_run",std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity"])
+}
+
+priv fn Editor.modes(mut s: Editor) {
+    let view = s.history.view.clone()
+    s.press("before",view == "original")
+    s.press("screen",view == "screen")
+}
+pub fn Editor.render(mut s: Editor) {
+    s.viewport.point = false
+    s.flag("target","hidden",true)
+    s.text("readings","")
+    s.modes()
+    let file = s.current.clone()
+    let recipe = s.recipe(s.history.view)
+    let pixels = (s.base[0]*s.base[1]).to_u64()
+    s.job("preview","Developing…",[move file],1,recipe,"mean,off",pixels)
+}
+
+priv fn Editor.recover(mut s: Editor, key: str) {
+    if key == "preview" && !s.displayed.saved.is_empty() {
+        s.history = s.displayed.clone()
+        s.modes()
+        s.sync()
+    }
+    if key == "read" || key == "open" {
+        let id = s.opening.id.clone()
+        s.cmd(["release",move id])
+        s.opening = File {}
+    }
+    if key == "review" { s.text("stackError","Cannot preview this frame. Check its format and size.") }
+}
+
+pub fn Editor.cancel(mut s: Editor) {
+    s.cmd(["stop",""])
+    let key = s.task.clone()
+    s.recover(key)
+    s.task = ""
+    s.lock(false)
+    s.flag("cancel","hidden",true)
+    s.status("Cancelled")
+}
+
+priv fn table(names: Vec<str>, values: Vec<f64>) -> str {
+    let v = web.View.new<web.NoMsg>()
+    for i in 0..std.num.min(names.len(),values.len()) {
+        v.el("dt") { v => v.text(names[i]) }
+        v.el("dd") { v =>
+            let x = values[i]
+            let a = std.f64.abs(x)
+            if a > 1e7 || (a > 0.0 && a < 0.0001) { v.text(std.text.fmt_f64_sci(x,5)) }
+            else { v.text(std.text.fmt_f64_fixed(x,if a >= 1.0 { 4u64 } else { 6u64 })) }
+        }
+    }
+    v.render_html(.Static)
+}
+
+priv fn histogram(data: str) -> str {
+    let bins = std.json.decode<Vec<u64>>(data) ?? []
+    if bins.len() != 384 { return "" }
+    let high: u64 = 1
+    for i in 0..384 {
+        if i%128 > 0 && i%128 < 127 { high = std.num.max(high,bins[i]) }
+    }
+    let v = web.View.new<web.NoMsg>()
+    let _ = v.open_svg("svg")
+    v.attr("viewBox","0 0 640 196")
+    v.attr("preserveAspectRatio","none")
+    let _ = v.open_svg("path")
+    v.attr("d","M160 14V157 M320 14V157 M480 14V157")
+    v.attr("stroke","#303542")
+    v.close()
+    let colors: Vec<str> = ["#ff6c7d","#52e3bd","#87a2ff"]
+    for c in 0..3 {
+        let path = "M"
+        for x in 0..128 {
+            let ratio = std.num.min(1.0,bins[c*128+x].to_f64()/high.to_f64())
+            let y = (155.0-137.0*std.f64.sqrt(ratio)).to_u64()
+            path.push("${12+x*485/100} $y ")
+        }
+        let _ = v.open_svg("path")
+        v.attr("d",path)
+        v.attr("stroke",colors[c])
+        v.attr("stroke-width","2.5")
+        v.close()
+        let _ = v.open_svg("path")
+        v.attr("d","$path L628 155H12Z")
+        v.attr("fill",colors[c])
+        v.attr("fill-opacity","0.1")
+        v.close()
+    }
+    let labels: Vec<str> = ["0","128","255"]
+    let xs: Vec<str> = ["12","302","591"]
+    for i in 0..3 {
+        let _ = v.open_svg("text")
+        v.attr("x",xs[i])
+        v.attr("y","184")
+        v.attr("fill","#a6abba")
+        v.attr("font-size","20")
+        v.attr("font-family","monospace")
+        v.text(labels[i])
+        v.close()
+    }
+    v.close()
+    v.render_html(.Static)
+}
+
+priv fn Editor.begin(mut s: Editor) {
+    if !s.current.id.is_empty() {
+        let old = s.current.id.clone()
+        s.cmd(["release",move old])
+    }
+    s.current = s.opening.clone()
+    s.opening = File {}
+    s.base = s.incoming.clone()
+    let edit = defaults(s.base)
+    s.history = History { edit:edit.clone(),saved:[move edit],view:if s.screen { "screen" } else { "edited" } }
+    s.modes()
+    let name = s.current.name.clone()
+    let sample = s.sample
+    s.flag("credit","hidden",!sample)
+    s.text("title",if sample { "M42 · Orion Nebula" } else { name.clone() })
+    s.cmd(["attr","title","title",move name])
+    s.viewport = Viewport {width:s.viewport.width,height:s.viewport.height,radius:s.viewport.radius}
+    s.text("readings","")
+    s.switch_tab("light")
+    s.sync()
+}
+
+pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
+    if key != s.task { return }
+    s.task = ""
+    s.lock(false)
+    s.flag("cancel","hidden",true)
+    if !error.is_empty() { s.recover(key); s.status(error,true); return }
+    s.status("Ready")
+    let fields = header.lines()
+    let meta = std.json.decode<Vec<f64>>(field(fields,0)) ?? []
+    if meta.len() < 6 { s.recover(key); s.status("Invalid engine response.",true); return }
+    if key == "measure" {
+        s.cmd(["html","readings",table(["Center X","Center Y","Flux","Sky","FWHM · px","Instrumental mag"],meta)])
+        return
+    }
+    let w = meta[0].to_u64()
+    let h = meta[1].to_u64()
+    if key == "read" {
+        s.incoming = meta.clone()
+        let ext = std.text.lower(std.path.extension(s.opening.name) ?? "")
+        s.screen = s.stretch && (ext == "fits" || ext == "fit" || ext == "fts")
+        let recipe = if s.screen { "auto" } else { "" }
+        let file = s.opening.clone()
+        s.job("open","Preparing preview…",[move file],1,recipe,"mean,off",w*h)
+    } else if key == "review" { s.cmd(["paint","preview","$w","$h"]) }
+    else if key == "stack" {
+        let name = s.name.clone()
+        let id = "master-${s.request}"
+        s.cmd(["retain",id.clone(),name.clone()])
+        s.open_file(File {id,name})
+    } else if key == "export" {
+        let name = s.name.clone()
+        let mime = s.mime.clone()
+        s.cmd(["binary",name.clone(),move mime])
+        s.status("Downloaded $name")
+    } else {
+        s.info = meta.clone()
+        if key == "open" { s.begin() }
+        s.displayed = s.history.clone()
+        s.cmd(["paint","canvas","$w","$h"])
+        s.cmd(["html","hist",histogram(field(fields,1))])
+        s.cmd(["html","stats",table(["Mean","Std. deviation"],meta.slice(3,5))])
+        let planes = if meta[2] == 3.0 { "RGB" } else { "Mono" }
+        s.text("dimensions","$w × $h  ·  $planes")
+        s.flag("export","disabled",false)
+        s.layout()
+        if s.history.view == "original" { s.status("Original image") }
+        if s.history.view == "screen" { s.status("Automatic display stretch") }
+    }
+}

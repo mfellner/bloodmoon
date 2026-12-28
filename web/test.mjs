@@ -1,16 +1,30 @@
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
-import {render} from '../build/site/engine.mjs'
+import {readFile, readdir} from 'node:fs/promises'
+import {execute} from '../build/site/host/task.mjs'
 const html = await readFile('build/site/index.html','utf8')
 assert.ok(!/<script|\.wasm/i.test(html), 'The landing page must stay static')
 assert.match(html,/href="\/app\/"/)
 assert.match(html,/href="\/docs\/"/)
-for (const path of ['app/index.html','docs/index.html','cover-mobile.jpg','banner.png','moon.png','editor.mjs','worker.mjs','style.css']) {
+for (const path of ['app/index.html','docs/index.html','cover-mobile.jpg','banner.png','moon.png','editor.wasm','host/dom.mjs','host/task.mjs','style.css','guide.css']) {
   assert.ok((await readFile('build/site/'+path)).length > 0)
 }
 const wasm = await WebAssembly.compile(await readFile('build/site/engine.wasm'))
 assert.deepEqual(WebAssembly.Module.imports(wasm), [])
-const run = (files, mode, recipe = '', pixels = 6) => render(wasm, {files, mode, recipe, pixels})
+// Only the reusable browser host ships script modules.
+const paths = await readdir('build/site',{recursive:true})
+assert.deepEqual(paths.filter(p=>/\.[cm]?js$/.test(p)).sort(),['host/dom.mjs','host/task.mjs'])
+const page = await readFile('build/site/app/index.html','utf8')
+assert.match(page,/data-module="\/editor.wasm"/)
+assert.match(page,/src="\/host\/dom.mjs"/)
+assert.doesNotMatch(page,/\son\w+=/i)
+const run = async (files, mode, recipe = '', pixels = 6, options = 'mean,off') => {
+  const capacity = mode === 0 || mode === 6 ? 0 : mode === 1 ? 4*pixels : 12*pixels + 8388608
+  const {message,bytes} = await execute(wasm,{files,symbol:'bm_run',argument:options+'\n'+recipe,
+    a:mode,b:93,header:8192,capacity})
+  const [meta,hist] = message.split('\n')
+  if (mode === 1) assert.equal(JSON.parse(hist).length,384)
+  return {meta:JSON.parse(meta),bytes}
+}
 const sample = new Blob([await readFile('build/site/orion.jpg')])
 const {meta} = await run([sample], 0)
 console.log('Orion', meta)
@@ -38,9 +52,75 @@ const field = new Uint8Array(17*17*3).fill(2)
 field.fill(77, (8*17+8)*3, (8*17+9)*3)
 field.fill(27, (8*17+9)*3, (8*17+10)*3)
 const star = new Blob(['P6\n17 17\n255\n',field])
-const measured = await render(wasm,{files:[star],mode:6,options:'8,8,2'})
+const measured = await run([star],6,'',289,'8,8,2')
 assert.ok(Math.abs(measured.meta[0]-8.25)<1e-5)
 const fits = await run([a],4)
 const truncated = new Blob([fits.bytes.slice(0,2881)])
 await assert.rejects(run([truncated],0),/incomplete/)
 console.log('Web engine smoke tests passed')
+
+// Drive the compiled UI through the same command/event ABI as the browser.
+const ui = await WebAssembly.compile(await readFile('build/site/editor.wasm'))
+assert.deepEqual(WebAssembly.Module.imports(ui), [])
+const {exports:w} = await WebAssembly.instantiate(ui)
+const handle = w.ui_open()
+const cap = 1024*1024
+const out = w.blood_alloc(cap,16)
+function event(...parts) {
+  const input = Buffer.from(JSON.stringify(parts))
+  const addr = w.blood_alloc(input.length,16)
+  new Uint8Array(w.memory.buffer,addr,input.length).set(input)
+  const n = w.ui_event(handle,addr,input.length,out,cap)
+  w.blood_free(addr,input.length)
+  assert.ok(n > 0 && n <= cap)
+  return JSON.parse(Buffer.from(w.memory.buffer,out,n).toString())
+}
+const job = ops=>ops.find(c=>c[0]==='run')
+async function complete(ops) {
+  const [,id,,symbol,keys,argument,mode,quality,header,capacity] = job(ops)
+  const {message,bytes} = await execute(wasm,{files:keys.split(',').map(()=>a),symbol,argument,
+    a:+mode,b:+quality,header:+header,capacity:+capacity})
+  return {bytes,ops:event('done',id,'',message)}
+}
+assert.ok(event('init').some(c=>c[1]==='sliders'))
+const opening = await complete(event('files','pick','1','test.ppm','29','1'))
+const preview = await complete(opening.ops)
+assert.equal(preview.bytes.byteLength,24)
+assert.ok(preview.ops.some(c=>c[0]==='paint' && c[1]==='canvas'))
+const edited = await complete(event('change','number-2','1','true'))
+assert.equal(new Uint8Array(edited.bytes)[0],20)
+await complete(event('click','angle-1'))
+await complete(event('click','angle-1'))
+const recipe = event('click','save').find(c=>c[0]==='download')[2]
+assert.equal(recipe.match(/rotate=90/g).length,1)
+assert.match(recipe,/develop=0.0,1.0,1.0,0.0,1.0,0.0,0,/)
+const bad = job(event('click','add','','true','debayer','RGGB'))
+assert.ok(bad[5].includes('debayer'))
+event('done','preview','Incompatible input')
+assert.equal(event('click','save').find(c=>c[0]==='download')[2],recipe)
+assert.ok(!job(event('click','undo'))[5].includes('rotate='))
+assert.ok(job(event('click','redo'))[5].includes('rotate=90'))
+event('click','cancel')
+event('click','export')
+const floating = event('change','format','4')
+assert.ok(floating.some(c=>c[1]==='source' && c[3]==='pipeline'))
+event('change','source','edited')
+assert.ok(!event('change','format','5').some(c=>c[1]==='source'))
+const linear = job(event('submit','exportForm','','true','master','4','pipeline','93'))
+assert.doesNotMatch(linear[5],/develop=|auto/)
+event('click','cancel')
+const input = Buffer.from(fits.bytes)
+input.writeFloatBE(-2,2880)
+input.writeFloatBE(4,2884)
+const saved = await run([new Blob([input])],4,linear[5].split('\n').slice(1).join('\n'))
+const masterValues = new DataView(saved.bytes)
+const values = Array.from({length:18},(_,i)=>masterValues.getFloat32(2880+4*i))
+assert.equal(Math.min(...values),-2)
+assert.equal(Math.max(...values),4)
+const rows = event('files','multi','2','<a>.ppm','29','1','3','b.ppm','29','2','4','c.ppm','29','3')
+assert.match(rows.find(c=>c[1]==='rows')[2],/&lt;a&gt;/)
+event('change','include-1','false')
+const stack = event('click','integrate','','true','mean','off')
+assert.equal(job(stack)[4],'2,4')
+assert.ok((await complete(stack)).ops.some(c=>c[0]==='retain' && c[2]==='stack-2.fits'))
+console.log('Blood editor and worker integration tests passed')

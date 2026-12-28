@@ -1,0 +1,173 @@
+namespace astro_editor
+
+pub fn stem(name: str) -> str {
+    let parts = name.split(".")
+    if parts.len() <= 1 { return name.clone() }
+    std.text.join(parts.slice(0,parts.len()-1),".")
+}
+
+pub fn Editor.fetch_sample(mut s: Editor) {
+    s.request += 1
+    s.cmd(["fetch","${s.request}","/orion.jpg","Orion.jpg"])
+}
+
+pub fn Editor.files(mut s: Editor, e: Vec<str>) {
+    if e[0] == "error" {
+        s.status("Cannot load this file. Open a local file or reload.",true)
+        return
+    }
+    if e[0] == "read" {
+        s.cmd(["release",e[1].clone()])
+        if !s.busy { s.load_recipe(e[2]) }
+        return
+    }
+    let sample = e[0] == "fetched"
+    let rejected = s.busy || (sample && e[1] != "${s.request}")
+    let many = e[1] == "multi" || e[1] == "review" || e.len() > 6
+    let i: u64 = 2
+    while i+3 < e.len() {
+        let f = File { id:e[i].clone(),name:e[i+1].clone(),size:std.num.parse_u64(e[i+2]) ?? 0,modified:e[i+3].clone() }
+        i += 4
+        if rejected { s.cmd(["release",f.id.clone()]); continue }
+        if e[1] == "recipe" {
+            if f.size > 32768 { s.cmd(["release",f.id.clone()]); s.status("Choose a recipe under 32 KiB.",true) }
+            else { s.cmd(["read",f.id.clone()]) }
+        } else if many {
+            let duplicate = false
+            for other in s.frames {
+                if f.name == other.name && f.size == other.size && f.modified == other.modified { duplicate = true }
+            }
+            if duplicate || s.frames.len() >= 32 { s.cmd(["release",f.id.clone()]) }
+            else { s.frames.push(move f) }
+        } else { s.open_file(f,sample) }
+    }
+    if many && !rejected {
+        s.selected = 0
+        s.review()
+        if e.len() > 130 { s.text("stackError","Only the first 32 frames were added.") }
+    }
+}
+
+pub fn Editor.open_file(mut s: Editor, f: File, sample: bool = false) {
+    if !s.task.is_empty() { s.cancel() }
+    s.request += 1
+    s.opening = f.clone()
+    s.sample = sample
+    s.job("read","Reading image…",[f.clone()],0,"")
+}
+
+priv fn Editor.count(mut s: Editor) {
+    let n: u64 = 0
+    for f in s.frames { if f.on { n += 1 } }
+    s.flag("integrate","disabled",n < 2)
+    s.text("integrate",if n < 2 { "Include at least 2 frames" } else { "Stack $n frames" })
+    s.text("stackError","")
+}
+
+pub fn Editor.review(mut s: Editor) {
+    if s.task == "preview" || s.task == "review" { s.cancel() }
+    s.cmd(["show","review"])
+    let v = web.View.new<web.NoMsg>()
+    for i in 0..s.frames.len() {
+        let f = s.frames[i]
+        v.div { v =>
+            v.el("input") { v =>
+                v.id("include-$i")
+                v.type_attr("checkbox")
+                v.bool_attr("checked",f.on)
+                v.aria_label("Include ${f.name}")
+            }
+            v.button { v =>
+                v.id("pickframe-$i")
+                v.attr("title",f.name)
+                v.attr("aria-pressed","${s.selected == i}")
+                v.text(f.name)
+            }
+            button(mut v,"discard-$i","×","Remove ${f.name}")
+        }
+    }
+    s.cmd(["html","rows",v.render_html(.Static)])
+    s.count()
+    s.cmd(["prop","preview","width","1"])
+    s.cmd(["prop","preview","height","1"])
+    if s.selected < s.frames.len() {
+        let f = s.frames[s.selected].clone()
+        s.job("review","Previewing frame…",[move f],1,"auto")
+    }
+}
+
+pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
+    let parts = e[1].split("-")
+    let i = std.num.parse_u64(field(parts,1)) ?? 99
+    if e[0] == "change" && parts[0] == "include" && i < s.frames.len() {
+        s.frames[i].on = e[2] == "true"
+        s.count()
+    } else if e[0] != "click" { return false }
+    else if e[1] == "clear" {
+        for j in 0..s.frames.len() {
+            let key = s.frames[j].id.clone()
+            s.cmd(["release",move key])
+        }
+        s.frames.clear()
+        s.selected = 0
+        s.review()
+    } else if e[1] == "integrate" {
+        let chosen: Vec<File> = []
+        for f in s.frames { if f.on { chosen.push(f.clone()) } }
+        if chosen.len() < 2 { return true }
+        let count = chosen.len()
+        s.name = "stack-$count.fits"
+        s.cmd(["close","review"])
+        s.job("stack","Stacking $count frames…",move chosen,4,"","${e[4]},${e[5]}")
+    } else if parts[0] == "discard" && i < s.frames.len() {
+        let key = s.frames[i].id.clone()
+        s.cmd(["release",move key])
+        let _ = s.frames.try_remove(i)
+        if s.selected > 0 && (i < s.selected || s.selected >= s.frames.len()) { s.selected -= 1 }
+        s.review()
+    } else if parts[0] == "pickframe" && i < s.frames.len() { s.selected = i; s.review() }
+    else { return false }
+    true
+}
+
+priv fn Editor.suggest_source(mut s: Editor) {
+    let floating = s.format >= 4
+    if !s.explicit_source {
+        let screen = s.history.view == "screen"
+        s.value("source",if floating { "pipeline" } else if screen { "screen" } else { "edited" })
+    }
+    let jpeg = s.format == 3
+    s.flag("qualityBox","hidden",!jpeg)
+    s.flag("quality","disabled",!jpeg)
+    s.text("exportHint",if floating { "Pipeline skips light and color adjustments. Choose Original samples for an unchanged master." }
+        else { "Samples outside 0–1 are clipped. Use Edited image or Screen stretch for a display copy." })
+}
+
+pub fn Editor.output(mut s: Editor, e: Vec<str>) {
+    if e[0] == "click" && e[1] == "export" {
+        let name = stem(s.current.name)
+        s.value("filename","$name-developed")
+        s.explicit_source = false
+        s.suggest_source()
+        s.cmd(["show","output"])
+    } else if e[0] == "submit" && e[1] == "exportForm" {
+        let mode = std.num.parse_u64(e[5]) ?? 2
+        let ext: Vec<str> = ["","","png","jpg","fits","tif"]
+        let mime: Vec<str> = ["","","image/png","image/jpeg","application/fits","image/tiff"]
+        if mode < 2 || mode > 5 { return }
+        let name = e[4].trim().replace("/","-").replace("\\","-")
+        let known: Vec<str> = ["fit","fits","fts","tif","tiff","png","jpg","jpeg"]
+        if known.contains(std.text.lower(std.path.extension(name) ?? "")) { name = stem(name) }
+        if name.is_empty() { name = "bloodmoon" }
+        s.name = "$name.${ext[mode]}"
+        s.mime = mime[mode].clone()
+        s.cmd(["close","output"])
+        let recipe = s.recipe(e[6])
+        let file = s.current.clone()
+        let pixels = (s.base[0]*s.base[1]).to_u64()
+        s.job("export","Exporting…",[move file],mode,recipe,"mean,off",pixels,std.num.parse_u64(e[7]) ?? 93)
+    } else if e[0] == "change" && e[1] == "format" {
+        s.format = std.num.parse_u64(e[2]) ?? 2
+        s.suggest_source()
+    } else if e[0] == "change" && e[1] == "source" { s.explicit_source = true }
+}

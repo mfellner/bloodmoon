@@ -1,7 +1,21 @@
 namespace bloodmoon
 
 // One call owns one complete operation. JS gives us length-prefixed files,
-// a UTF-8 request and an output span with 1024 bytes reserved for metadata.
+// a UTF-8 request and an output span with 8192 bytes reserved for metadata.
+priv const HEADER: u64 = 8192
+
+priv fn distribution(rgba: [u8]) -> str {
+    let bins = Vec.filled<u64>(384,0)
+    let stride = 4*std.num.max(1,rgba.len()/1000000)
+    let i: u64 = 0
+    while i+3 < rgba.len() {
+        for channel in 0..3 {
+            bins[channel*128+rgba[i+channel].to_u64()/2] += 1
+        }
+        i += stride
+    }
+    std.json.encode(bins)
+}
 priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let frames: Vec<Frame> = []
     let pos: u64 = 0
@@ -63,7 +77,10 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     if mode == 0 || mode == 6 { return 1 }
     if mode == 1 {
         let im = raster(develop(f,tune ?? base))
-        return put(im.pixels,mut out,1024)?
+        let hist = distribution(im.pixels)
+        if info.len()+hist.len()+2 > HEADER { fail .Size }
+        let _ = put(std.bytes.of_str("\n$hist"),mut out,info.len())?
+        return put(im.pixels,mut out,HEADER)?
     }
     if tune is .Some(t) { f = develop(f,t) }
     let bytes = match mode {
@@ -73,7 +90,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         5 => tagged_tiff(f,true,[])
         _ => { fail .Arguments }
     }
-    put(bytes,mut out,1024)?
+    put(bytes,mut out,HEADER)?
 }
 
 @export("bm_run")

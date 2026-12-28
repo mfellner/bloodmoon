@@ -67,7 +67,7 @@ priv fn hero(mut v: web.View<web.NoMsg>) {
         }
         v.a("#blood") { v =>
             v.class("colophon")
-            v.text("Image engine · ")
+            v.text("App & site logic · ")
             v.span { v => v.text("100% Blood ↓") }
         }
     }
@@ -127,7 +127,7 @@ priv fn blood_story(mut v: web.View<web.NoMsg>) {
         v.class("scope story")
         v.div { v =>
             v.h2 { v => v.text("100% Blood") }
-            v.p { v => v.text("The Mac app, command line, image engine and homepage generator are all written in Blood.") }
+            v.p { v => v.text("Blood powers every edit, from the first slider movement to the final pixel. The Mac app, CLI, web editor logic and page generators are all written in Blood.") }
             v.a("https://blood-lang.org/") { v => v.text("Explore the language ↗") }
         }
         v.div { v =>
@@ -137,13 +137,13 @@ priv fn blood_story(mut v: web.View<web.NoMsg>) {
             }
             v.h3 { v => v.text("Your pixels stay local") }
             v.p { v =>
-                v.text("Blood compiles the engine to native code on Mac and WebAssembly in your browser. JavaScript connects the web editor to your files and controls. No upload is needed.")
+                v.text("The engine runs natively on your Mac and as WebAssembly in a browser worker. Your images never need to leave your device.")
             }
             v.h3 { v => v.text("No scripts on this page") }
             v.p { v =>
-                v.text("Blood Web generates this homepage as static HTML. Even the Orion magnifier works with CSS alone. The engine loads only when you open the editor.")
+                v.text("Blood Web generates all three pages. CSS handles the Orion magnifier. Open the editor and a reusable JavaScript adapter connects Blood to browser events, files, workers and the canvas.")
             }
-            v.a("$REPO/blob/main/landing/builder/main.blood") { v => v.text("Read this page’s source ↗") }
+            v.a("$REPO/tree/main/landing") { v => v.text("Explore the Blood source ↗") }
         }
     }
 }
@@ -192,6 +192,8 @@ priv fn generate() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError }
     site.emit_manifest = false
     let css = site.add_asset("home.css","home.css")?
     site.add_page("/",home(css))
+    site.add_page("/app/",app_page())
+    site.add_page("/docs/",docs_page())
     let report = site.build()?
     std.sys.Stdio.write_out(report.format_table())?
 }

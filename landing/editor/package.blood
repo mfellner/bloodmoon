@@ -1,0 +1,9 @@
+Package {
+    name: "astro_editor"
+    src: "."
+    entry: "astro_editor.main"
+    deps: [Dep { name: "web", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["ui_open","ui_event"] }
+}

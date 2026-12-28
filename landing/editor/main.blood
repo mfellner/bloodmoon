@@ -1,0 +1,139 @@
+namespace astro_editor
+
+pub struct File {
+    id: str = ""
+    name: str = ""
+    size: u64 = 0
+    modified: str = ""
+    on: bool = true
+}
+
+@derive(Eq)
+pub struct Step {
+    op: str
+    on: bool = true
+}
+
+@derive(Eq)
+pub struct Edit {
+    steps: Vec<Step> = []
+    tone: Vec<f64> = [0.0,1.0,0.0,0.0,1.0,0.0,0.0,0.5,0.0,1.0,0.0,0.25,0.5,0.75]
+}
+
+pub struct History {
+    edit: Edit = Edit {}
+    saved: Vec<Edit> = []
+    cursor: u64 = 0
+    view: str = "edited"
+}
+
+pub struct Editor {
+    commands: Vec<Vec<str>> = []
+    current: File = File {}
+    opening: File = File {}
+    sample: bool = false
+    stretch: bool = true
+    screen: bool = false
+    incoming: Vec<f64> = []
+    base: Vec<f64> = []
+    info: Vec<f64> = []
+    history: History = History {}
+    displayed: History = History {}
+    tab: str = "light"
+    editing: u64 = 99
+    frames: Vec<File> = []
+    selected: u64 = 0
+    task: str = ""
+    name: str = ""
+    mime: str = ""
+    format: u64 = 2
+    explicit_source: bool = false
+    busy: bool = false
+    viewport: Viewport = Viewport {}
+    request: u64 = 0
+}
+
+pub fn Editor.cmd(mut s: Editor, move args: Vec<str>) { s.commands.push(move args) }
+pub fn Editor.text(mut s: Editor, id: str, t: str) { s.cmd(["text",id.clone(),t.clone()]) }
+pub fn Editor.flag(mut s: Editor, id: str, key: str, on: bool) { s.cmd(["bool",id.clone(),key.clone(),"$on"]) }
+pub fn Editor.press(mut s: Editor, id: str, on: bool) { s.cmd(["attr",id.clone(),"aria-pressed","$on"]) }
+pub fn Editor.value(mut s: Editor, id: str, value: str) { s.cmd(["prop",id.clone(),"value",value.clone()]) }
+pub fn Editor.status(mut s: Editor, message: str, error: bool = false) {
+    s.text("status",message)
+    s.cmd(["prop","status","className",if error { "error" } else { "" }])
+}
+
+pub fn field(e: Vec<str>, i: u64) -> str { e.get(i) ?? "" }
+pub fn num(e: Vec<str>, i: u64) -> f64 { std.num.parse_f64(field(e,i)) ?? 0.0 }
+
+priv fn dispatch(mut s: Editor, e: Vec<str>) {
+    let kind = field(e,0)
+    let id = field(e,1)
+    let val = field(e,2)
+    if kind == "init" {
+        s.controls()
+        s.cmd(["get","autoFits"])
+        s.fetch_sample()
+    } else if kind == "storage" {
+        s.stretch = val != "off"
+        s.flag("stretchPref","checked",s.stretch)
+    } else if kind == "resize" || kind == "wheel" || kind.starts_with("pointer") {
+        s.gesture(e)
+    } else if kind == "done" {
+        s.finish(id,val,field(e,3))
+    } else if kind == "drag" { s.flag("drop","hidden",id != "over") }
+    else if kind == "files" || kind == "fetched" || kind == "error" || kind == "read" { s.files(e) }
+    else if kind == "click" && id == "cancel" { s.cancel() }
+    else if s.busy { return }
+    else if kind == "key" {
+        let key = std.text.lower(val)
+        if key == "enter" && id.starts_with("number-") { s.cmd(["blur",id.clone()]) }
+        if field(e,5) == "true" { return }
+        if field(e,3) == "true" {
+            let action = match key {
+                "o" => "open", "s" => "export"
+                "z" => if field(e,4) == "true" { "redo" } else { "undo" }
+                _ => { return }
+            }
+            s.cmd(["prevent",""])
+            s.cmd(["click",action.clone()])
+        } else if key == "b" { s.cmd(["click","before"]) }
+    } else if kind == "change" && id == "stretchPref" {
+        s.stretch = val == "true"
+        s.cmd(["store","autoFits",if s.stretch { "on" } else { "off" }])
+    } else if kind == "click" && id.starts_with("tab-") { s.switch_tab(id[4..id.len()].clone()) }
+    else if kind == "click" && id.starts_with("close-") {
+        s.cmd(["close",id[6..id.len()].clone()])
+        if s.task == "review" { s.cancel() }
+    } else if kind == "click" && id == "sample" { s.fetch_sample() }
+    else if kind == "click" && id == "open" { s.cmd(["click","pick"]) }
+    else if kind == "click" && id == "stack" { s.review() }
+    else if kind == "click" && id == "choose" { s.cmd(["click","multi"]) }
+    else if s.stack_event(e) { return }
+    else if !s.current.id.is_empty() {
+        if kind == "change" && id == "radius" {
+            if field(e,3) == "true" { s.viewport.radius = num(e,2).to_u64(); s.measure() }
+        } else if id == "format" || id == "exportForm" || id == "export" || id == "source" { s.output(e) }
+        else if kind == "click" && (id == "minus" || id == "plus" || id == "fit") {
+            s.zoom(if id == "plus" { 1.5 } else if id == "minus" { 1.0/1.5 } else { 0.0 })
+        } else { s.adjust(e) }
+    }
+}
+
+@export("ui_open")
+pub fn ui_open() -> u64 { std.hot.box_new(Editor {}) }
+
+@export("ui_event")
+pub fn ui_event(handle: u64, input: [u8], mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<Editor>(handle) else { return 0 }
+    let event = std.json.decode<Vec<str>>(std.text.from_utf8_lossy(input)) ?? []
+    dispatch(mut s,event)
+    let encoded = std.json.encode(s.commands)
+    s.commands.clear()
+    let _ = std.hot.try_box_put<Editor>(handle,move s)
+    if encoded.len() > out.len() { return 0 }
+    for i in 0..encoded.len() { out[i] = encoded.byte(i) }
+    encoded.len().to_u32()
+}
+
+pub fn main() -> u8 { 0 }

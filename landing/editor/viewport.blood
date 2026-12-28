@@ -1,0 +1,118 @@
+namespace astro_editor
+
+pub struct Viewport {
+    width: f64 = 0.0
+    height: f64 = 0.0
+    zoom: f64 = 1.0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    point: bool = false
+    px: u64 = 0
+    py: u64 = 0
+    radius: u64 = 6
+    first: str = ""
+    second: str = ""
+    start_x: f64 = 0.0
+    start_y: f64 = 0.0
+    origin_x: f64 = 0.0
+    origin_y: f64 = 0.0
+    ax: f64 = 0.0
+    ay: f64 = 0.0
+    bx: f64 = 0.0
+    by: f64 = 0.0
+    distance: f64 = 0.0
+}
+
+pub fn Editor.layout(mut s: Editor) {
+    if s.info.is_empty() || s.viewport.width < 13.0 || s.viewport.height < 3.0 { return }
+    let scale = std.num.min((s.viewport.width-12.0)/s.info[0],(s.viewport.height-2.0)/s.info[1])*s.viewport.zoom
+    let w = s.info[0]*scale
+    let h = s.info[1]*scale
+    let mx = std.num.max(0.0,(w-s.viewport.width)/2.0)
+    let my = std.num.max(0.0,(h-s.viewport.height)/2.0)
+    s.viewport.x = std.num.clamp(s.viewport.x,-mx,mx)
+    s.viewport.y = std.num.clamp(s.viewport.y,-my,my)
+    s.cmd(["style","photo","width","${w}px"])
+    s.cmd(["style","photo","height","${h}px"])
+    s.cmd(["style","photo","transform","translate(${s.viewport.x}px,${s.viewport.y}px)"])
+    let factor = s.viewport.zoom
+    s.text("fit",if factor == 1.0 { "Fit" } else { "${(factor*100.0+0.5).to_u64()}%" })
+    s.cmd(["style","canvas","cursor",if s.tab == "measure" { "crosshair" } else if factor > 1.0 { "grab" } else { "zoom-in" }])
+}
+
+pub fn Editor.zoom(mut s: Editor, factor: f64) {
+    s.viewport.zoom = std.num.clamp(s.viewport.zoom*factor,1.0,16.0)
+    s.layout()
+}
+
+priv fn distance(x: f64, y: f64) -> f64 { std.f64.sqrt(x*x+y*y) }
+
+pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
+    if e[0] == "resize" {
+        s.viewport.width = num(e,2)
+        s.viewport.height = num(e,3)
+        s.layout()
+        return
+    }
+    if s.busy || s.info.is_empty() { return }
+    if e[0] == "wheel" {
+        s.cmd(["prevent",""])
+        s.zoom(std.f64.exp(-num(e,2)*0.002))
+        return
+    }
+    let id = e[2]
+    let x = num(e,3)
+    let y = num(e,4)
+    if e[0] == "pointerdown" {
+        if s.viewport.first.is_empty() {
+            s.viewport.first = id.clone()
+            s.viewport.start_x = x
+            s.viewport.start_y = y
+            s.viewport.origin_x = s.viewport.x
+            s.viewport.origin_y = s.viewport.y
+        } else if s.viewport.second.is_empty() { s.viewport.second = id.clone() }
+    }
+    if id == s.viewport.first { s.viewport.ax = x; s.viewport.ay = y }
+    else if id == s.viewport.second { s.viewport.bx = x; s.viewport.by = y }
+    else { return }
+    if e[0] == "pointerup" || e[0] == "pointercancel" {
+        let single = s.viewport.second.is_empty()
+        s.viewport.first = ""
+        s.viewport.second = ""
+        if !single || e[0] == "pointercancel" || distance(x-s.viewport.start_x,y-s.viewport.start_y) > 4.0 { return }
+        if s.tab != "measure" {
+            let factor = if s.viewport.zoom == 1.0 { 2.0 } else { 0.0 }
+            s.zoom(factor)
+        } else if s.history.view == "original" {
+            s.status("Turn off Before to measure the processed frame.",true)
+        } else if s.task.is_empty() {
+            s.viewport.point = true
+            s.viewport.px = std.num.clamp(num(e,5)*s.info[0],0.0,s.info[0]-1.0).to_u64()
+            s.viewport.py = std.num.clamp(num(e,6)*s.info[1],0.0,s.info[1]-1.0).to_u64()
+            s.measure()
+        }
+    } else if !s.viewport.second.is_empty() {
+        let d = std.num.max(1.0,distance(s.viewport.ax-s.viewport.bx,s.viewport.ay-s.viewport.by))
+        if e[0] == "pointermove" { let factor = d/s.viewport.distance; s.zoom(factor) }
+        s.viewport.distance = d
+    } else {
+        s.viewport.x = s.viewport.origin_x+x-s.viewport.start_x
+        s.viewport.y = s.viewport.origin_y+y-s.viewport.start_y
+        s.layout()
+    }
+}
+
+pub fn Editor.measure(mut s: Editor) {
+    if !s.viewport.point || !s.task.is_empty() { return }
+    let x = s.viewport.px
+    let y = s.viewport.py
+    let r = s.viewport.radius
+    s.cmd(["style","target","left","${100.0*x.to_f64()/s.info[0]}%"])
+    s.cmd(["style","target","top","${100.0*y.to_f64()/s.info[1]}%"])
+    s.cmd(["style","target","width","${200.0*r.to_f64()/s.info[0]}%"])
+    s.cmd(["style","target","height","${200.0*r.to_f64()/s.info[1]}%"])
+    s.flag("target","hidden",false)
+    s.text("readings","")
+    let recipe = s.recipe("pipeline")
+    s.job("measure","Measuring…",[s.current.clone()],6,recipe,"$x,$y,$r")
+}

@@ -1,0 +1,165 @@
+namespace astro_editor
+
+priv struct Slider {
+    i: u64
+    title: str
+    low: f64 = 0.0
+    high: f64 = 1.0
+    step: f64 = 0.01
+}
+priv fn sliders() -> Vec<Slider> {
+    [
+        Slider {i:2,title:"Exposure · EV",low:-5.0,high:5.0},
+        Slider {i:0,title:"Black point"}, Slider {i:1,title:"White point"},
+        Slider {i:7,title:"Midtones",low:0.001,high:0.999,step:0.001},
+        Slider {i:3,title:"Asinh stretch",high:200.0,step:0.1},
+        Slider {i:4,title:"Saturation",high:2.0}, Slider {i:5,title:"Warmth",low:-1.0},
+        Slider {i:11,title:"Shadows"}, Slider {i:12,title:"Midrange"}, Slider {i:13,title:"Highlights"},
+        Slider {i:8,title:"Strength",high:100.0,step:0.1}, Slider {i:9,title:"Shape",low:-10.0,high:10.0,step:0.1},
+        Slider {i:10,title:"Symmetry"}
+    ]
+}
+
+pub fn button(mut v: web.View<web.NoMsg>, id: str, label: str, title: str = "") {
+    v.button { v =>
+        v.id(id)
+        v.type_attr("button")
+        if !title.is_empty() { v.aria_label(title) }
+        v.text(label)
+    }
+}
+pub fn Editor.controls(mut s: Editor) {
+    for group in 0..2 {
+        let v = web.View.new<web.NoMsg>()
+        for item in sliders() {
+            if (group == 0) != (item.i < 8) { continue }
+            v.div { v =>
+                v.class("control")
+                v.el("label") { v =>
+                    v.text(item.title)
+                    v.el("input") { v =>
+                        v.type_attr("number")
+                        v.id("number-${item.i}")
+                        v.aria_label("${item.title} value")
+                    }
+                }
+                v.el("input") { v =>
+                    v.type_attr("range")
+                    v.id("range-${item.i}")
+                    v.attr("data-live","")
+                    v.aria_label(item.title)
+                }
+            }
+        }
+        s.cmd(["html",if group == 0 { "sliders" } else { "curves" },v.render_html(.Static)])
+    }
+    let channels = web.View.new<web.NoMsg>()
+    let angles = web.View.new<web.NoMsg>()
+    let names: Vec<str> = ["RGB","R","G","B"]
+    for i in 0..4 {
+        button(mut channels,"channel-$i",names[i])
+        button(mut angles,"angle-$i","${i*90}°")
+    }
+    s.cmd(["html","channels",channels.render_html(.Static)])
+    s.cmd(["html","angles",angles.render_html(.Static)])
+    s.tools()
+}
+
+pub fn Editor.sync(mut s: Editor) {
+    s.flag("undo","disabled",s.history.cursor == 0)
+    s.flag("redo","disabled",s.history.cursor+1 >= s.history.saved.len())
+    for def in sliders() {
+        let item = def.clone()
+        let i = item.i
+        let n = s.history.edit.tone[i]
+        if i < 2 {
+            let span = s.base[6]-s.base[5]
+            item.step = span/5000.0
+            item.low = if i == 0 { s.base[5]-span*0.1 } else { s.history.edit.tone[0]+item.step }
+            item.high = if i == 1 { s.base[6]+span*0.1 } else { s.history.edit.tone[1]-item.step }
+        }
+        let pct = std.num.clamp((n-item.low)/std.num.max(1e-30,item.high-item.low)*100.0,0.0,100.0)
+        s.cmd(["prop","range-$i","min","${item.low}"])
+        s.cmd(["prop","range-$i","max","${item.high}"])
+        s.cmd(["prop","range-$i","step","${item.step}"])
+        s.value("range-$i","$n")
+        s.cmd(["style","range-$i","--pct","$pct%"])
+        s.cmd(["prop","number-$i","min","${std.num.min(n,item.low)}"])
+        s.cmd(["prop","number-$i","max","${std.num.max(n,item.high)}"])
+        s.cmd(["prop","number-$i","step","any"])
+        s.value("number-$i","$n")
+    }
+    for i in 0..4 { s.press("channel-$i",s.history.edit.tone[6] == i.to_f64()) }
+    s.panel()
+}
+
+pub fn Editor.switch_tab(mut s: Editor, name: str) {
+    s.tab = name.clone()
+    let tabs: Vec<str> = ["light","process","measure"]
+    for t in tabs {
+        s.flag(t,"hidden",t != name)
+        s.press("tab-$t",t == name)
+    }
+    s.cmd(["prop","scroll","scrollTop","0"])
+    s.flag("target","hidden",name != "measure" || !s.viewport.point)
+    if name == "measure" && s.history.view == "original" {
+        s.history.view = "edited"
+        s.render()
+    }
+    s.layout()
+}
+
+pub fn defaults(meta: Vec<f64>, auto: bool = false) -> Edit {
+    let edit = Edit {}
+    edit.tone[0] = meta[if auto { 7u64 } else { 5u64 }]
+    edit.tone[1] = meta[if auto { 8u64 } else { 6u64 }]
+    if auto { edit.tone[3] = meta[9] }
+    edit
+}
+
+pub fn Editor.change(mut s: Editor, commit: bool = true) {
+    s.history.view = "edited"
+    let pos = s.history.cursor
+    if commit && s.history.saved[pos] != s.history.edit {
+        s.history.saved = s.history.saved.slice(if pos >= 63 { 1 } else { 0 },pos+1)
+        s.history.saved.push(s.history.edit.clone())
+        s.history.cursor = s.history.saved.len()-1
+    }
+    s.sync()
+    s.render()
+}
+
+pub fn Editor.adjust(mut s: Editor, e: Vec<str>) {
+    let kind = e[0]
+    let id = e[1]
+    let key = id.split("-")
+    let i = std.num.parse_u64(field(key,1)) ?? 99
+    if i < 14 && (key[0] == "range" || key[0] == "number") {
+        if kind == "dblclick" && key[0] == "range" {
+            s.history.edit.tone[i] = defaults(s.base).tone[i]
+        } else if kind == "input" || kind == "change" {
+            if field(e,3) != "true" || field(e,2).is_empty() { s.sync(); return }
+            s.history.edit.tone[i] = num(e,2)
+        } else { return }
+        s.change(kind != "input")
+    } else if kind == "click" && (id == "undo" || id == "redo") {
+        if id == "undo" && s.history.cursor > 0 { s.history.cursor -= 1 }
+        else if id == "redo" && s.history.cursor+1 < s.history.saved.len() { s.history.cursor += 1 }
+        else { return }
+        s.history.edit = s.history.saved[s.history.cursor].clone()
+        s.history.view = "edited"
+        s.sync()
+        s.render()
+    } else if kind == "click" && (id == "before" || id == "screen") {
+        let target = if id == "before" { "original" } else { "screen" }
+        s.history.view = if s.history.view == target { "edited" } else { target.clone() }
+        s.render()
+    } else if kind == "click" && (id == "auto" || id == "reset") {
+        s.history.edit.tone = if id == "reset" { defaults(s.base).tone }
+            else if s.history.view == "original" { defaults(s.base,true).tone } else { defaults(s.info,true).tone }
+        s.change()
+    } else if kind == "click" && key[0] == "channel" && i < 4 {
+        s.history.edit.tone[6] = i.to_f64()
+        s.change()
+    } else { s.process_event(e,key[0],i) }
+}

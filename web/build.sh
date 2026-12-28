@@ -12,7 +12,7 @@ done
     blood pkg fetch
     blood build --target wasm32-unknown-unknown --emit cdylib -o ../site/engine.wasm
 )
-cp -R site/. build/site/
+cp -R site/blood site/style.css site/guide.css site/moon.png site/cover-mobile.jpg build/site/
 cp assets/orion.jpg assets/banner.png LICENSE build/site/
 
 sh landing/build.sh

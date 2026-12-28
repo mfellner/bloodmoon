@@ -26,4 +26,11 @@ Keep project state in the tab. Persist only display preferences. Use the existin
 - Inspected local Chromium layouts at 1280 × 720 and 390 × 844. Changed exposure, rotated Orion and downloaded a 1280 × 1280 RGB16 PNG. Selected three local images, excluded the middle one and combined two into a floating-point FITS master.
 - On the deployed site, opened a 1280 × 1280 mono FITS created with the Mac CLI. Confirmed automatic display stretch. Set exposure to +1 EV and downloaded an edited 16-bit PNG. The downloaded file matched the CLI result byte for byte.
 - All 41 native tests passed. Type checking, lint and Mac app build passed. The [web tests](../web/test.mjs) cover no imports, Orion decode, exact rotation and mean pixels, recipe application, codecs, photometry, file count, malformed files and dimension mismatch.
-- Verified the homepage and editor at 320 and 390 CSS pixels in Chromium. With WebKit’s iPhone 15 emulation, followed Open editor, edited exposure and downloaded a 1280 × 1280 RGB16 PNG. Physical iOS and Android devices remain unverified. See [build and deployment](../docs/web.md) for reproduction.
+- Verified the homepage and editor at 320 and 390 CSS pixels in Chromium. With WebKit’s iPhone 15 emulation, followed Open editor, edited exposure and downloaded a 1280 × 1280 RGB16 PNG. Physical iOS and Android devices remain unverified. See [build and deployment](../landing/README.md) for reproduction.
+
+## Blood editor migration · 2026-12-28
+
+- [x] Generate all three pages with Blood Web and move interaction logic into [the editor module](../landing/editor/). Keep CSS and the [browser API adapter](../browser-host/) separate. The adapter is JavaScript written for this project.
+- [x] Keep both WebAssembly modules free of host imports. Drive the editor and engine together in CI. Check the integer channel field, reversible rotation, rollback, escaped filenames and stack exclusion.
+- [x] Default floating-point exports to Pipeline unless a source was explicitly selected. Verify that a FITS file with samples from −2 to 4 retains its range.
+- [x] Stack two of three local exposures in Chromium, reopen the resulting FITS with the CLI, try a malformed input and measure a star. Export a named 16-bit PNG in WebKit with iPhone 15 emulation.

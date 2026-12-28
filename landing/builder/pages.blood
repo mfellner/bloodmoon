@@ -1,0 +1,855 @@
+namespace astro_site
+
+priv fn icon(mut v: web.View<web.NoMsg>, name: str) {
+    let path = match name {
+        "folder" => "M3 19V5h7l2 3h9v11H3Z M3 11h18"
+        "layers" => "m12 3 10 5-10 5L2 8Z M2 12l10 5 10-5 M2 16l10 5 10-5"
+        "undo" => "M9 5 4 10l5 5 M4 10h10a6 6 0 0 1 0 12h-2"
+        "redo" => "m15 5 5 5-5 5 M20 10H10a6 6 0 0 0 0 12h2"
+        "download" => "M12 3v12m-5-5 5 5 5-5 M4 16v5h16v-5"
+        "spark" => "m10 4 2.4 7L19 13l-6.6 2-2.4 7-2.4-7L1 13l6.6-2Z M19 2v6m-3-3h6"
+        "compare" => "M3 5h18v14H3Z M12 2v20 M6 8v8m3-8v8"
+        "sliders" => "M3 7h6m4 0h8M3 17h10m4 0h4 M9 5h4v4H9Z M13 15h4v4h-4Z"
+        "target" => "M12 4a8 8 0 1 1-.01 0M12 2v5m0 10v5M2 12h5m10 0h5M12 11v2"
+        _ => ""
+    }
+    let _ = v.open_svg("svg")
+    v.aria_hidden()
+    v.attr("viewBox","0 0 24 24")
+    let _ = v.open_svg("path")
+    v.attr("d",path)
+    v.close()
+    v.close()
+}
+
+priv fn app_page() -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.el("header") { v =>
+        v.id("bar")
+        v.attr("data-module","/editor.wasm")
+        v.el("a") { v =>
+            v.class("brand")
+            v.attr("href","/")
+            v.attr("aria-label","Blood Moon Astro home")
+            v.el("img") { v =>
+                v.attr("src","/moon.png")
+                v.attr("alt","")
+            }
+            v.text("Blood Moon")
+        }
+        v.el("div") { v =>
+            v.class("files")
+            v.el("button") { v =>
+                v.id("open")
+                icon(mut v,"folder")
+                v.text("Open")
+            }
+            v.el("button") { v =>
+                v.id("stack")
+                icon(mut v,"layers")
+                v.text("Stack")
+            }
+        }
+        v.el("nav") { v =>
+            v.el("a") { v =>
+                v.attr("href","/docs/")
+                v.attr("target","_blank")
+                v.attr("rel","noopener")
+                v.text("Guide ↗")
+            }
+            v.el("a") { v =>
+                v.attr("href","https://github.com/mfellner/bloodmoon#install-on-macos")
+                v.attr("target","_blank")
+                v.attr("rel","noopener")
+                v.text("Mac app ↗")
+            }
+        }
+        v.el("button") { v =>
+            v.class("primary")
+            v.id("export")
+            v.bool_attr("disabled",true)
+            icon(mut v,"download")
+            v.text("Export")
+        }
+    }
+    v.el("main") { v =>
+        v.id("main")
+        v.el("section") { v =>
+            v.class("stage")
+            v.attr("aria-label","Image preview")
+            v.el("div") { v =>
+                v.class("toolbar")
+                v.el("button") { v =>
+                    v.id("undo")
+                    v.attr("aria-label","Undo")
+                    v.attr("title","Undo (⌘/Ctrl Z)")
+                    v.bool_attr("disabled",true)
+                    icon(mut v,"undo")
+                }
+                v.el("button") { v =>
+                    v.id("redo")
+                    v.attr("aria-label","Redo")
+                    v.attr("title","Redo (⌘/Ctrl Shift Z)")
+                    v.bool_attr("disabled",true)
+                    icon(mut v,"redo")
+                }
+                v.el("span") { v =>
+                    v.class("divider")
+                }
+                v.el("button") { v =>
+                    v.id("before")
+                    v.attr("aria-pressed","false")
+                    v.attr("title","Show the original image (B)")
+                    icon(mut v,"compare")
+                    v.text("Before")
+                }
+                v.el("button") { v =>
+                    v.id("screen")
+                    v.attr("aria-pressed","false")
+                    v.attr("title","Automatic stretch for display only")
+                    icon(mut v,"spark")
+                    v.text("Screen stretch")
+                }
+                v.el("div") { v =>
+                    v.class("spacer")
+                }
+                v.el("button") { v =>
+                    v.id("minus")
+                    v.attr("aria-label","Zoom out")
+                    v.text("−")
+                }
+                v.el("button") { v =>
+                    v.id("fit")
+                    v.attr("title","Fit image")
+                    v.text("Fit")
+                }
+                v.el("button") { v =>
+                    v.id("plus")
+                    v.attr("aria-label","Zoom in")
+                    v.text("+")
+                }
+            }
+            v.el("div") { v =>
+                v.id("viewport")
+                v.attr("data-resize","")
+                v.attr("data-wheel","")
+                v.el("div") { v =>
+                    v.id("photo")
+                    v.el("canvas") { v =>
+                        v.id("canvas")
+                        v.attr("aria-label","Current image")
+                        v.attr("data-pointer","")
+                    }
+                    v.el("div") { v =>
+                        v.id("target")
+                        v.bool_attr("hidden",true)
+                    }
+                }
+                v.el("div") { v =>
+                    v.id("drop")
+                    v.bool_attr("hidden",true)
+                    v.text("Drop one image to edit or several to stack")
+                }
+            }
+            v.el("div") { v =>
+                v.class("caption")
+                v.el("div") { v =>
+                    v.el("strong") { v =>
+                        v.id("title")
+                        v.text("M42 · Orion Nebula")
+                    }
+                    v.el("a") { v =>
+                        v.id("credit")
+                        v.attr("href","/docs/#credits")
+                        v.attr("target","_blank")
+                        v.attr("rel","noopener")
+                        v.text("NASA, ESA & Hubble Orion Treasury Project")
+                    }
+                }
+                v.el("span") { v =>
+                    v.id("dimensions")
+                }
+            }
+        }
+        v.el("aside") { v =>
+            v.attr("aria-label","Image adjustments")
+            v.el("div") { v =>
+                v.id("tabs")
+                v.el("button") { v =>
+                    v.attr("aria-pressed","true")
+                    v.id("tab-light")
+                    icon(mut v,"sliders")
+                    v.text("Light")
+                }
+                v.el("button") { v =>
+                    v.attr("aria-pressed","false")
+                    v.id("tab-process")
+                    icon(mut v,"layers")
+                    v.text("Process")
+                }
+                v.el("button") { v =>
+                    v.attr("aria-pressed","false")
+                    v.id("tab-measure")
+                    icon(mut v,"target")
+                    v.text("Measure")
+                }
+            }
+            v.el("div") { v =>
+                v.class("scroll")
+                v.id("scroll")
+                v.el("section") { v =>
+                    v.id("light")
+                    v.el("div") { v =>
+                        v.class("heading")
+                        v.el("h2") { v =>
+                            v.text("Histogram")
+                        }
+                        v.el("small") { v =>
+                            v.text("RGB · Preview")
+                        }
+                    }
+                    v.el("div") { v =>
+                        v.id("hist")
+                        v.attr("aria-label","RGB preview histogram")
+                    }
+                    v.el("div") { v =>
+                        v.class("heading")
+                        v.el("h2") { v =>
+                            v.text("Light & color")
+                        }
+                        v.el("button") { v =>
+                            v.id("auto")
+                            icon(mut v,"spark")
+                            v.text("Auto")
+                        }
+                        v.el("button") { v =>
+                            v.id("reset")
+                            v.text("Reset")
+                        }
+                    }
+                    v.el("div") { v =>
+                        v.id("sliders")
+                    }
+                    v.el("div") { v =>
+                        v.class("heading")
+                        v.el("h3") { v =>
+                            v.text("Channel")
+                        }
+                        v.el("div") { v =>
+                            v.id("channels")
+                            v.class("segments")
+                        }
+                    }
+                    v.el("details") { v =>
+                        v.el("summary") { v =>
+                            v.text("Curves & hyperbolic stretch")
+                        }
+                        v.el("div") { v =>
+                            v.id("curves")
+                        }
+                    }
+                }
+                v.el("section") { v =>
+                    v.id("process")
+                    v.bool_attr("hidden",true)
+                    v.el("h2") { v =>
+                        v.text("Transform")
+                    }
+                    v.el("div") { v =>
+                        v.class("segments")
+                        v.id("angles")
+                    }
+                    v.el("div") { v =>
+                        v.class("pair")
+                        v.el("button") { v =>
+                            v.id("mirror")
+                            v.text("Flip horizontal")
+                        }
+                        v.el("button") { v =>
+                            v.id("flip")
+                            v.text("Flip vertical")
+                        }
+                    }
+                    v.el("h2") { v =>
+                        v.text("Adjustments")
+                    }
+                    v.el("p") { v =>
+                        v.text("Uncheck to bypass. Reorder steps before the final light and color pass.")
+                    }
+                    v.el("div") { v =>
+                        v.id("steps")
+                    }
+                    v.el("label") { v =>
+                        v.attr("for","tool")
+                        v.text("Choose a tool")
+                    }
+                    v.el("div") { v =>
+                        v.class("pair")
+                        v.el("select") { v =>
+                            v.id("tool")
+                        }
+                        v.el("button") { v =>
+                            v.id("add")
+                            v.class("primary")
+                            v.attr("data-read","tool param")
+                            v.text("Add")
+                        }
+                    }
+                    v.el("label") { v =>
+                        v.id("paramLabel")
+                        v.bool_attr("hidden",true)
+                        v.el("span") { v =>
+                            v.id("paramName")
+                        }
+                        v.el("input") { v =>
+                            v.id("param")
+                        }
+                    }
+                    v.el("details") { v =>
+                        v.el("summary") { v =>
+                            v.text("Recipe")
+                        }
+                        v.el("p") { v =>
+                            v.text("Exchange text recipes with the Mac app and CLI. File-based calibration needs the desktop app.")
+                        }
+                        v.el("div") { v =>
+                            v.class("pair")
+                            v.el("button") { v =>
+                                v.id("load")
+                                v.text("Load recipe")
+                            }
+                            v.el("button") { v =>
+                                v.id("save")
+                                v.text("Save recipe")
+                            }
+                        }
+                    }
+                }
+                v.el("section") { v =>
+                    v.id("measure")
+                    v.bool_attr("hidden",true)
+                    v.el("h2") { v =>
+                        v.text("Aperture photometry")
+                    }
+                    v.el("p") { v =>
+                        v.text("Click a bright star in the image. Measurements use the mono or green plane before light and color adjustments.")
+                    }
+                    v.el("label") { v =>
+                        v.text("Radius in pixels")
+                        v.el("input") { v =>
+                            v.attr("type","number")
+                            v.id("radius")
+                            v.attr("min","1")
+                            v.attr("max","100")
+                            v.attr("value","6")
+                        }
+                    }
+                    v.el("dl") { v =>
+                        v.id("readings")
+                    }
+                    v.el("h2") { v =>
+                        v.text("Image statistics")
+                    }
+                    v.el("dl") { v =>
+                        v.id("stats")
+                    }
+                }
+                v.el("label") { v =>
+                    v.class("pref")
+                    v.el("input") { v =>
+                        v.id("stretchPref")
+                        v.attr("type","checkbox")
+                        v.bool_attr("checked",true)
+                    }
+                    v.text(" Screen stretch when opening FITS")
+                }
+                v.el("div") { v =>
+                    v.class("footlinks")
+                    v.el("button") { v =>
+                        v.id("sample")
+                        v.text("Open Orion sample")
+                    }
+                    v.el("a") { v =>
+                        v.attr("href","/docs/")
+                        v.attr("target","_blank")
+                        v.attr("rel","noopener")
+                        v.text("User guide ↗")
+                    }
+                }
+            }
+        }
+    }
+    v.el("footer") { v =>
+        v.el("span") { v =>
+            v.class("live")
+        }
+        v.el("span") { v =>
+            v.id("status")
+            v.attr("role","status")
+            v.text("Loading Orion…")
+        }
+        v.el("button") { v =>
+            v.id("cancel")
+            v.bool_attr("hidden",true)
+            v.text("Cancel")
+        }
+        v.el("span") { v =>
+            v.class("spacer")
+        }
+        v.el("span") { v =>
+            v.id("privacy")
+            v.text("Local processing · No uploads")
+        }
+        v.el("a") { v =>
+            v.attr("href","https://github.com/mfellner/bloodmoon")
+            v.attr("target","_blank")
+            v.attr("rel","noopener")
+            v.text("GitHub ↗")
+        }
+    }
+    v.el("dialog") { v =>
+        v.id("output")
+        v.el("form") { v =>
+            v.id("exportForm")
+            v.attr("data-read","filename format source quality")
+            v.el("div") { v =>
+                v.class("heading")
+                v.el("h2") { v =>
+                    v.text("Export image")
+                }
+                v.el("button") { v =>
+                    v.attr("type","button")
+                    v.class("close")
+                    v.attr("aria-label","Close")
+                    v.id("close-output")
+                    v.text("×")
+                }
+            }
+            v.el("label") { v =>
+                v.text("File name")
+                v.el("input") { v =>
+                    v.id("filename")
+                    v.bool_attr("required",true)
+                    v.attr("maxlength","160")
+                    v.attr("autocomplete","off")
+                }
+            }
+            v.el("label") { v =>
+                v.text("Format")
+                v.el("select") { v =>
+                    v.id("format")
+                    v.el("option") { v =>
+                        v.attr("value","2")
+                        v.text("PNG · 16-bit")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","3")
+                        v.text("JPEG · 8-bit")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","4")
+                        v.text("FITS · 32-bit float")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","5")
+                        v.text("TIFF · 32-bit float")
+                    }
+                }
+            }
+            v.el("label") { v =>
+                v.text("Source")
+                v.el("select") { v =>
+                    v.id("source")
+                    v.el("option") { v =>
+                        v.attr("value","edited")
+                        v.text("Edited image")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","pipeline")
+                        v.text("Pipeline · before light and color")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","original")
+                        v.text("Original samples")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","screen")
+                        v.text("Screen stretch")
+                    }
+                }
+            }
+            v.el("label") { v =>
+                v.id("qualityBox")
+                v.bool_attr("hidden",true)
+                v.text("JPEG quality")
+                v.el("input") { v =>
+                    v.id("quality")
+                    v.attr("type","number")
+                    v.attr("min","1")
+                    v.attr("max","100")
+                    v.attr("value","93")
+                }
+            }
+            v.el("p") { v =>
+                v.id("exportHint")
+                v.text("Samples outside 0–1 are clipped. Use Edited image or Screen stretch for a display copy.")
+            }
+            v.el("button") { v =>
+                v.class("primary")
+                icon(mut v,"download")
+                v.text("Download")
+            }
+        }
+    }
+    v.el("dialog") { v =>
+        v.id("review")
+        v.el("div") { v =>
+            v.class("heading")
+            v.el("h2") { v =>
+                v.text("Stack exposures")
+            }
+            v.el("button") { v =>
+                v.class("close")
+                v.attr("aria-label","Close")
+                v.id("close-review")
+                v.text("×")
+            }
+        }
+        v.el("p") { v =>
+            v.text("Combine matching shots of the same target. Click a name to preview it. Uncheck blurry frames. The first checked frame guides alignment.")
+        }
+        v.el("div") { v =>
+            v.class("pair")
+            v.el("button") { v =>
+                v.id("choose")
+                icon(mut v,"folder")
+                v.text("Add frames")
+            }
+            v.el("button") { v =>
+                v.id("clear")
+                v.text("Clear list")
+            }
+        }
+        v.el("div") { v =>
+            v.class("reviewgrid")
+            v.el("div") { v =>
+                v.id("rows")
+            }
+            v.el("canvas") { v =>
+                v.id("preview")
+                v.attr("width","1")
+                v.attr("height","1")
+                v.attr("aria-label","Selected frame")
+            }
+        }
+        v.el("div") { v =>
+            v.class("pair")
+            v.el("label") { v =>
+                v.text("Alignment")
+                v.el("select") { v =>
+                    v.id("align")
+                    v.el("option") { v =>
+                        v.attr("value","shift")
+                        v.text("Star translation")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","similarity")
+                        v.text("Rotation + scale")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","off")
+                        v.text("No alignment")
+                    }
+                }
+            }
+            v.el("label") { v =>
+                v.text("Combine")
+                v.el("select") { v =>
+                    v.id("method")
+                    v.el("option") { v =>
+                        v.attr("value","mean")
+                        v.text("Mean")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","median")
+                        v.text("Median")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","sigma")
+                        v.text("Sigma clipping")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","trim")
+                        v.text("Trimmed mean")
+                    }
+                    v.el("option") { v =>
+                        v.attr("value","max")
+                        v.text("Maximum")
+                    }
+                }
+            }
+        }
+        v.el("p") { v =>
+            v.text("Up to 32 files, 24 megapixels and 160 MiB combined. Export any current edits before replacing the image.")
+        }
+        v.el("p") { v =>
+            v.attr("role","alert")
+            v.id("stackError")
+        }
+        v.el("button") { v =>
+            v.class("primary")
+            v.id("integrate")
+            v.bool_attr("disabled",true)
+            v.attr("data-read","method align")
+            v.text("Stack frames")
+        }
+    }
+    v.el("input") { v =>
+        v.id("pick")
+        v.attr("type","file")
+        v.attr("accept",".fits,.fit,.fts,.tif,.tiff,.png,.jpg,.jpeg,.ppm")
+        v.bool_attr("hidden",true)
+    }
+    v.el("input") { v =>
+        v.id("multi")
+        v.attr("type","file")
+        v.attr("accept",".fits,.fit,.fts,.tif,.tiff,.png,.jpg,.jpeg,.ppm")
+        v.bool_attr("multiple",true)
+        v.bool_attr("hidden",true)
+    }
+    v.el("input") { v =>
+        v.id("recipe")
+        v.attr("type","file")
+        v.attr("accept",".txt")
+        v.bool_attr("hidden",true)
+    }
+    v.el("noscript") { v =>
+        v.text("Enable JavaScript and WebAssembly to use Blood Moon.")
+    }
+    let h = web.Head.new("Blood Moon • Astrophotography editor")
+    h.description = "Develop FITS images, stack exposures and edit astrophotography on your device. Try Blood Moon in your browser or install the Mac app."
+    h.canonical = "$ORIGIN/app/"
+    h.view_transitions = false
+    h.theme_color = "#13151b"
+    h.favicon_png("/moon.png","160x160")
+    h.stylesheet("/style.css")
+    h.viewport = "width=device-width, initial-scale=1, viewport-fit=cover"
+    h.module_script("/host/dom.mjs")
+    h.og = web.OgMeta { title: "Blood Moon", image: "$ORIGIN/banner.png" }
+    web.Document.from_view(move h,v)
+}
+
+priv fn docs_page() -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.el("header") { v =>
+        v.el("a") { v =>
+            v.class("brand")
+            v.attr("href","/")
+            v.el("img") { v =>
+                v.attr("src","/moon.png")
+                v.attr("alt","")
+            }
+            v.text("Blood Moon")
+        }
+        v.el("a") { v =>
+            v.attr("href","/app/")
+            v.text("Open editor ↗")
+        }
+    }
+    v.el("article") { v =>
+        v.el("img") { v =>
+            v.attr("src","/banner.png")
+            v.attr("alt","Blood Moon lunar eclipse")
+        }
+        v.el("h1") { v =>
+            v.text("From first light to a finished image")
+        }
+        v.el("p") { v =>
+            v.text("Start with the ")
+            v.el("a") { v =>
+                v.attr("href","/app/")
+                v.text("Orion sample")
+            }
+            v.text(" or open your own exposure. Blood Moon runs on your device. Your files stay in the tab and closing it discards your work. Save an image or recipe before leaving.")
+        }
+        v.el("h2") { v =>
+            v.text("Develop a single exposure")
+        }
+        v.el("ol") { v =>
+            v.el("li") { v =>
+                v.text("Choose ")
+                v.el("strong") { v =>
+                    v.text("Open")
+                }
+                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
+            }
+            v.el("li") { v =>
+                v.text("FITS often looks black before stretching. ")
+                v.el("strong") { v =>
+                    v.text("Screen stretch")
+                }
+                v.text(" changes only the preview. Click ")
+                v.el("strong") { v =>
+                    v.text("Auto")
+                }
+                v.text(" for an editable starting point. Changing an adjustment returns you to the edited view.")
+            }
+            v.el("li") { v =>
+                v.text("Adjust exposure, black and white points, midtones, asinh stretch and color. Type a value or double-click a slider to restore its starting value. Open Curves for finer control.")
+            }
+            v.el("li") { v =>
+                v.text("Tap or click the image to zoom and drag to pan. On a phone you can also pinch to zoom. Scroll the controls below the photo for more tools. ")
+                v.el("strong") { v =>
+                    v.text("Before")
+                }
+                v.text(" or B shows the input. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo.")
+            }
+        }
+        v.el("h2") { v =>
+            v.text("Process and measure")
+        }
+        v.el("p") { v =>
+            v.text("In ")
+            v.el("strong") { v =>
+                v.text("Process")
+            }
+            v.text(", choose a rotation, flip an axis or add tools such as gradient removal, wavelets or deconvolution. Uncheck an adjustment to bypass it. Use the arrows to change the order. The light and color pass runs last. Text recipes work with the Mac editor and CLI for supported operations. Keep calibration recipes that reference disk paths on the Mac.")
+        }
+        v.el("p") { v =>
+            v.text("In ")
+            v.el("strong") { v =>
+                v.text("Measure")
+            }
+            v.text(", set an aperture radius in source pixels and click an isolated star. The sky annulus needs two radii of room on every side. Flux, centroid, FWHM and instrumental magnitude use the processed mono or green plane before tone adjustments.")
+        }
+        v.el("h2") { v =>
+            v.text("Combine exposures")
+        }
+        v.el("p") { v =>
+            v.text("Choose ")
+            v.el("strong") { v =>
+                v.text("Stack → Add frames")
+            }
+            v.text(" or drop several files. Review each shot by clicking its name. Uncheck poor exposures or remove them with ×. Original files stay intact. The first checked frame is the reference.")
+        }
+        v.el("p") { v =>
+            v.text("Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers. Maximum preserves bright trails. Stack at least two matching exposures, then export the result.")
+        }
+        v.el("p") { v =>
+            v.text("Use up to 32 files, under 160 MiB combined and 24 million pixels total. Smaller stacks work best on mobile. If the browser runs short of memory, try fewer frames or use the Mac app.")
+        }
+        v.el("h2") { v =>
+            v.text("Save your work")
+        }
+        v.el("p") { v =>
+            v.text("Choose ")
+            v.el("strong") { v =>
+                v.text("Export")
+            }
+            v.text(", enter a name and select a source. Edited includes tone adjustments. Original preserves the input samples. Screen stretch applies automatic display stretching. PNG and JPEG clip values to 0–1. FITS and TIFF default to Pipeline, which skips the final tone pass. Choosing a source overrides this default. Zoom and measurement overlays stay out of exports.")
+        }
+        v.el("h2") { v =>
+            v.text("Mac app and CLI")
+        }
+        v.el("p") { v =>
+            v.el("a") { v =>
+                v.attr("href","https://github.com/mfellner/bloodmoon#install-on-macos")
+                v.text("Install from source on Apple silicon")
+            }
+            v.text(" for SER frame review, calibration files, batch jobs and native menus. Read the ")
+            v.el("a") { v =>
+                v.attr("href","https://github.com/mfellner/bloodmoon/blob/main/docs/command-line.md")
+                v.text("CLI guide")
+            }
+            v.text(" or ")
+            v.el("a") { v =>
+                v.attr("href","https://github.com/mfellner/bloodmoon/issues")
+                v.text("report a problem")
+            }
+            v.text(".")
+        }
+        v.el("h2") { v =>
+            v.text("Why Blood?")
+        }
+        v.el("p") { v =>
+            v.text("The Mac app, CLI, image engine, web editor logic and ")
+            v.el("a") { v =>
+                v.attr("href","/#blood")
+                v.text("site generator")
+            }
+            v.text(" are written 100% in ")
+            v.el("a") { v =>
+                v.attr("href","https://blood-lang.org/")
+                v.text("Blood")
+            }
+            v.text(". The same image processing runs natively on Mac and as WebAssembly in your browser. Try a stretch on your phone, save the recipe in ")
+            v.el("strong") { v =>
+                v.text("Process")
+            }
+            v.text(" and ")
+            v.el("a") { v =>
+                v.attr("href","https://github.com/mfellner/bloodmoon/blob/main/docs/command-line.md#apply-one-recipe-to-a-folder")
+                v.text("apply it to a folder on your Mac")
+            }
+            v.text(".")
+        }
+        v.el("p") { v =>
+            v.text("Blood Web generates the homepage, editor and this guide. A reusable JavaScript adapter connects the editor to browser events, local files, a background worker and the canvas. CSS supplies the styling.")
+        }
+        v.el("h2") { v =>
+            v.id("credits")
+            v.text("Privacy and credits")
+        }
+        v.el("p") { v =>
+            v.text("The site downloads the editor, WebAssembly engine and sample from GitHub Pages. Image processing and downloads happen locally. Only the automatic FITS preview preference is stored in this browser.")
+        }
+        v.el("p") { v =>
+            v.el("a") { v =>
+                v.attr("href","https://esahubble.org/images/heic0601a/")
+                v.text("Orion Nebula")
+            }
+            v.text(" by NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team, ")
+            v.el("a") { v =>
+                v.attr("href","https://creativecommons.org/licenses/by/4.0/")
+                v.text("CC BY 4.0")
+            }
+            v.text(". Keep the credit and describe any edits when sharing.")
+        }
+        v.el("p") { v =>
+            v.text("Blood Moon by ")
+            v.el("a") { v =>
+                v.attr("href","https://github.com/mfellner")
+                v.text("mfellner")
+            }
+            v.text(" · ")
+            v.el("a") { v =>
+                v.attr("href","/LICENSE")
+                v.text("MIT license")
+            }
+            v.text(" · ")
+            v.el("a") { v =>
+                v.attr("href","/blood/LICENSE")
+                v.text("Blood license")
+            }
+            v.text(" · ")
+            v.el("a") { v =>
+                v.attr("href","/blood/THIRD-PARTY-NOTICES.md")
+                v.text("Third-party notices")
+            }
+            v.text(" · ")
+            v.el("a") { v =>
+                v.attr("href","/blood/UNICODE-LICENSE.txt")
+                v.text("Unicode")
+            }
+        }
+    }
+    let h = web.Head.new("Blood Moon • Guide")
+    h.description = "Open an image, develop a FITS file, review exposures and export a master with Blood Moon."
+    h.canonical = "$ORIGIN/docs/"
+    h.view_transitions = false
+    h.theme_color = "#13151b"
+    h.favicon_png("/moon.png","160x160")
+    h.stylesheet("/style.css")
+    h.stylesheet("/guide.css")
+    web.Document.from_view(move h,v)
+}

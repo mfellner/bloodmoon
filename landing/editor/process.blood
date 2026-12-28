@@ -1,0 +1,192 @@
+namespace astro_editor
+
+priv struct Tool {
+    key: str
+    label: str
+    hint: str = ""
+    initial: str = ""
+}
+
+priv fn tools() -> Vec<Tool> {
+    [
+        Tool {key:"background",label:"Remove gradient"}, Tool {key:"scnr",label:"Reduce green"},
+        Tool {key:"mono",label:"Monochrome"}, Tool {key:"median",label:"Median denoise"},
+        Tool {key:"sharpen",label:"Sharpen"}, Tool {key:"blur",label:"Blur"},
+        Tool {key:"deconv",label:"Deconvolution",hint:"Iterations · 1 to 50",initial:"3"},
+        Tool {key:"wavelet",label:"Wavelets",hint:"Band gains · finest first",initial:"0.4,1.1,1.2"},
+        Tool {key:"debayer",label:"Debayer",hint:"Pattern · RGGB, GRBG, GBRG or BGGR",initial:"RGGB"},
+        Tool {key:"crop",label:"Crop",hint:"Left, top, width, height",initial:"0,0,512,512"},
+        Tool {key:"bin",label:"Bin pixels",hint:"Factor",initial:"2"},
+        Tool {key:"invert",label:"Invert"}, Tool {key:"red",label:"Red plane"},
+        Tool {key:"green",label:"Green plane"}, Tool {key:"blue",label:"Blue plane"}
+    ]
+}
+priv fn tool(key: str) -> Tool {
+    for t in tools() { if t.key == key { return t.clone() } }
+    let label = match key {
+        "rotate" => "Rotation", "mirror" => "Flip horizontal", "flip" => "Flip vertical", _ => key.clone()
+    }
+    Tool { key:key.clone(),label }
+}
+pub fn Editor.tools(mut s: Editor) {
+    let v = web.View.new<web.NoMsg>()
+    for t in tools() {
+        v.el("option") { v =>
+            v.attr("value",t.key)
+            v.text(t.label)
+        }
+    }
+    s.cmd(["html","tool",v.render_html(.Static)])
+}
+priv fn Editor.params(mut s: Editor, key: str, value: str = "") {
+    let t = tool(key)
+    s.flag("paramLabel","hidden",t.hint.is_empty())
+    s.text("paramName",t.hint)
+    s.value("param",if value.is_empty() { t.initial.clone() } else { value.clone() })
+}
+
+pub fn Editor.panel(mut s: Editor) {
+    s.editing = 99
+    s.text("add","Add")
+    let v = web.View.new<web.NoMsg>()
+    let angle: u64 = 0
+    let mirror = false
+    let flip = false
+    let steps = s.history.edit.steps.clone()
+    for i in 0..steps.len() {
+        let step = steps[i]
+        let parts = step.op.split("=")
+        let t = tool(parts[0])
+        let label = t.label.clone()
+        if t.key == "rotate" {
+            let n = std.num.parse_u64(field(parts,1)) ?? 90
+            if step.on { angle = n }
+            label.push(" · $n°")
+        } else if parts.len() > 1 { label.push(" · ${parts[1]}") }
+        if t.key == "mirror" { mirror = step.on }
+        if t.key == "flip" { flip = step.on }
+        v.div { v =>
+            v.el("input") { v =>
+                v.id("toggle-$i")
+                v.type_attr("checkbox")
+                v.bool_attr("checked",step.on)
+                v.aria_label("Enable ${step.op}")
+            }
+            v.span { v =>
+                v.attr("title",step.op)
+                v.text(label)
+            }
+            if !t.hint.is_empty() { button(mut v,"edit-$i","Edit") }
+            if i > 0 { button(mut v,"up-$i","↑","Move up $label") }
+            if i+1 < steps.len() { button(mut v,"down-$i","↓","Move down $label") }
+            button(mut v,"remove-$i","×","Remove $label")
+        }
+    }
+    for i in 0..4 { s.press("angle-$i",angle == i*90) }
+    s.press("mirror",mirror)
+    s.press("flip",flip)
+    s.cmd(["html","steps",v.render_html(.Static)])
+}
+priv fn Editor.set_step(mut s: Editor, name: str, op: str, toggle: bool = false) {
+    for i in 0..s.history.edit.steps.len() {
+        if s.history.edit.steps[i].op.split("=")[0] != name { continue }
+        if op.is_empty() || (toggle && s.history.edit.steps[i].on) {
+            let _ = s.history.edit.steps.try_remove(i)
+        } else { s.history.edit.steps[i] = Step { op:op.clone() } }
+        return
+    }
+    if !op.is_empty() { s.history.edit.steps.push(Step { op:op.clone() }) }
+}
+pub fn Editor.process_event(mut s: Editor, e: Vec<str>, key: str, i: u64) {
+    let n = s.history.edit.steps.len()
+    if e[0] == "change" && key == "tool" {
+        s.editing = 99
+        s.text("add","Add")
+        s.params(e[2])
+        return
+    }
+    if e[0] == "change" && key == "toggle" && i < n {
+        s.history.edit.steps[i].on = e[2] == "true"
+    } else if e[0] != "click" { return }
+    else if key == "load" { s.cmd(["click","recipe"]); return }
+    else if key == "save" {
+        let r = s.recipe("edited")
+        let name = stem(s.current.name)
+        s.cmd(["download","$name.txt","# Blood Moon web\n$r\n","text/plain"])
+        return
+    } else if key == "add" {
+        let name = field(e,4)
+        let op = if tool(name).hint.is_empty() { name.clone() } else { "$name=${field(e,5).trim()}" }
+        if s.editing < n { s.history.edit.steps[s.editing] = Step { op } }
+        else { s.set_step(name,op) }
+    } else if key == "angle" && i < 4 {
+        s.set_step("rotate",if i == 0 { "" } else { "rotate=${i*90}" })
+    } else if key == "mirror" || key == "flip" { s.set_step(key,key,true) }
+    else if i >= n { return }
+    else if key == "edit" {
+        let parts = s.history.edit.steps[i].op.split("=")
+        s.editing = i
+        s.value("tool",parts[0])
+        s.params(parts[0],field(parts,1))
+        s.text("add","Update")
+        s.cmd(["focus","param"])
+        return
+    } else if key == "remove" { let _ = s.history.edit.steps.try_remove(i) }
+    else if key == "up" && i > 0 { s.history.edit.steps.swap(i,i-1) }
+    else if key == "down" && i+1 < n { s.history.edit.steps.swap(i,i+1) }
+    else { return }
+    s.change()
+}
+
+pub fn Editor.recipe(s: Editor, source: str) -> str {
+    if source == "original" { return "" }
+    let lines: Vec<str> = []
+    for step in s.history.edit.steps {
+        lines.push(if step.on { step.op.clone() } else { "#~ ${step.op}" })
+    }
+    if source == "screen" { lines.push("auto") }
+    else if source != "pipeline" {
+        let vals: Vec<str> = []
+        for i in 0..14 {
+            let n = s.history.edit.tone[i]
+            // The seventh CLI field is an integer channel index.
+            vals.push(if i == 6 { "${n.to_u64()}" } else { "$n" })
+        }
+        lines.push("develop=${std.text.join(vals,",")}")
+    }
+    std.text.join(lines,"\n")
+}
+
+pub fn Editor.load_recipe(mut s: Editor, text: str) {
+    if s.base.is_empty() { return }
+    let next = defaults(s.base)
+    let developed = false
+    for raw in text.lines() {
+        let line = raw.trim()
+        let muted = line.starts_with("#~ ")
+        if line.is_empty() || (line.starts_with("#") && !muted) { continue }
+        if developed { s.status("Develop must be the last operation.",true); return }
+        if line.starts_with("develop=") {
+            let vals = line[8..line.len()].clone().split(",")
+            if vals.len() != 14 { s.status("Expected 14 tone values.",true); return }
+            for i in 0..14 {
+                let v = std.num.parse_f64(vals[i]) ?? { s.status("Invalid tone values.",true); return }
+                if !std.f64.is_finite(v) { s.status("Invalid tone values.",true); return }
+                if i == 6 && (v < 0.0 || v > 3.0 || v.to_u64().to_f64() != v) {
+                    s.status("Invalid channel index.",true)
+                    return
+                }
+                next.tone[i] = v
+            }
+            developed = true
+        } else {
+            let op = if muted { line[3..line.len()].clone() } else { line.clone() }
+            let blocked: Vec<str> = ["bias","dark","flat","add","sub","mul","div","max","min"]
+            if blocked.contains(op.split("=")[0]) { s.status("Use the Mac app for recipes with external files.",true); return }
+            if next.steps.len() >= 64 { s.status("Limit recipes to 64 steps.",true); return }
+            next.steps.push(Step {op,on:!muted})
+        }
+    }
+    s.history.edit = move next
+    s.change()
+}

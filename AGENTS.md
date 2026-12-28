@@ -1,6 +1,6 @@
 # Working on Blood Moon
 
-Blood Moon shares a Blood engine across the Apple silicon app, headless CLI and [web editor](docs/web.md). Keep image algorithms, file codecs and scientific tests in Blood. The script-free homepage uses Blood and blood-web in `landing/`. Browser controls and Web APIs live in `site/`. Use [the user guide](README.md) for workflows, [NOTES.md](tracking/NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
+Blood Moon shares a Blood engine across the Apple silicon app, headless CLI and [web editor](landing/README.md). Keep image algorithms, file codecs and scientific tests in Blood. Blood Web generates all three routes in `landing/builder/`. Keep editor behavior in `landing/editor/` and browser bindings generic in `browser-host/`. Styles, notices and artwork live in `site/`. Never hand-edit generated HTML. Use [the user guide](README.md) for workflows, [NOTES.md](tracking/NOTES.md) for numerical conventions and [tracking/](tracking/README.md) for release plans and evidence.
 
 ## Build and verify
 
