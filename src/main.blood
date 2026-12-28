@@ -9,6 +9,7 @@ bloodmoon gui [IMAGE] [--panel=light|curves|process|measure|export|stack]
 bloodmoon gui INPUT... --panel=stack
 bloodmoon info|stars|header IMAGE
 bloodmoon quality IMAGE...
+bloodmoon registration shift|subpixel|similarity REFERENCE LIGHT...
 bloodmoon calibrate ROLES MODE OUTPUT INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
@@ -161,6 +162,14 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
     match a[0] {
         "--help" | "-h" | "help" => print_line(HELP)?
         "--version" => print_line("Blood Moon $VERSION")?
+        "registration" => {
+            if n < 4 { fail .Arguments }
+            let method = report_method(a[1])?
+            let ref = load(a[2])?
+            print_line(REGISTRATION_HEADER)?
+            print_line(registration_row(ref,ref,method,1)?)?
+            for i in 3..n { print_line(registration_row(ref,load(a[i])?,method,i-1)?)? }
+        }
         "quality" => {
             if n < 2 { fail .Arguments }
             print_line("frame,stars,sky,fwhm_px,eccentricity")?

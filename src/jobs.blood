@@ -94,3 +94,23 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
         }
     }
 }
+
+priv fn alignment_dialog(mut s: Studio) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    let n = included_count(s.review)
+    if n < 2 || s.review.reference >= s.review.rows.len() { fail .Empty }
+    let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some("Alignment.csv"),allowed_extensions:["csv"]}) ?? { fail .Write }
+    let .Some(path) = result else { return }
+    if source_path(s,path) { fail .Exists }
+    let ref = exposure_frame(s.review.rows[s.review.reference])?
+    let text = "$REGISTRATION_HEADER\n${registration_row(ref,ref,s.align,1)?}\n"
+    let k: u64 = 1
+    for i in 0..s.review.rows.len() {
+        let row = s.review.rows[i]
+        if i == s.review.reference || !row.included || row.role != "L" { continue }
+        k += 1
+        let f = exposure_frame(row)?
+        text.push("${registration_row(ref,f,s.align,k)?}\n")
+    }
+    write_settings(path,text)?
+    s.review.notice = "Saved alignment report · $n uncalibrated lights, reference first"
+}

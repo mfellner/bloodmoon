@@ -56,6 +56,9 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 .Off => "For aligned frames or star trails."
             }
             label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
+            if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
+                button(mut v,"report","Alignment report…",.Report,false)
+            }
             rule(mut v,"line")
             section(mut v,"combine","COMBINE PIXELS")
             let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×"]

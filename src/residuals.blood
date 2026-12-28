@@ -1,0 +1,48 @@
+namespace bloodmoon
+
+priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_px"
+
+priv fn star_model(ref: Frame, f: Frame, mode: Alignment) -> Transform fails { Problem } {
+    if !compatible(ref,f) { fail .Mismatch }
+    if mode is .Similarity { return similarity(ref,f)? }
+    if !(mode is .Shift) && !(mode is .Subpixel) { fail .Arguments }
+    let shift = register(stars(ref),stars(f))?
+    if mode is .Subpixel { return fine_shift(ref,f,shift)? }
+    Transform {dx:shift.x.to_f64(),dy:shift.y.to_f64()}
+}
+
+priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> str fails { Problem } {
+    if !compatible(ref,f) { fail .Mismatch }
+    let t = if index == 1 { Transform {} } else {
+        let model = try star_model(ref,f,mode)
+        if model is .Err(.NoStars) { return "$index,unmatched,0,,,,," }
+        let .Ok(value) = model else { fail .Arguments }
+        value
+    }
+    let (n,error,_) = fit(t,centroids(ref),centroids(f),1.5)
+    let rms = if n > 0 { std.text.fmt_f64_fixed(std.f64.sqrt(error/n.to_f64()),6) } else { "" }
+    let status = if index == 1 { "reference" } else if n < 3 { "weak" } else { "matched" }
+    "$index,$status,$n,$rms,${t.a},${t.b},${t.dx},${t.dy}"
+}
+
+priv fn report_method(name: str) -> Alignment fails { Problem } {
+    match name {
+        "shift" => .Shift
+        "subpixel" => .Subpixel
+        "similarity" => .Similarity
+        _ => { fail .Arguments }
+    }
+}
+
+test "registration residual measures mismatch and reports blank frames" {
+    let a = blank(32,32,1)
+    let b = blank(32,32,1)
+    for i in [68u64,275,755,910] {
+        a.data[i] = 8.0
+        b.data[i+1] = 6.0
+        b.data[i+2] = 2.0
+    }
+    assert registration_row(a,b,.Shift,2)?.starts_with("2,matched,4,0.250000,")
+    assert registration_row(a,b,.Subpixel,2)?.starts_with("2,matched,4,0.000000,")
+    assert registration_row(a,blank(32,32,1),.Similarity,3)?.starts_with("3,unmatched,0,,")
+}

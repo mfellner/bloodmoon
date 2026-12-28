@@ -32,11 +32,7 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
         } else {
             let ref = s.reference[0]
             let model = if s.alignment is .Track(dx,dy) { target_shift(dx,dy,s.count,s.w,s.h)? }
-                else if s.alignment is .Similarity { similarity(ref,f)? } else {
-                let shift = register(stars(ref),stars(f))?
-                if s.alignment is .Subpixel { fine_shift(ref,f,shift)? }
-                else { Transform { dx:shift.x.to_f64(),dy:shift.y.to_f64() } }
-            }
+                else { star_model(ref,f,s.alignment)? }
             for y in 0..s.h {
                 for x in 0..s.w {
                     let i = y*s.w+x

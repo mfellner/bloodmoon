@@ -19,6 +19,9 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Evidence for 0.4.0 and later milestones
 
+- Installed Mac integration selected one of three lights at a 2.5 px FWHM limit, undid the filter and matched two M42 frames to produce a 96 × 96 mono stack. Native keystroke simulation did not reliably enter the numeric field. Pasting worked. Headless rendering leaves recent files unchanged.
+- The alignment CSV matched byte for byte between Chromium and the CLI for a 90° rotation of a 96 × 96 synthetic field. It recovered three stars and zero RMS at six decimals. A four-star fixture with a quarter-pixel offset returned 0.25 px with integer shift and 0.00 px with centroid refinement. These inlier residuals do not independently validate geometric accuracy.
+
 - Applying a 2.5 px FWHM ceiling to three synthetic FITS exposures in Chromium retained one and Undo filters restored all three. Native coverage includes unknown shapes, earlier manual exclusions, calibration roles and a displaced reference.
 - Mac filmstrip review shows five neighbors in wide windows. In Chromium, selecting the second FWHM bar changed the selected frame from 2.35 to 2.83 pixels. Negative sky and unavailable shape data have distinct tests.
 

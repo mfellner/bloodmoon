@@ -116,6 +116,8 @@ priv fn Editor.recap(mut s: Editor) {
     s.flag("motionBox","hidden",s.align != "track")
     s.flag("bestRef","disabled",s.align == "track" || s.align == "off" || n < 2)
     s.plot()
+    s.flag("alignmentReport","hidden",s.align == "track" || s.align == "off")
+    s.flag("alignmentReport","disabled",run.lights < 2 || !message.is_empty())
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
     s.flag("prev","disabled",index == 0 || index >= amount)
     s.flag("next","disabled",index+1 >= amount)
@@ -322,6 +324,15 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     else if action == "stack" && s.task.is_empty() { s.preview_frame() }
     else if action == "develop" { s.develop() }
     else if action == "integrate" { s.integrate() }
+    else if action == "alignmentReport" {
+        let run = s.selection()
+        if run.lights < 2 || !run.message.is_empty() { return true }
+        let lights: Vec<File> = []
+        for f in run.files { if f.role == "L" { lights.push(f.clone()) } }
+        if !s.task.is_empty() { s.cancel() }
+        let method = s.align.clone()
+        s.job("report","Checking alignment…",move lights,8,"",method,0)
+    }
     else if action == "applyLimit" {
         let v = quality_limit(s.metric,field(e,4)) ?? { s.text("limitStatus","Check the cutoff and try again."); return true }
         for f in s.frames {

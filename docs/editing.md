@@ -40,6 +40,7 @@ Click **Add frames…** to select matching exposures. Add more files later with 
 - Toggle the checkbox or press Space to include or exclude the previewed shot. **All** and **None** change the whole list. **Remove** drops the highlighted row and **Clear list** empties the list. Both leave the files on disk.
 - **Set reference** includes the selected frame and uses its coordinates for alignment. Excluding the reference promotes the first remaining included frame.
 - Choose **Translation** for whole-pixel shifts or **Rotation + scale** when the field rotates. Both need detectable stars. Use **No alignment** for registered frames, calibration masters or trails.
+- **Alignment report…** compares the raw included lights to the reference, which comes first in the CSV. Use it with Translation, Subpixel or Rotation + scale. Check the match count as well as the residuals. Calibration can change the matches.
 - **Mean** averages samples. **Median** uses the middle value. **Trimmed mean** discards one high and one low sample when at least three are available. **Sigma clipping** rejects outliers around the median. **Maximum** preserves the brightest samples for star trails.
 
 Use **Scan** to measure stars and read FITS headers, then select a light. **Match** selects matching exposures and **Best ref** ranks the included lights. Verify roles before continuing. Use **Session → Save** to record frame order, roles and exclusions. To restore, add the same source files first.

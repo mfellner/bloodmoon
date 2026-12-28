@@ -17,8 +17,8 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
         s.finish(key,if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
         return
     }
-    let capacity: u64 = if mode == 0 || mode == 6 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
-    s.lock(key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
+    let capacity: u64 = if mode == 8 { 8192 } else if mode == 0 || mode == 6 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
+    s.lock(key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
     s.status(message)
     s.flag("cancel","hidden",false)
     s.cmd(["run",key.clone(),"/engine.wasm","bm_run",std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity"])
@@ -183,6 +183,11 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         return
     }
     s.status("Ready")
+    if key == "report" {
+        s.cmd(["binary","Alignment.csv","text/csv"])
+        s.status("Alignment report · uncalibrated lights, reference first")
+        return
+    }
     if key == "catalog" {
         let marks = std.json.decode<Vec<Vec<str>>>(header) ?? []
         let v = web.View.new<web.NoMsg>()

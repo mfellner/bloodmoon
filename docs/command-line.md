@@ -150,3 +150,13 @@ The SER range is a zero-based starting index and a frame count. The example uses
 ## Restore an edit
 
 Use `bloodmoon process input.fits rendered.fits @input.bmedits` to apply the selected history revision including Light settings. The decoded samples must match. A regular recipe is better for applying the same settings to different images.
+
+## Alignment report
+
+```sh
+bloodmoon registration similarity reference.fit light02.fit light03.fit > alignment.csv
+```
+
+Choose `shift`, `subpixel` or `similarity`. The app uses the same calculation with **Alignment report** in Stack. Only included light frames are measured, before calibration and without interpolation. Rows start at 1 with the reference, then follow the remaining light order. The transform maps reference pixel centers to source coordinates as `(a*x - b*y + dx, b*x + a*y + dy)`.
+
+`matched` counts unique pairs from at most 32 bright stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. This is a diagnostic on the same stars used for fitting, not an external accuracy estimate.

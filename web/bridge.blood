@@ -99,6 +99,29 @@ priv fn put(bytes: [u8], mut out: [u8], offset: u64) -> u32 fails { Problem } {
 priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 fails { Problem } {
     let lines = (std.text.from_utf8_slice(recipe) ?? { fail .Arguments }).lines()
     if lines.is_empty() || lines.len() > 68 { fail .Arguments }
+    if mode == 8 {
+        let align = report_method(lines[0])?
+        let pos: u64 = 0
+        let n: u64 = 0
+        let pixels: u64 = 0
+        let ref = blank(1,1,1)
+        let text = "$REGISTRATION_HEADER\n"
+        while pos < data.len() {
+            if pos+4 > data.len() || n >= 32 { fail .Size }
+            let size = std.bytes.load_u32_le(data,pos).to_u64()
+            pos += 4
+            if pos+size > data.len() { fail .Truncated }
+            let f = decode_frame(data[pos..pos+size],std.num.min(12000000,24000000-pixels))?
+            if f.w > 32768 || f.h > 32768 { fail .Size }
+            pixels += f.w*f.h
+            n += 1
+            if n == 1 { ref = f.clone() }
+            text.push("${registration_row(ref,f,align,n)?}\n")
+            pos += size
+        }
+        if n < 2 { fail .Empty }
+        return put(std.bytes.of_str(text),mut out,HEADER)?
+    }
     let f = inputs(data,lines[0])?
     let tune: Option<Tune> = .None
     let start: u64 = if mode == 7 { 2 } else { 1 }
