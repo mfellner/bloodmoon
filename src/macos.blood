@@ -7,10 +7,8 @@ namespace bloodmoon
 priv struct Native { priv raw: u64 = 0 }
 
 priv extern service AppKit {
-    @objc_class("NSBundle") fn bundle() -> Native
-    @objc("mainBundle") fn main_bundle(cls: Native) -> Native
-    @objc("resourcePath") fn resources(bundle: Native) -> Option<Native>
-    @objc("getFileSystemRepresentation:maxLength:") fn file_path(path: Native, @ptr mut bytes: [u8], capacity: u64) -> bool
+    fn pid() -> i32 = "getpid"
+    fn executable(pid: i32, @ptr mut bytes: [u8], capacity: u32) -> i32 = "proc_pidpath"
     @objc_class("NSWindow") fn window() -> Native
     @objc_class("NSButton") fn button() -> Native
     @objc_class("NSTextField") fn label() -> Native
@@ -223,17 +221,18 @@ priv fn native_event(n: Integration, mut s: Studio) -> bool needs { AppKit, std.
 // Finder, a relocated bundle and a CLI symlink can all have unrelated
 // working directories. Only use the project sample for a source build.
 priv fn demo_image() -> str needs { AppKit, std.sys.Fs } {
-    if AppKit.resources(AppKit.main_bundle(AppKit.bundle())) is .Some(path) {
-        let bytes = Vec.filled<u8>(4096,0)
-        if AppKit.file_path(path,mut bytes,4096) {
-            for i in 0..bytes.len() {
-                if bytes[i] != 0 { continue }
-                if (try std.text.from_utf8_slice(bytes[0..i])) is .Ok(dir) {
-                    let sample = "$dir/orion.jpg"
-                    if std.sys.Fs.exists(sample) ?? false { return sample }
-                }
-                break
-            }
+    let bytes = Vec.filled<u8>(4096,0)
+    // argv[0] and NSBundle can both point at ~/.local/bin for a symlink.
+    // Ask macOS for the running executable's resolved path instead.
+    if AppKit.executable(AppKit.pid(),mut bytes,4096) > 0 {
+        for i in 0..bytes.len() {
+            if bytes[i] != 0 { continue }
+            let exe = std.text.from_utf8_slice(bytes[0..i]) ?? { break }
+            let bin = std.path.parent(exe) ?? { break }
+            let contents = std.path.parent(bin) ?? { break }
+            let sample = "$contents/Resources/orion.jpg"
+            if std.sys.Fs.exists(sample) ?? false { return sample }
+            break
         }
     }
     "assets/orion.jpg"

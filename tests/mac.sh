@@ -28,7 +28,8 @@ cmp light.fit master.fit
 "$bin" process master.fit share.png
 test "$(sips -g pixelWidth share.png | awk '/pixelWidth/ {print $2}')" = 1280
 "$bin" gui --panel=light --headless-render "$scratch/editor.png" --frames 3
-"$bin" gui light.fit second.fit --panel=stack --headless-render "$scratch/stack.png" --frames 4
+ln -s "$bin" "$scratch/bloodmoon"
+"$scratch/bloodmoon" gui light.fit second.fit --panel=stack --headless-render "$scratch/stack.png" --frames 4
 for image in editor.png stack.png; do
     test -s "$image"
     sips -g pixelWidth -g pixelHeight "$image"
