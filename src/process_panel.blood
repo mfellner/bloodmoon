@@ -65,7 +65,7 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
                 let op = tool_name(i)
                 let index = tool_index(s,step_key(op))
                 let exists = index < s.steps.len()
-                let file = i >= 8 && i <= 10
+                let file = (i >= 8 && i <= 10) || i == 22
                 v.row_ix(i,ui.Box { h: .Fixed(28.0), align: .Center, gap: 8.0, style: st, pad: ui.Insets.xy(15.0,0.0) }) { v =>
                     v.on_click(if exists && !file { .Step(index,0) } else { .Apply(i) })
                     if !file { tick(mut v,tool_active(s,step_key(op)),false) }
@@ -92,6 +92,7 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     let help = match key {
         "deconv" => "Iterations, FWHM · 3,auto or 3,2.5"
         "identify" => "RA,Dec in degrees · 5–24 pairs"
+        "badpixels" => "X,Y pairs · append ,cfa for raw Bayer"
         "cosmetic" => "3–30 σ · for raw Bayer enter 6,cfa"
         "lens" => "Calibrated k1,k2 · 0,0 leaves pixels intact"
         "stargain" => "Star brightness · 0 to 3",
@@ -181,7 +182,7 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
     rule(mut v,"split")
     tool_group(s,mut v,1,"Detail & noise",[14,2,3,11,12])
     tool_group(s,mut v,2,"Sky & color",[4,6,5])
-    tool_group(s,mut v,3,"Calibration & optics",[8,9,10,20,7,21])
+    tool_group(s,mut v,3,"Calibration & optics",[8,9,10,20,22,7,21])
     tool_group(s,mut v,5,"Stars & masks",[15,16,17,18,19])
     tool_group(s,mut v,4,"Advanced",[])
     rule(mut v,"recipes")

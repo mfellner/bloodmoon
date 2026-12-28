@@ -30,6 +30,7 @@ Modes    mean, median, trim, sigma, sum, min, max, weighted, rejection, drizzle
 Operations run left to right
   bias=FILE dark=FILE flat=FILE debayer=auto|RGGB|BGGR|GRBG|GBRG background
   add=FILE sub=FILE mul=FILE div=FILE max=FILE min=FILE
+  badpixels=X,Y[,X,Y...][,cfa] (zero-based from top left)
   cosmetic=SIGMA[,cfa] (3 to 30) lens=K1,K2 (corner radius 1)
   crop=X,Y,W,H rotate rotate=90|180|270 flip mirror bin=N
   median blur sharpen mono red green blue scnr

@@ -37,6 +37,10 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
     let parts = val.split(",")
     match op {
         "denoise" | "starmask" | "range" | "stars" | "starless" | "stargain" => f = masked(f,op,scalar(val)?)?
+        "badpixels" => {
+            if token.len() > 4096 { fail .Arguments }
+            f = repair_pixels(f,parts)?
+        }
         "cosmetic" => {
             if parts.is_empty() || parts.len() > 2 || (parts.len() == 2 && parts[1] != "cfa") { fail .Arguments }
             f = cosmetic(f,scalar(parts[0])?.to_f64(),parts.len() == 2)?

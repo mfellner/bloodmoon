@@ -28,3 +28,33 @@ test "field recipes contain only coordinates" {
     assert op.starts_with("identify=359.9,-1.")
     assert field_recipe(csv.replace("0.3","mirror")) is .None
 }
+
+pub fn pixel_recipe(data: str) -> Option<str> {
+    if data.len() > 32768 { return .None }
+    let lines = data.lines()
+    if lines.len() < 2 { return .None }
+    let header = lines[0].trim()
+    let cfa = header == "cfa_x,cfa_y"
+    if !cfa && header != "x,y" { return .None }
+    let op = "badpixels"
+    for i in 1..lines.len() {
+        let line = lines[i].trim()
+        if line.is_empty() { continue }
+        let pair = line.split(",")
+        if pair.len() != 2 { return .None }
+        let x = std.num.parse_u64(pair[0].trim()) ?? { return .None }
+        let y = std.num.parse_u64(pair[1].trim()) ?? { return .None }
+        op.push(if op == "badpixels" { "=" } else { "," })
+        op.push("$x,$y")
+    }
+    if op == "badpixels" { return .None }
+    if cfa { op.push(",cfa") }
+    if op.len() > 4096 { return .None }
+    .Some(move op)
+}
+
+test "pixel CSV maps are portable and reject mixed content" {
+    assert pixel_recipe("x,y\n0,1\n2,3") == .Some("badpixels=0,1,2,3")
+    assert pixel_recipe("cfa_x,cfa_y\r\n8,9\r\n") == .Some("badpixels=8,9,cfa")
+    for bad in ["x,y","x,y\n4,5\nmono","x,y\n1,2,3","Y,X\n1,2"] { assert pixel_recipe(bad) is .None }
+}

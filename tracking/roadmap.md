@@ -16,7 +16,8 @@ The current source version is 0.4.0. Several later features are available for ea
 - [ ] 0.4.1 · Verify a full night of exposures, accessibility and device layouts
 - [x] Per-master combination and MAD rejection with portable session settings
 - [x] Cross-date light matching and flat sample and illumination checks
-- [ ] 0.4.2 · Per-night calibration before merging groups, sensor defect maps and real flat validation
+- [x] Portable sensor defect maps with Bayer and RGB repair and CSV import
+- [ ] 0.4.2 · Per-night calibration before merging groups and real flat validation
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [ ] 0.4.3 · Interrupt long in-memory reductions and resume calibrated runs
 

@@ -85,3 +85,75 @@ test "cosmetic preserves a sharp edge" {
     let out = cosmetic(f, 5.0, false)?
     for i in 0..f.data.len() { assert out.data[i] == f.data[i] }
 }
+
+// Exclude the entire map before replacing any value, even adjacent
+// defects on a sensor edge. Reads always use the original samples.
+priv fn repair_pixels(f: Frame, parts: Vec<str>) -> Frame fails { Problem } {
+    if parts.len() < 2 { fail .Arguments }
+    let bayer = parts[parts.len()-1] == "cfa"
+    if bayer && f.planes != 1 { fail .Arguments }
+    let stride: u64 = if bayer { 2 } else { 1 }
+    let count = parts.len()/2
+    if parts.len()%2 == 1 && !bayer { fail .Arguments }
+    let indices: Vec<u64> = []
+    let n = f.w*f.h
+    let mask = Vec.filled<bool>(n,false)
+    for i in 0..count {
+        let x = positive(parts[2*i])?
+        let y = positive(parts[2*i+1])?
+        if x >= f.w || y >= f.h { fail .Size }
+        let j = y*f.w+x
+        if !mask[j] { mask[j] = true; indices.push(j) }
+    }
+    let neighbours: Vec<f64> = []
+    let out = f.clone()
+    for c in 0..f.planes {
+        let base = c*n
+        for j in indices {
+            let x = j%f.w
+            let y = j/f.w
+            neighbours.clear()
+            for radius in 1..4 {
+                let r = radius*stride
+                let sy = if y >= r { y-r } else { y%stride }
+                while sy < f.h && sy <= y+r {
+                    let sx = if x >= r { x-r } else { x%stride }
+                    while sx < f.w && sx <= x+r {
+                        let p = sy*f.w+sx
+                        if !mask[p] { neighbours.push(f.data[base+p].to_f64()) }
+                        sx += stride
+                    }
+                    sy += stride
+                }
+                if !neighbours.is_empty() { break }
+            }
+            if neighbours.is_empty() { fail .Mismatch }
+            out.data[base+j] = median(mut neighbours).to_f32()
+        }
+    }
+    out
+}
+
+test "pixel maps exclude adjacent outliers and keep Bayer phase" {
+    let f = blank(7,7,1)
+    for i in 0..49 { f.data[i] = (2*(i/7%2)+i%2).to_f32() }
+    let damaged = f.clone()
+    for i in [0u64,2,14,16] { damaged.data[i] = 900.0 }
+    let op = "badpixels=0,0,0,2,2,0,2,2,cfa"
+    process_token(mut damaged,op)?
+    assert damaged.data == f.data
+    let tiny = blank(2,1,1)
+    assert (try process_token(mut tiny,"badpixels=0,0,1,0")) is .Err(.Mismatch)
+    assert (try process_token(mut tiny,"badpixels=2,0")) is .Err(.Size)
+    assert (try process_token(mut tiny,"badpixels=0,0,0")) is .Err(.Arguments)
+}
+
+test "mapped RGB corrections keep channels and unmasked pixels independent" {
+    let f = blank(3,3,3)
+    for i in 0..27 { f.data[i] = (i/9).to_f32()-0.5 }
+    let damaged = f.clone()
+    damaged.data[0] = 88.0
+    damaged.data[9] = -9.0
+    process_token(mut damaged,"badpixels=0,0,0,0")?
+    assert damaged.data == f.data
+}

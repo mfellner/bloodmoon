@@ -83,6 +83,8 @@ defects[3*(3*17+3)] = 255
 const sensor = new Blob(['P6\n17 17\n255\n',defects])
 const repaired = await run([sensor],4,'cosmetic=6\nlens=0,0',289)
 assert.deepEqual(repaired.bytes,(await run([star],4,'',289)).bytes)
+assert.deepEqual((await run([sensor],4,'badpixels=3,3',289)).bytes,repaired.bytes)
+await assert.rejects(run([sensor],4,'badpixels=17,4',289))
 await assert.rejects(run([sensor],4,'cosmetic=6,cfa',289))
 await assert.rejects(run([sensor],4,'lens=-2,1.5',289))
 await run([star],4,'lens=-0.1,0.02',289)

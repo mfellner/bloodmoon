@@ -53,6 +53,7 @@ pub struct Editor {
     manifest_id: str = ""
     script_id: str = ""
     catalog_id: str = ""
+    mapping: bool = false
     identifying: bool = false
     residuals: bool = false
     edits_id: str = ""
@@ -154,6 +155,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     }
     else if kind == "click" && id == "saveEdits" { s.save_edits() }
     else if kind == "click" && id == "restoreEdits" { s.cmd(["click","editsFile"]) }
+    else if kind == "click" && id == "mapButton" { s.cmd(["click","mapFile"]) }
     else if kind == "click" && id == "identifyButton" { s.cmd(["click","identifyFile"]) }
     else if kind == "click" && id == "catalogButton" { s.cmd(["click","catalogFile"]) }
     else if kind == "click" && id == "hideMarks" { s.cmd(["html","marks",""]); s.flag("hideMarks","hidden",true) }
