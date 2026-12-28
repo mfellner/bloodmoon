@@ -58,7 +58,7 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) fails { Problem } {
     let f = if j.tiled { std.mem.replace(mut j.disk.output,blank(1,1,1)) }
         else if j.incremental { RunningMean.finish(std.mem.replace(mut j.stream,RunningMean {}))? }
         else if j.frames.len() == n { stack(j.frames,align,j.mode)? }
-        else { calibrated(j.frames,j.roles,align,j.mode)? }
+        else { calibrated(std.mem.replace(mut j.frames,[]),j.roles,align,j.mode)? }
     replace_frame(mut s,move f,"Stack · $n frames")
     for path in j.paths { let _ = s.stack_sources.insert(path.clone()) }
     s.status = "Stacked $n frames · ${j.mode}"

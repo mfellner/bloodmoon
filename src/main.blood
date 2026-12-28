@@ -181,7 +181,7 @@ priv fn cli(a: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
         "calibrate" => {
             if n < 6 { fail .Arguments }
             let frames = read_many(a[4..n])?
-            save(a[3],calibrated(frames,a[1],.Off,a[2])?,force)?
+            save(a[3],calibrated(move frames,a[1],.Off,a[2])?,force)?
         }
         "frame" => {
             if n != 4 { fail .Arguments }

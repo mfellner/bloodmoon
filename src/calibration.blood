@@ -1,18 +1,21 @@
 namespace bloodmoon
 
-pub fn calibrated(frames: Vec<Frame>, roles: str, align: Alignment, mode: str) -> Frame fails { Problem } {
+pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: str) -> Frame fails { Problem } {
     if frames.is_empty() || roles.len() != frames.len() { fail .Arguments }
     let lights: Vec<Frame> = []
     let biases: Vec<Frame> = []
     let darks: Vec<Frame> = []
     let flats: Vec<Frame> = []
-    for i in 0..frames.len() {
-        let r = roles.byte(i)
+    // Pop in reverse so a second pop restores the input order of lights.
+    // Order does not affect the per-pixel median calibration masters.
+    while !frames.is_empty() {
+        let r = roles.byte(frames.len()-1)
+        let item = frames.pop() ?? { fail .Empty }
         match r {
-            76 => lights.push(frames[i].clone())
-            66 => biases.push(frames[i].clone())
-            68 => darks.push(frames[i].clone())
-            70 => flats.push(frames[i].clone())
+            76 => lights.push(move item)
+            66 => biases.push(move item)
+            68 => darks.push(move item)
+            70 => flats.push(move item)
             _ => { fail .Arguments }
         }
     }
@@ -24,9 +27,13 @@ pub fn calibrated(frames: Vec<Frame>, roles: str, align: Alignment, mode: str) -
     let bias: Option<Frame> = if biases.is_empty() { .None } else { .Some(stack(biases,.Off,"median")?) }
     let dark: Option<Frame> = if darks.is_empty() { .None } else { .Some(stack(darks,.Off,"median")?) }
     let flat: Option<Frame> = if flats.is_empty() { .None } else { .Some(master_flat(flats,bias)?) }
+    biases.clear()
+    darks.clear()
+    flats.clear()
     let out: Vec<Frame> = []
-    for f in lights {
-        let g = f.clone()
+    let stream = RunningMean {alignment:align}
+    while !lights.is_empty() {
+        let g = lights.pop() ?? { fail .Empty }
         if dark is .Some(d) {
             for i in 0..g.data.len() { g.data[i] -= d.data[i] }
         } else if bias is .Some(b) {
@@ -39,20 +46,20 @@ pub fn calibrated(frames: Vec<Frame>, roles: str, align: Alignment, mode: str) -
             }
         }
         for value in g.data { if !std.f32.is_finite(value) { fail .NonFinite } }
-        out.push(move g)
+        if mode == "mean" { stream.add(move g)? } else { out.push(move g) }
     }
+    if mode == "mean" { return RunningMean.finish(move stream)? }
     stack(out,align,mode)?
 }
 
 priv fn master_flat(flats: Vec<Frame>, bias: Option<Frame>) -> Frame fails { Problem } {
-    let raw = stack(flats,.Off,"median")?
-    let n = raw.w*raw.h
-    let out = raw.clone()
-    for c in 0..raw.planes {
+    let out = stack(flats,.Off,"median")?
+    let n = out.w*out.h
+    for c in 0..out.planes {
         let start = c*n
         let sum: f64 = 0.0
         for i in start..start+n {
-            let v = if bias is .Some(b) { raw.data[i]-b.data[i] } else { raw.data[i] }
+            let v = if bias is .Some(b) { out.data[i]-b.data[i] } else { out.data[i] }
             out.data[i] = v
             sum += v.to_f64()
         }
@@ -71,7 +78,7 @@ test "calibrated subtracts dark and normalizes flat" {
     let d = Frame { w: 2, h: 1, data: [2.0, 2.0] }
     let f = Frame { w: 2, h: 1, data: [1.0, 3.0] }
     let frames: Vec<Frame> = [l1,l2,d,f]
-    let out = calibrated(frames,"LLDF",.Off,"mean")?
+    let out = calibrated(move frames,"LLDF",.Off,"mean")?
     assert out.data[0] == 22.0 && out.data[1] == 14.0
 }
 
@@ -80,7 +87,7 @@ test "calibrated falls back to bias without dark" {
     let l2 = Frame { w: 2, h: 1, data: [7.0, 11.0] }
     let b = Frame { w: 2, h: 1, data: [1.0, 1.0] }
     let frames: Vec<Frame> = [l1,l2,b]
-    let out = calibrated(frames,"LLB",.Off,"mean")?
+    let out = calibrated(move frames,"LLB",.Off,"mean")?
     assert out.data[0] == 5.0 && out.data[1] == 9.0
 }
 
@@ -88,8 +95,19 @@ test "calibrated rejects bad roles and flat" {
     let l1 = Frame { w: 2, h: 1, data: [1.0, 1.0] }
     let l2 = Frame { w: 2, h: 1, data: [1.0, 1.0] }
     let frames: Vec<Frame> = [l1,l2]
-    assert (try calibrated(frames,"LX",.Off,"mean")) is .Err(.Arguments)
+    assert (try calibrated(frames.clone(),"LX",.Off,"mean")) is .Err(.Arguments)
     let bad = Frame { w: 2, h: 1, data: [0.0, 0.0] }
     let fs: Vec<Frame> = [frames[0].clone(),frames[1].clone(),bad]
-    assert (try calibrated(fs,"LLF",.Off,"mean")) is .Err(.BadFlat)
+    assert (try calibrated(move fs,"LLF",.Off,"mean")) is .Err(.BadFlat)
+}
+
+test "calibration keeps first light as the reference when masters are interleaved" {
+    let a = blank(20,20,1)
+    let b = blank(20,20,1)
+    for i in [45u64,155,322] { a.data[i] = 8.0; b.data[i-19] = 6.0 }
+    let frames: Vec<Frame> = [move a,blank(20,20,1),move b]
+    for mode in ["mean","median"] {
+        let result = calibrated(frames.clone(),"LDL",.Shift,mode)?
+        assert result.data[45] == 7.0 && result.data[26] == 0.0
+    }
 }

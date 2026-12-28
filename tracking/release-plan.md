@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Evidence for 0.4.0 and later milestones
 
+- The CLI calibration allocation check ran `calibrate LLLLLLLLLLLD mean` with 12 copies of a float FITS conversion of the Orion sample. Moving buffers into role groups and streaming calibrated means decreased peak RSS from 694,845,440 to 300,941,312 bytes in one run. The same-image dark deliberately yields zero. Nonzero tests cover interleaved roles, order and matched reference positions.
+
 - Installed Mac integration selected one of three lights at a 2.5 px FWHM limit, undid the filter and matched two M42 frames to produce a 96 × 96 mono stack. Native keystroke simulation did not reliably enter the numeric field. Pasting worked. Headless rendering leaves recent files unchanged.
 - The alignment CSV matched byte for byte between Chromium and the CLI for a 90° rotation of a 96 × 96 synthetic field. It recovered three stars and zero RMS at six decimals. A four-star fixture with a quarter-pixel offset returned 0.25 px with integer shift and 0.00 px with centroid refinement. These inlier residuals do not independently validate geometric accuracy.
 
