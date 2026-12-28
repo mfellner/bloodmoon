@@ -27,6 +27,19 @@ Use `denoise=0.5` for two-scale soft thresholding based on the median absolute h
 
 `stars=1` and `starless=1` return complementary additive layers. Recombine **float FITS** layers using `add=stars.fit`. Integer output can clip negative residuals. Use `stargain=0.6` to adjust the estimated stars directly (0–3). `range=0.5` and `starmask=0.5` output soft masks. Inspect them for compact nonstellar structure.
 
+## Catalog photometry
+
+Run `bloodmoon catalog solved.fit stars.csv 4 > measurements.csv` with a TAN solution and an aperture radius in pixels. Use up to 128 isolated sources in the same passband, with their ICRS coordinates in degrees. Replace these examples with positions from your own field.
+
+```csv
+id,ra,dec,known_mag
+Comparison1,10.0,5.0,11.0
+Target,10.0,5.04,?
+Comparison2,10.05,5.01,11.02
+```
+
+Identifiers start with an ASCII letter or digit and may also contain spaces, dots, underscores or hyphens. The reader requires at least one standard and complete apertures including the sky annulus. It measures the mono or green plane. The zero point is the median of known minus instrumental magnitudes. RMS is the scatter about this fitted offset. One reference will always give zero RMS. This is not an independent uncertainty estimate. No color-term or atmospheric correction is applied. Use linear, unsaturated data.
+
 ## Sky coordinates and reference color
 
 For a small field, identify at least three non-collinear stars and supply their zero-based pixel centers and ICRS coordinates in degrees. The first star sets the tangent point. Use more than three for a meaningful fit residual. Replace the illustrative coordinates below with your own.

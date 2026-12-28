@@ -61,6 +61,11 @@ await assert.rejects(run([star],1,'deconv=3,50',289))
 const ties = 'solve=8,8,359.99,0,14,8,0.01,0,8,14,359.99,0.02'
 const plate = await run([star],4,ties+'\nstarcolor=8,8,2,1.1,0.9',289)
 const position = await run([new Blob([plate.bytes])],6,'',289,'8,8,2')
+const csv = 'id,ra,dec,known_mag\nA,359.99,0,10\n'
+const catalog = await execute(wasm,{files:[new Blob([plate.bytes])],symbol:'bm_run',
+  argument:'2\n'+JSON.stringify(csv)+'\n',a:7,b:0,header:8192,capacity:65536})
+assert.equal(JSON.parse(catalog.message)[0][0],'A')
+assert.equal(Number(Buffer.from(catalog.bytes).toString().split('\n')[1].split(',')[7]),10)
 assert.ok(Math.abs(position.meta[6]-359.990833333)<1e-7 && Math.abs(position.meta[7])<1e-7)
 await assert.rejects(run([star],4,'solve=0,0,1,1,1,1,2,2,2,2,3,3',289))
 const inspection = await run([star],0,'',289,'inspect')

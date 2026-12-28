@@ -211,6 +211,9 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
     slider(s,mut v,13)
     let c: u64 = if s.frame.planes == 3 { 1 } else { 0 }
     reading(mut v,"Source",if c == 1 { "Green" } else { "Mono" })
+    if (try sky_position(s.frame,0.0,0.0)) is .Ok(_) {
+        button(mut v,"catalog","Measure catalog CSV…",.Catalog,false)
+    }
     if s.target is .Some(p) {
         reading(mut v,"Peak pixel","${p.x}, ${p.y}")
         reading(mut v,"Peak",std.text.fmt_f32_fixed(p.peak,4))

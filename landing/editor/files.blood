@@ -13,6 +13,7 @@ pub fn Editor.fetch_sample(mut s: Editor) {
 
 pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     if e[0] == "error" {
+        if e[1] == s.catalog_id { s.catalog_id = ""; s.cmd(["release",e[1].clone()]) }
         if e[1] == s.script_id { s.script_id = ""; s.cmd(["release",e[1].clone()]) }
         if e[1] == s.manifest_id { s.manifest_id = ""; s.cmd(["release",e[1].clone()]) }
         s.status("Cannot load this file. Open a local file or reload.",true)
@@ -20,7 +21,15 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     }
     if e[0] == "read" {
         s.cmd(["release",e[1].clone()])
-        if e[1] == s.manifest_id { s.manifest_id = ""; s.restore_list(e[2]) }
+        if e[1] == s.catalog_id {
+            s.catalog_id = ""
+            if s.busy || s.reviewing || s.history.view == "original" || s.current.id.is_empty() { return }
+            let data = std.json.encode(e[2])
+            let options = "${s.viewport.radius}\n$data"
+            let recipe = s.recipe("pipeline")
+            let f = s.current.clone()
+            s.job("catalog","Measuring catalog…",[move f],7,recipe,options,0)
+        } else if e[1] == s.manifest_id { s.manifest_id = ""; s.restore_list(e[2]) }
         else if e[1] == s.script_id {
             s.script_id = ""
             let .Some(recipe) = migrate_ssf(e[2]) else {
@@ -42,7 +51,10 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         let f = File { id:e[i].clone(),name:e[i+1].clone(),size:std.num.parse_u64(e[i+2]) ?? 0,modified:e[i+3].clone() }
         i += 4
         if rejected { s.cmd(["release",f.id.clone()]); continue }
-        if e[1] == "manifest" {
+        if e[1] == "catalogFile" {
+            if f.size > 32768 || !s.catalog_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one CSV under 32 KiB.",true) }
+            else { s.catalog_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
+        } else if e[1] == "manifest" {
             if f.size > 65536 || !s.manifest_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one session under 64 KiB.",true) }
             else { s.manifest_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
         } else if e[1] == "recipe" {

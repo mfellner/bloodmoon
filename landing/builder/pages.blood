@@ -169,6 +169,7 @@ priv fn app_page() -> web.Document {
                         v.id("cropBox")
                         v.bool_attr("hidden",true)
                     }
+                    v.div { v => v.id("marks") }
                     v.div { v =>
                         v.id("target")
                         v.bool_attr("hidden",true)
@@ -456,6 +457,15 @@ priv fn app_page() -> web.Document {
                     v.el("dl") { v =>
                         v.id("readings")
                     }
+                    v.el("details") { v =>
+                        v.el("summary") { v => v.text("Catalog photometry") }
+                        v.p { v => v.text("Use a TAN solution and CSV with id,ra,dec,known_mag. Enter ? for unknown magnitudes. Use at least one standard. The report uses the radius above.") }
+                        v.el("input") { v =>
+                            v.id("catalogFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true)
+                        }
+                        v.button { v => v.id("catalogButton"); v.text("Measure CSV…") }
+                        v.button { v => v.id("hideMarks"); v.bool_attr("hidden",true); v.text("Clear labels") }
+                    }
                     v.el("h2") { v =>
                         v.text("Statistics · before Light")
                     }
@@ -729,6 +739,7 @@ priv fn docs_page() -> web.Document {
             v.text("The magnifier follows the preview. Flux, centroid, estimated FWHM and instrumental magnitude use the processed mono or green plane before Light adjustments. Choose Zoom to aperture to inspect the same region in the main viewer.")
         }
         v.p { v => v.text("Measure shows RA and Dec for a plain TAN sky solution with a CD matrix. In Process, choose Fit sky coordinates and enter X,Y,RA,Dec for at least three non-collinear catalog stars, separated by commas. Use zero-based pixels and ICRS degrees. Apply after cropping or rotating. Export a FITS master to keep the solution. Reference star color takes X,Y,radius and known red/green and blue/green flux ratios.") }
+        v.p { v => v.text("Catalog photometry measures up to 128 known positions on a solved image. Load a CSV headed id,ra,dec,known_mag with at least one comparison magnitude and ? for unknowns. Keep every sky ring inside the image. The downloaded CSV reports the median zero point and RMS residual of the supplied standards. The first 24 labels appear on the preview only.") }
         v.el("h2") { v =>
             v.id("stack")
             v.text("Combine exposures")

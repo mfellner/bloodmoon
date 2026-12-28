@@ -1,0 +1,116 @@
+namespace bloodmoon
+
+// Inverse of sky_position: gnomonic projection then the inverse CD matrix.
+pub fn locate(f: Frame, ra: f64, dec: f64) -> Point fails { Problem } {
+    if !std.f64.is_finite(ra) || !std.f64.is_finite(dec) { fail .NonFinite }
+    if ra < 0.0 || ra >= 360.0 || dec <= -90.0 || dec >= 90.0 { fail .Arguments }
+    if wcs_ctype(f,"CTYPE1")? != "RA---TAN" || wcs_ctype(f,"CTYPE2")? != "DEC--TAN" { fail .Unsupported }
+    for key in ["CUNIT1","CUNIT2"] {
+        if wcs_card(f,key).is_some() && wcs_ctype(f,key)? != "deg" { fail .Unsupported }
+    }
+    for key in ["A_ORDER","B_ORDER","PV1_0","PV2_0","PV1_1","PV2_1"] {
+        if wcs_card(f,key).is_some() { fail .Unsupported }
+    }
+    let ra0 = wcs_num(f,"CRVAL1")?*std.f64.PI/180.0
+    let dec0 = wcs_num(f,"CRVAL2")?*std.f64.PI/180.0
+    if ra0 < 0.0 || ra0 >= 2.0*std.f64.PI || dec0 <= -std.f64.PI/2.0 || dec0 >= std.f64.PI/2.0 { fail .Header }
+    let crpix1 = wcs_num(f,"CRPIX1")?
+    let crpix2 = wcs_num(f,"CRPIX2")?
+    let cd1 = wcs_num(f,"CD1_1")?
+    let cd2 = wcs_num(f,"CD1_2")?
+    let cd3 = wcs_num(f,"CD2_1")?
+    let cd4 = wcs_num(f,"CD2_2")?
+    let det = cd1*cd4-cd2*cd3
+    if det == 0.0 || !std.f64.is_finite(det) { fail .Header }
+    let d = dec*std.f64.PI/180.0
+    if std.f64.sin(d)*std.f64.sin(dec0)+std.f64.cos(d)*std.f64.cos(dec0)*std.f64.cos(ra*std.f64.PI/180.0-ra0) <= 0.0 { fail .Arguments }
+    let xi = wcs_project(Point { x: ra, y: dec }, ra0, dec0)
+    let xr = xi.x*180.0/std.f64.PI
+    let yr = xi.y*180.0/std.f64.PI
+    let dx = (cd4*xr-cd2*yr)/det
+    let dy = (-cd3*xr+cd1*yr)/det
+    let x = dx+crpix1-1.0
+    let y = dy+crpix2-1.0
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) { fail .NonFinite }
+    Point { x, y }
+}
+
+
+priv struct Source {
+    id: str
+    predicted: Point
+    result: Measurement
+    known: Option<f64>
+}
+
+pub fn catalog_photometry(f: Frame, catalog: str, radius: u64) -> str fails { Problem } {
+    if radius == 0 || radius > 100 || catalog.len() > 32768 { fail .Size }
+    let lines = catalog.lines()
+    if lines.len() < 2 || lines.len() > 129 || lines[0].trim() != "id,ra,dec,known_mag" { fail .Format }
+    let entries: Vec<Source> = []
+    let offsets: Vec<f64> = []
+    let ids = Set.new<str>()
+    let channel: u64 = if f.planes == 3 { 1 } else { 0 }
+    for i in 1..lines.len() {
+        let line = lines[i].trim()
+        if line.is_empty() { continue }
+        let fields = line.split(",")
+        if fields.len() != 4 { fail .Format }
+        let id = fields[0].trim()
+        if id.is_empty() || id.len() > 48 || !ids.insert(id.clone()) { fail .Format }
+        for j in 0..id.len() {
+            let b = id.byte(j)
+            if (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) { continue }
+            if j == 0 || (b != 32 && b != 95 && b != 45 && b != 46) { fail .Format }
+        }
+        let p = locate(f,number(fields[1].trim())?,number(fields[2].trim())?)?
+        if p.x < 0.0 || p.y < 0.0 || p.x >= f.w.to_f64() || p.y >= f.h.to_f64() { fail .Size }
+        let m = measure(f,channel,(p.x+0.5).to_u64(),(p.y+0.5).to_u64(),radius)?
+        let known: Option<f64> = .None
+        if fields[3].trim() != "?" {
+            let mag = number(fields[3].trim())?
+            if std.f64.abs(mag) > 100.0 { fail .Arguments }
+            offsets.push(mag-m.magnitude)
+            known = .Some(mag)
+        }
+        entries.push(Source { id, predicted:p, result:m, known })
+    }
+    if offsets.is_empty() { fail .NoStars }
+    let zero = median(mut offsets)
+    let sum: f64 = 0.0
+    for o in offsets { sum += (o-zero)*(o-zero) }
+    let rms = std.f64.sqrt(sum/offsets.len().to_f64())
+    let out = "id,x,y,centroid_x,centroid_y,flux,fwhm,mag,residual,zero_point,rms\n"
+    for entry in entries {
+        let m = entry.result
+        let p = entry.predicted
+        let mag = m.magnitude+zero
+        let residual = if entry.known is .Some(k) { "${k-mag}" } else { "" }
+        out.push("${entry.id},${p.x},${p.y},${m.x},${m.y},${m.flux},${m.fwhm},$mag,$residual,$zero,$rms\n")
+    }
+    out
+}
+
+test "locate inverts sky_position through RA zero" {
+    let f = blank(32,32,1)
+    let rms = solve_tan(mut f,[8.0,8.0,359.99,0.0,18.0,8.0,0.01,0.0,8.0,18.0,359.99,0.02])?
+    assert rms < 0.00001
+    let p = locate(f,0.01,0.0)?
+    assert std.f64.abs(p.x-18.0) < 0.000001 && std.f64.abs(p.y-8.0) < 0.000001
+    let q = sky_position(f,p.x,p.y)?
+    assert std.f64.abs(q.x-0.01) < 0.000001 && std.f64.abs(q.y) < 0.000001
+    assert (try locate(f,360.0,0.0)) is .Err(.Arguments)
+    assert (try locate(f,0.0,90.0)) is .Err(.Arguments)
+}
+
+
+test "a known standard calibrates a fainter target in a solved field" {
+    let f = blank(32,32,1)
+    f.data[8*32+8] = 100.0
+    f.data[8*32+18] = 10.0
+    let _ = solve_tan(mut f,[8.0,8.0,359.99,0.0,18.0,8.0,0.01,0.0,8.0,18.0,359.99,0.02])?
+    let report = catalog_photometry(f,"id,ra,dec,known_mag\nA,359.99,0,10\nB,0.01,0,?\n",2)?
+    let row = report.lines()[2].clone().split(",")
+    assert std.f64.abs(number(row[7])?-12.5) < 0.000001 && row[8].is_empty()
+    assert (try catalog_photometry(f,"id,ra,dec,known_mag\n=1,359.99,0,10",2)) is .Err(.Format)
+}

@@ -63,7 +63,9 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     if lines.is_empty() || lines.len() > 68 { fail .Arguments }
     let f = inputs(data,lines[0])?
     let tune: Option<Tune> = .None
-    for i in 1..lines.len() {
+    let start: u64 = if mode == 7 { 2 } else { 1 }
+    if lines.len() < start { fail .Arguments }
+    for i in start..lines.len() {
         let op = lines[i].trim()
         if op.is_empty() || op.starts_with("#") { continue }
         if tune.is_some() { fail .Arguments }
@@ -71,6 +73,20 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             tune = .Some(parse_tone("develop",op[8..op.len()].clone().split(","))?)
         } else if op == "auto" && i+1 == lines.len() { tune = .Some(automatic(stats(f.data))) }
         else { process_token(mut f,op)? }
+    }
+    if mode == 7 {
+        let csv = std.json.decode<str>(lines[1]) ?? { fail .Arguments }
+        let report = catalog_photometry(f,csv,positive(lines[0])?)?
+        let marks: Vec<Vec<str>> = []
+        let records = report.lines()
+        for i in 1..std.num.min(records.len(),25) {
+            let parts = records[i].split(",")
+            if parts.len() >= 5 { marks.push(parts.slice(0,3)) }
+        }
+        let meta = std.json.encode(marks)
+        if meta.len() >= HEADER { fail .Size }
+        let _ = put(std.bytes.of_str(meta),mut out,0)?
+        return put(std.bytes.of_str(report),mut out,HEADER)?
     }
     let m = stats(f.data)
     let base = if m.low >= 0.0 && m.high <= 1.0 { Tune {} }

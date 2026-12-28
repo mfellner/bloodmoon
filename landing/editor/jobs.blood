@@ -18,7 +18,7 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
         return
     }
     let capacity: u64 = if mode == 0 || mode == 6 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
-    s.lock(key == "read" || key == "open" || key == "export" || key == "stack")
+    s.lock(key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
     s.status(message)
     s.flag("cancel","hidden",false)
     s.cmd(["run",key.clone(),"/engine.wasm","bm_run",std.text.join(ids,","),"$options\n${recipe.trim()}","$mode","$quality","8192","$capacity"])
@@ -27,6 +27,8 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
 priv fn Editor.modes(mut s: Editor) {
     let view = s.history.view.clone()
     s.press("before",view == "original")
+    s.flag("marks","hidden",view == "original")
+    s.flag("catalogButton","disabled",view == "original")
     s.press("screen",view == "screen")
     s.text("displayMode",if view == "screen" { "Screen stretch · preview only" } else if view == "original" { "Before · input samples" } else { "Edited" })
     let custom = s.history.edit.tone != defaults(s.base).tone
@@ -175,10 +177,27 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.recover(key)
         if s.reviewing { s.text("stackError",error) }
         if key == "measure" { s.text("measureHint","No reliable signal. Try a brighter star or adjust the radius.") }
-        s.status(error,true)
+        s.status(if key == "catalog" { "Check TAN coordinates, CSV format, reference magnitudes and aperture edges." } else { error.clone() },true)
         return
     }
     s.status("Ready")
+    if key == "catalog" {
+        let marks = std.json.decode<Vec<Vec<str>>>(header) ?? []
+        let v = web.View.new<web.NoMsg>()
+        for row in marks {
+            let x = 100.0*(num(row,1)+0.5)/s.info[0]
+            let y = 100.0*(num(row,2)+0.5)/s.info[1]
+            v.span { v =>
+                v.attr("style","left:${x}%;top:${y}%")
+                v.text(row[0])
+            }
+        }
+        s.cmd(["html","marks",v.render_html(.Static)])
+        s.flag("hideMarks","hidden",false)
+        s.cmd(["binary","Photometry.csv","text/csv"])
+        s.status("Photometry downloaded · ${marks.len()} labels")
+        return
+    }
     let fields = header.lines()
     let meta = std.json.decode<Vec<f64>>(field(fields,0)) ?? []
     if meta.len() < 6 { s.recover(key); s.status("Invalid engine response.",true); return }
@@ -213,6 +232,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.info = meta.clone()
         if key == "open" { s.begin() }
         if key == "open" || s.displayed.edit.steps != s.history.edit.steps {
+            s.cmd(["html","marks",""])
+            s.flag("hideMarks","hidden",true)
             s.viewport.point = false
             s.text("readings","")
             s.text("measureHint","")

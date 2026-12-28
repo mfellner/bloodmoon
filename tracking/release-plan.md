@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- Catalog photometry at radius 4 on a solved three-star field produced a byte-identical CSV in Chromium and the CLI. Two standards at 11.00 and 11.02 and an equal-flux unknown returned 11.01 with a reference RMS of 0.01. The viewer marked all three positions. Tests cover invalid identifiers and a 10× flux ratio. This does not establish accuracy on real standards.
+
 - Constant drift registration restored a peak of 100 from four moving impulses whose unregistered peak was 25. A 96 × 96 three-frame translated field produced byte-identical downloaded Chromium and CLI FITS masters. This assumes evenly spaced sources and known motion in the input grid.
 
 - On synthetic FITS with three Gaussian stars, Match group kept the two M42 exposures and excluded M45. Best reference selected the sharper M42 exposure at 2.35 pixels. Matching uses the DATE-OBS calendar date without a local observing-night offset. The ranking is a heuristic based on square root of count, eccentricity and major-axis width.

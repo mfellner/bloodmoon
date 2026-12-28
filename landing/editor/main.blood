@@ -50,6 +50,7 @@ pub struct Editor {
     frames: Vec<File> = []
     manifest_id: str = ""
     script_id: str = ""
+    catalog_id: str = ""
     selected: str = ""
     reviewing: bool = false
     checking: str = ""
@@ -117,6 +118,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.resolve(id == "replace")
     }
     else if s.busy { return }
+    else if kind == "click" && id == "catalogButton" { s.cmd(["click","catalogFile"]) }
+    else if kind == "click" && id == "hideMarks" { s.cmd(["html","marks",""]); s.flag("hideMarks","hidden",true) }
     else if kind == "click" && id == "sheet" {
         s.sheet = (s.sheet+1)%3
         let next: Vec<str> = ["More image","More tools","Split view"]
