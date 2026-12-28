@@ -1,0 +1,62 @@
+namespace astro_editor
+
+priv fn Editor.edit_key(s: Editor) -> str {
+    history_key(s.base[0].to_u64(),s.base[1].to_u64(),s.base[2].to_u64(),s.base[10].to_u64())
+}
+
+pub fn Editor.save_edits(mut s: Editor) {
+    if s.base.len() < 11 || !s.task.is_empty() || s.reviewing { s.status("Wait for a finished image.",true); return }
+    let key = s.edit_key()
+    let rows: Vec<Vec<str>> = [[key.clone(),"${s.history.cursor}"]]
+    for edit in s.history.saved {
+        let row: Vec<str> = [tone_line(edit)]
+        for step in edit.steps { row.push(if step.on { step.op.clone() } else { "#~ ${step.op}" }) }
+        rows.push(move row)
+    }
+    let text = std.json.encode(rows)
+    if unpack_edits(text,key).is_none() { s.status("History exceeds limits. Save a recipe instead.",true); return }
+    s.cmd(["download","${stem(s.current.name)}.bmedits",move text,"application/json"])
+    s.status("History downloaded · keep the input image")
+}
+
+pub fn Editor.apply_edits(mut s: Editor) {
+    s.history = s.pending_history.clone()
+    s.pending_history = History {}
+    s.editing = 99
+    s.change(false)
+}
+
+pub fn Editor.load_edits(mut s: Editor, text: str) -> bool {
+    if s.busy || !s.task.is_empty() || s.reviewing || s.base.len() < 11 || !s.waiting.id.is_empty() || s.replace_stack { return false }
+    let rows = unpack_edits(text,s.edit_key()) ?? { return false }
+    let at = std.num.parse_u64(rows[0][1]) ?? { return false }
+    let next = History { cursor:at }
+    for i in 1..rows.len() {
+        let row = rows[i]
+        let vals = row[0][8..row[0].len()].clone().split(",")
+        if vals.len() != 14 { return false }
+        let edit = Edit {}
+        for j in 0..14 {
+            let v = std.num.parse_f64(vals[j]) ?? { return false }
+            if !std.f64.is_finite(v) || std.f64.abs(v) > 3.4028234e38 { return false }
+            if j == 6 && (v < 0.0 || v > 3.0 || v.to_u64().to_f64() != v) { return false }
+            edit.tone[j] = v
+        }
+        for j in 1..row.len() {
+            let item = row[j]
+            let muted = item.starts_with("#~ ")
+            let op = if muted { item[3..item.len()].clone() } else { item.clone() }
+            edit.steps.push(Step {op,on:!muted})
+        }
+        next.saved.push(move edit)
+    }
+    next.edit = next.saved[at].clone()
+    s.pending_history = move next
+    if s.history.saved.len() > 1 {
+        s.text("warning","Replace your edits and undo history? Save the current history first if you need it.")
+        s.text("replace","Replace edits")
+        s.cmd(["show","confirm"])
+        s.cmd(["focus","keep"])
+    } else { s.apply_edits() }
+    true
+}

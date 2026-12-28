@@ -146,3 +146,7 @@ The SER range is a zero-based starting index and a frame count. The example uses
 | Tone | `background`, `auto`, `levels=100,4095`, `asinh=12`, `exposure=0.5`, `invert` |
 
 `header` prints retained nonstructural FITS cards. `info` reports dimensions and statistics. Pixel coordinates start at the upper left. See [NOTES.md](../tracking/NOTES.md) for metadata handling and the Blood ecosystem survey.
+
+## Restore an edit
+
+Use `bloodmoon process input.fits rendered.fits @input.bmedits` to apply the selected history revision including Light settings. The decoded samples must match. A regular recipe is better for applying the same settings to different images.

@@ -354,6 +354,8 @@ priv fn library(s: Studio, mut v: ui.View<Msg>, width: f32, height: f32) {
 priv fn side(s: Studio, mut v: ui.View<Msg>) {
     v.scroll("history",ui.Box { w: .Fixed(178.0), h: .Fill, gap: 9.0, style: fill(mut v,PANEL,14.0,17.0) }) { v =>
         section(mut v,"title","HISTORY")
+        button(mut v,"saveEdits","Save history…",.History(true),false)
+        button(mut v,"loadEdits","Restore history…",.History(false),false)
         for j in 0..s.history.len() {
             let i = s.history.len()-1-j
             v.row_ix(i,ui.Box { gap: 8.0, align: .Center, h: .Fixed(22.0), style: v.style(ui.Style { hover_bg: .Some(rgb(EDGE)), radius: 4.0 }) }) { v =>

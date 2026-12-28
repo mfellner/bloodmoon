@@ -10,7 +10,7 @@ pub fn explain(e: Problem) -> str {
         .NonFinite => "Image contains non-finite pixel values."
         .Size => "Invalid dimensions or crop bounds."
         .Format => "Unknown file format or codec error."
-        .Mismatch => "Check dimensions and number of channels."
+        .Mismatch => "Check dimensions, channels and matching source pixels."
         .Negative => "Deconvolution requires non-negative samples."
         .BadFlat => "Invalid divisor or non-positive flat sample."
         .NoStars => "No reliable star signal. Check alignment or aperture."

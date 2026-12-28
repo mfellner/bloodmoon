@@ -22,7 +22,11 @@ pub fn Editor.offer(mut s: Editor, f: File, sample: bool) {
 
 pub fn Editor.resolve(mut s: Editor, accepted: bool) {
     s.cmd(["close","confirm"])
-    if s.replace_stack {
+    if !s.pending_history.saved.is_empty() {
+        s.text("replace","Replace image")
+        if accepted { s.apply_edits() }
+        s.pending_history = History {}
+    } else if s.replace_stack {
         if accepted {
             s.integrate()
         }

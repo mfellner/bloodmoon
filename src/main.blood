@@ -37,6 +37,7 @@ Operations run left to right
   --strip (remove additional FITS header cards)
   --profile=srgb|p3 (assign an ICC profile to RGB PNG, JPEG or TIFF)
   @recipe.txt  (one operation per line, # comments)
+  @image.bmedits  (selected history revision on matching original pixels)
 Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 FITS preserves float samples. Raster output clips to 0..1. Use auto for ADU.
 Existing files are protected. Append --force to replace one.
@@ -131,7 +132,19 @@ priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { 
             depth = positive(a[i][8..a[i].len()].clone())?
             if !((ext == "png" && (depth == 8 || depth == 16)) || ((ext == "tif" || ext == "tiff") && (depth == 16 || depth == 32))) { fail .Arguments }
         } else if a[i].starts_with("@") {
-            for op in recipe(a[i])? { operation(mut f,op)? }
+            if std.text.lower(a[i]).ends_with(".bmedits") {
+                let path = a[i][1..a[i].len()].clone()
+                let stat = std.sys.Fs.stat(path) ?? { fail .Read }
+                if stat.len > 262144 { fail .Size }
+                let rows = unpack_edits(recipe_text(path)?,source_key(f)) ?? { fail .Mismatch }
+                let row = rows[positive(rows[0][1])?+1]
+                for j in 1..row.len() {
+                    if !row[j].starts_with("#~ ") { process_token(mut f,row[j])? }
+                }
+                process_token(mut f,row[0])?
+            } else {
+                for op in recipe(a[i])? { operation(mut f,op)? }
+            }
         } else { operation(mut f,a[i])? }
     }
     if compact && (depth != 16 || ext != "png") { fail .Arguments }

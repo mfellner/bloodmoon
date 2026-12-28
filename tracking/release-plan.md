@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- Portable `.bmedits` files retain up to 64 undo and redo states, independently of `.bmoon` stack selection. Native and browser tests restore a middle revision and reject mismatched inputs or file-based steps. The input check uses dimensions and a rolling checksum of float samples. It is not proof of authenticity. This requires a manual save.
+
 - Catalog photometry at radius 4 on a solved three-star field produced a byte-identical CSV in Chromium and the CLI. Two standards at 11.00 and 11.02 and an equal-flux unknown returned 11.01 with a reference RMS of 0.01. The viewer marked all three positions. Tests cover invalid identifiers and a 10× flux ratio. This does not establish accuracy on real standards.
 
 - Constant drift registration restored a peak of 100 from four moving impulses whose unregistered peak was 25. A 96 × 96 three-frame translated field produced byte-identical downloaded Chromium and CLI FITS masters. This assumes evenly spaced sources and known motion in the input grid.

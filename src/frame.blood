@@ -195,3 +195,10 @@ test "float FITS round trip" {
     let copy = fits(bytes)?
     assert copy.data == f.data
 }
+
+// A non-cryptographic identity check over decoded samples for portable edits.
+pub fn pixel_id(f: Frame) -> u64 {
+    let v: u64 = 17
+    for x in f.data { v = (v*65537+x.to_bits().to_u64())%4294967291 }
+    v
+}

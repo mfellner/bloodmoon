@@ -1,0 +1,81 @@
+namespace bloodmoon
+
+priv fn source_key(f: Frame) -> str {
+    history_key(f.w,f.h,f.planes,pixel_id(f))
+}
+
+priv fn editor_key(s: Studio) -> str {
+    if s.original.is_empty() { source_key(s.frame) } else { source_key(s.original[0]) }
+}
+
+priv fn checkpoint(s: Studio) -> str fails { Problem } {
+    let key = editor_key(s)
+    let rows: Vec<Vec<str>> = [[key.clone(),"${s.at}"]]
+    for rev in s.history {
+        let row: Vec<str> = [tune_token(rev.tune)]
+        for op in rev.steps { row.push(op.clone()) }
+        rows.push(move row)
+    }
+    let text = std.json.encode(rows)
+    if unpack_edits(text,key).is_none() { fail .Arguments }
+    text
+}
+
+priv fn resume_edits(mut s: Studio, text: str) needs { std.sys.Fs } fails { Problem } {
+    let rows = unpack_edits(text,editor_key(s)) ?? { fail .Mismatch }
+    let next: Vec<Revision> = []
+    let at = positive(rows[0][1])?
+    for i in 1..rows.len() {
+        let row = rows[i]
+        let t = parse_tone("develop",row[0][8..row[0].len()].clone().split(","))?
+        let steps = row.slice(1,row.len())
+        let title = if i == 1 { "Starting point" } else if steps == next[i-2].steps { "Light & color" }
+            else if steps.is_empty() { "Reset tools" } else { tool_title(steps[steps.len()-1]) }
+        next.push(Revision {title,steps,tune:t})
+    }
+    // Rebuild is transactional. Only replace history after successful replay.
+    rebuild(mut s,next[at].steps)?
+    s.history = move next
+    restore(mut s,at)?
+    s.status = "History restored"
+}
+
+priv fn history_dialog(mut s: Studio, save: bool) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    if save {
+        let .Ok(text) = try checkpoint(s) else { s.status = "History too large or uses external files. Save a recipe instead."; return }
+        let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name:.Some("Edits.bmedits"),allowed_extensions:["bmedits"] }) ?? { fail .Write }
+        let .Some(path) = result else { return }
+        if source_path(s,path) { fail .Exists }
+        write_settings(path,text)?
+        s.status = "History saved · keep the original"
+    } else {
+        let result = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Choose history to replace current edits") }) ?? { fail .Read }
+        let .Some(paths) = result else { return }
+        if paths.is_empty() { return }
+        let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
+        if stat.len > 262144 { fail .Size }
+        let text = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
+        if (try resume_edits(mut s,text)) is .Err(_) { s.status = "Invalid history or different original. Edits unchanged." }
+    }
+}
+
+test "portable edits preserve undo redo and reject changed originals" {
+    provide { std.sys.MemFs } {
+        let f = blank(8,4,3)
+        let m = stats(f.data)
+        let s = Studio {frame:move f,measurements:m,name:"Test",tex:ui.ImageId {raw:1}}
+        set_tool(mut s,"rotate",false)?
+        set_tool(mut s,"mono",false)?
+        restore(mut s,1)?
+        let text = checkpoint(s)?
+        restore(mut s,0)?
+        set_tool(mut s,"flip",false)?
+        resume_edits(mut s,text)?
+        assert s.at == 1 && s.frame.w == 4 && s.frame.planes == 3
+        restore(mut s,2)?
+        assert s.frame.planes == 1
+        s.original[0].data[0] = 0.1
+        assert (try resume_edits(mut s,text)) is .Err(.Mismatch)
+        assert s.at == 2 && s.frame.planes == 1
+    }
+}

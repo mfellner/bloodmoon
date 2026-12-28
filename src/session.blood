@@ -153,3 +153,41 @@ test "metadata matching keeps lights together and rejects uncertain calibration"
     assert !matches_group(light,other,"F")
     assert reference_score([10.0,0.0,2.0,0.1]) > reference_score([10.0,0.0,4.0,0.1])
 }
+
+pub fn history_key(w: u64,h: u64,c: u64,id: u64) -> str {
+    "Blood Moon history 1/$w/$h/$c/$id"
+}
+
+// Only self-contained operations may travel with a checkpoint, even if muted.
+pub fn unpack_edits(text: str, key: str) -> Option<Vec<Vec<str>>> {
+    if text.len() > 262144 { return .None }
+    let rows = std.json.decode<Vec<Vec<str>>>(text) ?? { return .None }
+    if rows.len() < 2 || rows.len() > 65 || rows[0].len() != 2 || rows[0][0] != key { return .None }
+    let at = std.num.parse_u64(rows[0][1]) ?? 64
+    if at >= rows.len()-1 { return .None }
+    let blocked: Vec<str> = ["bias","dark","flat","add","sub","mul","div","max","min","develop"]
+    for i in 1..rows.len() {
+        let row = rows[i]
+        if row.is_empty() || row.len() > 65 || !row[0].starts_with("develop=") { return .None }
+        let size: u64 = 0
+        for j in 0..row.len() {
+            let item = row[j]
+            size += item.len()+1
+            if item.len() > 4096 || size > 32768 || item.contains("\n") || item.contains("\r") { return .None }
+            if j == 0 { continue }
+            let op = if item.starts_with("#~ ") { item[3..item.len()].clone() } else { item.clone() }
+            if op.is_empty() || op.trim() != op || op.starts_with("#") || blocked.contains(op.split("=")[0]) { return .None }
+        }
+    }
+    .Some(move rows)
+}
+
+test "history blocks muted file reads and out of bounds cursors" {
+    let a: Vec<Vec<str>> = [["id","0"],["develop=1","#~ dark=private.fits"]]
+    assert unpack_edits(std.json.encode(a),"id").is_none()
+    a[1][1] = "rotate"
+    assert unpack_edits(std.json.encode(a),"id").is_some()
+    assert unpack_edits(std.json.encode(a),"other").is_none()
+    a[0][1] = "1"
+    assert unpack_edits(std.json.encode(a),"id").is_none()
+}

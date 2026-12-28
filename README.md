@@ -20,7 +20,7 @@ The [homepage](https://bloodmoonastro.com/#blood) works without JavaScript. The 
 
 The web editor asks before replacing edits or a new stack. **Keep current** preserves your undo history. Save important files before leaving the tab.
 
-Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. On a portrait phone, tap **More image** or **More tools** in the footer to change how much space each gets.
+Use **Process → Crop** to preview a rectangle in pixels. Open **Edit history** to revisit an earlier version. **Save history** stores up to 64 undo and redo states in a portable `.bmedits` file. Reopen the original pixels and choose **Restore history** on Mac or web. Save the original master separately. History files exclude external-file operations and have a 256 KiB limit. On a portrait phone, tap **More image** or **More tools** in the footer to change how much space each gets.
 
 To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Use the magnifier and arrows to center the star without changing your zoom. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them.
 
