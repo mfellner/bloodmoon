@@ -74,7 +74,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Estimate relative field distortion on solved images and compare disjoint check stars](omega-centauri.md#relative-field-registration)
 - [ ] Joint field distortion estimation across the full sequence, including unsolved inputs
 - [x] [Compare residuals and sky-only SNR on dithered and rotated real fields](omega-centauri.md#held-out-mean-stacks)
-- [ ] Compare core width and flux to an independently registered external master
+- [x] [Compare core width and flux to an independently registered external master](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference)
+- [ ] Reduce the measured width gap without loss of SNR or aperture flux
 
 ## 0.6 · Astronomy
 

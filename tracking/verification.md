@@ -266,3 +266,7 @@ The CLI refused the option, and the original row bounds missed interior extrema 
 ## Preserve stellar aperture flux · local 62
 
 The bilinear development means missed the 1% median flux bound. Replace only solved-field sampling with two-axis cubic convolution, change the checkpoint key, test signed lobes, all tile neighbors, extreme values and gradients. The extra rows initially exceeded the strip test. A sign-aware bound passed the original limit. The [six held-out stacks](omega-centauri.md#held-out-mean-stacks) met the prospective thresholds, with zero sample differences and worst median aperture error 0.8283%. Fitted core widths increased on five rotated pairs. Investigate against independently aligned images before claiming a resolution advantage.
+
+## Independent registration comparison · local 63
+
+At 0504a2d45a92274685272b60b2bf504d4046304a the local Mac, CLI, web, geometry, registration browser and 420-file recovery checks passed, including 227 Blood tests. Both CLI recovery results were byte-identical. The [Siril comparison](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference) recorded failed registration attempts and insufficient pairs of fitted widths. Keep the 50-star minimum. The independent cubic B-spline registration produced narrower cores across all six pairs. Compare additional samplers and independent fields. The next immediate blocker is an 873 ms queued Escape during a real 61.65 MP registration.

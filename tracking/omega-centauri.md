@@ -110,3 +110,31 @@ The frozen sampler matched the independent calculation exactly on 6,169,176 floa
 | 6 | 926 | 1.001153 | 18.159 → 38.518 | 15.880 to 19.352 | 26.432 → 21.826 | 120 | 1.2642 → 1.4407 |
 
 The median of paired differences differs from subtracting two medians. On the dither the two SNR medians decreased slightly, and the paired interval contains zero. All rotated pairs improved in sky-only SNR, but their fitted cores were wider. A poor alignment can leave the core of one exposure with a displaced companion. The single Gaussian and a small aperture cannot establish better resolution. Repeat against a well registered external reference. All six median aperture errors were below 1%. No broad photometric or cross-camera accuracy claim follows.
+
+## Comparison with Siril and an independently resampled reference
+
+Use the [same prepared pairs](#relative-field-registration), a new workspace for each mode and the [comparison driver](../tests/field_siril.py). Run both splits separately. The driver reports failures after attempting every pair. A command with any unregistered pair or insufficient matched widths exits with a failure. The following validation runs both had failures.
+
+```sh
+python3 tests/field_siril.py "$CLI" "$SIRIL_CLI" "$RESULTS" "$SIP_WORK" --split validation --mode sip
+python3 tests/field_siril.py "$CLI" "$SIRIL_CLI" "$RESULTS" "$PLAIN_WORK" --split validation --mode plain
+```
+
+On the same Apple silicon Mac, one fresh process per candidate and five paired runs in alternating order per image pair and mode. Filesystem caches were warm from preparation, with no excluded warmup trials. Time and peak process RSS include command startup but exclude initial staging, copies, checksum comparisons and statistical analysis. Retained storage counts generated files other than logs. It excludes inputs and the precreated script and configuration. One Blood Moon command uses `--field`. One Siril 1.4.6 command runs an eight-line script with 32-bit files, one CPU thread, fixed reference 1, [global homography and unclamped cubic interpolation](https://siril.readthedocs.io/en/stable/preprocessing/registration.html) and an unnormalized mean with zero observed rejected samples. Siril saves intermediate images and may run different kernels. This is a comparison of these workflows, with different output conventions.
+
+The independent baseline projects all reference pixel centers through both original WCS solutions with Astropy and wcslib. Only the second image is resampled using a SciPy cubic B-spline. For the plain registration trial these are median sky-only aperture SNR, paired Gaussian width in pixels and median aperture flux fraction. The Siril column uses the reference sample positions. Its normalized output is multiplied by 65,535 for a **diagnostic** flux comparison. Conditioning the output to the unit interval loses negative and high samples. This scale cannot recover them. Compare dimensionless SNR and observed profile widths independently.
+
+| Pair | Blood Moon | Independent WCS | Siril plain |
+| --- | --- | --- | --- |
+| 1 | 35.737 / 1.4168 / 0.991717 | 36.24 / 1.3764 / 0.993163 | 36.373 / 1.4119 / 0.995974 |
+| 2 | 38.013 / 1.4348 / 1.001503 | 38.005 / 1.4151 / 1.003027 | Unmatched |
+| 3 | 38.267 / 1.4671 / 0.99922 | 38.885 / 1.4416 / 1.000024 | Unmatched |
+| 4 | 37.494 / 1.4671 / 0.998231 | 37.741 / 1.44 / 0.999858 | 29.686 / 1.3047 / 0.976557 |
+| 5 | 35.409 / 1.4704 / 0.995056 | 36.445 / 1.4444 / 0.9958 | 35.93 / 1.4979 / 0.994792 |
+| 6 | 38.518 / 1.4316 / 1.001153 | 38.737 / 1.4088 / 1.004932 | Unmatched |
+
+In the held-out plain trial all 30 Blood Moon processes completed. Median 0.06 s, range 0.05–0.09 s, maximum RSS 28,803,072 bytes, maximum retained 4,121,280 bytes. Siril completed 15 of 30, all five on pairs 1, 4 and 5. Median 0.48 s and range 0.47–0.49 s on the successes, maximum RSS 58,327,040 bytes and maximum retained 12,376,711 bytes. Siril was slightly sharper with higher SNR on pair 1. Relative to the independent WCS solution Blood Moon gave 1.4–2.9% wider fitted cores on these pairs. This is an open image-quality issue.
+
+With `-disto=image` Siril confirmed distortion use on each trial and completed 25 of 30, failing to match pair 3. Successful median 0.50 s, range 0.48–0.52 s, maximum RSS 74,907,648 bytes, maximum retained 12,373,842 bytes. Reference coordinates predicted by the exported WCS differed from the original sample positions by medians of 1.85–2.36 pixels. Only 43, 30, 18, 25 and 28 of 128 WCS-centered widths survived in pairs 1, 2, 4, 5 and 6. All fall below the required 50. Report this as an incomplete comparison. The raw pixel and WCS-centered diagnostics remain separate. On the first development pair, peak locations in the first exported registration image matched 99.9% of the original positions within one pixel, versus 22% of positions projected with its new header. A separate `seqplatesolve` trial on a development pair required a pixel size. With the [18 μm pitch](https://www.stsci.edu/hst/instrumentation/wfc3/instrument-design) and equivalent focal length from the header the catalog request timed out. It produced no registered output.
+
+Across all five development pairs, each repeated five times per mode, Blood Moon completed 50 trials. Siril completed five plain registrations and 15 with distortion. These totals cannot establish a general advantage across instruments or algorithms. The script, source, times, filtering, missing outputs and failed thresholds all matter for interpreting a comparison.
