@@ -33,7 +33,12 @@ priv fn fits(bytes: [u8]) -> Frame fails { Problem } {
     fits_limited(bytes,67000000)?
 }
 
-priv fn fits_limited(bytes: [u8], limit: u64) -> Frame fails { Problem } {
+priv struct FitsLayout {
+    w: u64, h: u64, planes: u64, at: u64, bits: i64, stride: u64
+    scale: f64, zero: f64, cards: Vec<str>
+}
+
+priv fn fits_layout(bytes: [u8], limit: u64) -> FitsLayout fails { Problem } {
     let at: u64 = 0
     let bits: i64 = 0
     let axes: u64 = 0
@@ -79,7 +84,20 @@ priv fn fits_limited(bytes: [u8], limit: u64) -> Frame fails { Problem } {
         _ => { fail .Unsupported }
     }
     at = (at + 2879) / 2880 * 2880
-    let n = w*h*planes
+    FitsLayout {w,h,planes,at,bits,stride,scale,zero,cards}
+}
+
+priv fn fits_limited(bytes: [u8], limit: u64) -> Frame fails { Problem } {
+    let layout = fits_layout(bytes,limit)?
+    let data = fits_samples(bytes,layout.at,layout,layout.w*layout.h*layout.planes)?
+    Frame { w:layout.w, h:layout.h, planes:layout.planes, data, cards:layout.cards.clone() }
+}
+
+priv fn fits_samples(bytes: [u8], at: u64, layout: FitsLayout, n: u64) -> Vec<f32> fails { Problem } {
+    let stride = layout.stride
+    let bits = layout.bits
+    let scale = layout.scale
+    let zero = layout.zero
     if at + n*stride > bytes.len() { fail .Truncated }
     let data = Vec.with_capacity<f32>(n)
     for i in 0..n {
@@ -95,7 +113,7 @@ priv fn fits_limited(bytes: [u8], limit: u64) -> Frame fails { Problem } {
         if !std.f32.is_finite(v) { fail .NonFinite }
         data.push(v)
     }
-    Frame { w, h, planes, data, cards }
+    data
 }
 
 priv fn card(mut b: std.bytes.Bytes, key: str, value: str) {

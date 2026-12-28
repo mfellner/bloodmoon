@@ -31,6 +31,14 @@ console.log('Orion', meta)
 assert.deepEqual(meta.slice(0, 3), [1280,1280,3])
 const ppm = x => new Blob(['P6\n3 2\n255\n', Uint8Array.from({length:18}, (_, i) => x+i)])
 const a = ppm(10)
+const rawFrames = [a,ppm(12),ppm(14),ppm(120)]
+const fitsFrames = await Promise.all(rawFrames.map(async file=> new Blob([(await run([file],4)).bytes])))
+for (const mode of ['mean','median','sigma','trim','rejection','sum','min','max']) {
+  const full = await run(rawFrames,4,'',6,mode+',off')
+  const tiled = await run(fitsFrames,4,'',6,mode+',off')
+  assert.deepEqual(tiled.bytes,full.bytes,mode+' tiled FITS')
+}
+await assert.rejects(run([fitsFrames[0].slice(0,2882),fitsFrames[1]],4,'',6,'sigma,off'))
 const original = await run([a], 1)
 assert.equal(original.bytes.byteLength, 24)
 const rot = await run([a], 1, 'rotate=270')

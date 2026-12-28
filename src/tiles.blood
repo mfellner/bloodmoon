@@ -1,0 +1,30 @@
+namespace bloodmoon
+
+// Tiles are contiguous runs of planar samples. A boundary may cross a row
+// or a channel because each output sample is independent of its neighbours.
+priv fn tile_mode(mode: str) -> bool {
+    let modes: Vec<str> = ["median","mean","max","min","sum","trim","sigma","rejection"]
+    modes.contains(mode)
+}
+
+priv fn tile_limit(files: u64) -> u64 {
+    std.num.max(1,std.num.min(131072,2097152/files))
+}
+
+priv fn tiled_output(layouts: Vec<FitsLayout>) -> Frame fails { Problem } {
+    if layouts.len() < 2 { fail .Empty }
+    let a = layouts[0]
+    for b in layouts {
+        if a.w != b.w || a.h != b.h || a.planes != b.planes { fail .Mismatch }
+    }
+    blank(a.w,a.h,a.planes)
+}
+
+priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str) {
+    let values = Vec.with_capacity<f32>(samples.len())
+    for i in 0..samples[0].len() {
+        values.clear()
+        for row in samples { values.push(row[i]) }
+        f.data[offset+i] = reduce(mut values,mode)
+    }
+}

@@ -1,0 +1,78 @@
+namespace bloodmoon
+
+priv fn fits_name(path: str) -> bool {
+    let ext = std.text.lower(std.path.extension(path) ?? "")
+    ext == "fits" || ext == "fit" || ext == "fts"
+}
+
+priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Problem } {
+    let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let header = std.bytes.Bytes.new()
+    while header.len() <= 8000000 {
+        let block = std.sys.Fs.read_exact_at(fd,header.len(),2880) ?? { fail .Truncated }
+        for b in block { header.push_byte(b) }
+        for i in 0..36 {
+            let at = i*80
+            if block[at] == 69 && block[at+1] == 78 && block[at+2] == 68 {
+                let key = std.text.from_utf8_slice(block[at..at+8]) ?? { fail .Header }
+                if key.trim() == "END" {
+                    let layout = fits_layout(header.view_of(),67000000)?
+                    let info = std.sys.Fs.stat(path) ?? { fail .Read }
+                    if layout.at+layout.stride*layout.w*layout.h*layout.planes > info.len { fail .Truncated }
+                    return layout
+                }
+            }
+        }
+    }
+    fail .Header
+}
+
+priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
+    let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let data = std.sys.Fs.read_exact_at(fd,a.at+index*a.stride,n*a.stride) ?? { fail .Truncated }
+    fits_samples(data,0,a,n)?
+}
+
+priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072) -> Frame needs { std.sys.Fs } fails { Problem } {
+    let layouts: Vec<FitsLayout> = []
+    for path in paths {
+        let item = disk_layout(path)?
+        item.cards = []
+        layouts.push(move item)
+    }
+    let output = tiled_output(layouts)?
+    let offset: u64 = 0
+    let size = std.num.min(budget,tile_limit(paths.len()))
+    if size == 0 || !tile_mode(mode) { fail .Arguments }
+    while offset < output.data.len() {
+        let n = std.num.min(size,output.data.len()-offset)
+        let samples: Vec<Vec<f32>> = []
+        for i in 0..paths.len() { samples.push(disk_piece(paths[i],layouts[i],offset,n)?) }
+        reduce_tile(mut output,offset,samples,mode)
+        offset += n
+    }
+    output
+}
+
+test "disk tiles agree with in-memory reducers across RGB planes and a short tail" {
+    provide { std.sys.MemFs } {
+        let paths: Vec<str> = ["/a.fit","/b.fit","/c.fit","/d.fit"]
+        let frames: Vec<Frame> = []
+        for i in 0..paths.len() {
+            let f = blank(7,5,3)
+            for j in 0..f.data.len() { f.data[j] = j.to_f32()-45.0+(if i == 2 { 99.0 } else { i.to_f32() }) }
+            std.sys.Fs.write(paths[i],encode_fits(f)?)?
+            frames.push(move f)
+        }
+        for mode in ["mean","median","sigma","rejection","trim","min","max","sum"] {
+            let output = disk_stack(paths,mode,16)?
+            assert output.data == stack(frames,.Off,mode)?.data
+        }
+        std.sys.Fs.write(paths[0],encode_fits(blank(7,6,3))?)?
+        assert (try disk_stack(paths,"mean")) is .Err(.Mismatch)
+        std.sys.Fs.write(paths[0],[1u8,2])?
+        assert (try disk_stack(paths,"mean")) is .Err(.Truncated)
+    }
+}

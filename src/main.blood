@@ -86,6 +86,10 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str) 
         first += 1
     }
     if first+2 > end { fail .Empty }
+    if (align is .Off) && ops.is_empty() && tile_mode(mode) {
+        let tiled = for i in first..end { if !fits_name(a[i]) { break false } } else { true }
+        if tiled { return disk_stack(a[first..end],mode)? }
+    }
     let frames: Vec<Frame> = []
     let stream = RunningMean { alignment:align }
     if a[first] == "--ser" {

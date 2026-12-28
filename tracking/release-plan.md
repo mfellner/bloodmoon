@@ -19,6 +19,8 @@ Only mark a milestone complete when the evidence covers the whole row. A synthet
 
 ## Initial evidence
 
+- On Apple silicon, median integration of 12 copies of a float32 RGB FITS conversion of `assets/orion.jpg` fell from 261,554,176 to 53,116,928 bytes maximum resident memory (0.15 s to 0.12 s, one warm run with `/usr/bin/time -l`). Output was byte-identical. Native tests force 16-sample tiles across channel boundaries. Web tests compare eight FITS reducers against decoded PPM and reject truncated data. A Chromium sigma export on three 96 × 96 FITS files matched the CLI. This does not cover alignment, calibrated stacks or out-of-core output.
+
 - Portable `.bmedits` files retain up to 64 undo and redo states, independently of `.bmoon` stack selection. Native and browser tests restore a middle revision and reject mismatched inputs or file-based steps. The input check uses dimensions and a rolling checksum of float samples. It is not proof of authenticity. This requires a manual save.
 
 - Catalog photometry at radius 4 on a solved three-star field produced a byte-identical CSV in Chromium and the CLI. Two standards at 11.00 and 11.02 and an equal-flux unknown returned 11.01 with a reference RMS of 0.01. The viewer marked all three positions. Tests cover invalid identifiers and a 10× flux ratio. This does not establish accuracy on real standards.
@@ -37,11 +39,11 @@ Run `make app web-test` and then `SIRIL_CLI=/path/to/siril-cli node web/compare.
 
 The moving fixture averages a shifting signal. It tests neither moving-object registration nor a real comet workflow. These checks do not qualify the 1.0 release.
 
-- The unaligned CLI mean of twelve copies of the 1280 × 1280 Orion RGB sample dropped from 268,992,512 to 72,187,904 bytes of maximum resident memory on Apple silicon. The input command was `/usr/bin/time -l bloodmoon stack mean output.fit` followed by the same input path twelve times. The FITS files compared byte for byte with `cmp`. This measures one process, not GPU speed or browser memory. Disk tiling and GPU validation remain open.
+- The unaligned CLI mean of twelve copies of the 1280 × 1280 Orion RGB sample dropped from 268,992,512 to 72,187,904 bytes of maximum resident memory on Apple silicon. The input command was `/usr/bin/time -l bloodmoon stack mean output.fit` followed by the same input path twelve times. The FITS files compared byte for byte with `cmp`. This measures one process, not GPU speed or browser memory. GPU validation remains open.
 
 - The native and Wasm tests reconstruct a synthetic field from complementary detail layers. A uniform field stayed constant after three Gaussian deconvolution iterations. Chromium restored RGB when undoing a star mask. Test nebula contamination and real noise before quantitative use.
 
-- The three-star manual TAN fixture crosses 360° RA. At (8.25, 8) the CLI gave 359.99083333°, 0°. Astropy read the same position and passed strict FITS verification. The browser displayed 359.9908°, 0°. Automatic identification, catalogs, distorted fields and independent photometric standards remain open.
+- The three-star manual TAN fixture crosses 360° RA. At (8.25, 8) the CLI gave 359.99083333°, 0°. Astropy read the same position and passed strict FITS verification. The browser displayed 359.9908°, 0°. Automatic identification, online catalogs, distorted fields and independent photometric standards remain open.
 
 - Fractional shift testing recovered 0.25 px from asymmetric stars. Chromium and the CLI produced a 64 × 64 RGB drizzle from 32 × 32 exposures. Subpixel translation, median sky normalization, noise weighting and rejection maps are available. Rotation-aware drizzle, distortion correction and comparisons across real fields remain open.
 

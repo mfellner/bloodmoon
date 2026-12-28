@@ -16,12 +16,50 @@ priv fn distribution(rgba: [u8]) -> str {
     }
     std.json.encode(bins)
 }
+priv fn tiled_inputs(data: [u8], mode: str) -> Option<Frame> fails { Problem } {
+    let pos: u64 = 0
+    let layouts: Vec<FitsLayout> = []
+    let pixels: u64 = 0
+    while pos < data.len() {
+        if pos+4 > data.len() || layouts.len() >= 32 { fail .Size }
+        let size = std.bytes.load_u32_le(data,pos).to_u64()
+        pos += 4
+        if pos+size > data.len() { fail .Truncated }
+        if size < 6 || data[pos] != 83 || data[pos+1] != 73 { return .None }
+        let a = fits_layout(data[pos..pos+size],12000000)?
+        pixels += a.w*a.h
+        if pixels > 24000000 || a.w > 32768 || a.h > 32768 { fail .Size }
+        if a.at+a.w*a.h*a.planes*a.stride > size { fail .Truncated }
+        a.at += pos
+        a.cards = []
+        layouts.push(move a)
+        pos += size
+    }
+    let output = tiled_output(layouts)?
+    let offset: u64 = 0
+    while offset < output.data.len() {
+        let n = std.num.min(tile_limit(layouts.len()),output.data.len()-offset)
+        let samples: Vec<Vec<f32>> = []
+        for a in layouts { samples.push(fits_samples(data,a.at+offset*a.stride,a,n)?) }
+        reduce_tile(mut output,offset,samples,mode)
+        offset += n
+    }
+    .Some(move output)
+}
+
 priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let frames: Vec<Frame> = []
     let pos: u64 = 0
     let pixels: u64 = 0
     let stream = RunningMean {}
     let multiple = data.len() >= 4 && std.bytes.load_u32_le(data,0).to_u64()+4 < data.len()
+    if multiple && options.ends_with(",off") {
+        let mode = options.split(",")[0].clone()
+        if tile_mode(mode) && options == "$mode,off" {
+            let tiled = tiled_inputs(data,mode)?
+            if tiled is .Some(f) { return f }
+        }
+    }
     let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity")
     stream.alignment = match options {
         "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,similarity" => .Similarity,_ => .Off

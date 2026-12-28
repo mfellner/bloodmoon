@@ -200,6 +200,11 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
     let stream = RunningMean { alignment:align }
     let incremental = s.mode == 0
     for row in s.review.rows { if row.included && row.role != "L" { incremental = false } }
+    let paths: Vec<str> = []
+    let tiled = (align is .Off) && tile_mode(stack_mode(s.mode))
+    for row in s.review.rows {
+        if row.included && (row.role != "L" || !fits_name(row.path)) { tiled = false; break }
+    }
     let roles = ""
     // Registration always uses element zero. Preserve the visible list order.
     let first = if align is .Track(_,_) { 0u64 } else { s.review.reference }
@@ -207,6 +212,7 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
         let i = if j == 0 { first } else if j <= first { j-1 } else { j }
         let row = s.review.rows[i]
         if !row.included { continue }
+        if tiled { paths.push(row.path.clone()); continue }
         roles.push(row.role)
         let f = exposure_frame(row) ?? {
             s.review.notice = "Cannot read frame ${i+1}. Exclude it or remove it."
@@ -223,7 +229,8 @@ priv fn integrate_selection(mut s: Studio) needs { std.sys.Fs } fails { Problem 
             }
         } else { frames.push(move f) }
     }
-    let f = if incremental { RunningMean.finish(move stream)? }
+    let f = if tiled { disk_stack(paths,stack_mode(s.mode))? }
+        else if incremental { RunningMean.finish(move stream)? }
         else if frames.len() == n { stack(frames,align,stack_mode(s.mode))? }
         else { calibrated(frames,roles,align,stack_mode(s.mode))? }
     replace_frame(mut s,move f,"Stack · $n frames")
