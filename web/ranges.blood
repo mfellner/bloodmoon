@@ -34,7 +34,7 @@ priv struct RangeStack {
     expected:u64=0
     mode:str=""
     align:Alignment=.Off
-    reference:Frame=Frame {w:0,h:0,data:[]}
+    reference:RegistrationReference=RegistrationReference {}
     models:Vec<Transform>=[]
     partial:Vec<f32>=[]
     partial_index:u64=0
@@ -179,13 +179,10 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
         apply_map(s.plan,i,0,mut piece)?
         let f=registration_frame(a,move piece)?
         if !s.csv.is_empty() {
-            let line=if r.slot==0 { registration_row(f,f,s.align,1)? }
-                else { registration_row(s.reference,f,s.align,r.slot+1)? }
+            let line=measured_row(mut s.reference,move f,s.align,r.slot+1)?
             s.csv.push("\n")
             s.csv.push(line)
-        } else if r.slot==0 { s.models.push(Transform {}) }
-        else { s.models.push(tile_transform(s.reference,f,s.align,r.slot)?) }
-        if r.slot==0 { s.reference=move f }
+        } else { s.models.push(register_next(mut s.reference,move f,s.align,r.slot)?) }
         return
     }
     if !s.models.is_empty() {
@@ -372,7 +369,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
             }
             .Tables=>{ range_tile(mut s) }
             .Register=>{
-                s.reference=blank(1,1,1)
+                s.reference=RegistrationReference {}
                 if !s.csv.is_empty() {
                     s.csv.push("\n")
                     return put(std.bytes.of_str(s.csv),mut out,HEADER)?

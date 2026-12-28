@@ -4,7 +4,8 @@ namespace bloodmoon
 // Preserve summation order and float64 intermediates from the batch reducer.
 pub struct RunningMean {
     alignment: Alignment = .Off
-    reference: Vec<Frame> = []
+    reference: RegistrationReference = RegistrationReference {}
+    sky: Vec<str> = []
     sums: Vec<f64> = []
     coverage: Vec<u64> = []
     pattern: str = ""
@@ -30,7 +31,8 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
         s.sums = Vec.with_capacity<f64>(f.data.len())
         for v in f.data { s.sums.push(v.to_f64()) }
         if !(s.alignment is .Off) {
-            s.reference.push(move f)
+            s.sky=stacked_sky(f,s.alignment,"mean")
+            s.reference=registration_reference(move f,s.alignment)
             s.coverage = Vec.filled<u64>(n,1)
         }
     } else {
@@ -38,8 +40,7 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
         if s.alignment is .Off {
             for i in 0..s.sums.len() { s.sums[i] += f.data[i].to_f64() }
         } else {
-            let ref = s.reference[0]
-            let model = tile_transform(ref,f,s.alignment,s.count)?
+            let model = reference_transform(s.reference,f,s.count)?
             for y in 0..s.h {
                 for x in 0..s.w {
                     let i = y*s.w+x
@@ -57,13 +58,11 @@ pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
 
 pub fn RunningMean.finish(move s: RunningMean) -> Frame fails { Problem } {
     if s.count < 2 { fail .Empty }
-    let sky: Vec<str> = []
-    if !s.reference.is_empty() { sky=stacked_sky(s.reference[0],s.alignment,"mean") }
-    s.reference.clear()
+    s.reference=RegistrationReference {}
     let frame = blank(s.w,s.h,s.channels)
     tag_sensor(mut frame,s.pattern)
     stack_grid(mut frame,s.grid.cards,!s.grid.key.is_empty(),s.alignment is .Off)
-    for card in sky { frame.cards.push(card.clone()) }
+    for card in s.sky { frame.cards.push(card.clone()) }
     for i in 0..frame.data.len() {
         let n = if s.coverage.is_empty() { s.count } else { s.coverage[i%s.coverage.len()] }
         frame.data[i] = (s.sums[i]/n.to_f64()).to_f32()

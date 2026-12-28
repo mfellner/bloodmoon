@@ -155,3 +155,44 @@ priv fn guide_light(refs:Guides,src:Guides,mode:Alignment,index:u64) -> Transfor
         .Err(e)=>{ fail e }
     }
 }
+
+// A star match needs the geometry and sparse fallback as well as the
+// resolved centers. Discard the first detector plane once they are known.
+priv struct RegistrationReference {
+    w:u64=0
+    h:u64=0
+    planes:u64=0
+    mode:Alignment=.Off
+    list:Guides=Guides {}
+    image:Option<Frame>=.None
+}
+
+priv fn uses_guides(mode:Alignment) -> bool {
+    (mode is .Shift) || (mode is .Subpixel) || (mode is .Similarity)
+}
+
+priv fn registration_reference(move frame:Frame,mode:Alignment) -> RegistrationReference {
+    let r=RegistrationReference {w:frame.w,h:frame.h,planes:frame.planes,mode}
+    if uses_guides(mode) { r.list=guides(frame) }
+    else if !(mode is .Track(_,_)) { r.image=.Some(move frame) }
+    r
+}
+
+priv fn check_geometry(r:RegistrationReference,f:Frame) fails {Problem} {
+    if r.w!=f.w || r.h!=f.h || r.planes!=f.planes { fail .Mismatch }
+}
+
+priv fn reference_transform(r:RegistrationReference,f:Frame,k:u64) -> Transform fails {Problem} {
+    check_geometry(r,f)?
+    if r.mode is .Track(x,y) { return target_shift(x,y,k,f.w,f.h)? }
+    if r.image is .Some(ref) { return tile_transform(ref,f,r.mode,k)? }
+    guide_light(r.list,guides(f),r.mode,k+1)?
+}
+
+priv fn register_next(mut r:RegistrationReference,move f:Frame,align:Alignment,k:u64) -> Transform fails {Problem} {
+    if k==0 {
+        r=registration_reference(move f,align)
+        return Transform {}
+    }
+    reference_transform(r,f,k)?
+}

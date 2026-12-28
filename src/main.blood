@@ -251,14 +251,12 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
                 return
             }
             let method = report_method(a[1])?
-            let ref = load(a[2])?
-            prepare_light(mut ref)?
-            print_line(REGISTRATION_HEADER)?
-            print_line(registration_row(ref,ref,method,1)?)?
-            for i in 3..n {
+            let ref = RegistrationReference {}
+            for i in 2..n {
                 let f = load(a[i])?
                 prepare_light(mut f)?
-                print_line(registration_row(ref,f,method,i-1)?)?
+                if i==2 { print_line(REGISTRATION_HEADER)? }
+                print_line(measured_row(mut ref,move f,method,i-1)?)?
             }
         }
         "psf" => {

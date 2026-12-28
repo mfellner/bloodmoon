@@ -6,7 +6,7 @@ priv struct AlignmentReport {
     csv:str=""
     scan:InputScan=InputScan {}
     guard:str=""
-    reference:Vec<Frame>=[]
+    reference:RegistrationReference=RegistrationReference {}
 }
 
 priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.Fs} fails {Problem} {
@@ -126,14 +126,11 @@ priv fn report_progress(j:StackJob) -> f32 {
 priv fn add_measurement(mut j:StackJob,move f:Frame) fails {Problem} {
     let k=j.report.next
     let mode=j.stream.alignment
-    if k==0 {
-        j.report.csv="${registration_header(mode)}\n${registration_row(f,f,mode,1)?}\n"
-        j.report.reference.push(move f)
-    } else {
-        j.report.csv.push("${registration_row(j.report.reference[0],f,mode,k+1)?}\n")
-    }
+    if k==0 { j.report.csv="${registration_header(mode)}\n" }
+    let row=measured_row(mut j.report.reference,move f,mode,k+1)?
+    j.report.csv.push("$row\n")
     j.report.next+=1
-    if j.report.next==j.lights { j.report.reference.clear() }
+    if j.report.next==j.lights { j.report.reference=RegistrationReference {} }
 }
 
 // No output is published until a second complete byte scan agrees. FITS

@@ -30,8 +30,30 @@ priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> s
     }
     let refs=guides(ref)
     let src=if index==1 { refs.clone() } else { guides(f) }
-    let t = if index == 1 { Transform {} } else {
-        let model = if mode is .Correlation { try correlate(ref,f) } else { try guide_model(refs,src,mode) }
+    if mode is .Correlation && index>1 {
+        match try correlate(ref,f) {
+            .Ok(t)=>{ return guide_row(refs,src,mode,index,t)? }
+            .Err(.NoStars)=>{ return "$index,unmatched,0,,,,,," }
+            .Err(e)=>{ fail e }
+        }
+    }
+    guide_row(refs,src,mode,index)?
+}
+
+priv fn measured_row(mut r:RegistrationReference,move f:Frame,mode:Alignment,index:u64) -> str fails {Problem} {
+    if index==1 {
+        r=registration_reference(move f,mode)
+        if r.image is .Some(ref) { return registration_row(ref,ref,mode,1)? }
+        return guide_row(r.list,r.list,mode,1)?
+    }
+    check_geometry(r,f)?
+    if r.image is .Some(ref) { return registration_row(ref,f,r.mode,index)? }
+    guide_row(r.list,guides(f),r.mode,index)?
+}
+
+priv fn guide_row(refs:Guides,src:Guides,mode:Alignment,index:u64,correlation:Transform=Transform {}) -> str fails {Problem} {
+    let t = if index==1 || (mode is .Correlation) { correlation } else {
+        let model = try guide_model(refs,src,mode)
         if model is .Err(.NoStars) { return "$index,unmatched,0,,,,,," }
         if model is .Err(.Rotation) { return "$index,rotation,0,,,,,," }
         let .Ok(value) = model else { fail .Arguments }

@@ -128,3 +128,47 @@ test "bilinear samples outside the detector never contribute to a mean" {
     reduce_tile(mut output,0,[f.data.clone(),registered_tile(f.data.clone(),a,0,0,108,half)],"mean")
     assert output.data[0]==23.0
 }
+
+test "streamed star alignment retains reference geometry without reference pixels" {
+    let a=flip_chart(false,false,true)
+    a.cards=[sky_card("CTYPE1","'RA---TAN'"),sky_card("CTYPE2","'DEC--TAN'"),
+        sky_card("CRPIX1","121"),sky_card("CRPIX2","91"),
+        sky_card("CRVAL1","24"),sky_card("CRVAL2","54"),
+        sky_card("CD1_1","-2.6E-4"),sky_card("CD1_2","5E-6"),
+        sky_card("CD2_1","1E-5"),sky_card("CD2_2","2.9E-4")]
+    for mode in [Alignment.Shift,Alignment.Subpixel,Alignment.Similarity] {
+        let s=RunningMean {alignment:mode}
+        s.add(a.clone())?
+        assert s.reference.image.is_none() && s.reference.list.points.len()>=3
+        assert (try s.add(blank(a.w,a.h,3))) is .Err(.Mismatch)
+        assert (try s.add(blank(a.w,a.h,1))) is .Err(.Registration(2,false))
+        assert s.count==1
+        let b=flip_chart(mode is .Similarity,false,true)
+        s.add(b.clone())?
+        let expected=stack([a.clone(),move b],mode,"mean")?
+        let result=RunningMean.finish(move s)?
+        assert expected.data==result.data
+        assert wcs_num(result,"CRVAL1")?==24.0
+        assert expected.cards==result.cards
+    }
+}
+
+test "a cached report keeps sparse votes, rejects the wrong sensor and resets on reference change" {
+    let a=blank(96,96,1)
+    let b=blank(96,96,1)
+    for i in [3700u64,4323,4913,5000] {
+        a.data[i]=4.0
+        b.data[i-96*5+13]=10.0
+    }
+    let r=RegistrationReference {}
+    for mode in [Alignment.Correlation,Alignment.Subpixel,Alignment.Shift,Alignment.Similarity] {
+        assert measured_row(mut r,a.clone(),mode,1)?==registration_row(a,a,mode,1)?
+        if mode is .Correlation { assert r.image is .Some(_) }
+        else { assert r.image.is_none() && r.list.sparse.len()==4 }
+        assert (try measured_row(mut r,blank(48,192,1),mode,2)) is .Err(.Mismatch)
+        assert measured_row(mut r,b.clone(),mode,2)?==registration_row(a,b,mode,2)?
+    }
+    let _=measured_row(mut r,blank(47,32,1),.Field,1)?
+    assert r.image is .Some(_) && r.list.points.is_empty()
+    assert (try measured_row(mut r,move b,.Field,2)) is .Err(.Mismatch)
+}

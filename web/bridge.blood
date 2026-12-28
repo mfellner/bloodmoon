@@ -63,15 +63,14 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
     let mapped = !plan.maps.is_empty()
     let count = if mapped { plan.lights.len() } else { layouts.len() }
     if aligned {
-        let ref = blank(1,1,1)
+        let ref = RegistrationReference {}
         for k in 0..count {
             let i = if mapped { plan.lights[k] } else { k }
             let a = layouts[i]
             let pixels = fits_range(data,a,0,detector_samples(a))?
             apply_map(plan,i,0,mut pixels)?
             let f = registration_frame(a,move pixels)?
-            if k == 0 { ref = move f; models.push(Transform {}) }
-            else { models.push(tile_transform(ref,f,align,k)?) }
+            models.push(register_next(mut ref,move f,align,k)?)
         }
     }
     let offset: u64 = 0
@@ -225,6 +224,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
         let n: u64 = 0
         let pixels: u64 = 0
         let ref = blank(1,1,1)
+        let report = RegistrationReference {}
         let text = "${registration_header(align)}\n"
         while pos < data.len() {
             if pos+4 > data.len() || n >= 32 { fail .Size }
@@ -241,16 +241,16 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
                 continue
             }
             prepare_light(mut f)?
-            if n == 1 { ref = f.clone() }
             if mode == 9 {
-                if n == 2 {
+                if n == 1 { ref = move f }
+                else if n == 2 {
                     if pos+size != data.len() { fail .Arguments }
                     let data = std.json.encode(residual_vectors(ref,f,align)?)
                     if data.len() >= HEADER { fail .Size }
                     let _ = put(std.bytes.of_str(data),mut out,0)?
                     return 1
                 }
-            } else { text.push("${registration_row(ref,f,align,n)?}\n") }
+            } else { text.push("${measured_row(mut report,move f,align,n)?}\n") }
             pos += size
         }
         if n < 2 { fail .Empty }
@@ -260,10 +260,7 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             for k in 0..calibration.lights.len() {
                 let f=std.mem.replace(mut frames[calibration.lights[k]],blank(1,1,1))
                 prepare_light(mut f)?
-                if k==0 {
-                    text.push("${registration_row(f,f,align,1)?}\n")
-                    ref=move f
-                } else { text.push("${registration_row(ref,f,align,k+1)?}\n") }
+                text.push("${measured_row(mut report,move f,align,k+1)?}\n")
             }
         }
         return put(std.bytes.of_str(text),mut out,HEADER)?

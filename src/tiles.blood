@@ -229,7 +229,7 @@ priv fn tile_transform(ref: Frame, f: Frame, align: Alignment, k: u64) -> Transf
         let next = target_center(f,x+k.to_f64()*dx,y+k.to_f64()*dy)?
         return Transform {dx:next.x-start.x,dy:next.y-start.y}
     }
-    if (align is .Shift) || (align is .Subpixel) || (align is .Similarity) {
+    if uses_guides(align) {
         if !compatible(ref,f) { fail .Mismatch }
         return guide_light(guides(ref),guides(f),align,k+1)?
     }

@@ -173,7 +173,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         if compose { r.order = std.text.upper(spec[0]) }
         if mode == "drizzle" && (align is .Field) { fail .Unsupported }
         if mode == "drizzle" && w*h > 3000000 { fail .Size }
-        if (align is .Shift) || (align is .Subpixel) || (align is .Similarity) { r.refs = guides(frames[0]) }
+        if uses_guides(align) { r.refs = guides(frames[0]) }
         if align is .Off { collect_grid(mut r.grid,frames[0]) }
         r.models.push(Transform {})
         return false
