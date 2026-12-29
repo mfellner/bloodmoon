@@ -16,3 +16,9 @@ Keep each original read-only. Verify identity, exposure, dimensions, instrument,
 - Inspect `starmask=0.5`, `range=0.5`, `stars=1` and `starless=1`. Measure background leakage on the same cells before injection and recovered aperture fraction on paired differences. Require FITS recombination within **two float32 steps on every sample**, including flagged data and negatives. An editable approximation is not a photometric star catalogue. Require unsafe deconvolution to refuse signed negatives or unusable kernels without changing an existing result. Check controls on CLI and Wasm.
 
 These are measurements for one frozen item. Stop once its thresholds pass. If a correctness failure appears, retain the first result and add the smallest reproducible case before any repair. No extra fields or selection by outcome.
+
+### BM-109 correctness failure
+
+Before evaluating the field, job 11674 with the `6171965` Mac CLI wrote a 17 × 17 float32 FITS of −1 with center 10⁻⁹. `stars=1` returned 0.85837305 there and `starless=1` returned −0.85837305. Adding them yielded zero, 814,313,567 float32 steps from the original. The original itself remained intact. The existing limit is two steps. Require signed mono and RGB controls with different local color contrasts. Preserve the measured decomposition wherever it meets the limit.
+
+Job 11677 reproduced the loss on opposite RGB contrasts. Job 11679 passed the new signed RGB control, exponent and subnormal checks and previous layer test. The CLI witness retained 4 × 10⁻⁹ in the star layer and −2.9999998 × 10⁻⁹ in the background. Reopening and adding returned 1.0000001 × 10⁻⁹, one step from the original. Require both web modules and field replay before closing anything.
