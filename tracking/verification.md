@@ -934,3 +934,11 @@ Jobs 12114–12115 at `23ac21e`. The first disk listing had the options in the w
 ### BM-109 · field decision
 
 Jobs 11674–11687, 11787–11791, 11810–11836, 11895, 12187, 12195, 12200–12202 and 12210. [Both first failures, repairs and frozen measurements](tarantula.md#bm-109-decision). Mac and web suites passed on `44a52ab`. All 128 reserved injection pairs measured. Worst whole-field mean flux bias 0.002244% absolute, width within 0.16%, lower low-structure RMS, every recombined sample within one step. The small sky changes and very low stellar aperture fraction limit interpretation. **115/131, 16 open, 0/4 final checks.** Next check the [Helix calibration and matched reductions](helix.md) and retain the independent SWEEPS reference failure under BM-087.
+
+### BM-102 · recent RU149 products
+
+Jobs 12069, 12075 and 12084. No corrected archive version found for the original twelve files. The [sealed recent pair](standards.md#bm-102--check-for-a-corrected-archive-product) at `23ac21e` matched both provider digests, but all ten HDUs lacked both required checks. Keep the missing evidence separate from the magnitude and color results. No refit or replacement. Continue the separate Didymos workflow.
+
+### Integrated local Mac and web check
+
+Job 12205 at `fbdef8be96dadbdc7486d3ef3d3a8a7930e6dad4`. `make mac-test web-test` passed, 401 of 401 tests and zero lint findings. Mac executable SHA-256 `bf758d12c6276347b52d7df372a9368a13cf76aa8a49e69ddc7fa5957ee68d46`. Wasm SHA-256 `06988347cdd889c3cccf6330b188e82559c153c1fa8e8db94a2165e7da2cdc31`. Integrated the reserved detail decision after that suite, with no executable changes. Local main `56867c9`. Next repeat full Sutherland selection, calibration and export from the complete input list with those binaries. No remote verification in this iteration.
