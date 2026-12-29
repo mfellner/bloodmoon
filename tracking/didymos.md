@@ -53,3 +53,17 @@ Use [the integrity check](../tests/didymos_files.py) after the [clock audit](../
 ```sh
 python3 -B tests/didymos_files.py "$cache" w "$work/w.json" --fetch
 ```
+
+## Detector reference before the first measured position
+
+Use the [signed single-plane CLI audit](../tests/didymos_cli.py). Require unchanged physical values and metadata after conversion, full FITS reopen and a second identical copy. Compare the stored bits, including the sign of zero. Exercise collision and a short last word. Converted FITS omit source checksums. The original acquisition audit verifies both cards before any use.
+
+For each [position](../tests/didymos_positions.py), read the primary TPV WCS using Astropy. Compare against the same independent Gaia DR3 grid and previously fixed [Apophis reference](../tests/apophis_positions.py). Fit the 24 brightest eligible controls on the chip more than 25 pixels from the predicted asteroid. Require ≥12 usable controls. Retain the stellar-only leave-one-out tests, target identity, secondary veto and profile limits. Track residuals relative to the first actual detector centroid. Quantify the absolute and first-relative effects of both timing and site discrepancies separately. Never choose the time model by its agreement with the tracking results.
+
+These calibrated planes have gain one, a sky pedestal and no per-pixel error or bad pixel extension. Assume variance max(z, 0) + RDNOISE² using calibrated counts z. Mask samples at or above the lesser of SATURATE and MAXLIN. No variance rescaling against the field residuals. Record unmodeled calibration error, residual bad pixels, correlated noise and unknown shutter latency. Job 11310. [Planted TPV field](../tests/didymos_controls.py) passed signed, variance and nonlinear cases, with 24 controls. A target shifted by 2.2 pixels failed identity. A nonlinear central sample failed the mask requirement. Neither changed any field fit.
+
+```sh
+python3 -B tests/didymos_controls.py
+python3 -B tests/didymos_cli.py "$cli" "$cache" w "$work/w.json" "$work/w-cli.json"
+python3 -B tests/didymos_positions.py "$cache" w "$work/w.json" "$work/w-positions.json"
+```
