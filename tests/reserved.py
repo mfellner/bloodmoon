@@ -24,6 +24,7 @@ from flip import detections, guides, highpass, match, measure
 
 # Canonical header inventory hashes include SHA-256 for each complete FITS.
 NIGHTS = {
+    'tres1': ('f65afd3f8eab5793f99cff580d8c80733d39da0a9f8af9f7194b3bd90de14df8', 112, '2016-07-10'),
     'hat4000': ('5972d639081e22f220570baac1a59895b2d74ddfebae3701d4a6791c3cbac405', 368, '2017-10-05'),
     'hat11000': ('2e8e6d85e7f4243eac112aecd2a2fcbed922709ef373da80fd4c01f1e9297079', 311, '2017-10-05'),
     'wasp11': ('d8ca55bff434e1083fc8ef3d898273f8c593d08e842457ec67d42459f189244d', 313, '2017-10-08'),
@@ -63,7 +64,7 @@ def inventory(name, root, out):
     for filename, _, kind, _, day, length in rows:
         role = kind[0]
         if role == 'L':
-            assert day == date and length == 60
+            assert day == date and length == (120 if name == 'tres1' else 60)
         files[role].append(root/filename)
     assert len(files['L']) == count
     print(name, 'verified inventory', len(rows), 'lights', count, 'night', date)
@@ -78,11 +79,11 @@ def calibrate(cli, name, files, out):
     inputs = files['L']
     lights = [inputs[0], inputs[len(inputs)//2], inputs[-1]]
     flats = files['F']
-    options = {'wasp11': [3.5, 5.], 'hat4000': [14.], 'hat11000': [17.], 'nunki36': [None]}[name]
+    options = {'tres1': [6.], 'wasp11': [3.5, 5.], 'hat4000': [14.], 'hat11000': [17.], 'nunki36': [None]}[name]
     failures = []
     for duration in options:
         trial = [p for p in flats if duration is None or fits.getheader(p)['EXPTIME'] == duration]
-        assert len(trial) == (5 if duration else 1)
+        assert len(trial) == (11 if name == 'tres1' else 5 if duration else 1)
         paths = lights + files['B'] + files['D'] + trial
         roles = 'LLL' + 'B'*len(files['B']) + 'D'*len(files['D']) + 'F'*len(trial)
         flag = '--masters=median:median:median'
@@ -308,7 +309,7 @@ def run(args):
     failures = calibrate(cli, args.name, files, out)
     with tempfile.TemporaryDirectory(prefix='masks-', dir=out) as folder:
         failures.extend(evaluate(cli, files['L'], out, Path(folder)))
-    if args.name.startswith('hat'):
+    if args.name.startswith('hat') or args.name == 'tres1':
         with (out/'orientation.csv').open() as f:
             if not any(r['orientation'] == 'flipped' for r in csv.DictReader(f)):
                 failures.append('no confident flip')
