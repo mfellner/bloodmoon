@@ -207,3 +207,32 @@ python3 tests/apophis_means.py "$bin" "$work/all" "$work/precise" "$work/means-p
 Packaged CLI SHA-256 `1fa9aa8fc071c48a77de2ecd097b135618f9357c8373b08619a585978230e9b5`. The [master hashes](#field-review-cancel-and-retry) were unchanged. Integrated Mac and web suites passed 351 tests, zero lint, packaging, relocation, renders, both WebAssembly builds and worker checks. Native and both Wasm paths matched all synthetic CSVs, including calibrated and uncalibrated tiny shifts. The range engine repeated all eight kb88 cases. Chrome and touch WebKit repeated the two field cases each, with exact CSV and FITS and cancellation in 38.13–45.26 ms.
 
 The first offscreen compact Mac run passed cancellation, retry, CSV and every pixel after reopening. Its FITS digest differed. A repeat isolated an additional HISTORY card describing generic export choices. Preserve both the failure and the original metadata in the next check. No validation pixels opened.
+
+### Save and reopen the same master
+
+Local 114 after `19db045`. Mac Save master now uses the stack writer on the original integrated frame. It keeps existing header records and bypasses the photo export step. The [regression](editor-controls.md#save-the-integrated-file--local-114) reproduced the extra history entry before the fix. Keep ordinary export settings, history and original-file protection.
+
+The [driver](../tests/apophis_mac.py) builds an [offscreen Mac scene](../tests/apophis_mac.blood.in) with real worker, files and publication. Only the save-panel replies are simulated. Select light two, pin light three, retain detail view and centre, mark the target and use UTC. Inject P and Escape while a report is in flight, then immediately retry. Do the same for registration. Preserve the previous image and review state. Cancel Save master, retry with incompatible photo preferences, reopen the result and compare the entire CSV and FITS to the executable. Require p95 paint, submission and save below 100 ms and cancel and worker stop below 500 ms. Check every source digest at entry and exit.
+
+```sh
+python3 tests/apophis_mac.py "$bin" "$work/all" "$work/precise" "$work/means-precise" "$work/mac"
+```
+
+| Run | Paint p95, ms | Slower cancel, ms | Worker stopped, ms | Save, ms | Peak RSS, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 28, compact | 2.407 | 13.306 | 17.743 | 16.949 | 208,977,920 |
+| 28, default | 4.052 | 13.447 | 18.440 | 21.739 | 217,989,120 |
+| 18, compact | 2.946 | 10.487 | 15.477 | 10.145 | 208,617,472 |
+| 18, default | 3.338 | 13.114 | 18.114 | 23.902 | 216,825,856 |
+
+Single integrated runs per layout. Save includes the simulated cancellation. Timings omit user deliberation and do not establish native panel accessibility. The controls compare file content as well as pixels. All four outputs had the matching [full or gap hash](#field-review-cancel-and-retry), including after reopening. Local Chrome and emulated touch WebKit repeated both cases with cancellation in 36.85–43.00 ms. All 12,472,536 samples still matched the independent calculation.
+
+Packaged executable SHA-256 `a4a10aaef9944ec1d33d597483242b6332a1ecf37117c6e3cdfa4b84cea10b06`. Integrated suites passed 352 tests, zero lint, packaging, relocation, both headless renders, Wasm, worker and prior tracking cases. macOS logged a sandbox extension warning on the relocated copy before writing both verified renders. This is a local ad hoc bundle, with distribution and clean-install checks outstanding.
+
+### Matching Siril · development protocol
+
+Keep kb82, kb27 and kb24 unopened. Develop the runner on manufactured sources and kb88. Test both a signed mean without alignment and a moving-target mean. Limit the comparison to the scriptable portion of [Siril 1.4.6](https://siril.readthedocs.io/en/stable/Commands.html). Its [comet workflow](https://siril.org/tutorials/comet/) has additional GUI steps. A single `seqpsf` invocation did not emit every position. Instead run PSF per light within a 25 × 25 box at the common two-mark prediction. Test X and Y axis conventions independently. Require a centroid per light. Use only these measurements for an externally prepared Siril shift sequence, followed by linear resampling and mean with no normalization or rejection. Label manual and external assistance explicitly. Never insert the independent fit or Blood Moon shifts into that sequence. Use direct `stack mean` on the same unaltered inputs in Blood Moon.
+
+Check both position sets with the [existing procedure](#independent-positions-before-opening-the-other-cameras) and the frozen 0.5-pixel limit. Retain all failed attempts. Compare the signed means and their range, including zeros and negatives, to an independent implementation before comparing sky noise. A four-image pilot loaded by Siril scaled the original samples by 1/65535. Multiplication by 65535 restored the first resampled image within 0.001 input unit. The input and resampled files had negative samples but the mean had none. Test this conversion on known inputs. Record clipping separately. Measure aperture flux, width, scatter in empty apertures, sky uniformity and uncertainty. Keep all steps and measurement settings fixed before opening the other cameras.
+
+On validation, time at least five repetitions per camera, case and application, alternating order with the same cache policy. Include script creation and external coordination in elapsed time. Report individual engine peak RSS separately from driver overhead, generated file sizes, latency and input hashes. Compare only matched stages. A difference in output scaling, an unresolved identity, a lost image, failed accuracy or unmeasured interaction blocks a superiority claim.

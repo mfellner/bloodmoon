@@ -149,8 +149,13 @@ priv fn export_one(mut s: Studio, master: bool = false) needs { FilePublication,
     if source_path(s,path) { fail .Exists }
     if std.text.lower(std.path.extension(path) ?? "") != ext { fail .Format }
     let replace=std.sys.Fs.exists(path) ?? { fail .Write }
-    write_output(path,export_image(s,master),o,replace)?
-    if master { s.receipt = "" }
+    if master {
+        // Use the same signed FITS writer as the stack command. The master
+        // already has its cards and never passes through export settings.
+        if s.original.is_empty() { save(path,s.frame,replace)? }
+        else { save(path,s.original[0],replace)? }
+        s.receipt = ""
+    } else { write_output(path,export_image(s),o,replace)? }
     s.output.directory = std.path.parent(path) ?? ""
     s.status = "Exported  ·  ${std.path.file_name(path) ?? "Image"}"
     if (try store_preferences(s)) is .Err(_) { s.status = "Exported · settings could not be saved" }

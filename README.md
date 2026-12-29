@@ -159,7 +159,7 @@ Drop a local image on the Mac window to open it. For several exposures, a folder
 
 For sky coordinates in the final FITS, choose a solved light as the reference and register on fixed stars. The [master inherits its reference grid](tracking/sky-geometry.md#registered-masters), including the matching scale for 2× drizzle. Check known stars on the reopened master. No alignment and moving-target stacks leave the sky solution unset.
 
-After integration, choose **Save master** for a 32-bit FITS copy before edits, **Develop result** to adjust the image, or **Review frames** to revisit the same selection. Saving a master on Mac bypasses your usual crop, binning, channel and format preferences. In the web editor, check the suggested filename and confirm the download.
+After integration, choose **Save master** for a 32-bit FITS copy before edits, **Develop result** to adjust the image, or **Review frames** to revisit the same selection. Saving a master on Mac writes the original integrated FITS with its existing header. It bypasses crop, binning, channel and format preferences. Use **Export** for a derivative with your chosen settings. In the web editor, check the suggested filename and confirm the download.
 
 Use **Frames** to choose lights and calibration frames. On Mac choose **Include all** or **Exclude all** for the whole list. **Clear list** removes all rows and leaves the files on disk. **Quality** compares exposures and filters the list. **Setup** controls alignment, residuals and integration. You can move between them without leaving the selected frame. If every included light has a valid EXPTIME, the footer totals the exposure time. Calibration and excluded frames never contribute.
 

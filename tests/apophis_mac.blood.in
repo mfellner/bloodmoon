@@ -1,0 +1,125 @@
+namespace bloodmoon
+
+// Offscreen Mac scene, real worker and files, simulated panel replies.
+// Retry immediately so the old reply must drain before the new job runs.
+priv fn target_trial(a:[str],work:std.sync.Channel<StackWork>,results:std.sync.Channel<StackWork>,
+    stop:std.sync.Atomic<bool>)
+    needs {FilePublication,std.tasks.Tasks,ui.WindowHost,ui.desktop.Host,ui.desktop.MemoryDesktopCtrl,
+        std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let compact=a[0]=="compact"
+    let width:f32=if compact {760.0} else {1170.0}
+    let height:f32=if compact {590.0} else {800.0}
+    let sh=ui.Window.open(width,height,"Motion",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene=ui.Scene.open<Msg>(1536,width,height)
+    let s=Studio {frame:blank(16,16,1),name:"Previous",path:"previous.fit",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    s.frame.data[0]=-12.0
+    s.page=1
+    s.align=.Track(0.0,0.0)
+    s.mode=0
+    let n=std.num.parse_u64(a[1]) ?? 0
+    if n<3 || n+4>a.len() { fail .Arguments }
+    add_exposures(mut s.review,a[4..4+n])?
+    s.review.current=1
+    s.review.reference=2
+    s.review.pane=2
+    s.review.timed=true
+    s.review.motion=a[2].clone()
+    s.review.anchor=a[3].clone()
+    s.review.detail=true
+    s.review.cx=0.25
+    review_preview(mut s.review,s.align,mut sh)
+    let old=s.frame.data.clone()
+    let waiting=false
+    let total=std.time.Timer.start()
+    for report in [true,false] {
+        let start=std.time.Timer.start()
+        if report { ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("motion.csv")) }
+        action(mut s,if report { .Report } else { .Integrate })?
+        print_line("Submit,${start.elapsed_ns()}")?
+        if !s.job.active { std.sys.Stdio.eprintln(s.review.notice); fail .Mismatch }
+        let stage=0u64
+        let sent=0u64
+        let last=0u64
+        let goal=if report { "Checking alignment · light" } else { "Registering light" }
+        while s.job.active {
+            if total.elapsed_ns()>90000000000 { fail .Mismatch }
+            let turn=std.time.Timer.start()
+            let changed=background_stack(mut s,mut waiting,work,results,stop)
+            if stage==1 && !waiting {
+                print_line("Stopped,${total.elapsed_ns()-sent}")?
+                stage=2
+            }
+            if changed || total.elapsed_ns()-last>16000000 {
+                if s.dirty { refresh(mut s,mut sh) }
+                scene.invalidate()
+                let kind=scene.step_host_with(s,mut sh,draw)
+                if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+                last=total.elapsed_ns()
+                print_line("Paint,${turn.elapsed_ns()}")?
+            }
+            if report || s.job.active {
+                if s.frame.data!=old || s.page!=1 || s.review.current!=1 || s.review.reference!=2 ||
+                    !s.review.detail || s.review.cx!=0.25 || !s.review.timed ||
+                    s.review.motion!=a[2] || s.review.anchor!=a[3] { fail .Mismatch }
+            }
+            if stage==0 && waiting && progress(s.job).starts_with(goal) {
+                let cancel=std.time.Timer.start()
+                scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
+                if !s.job.paused || background_stack(mut s,mut waiting,work,results,stop) { fail .Mismatch }
+                scene.input_with(mut s,.Key {key:.Escape},draw,change)
+                sent=total.elapsed_ns()
+                if s.job.active || s.frame.data!=old || !s.receipt.is_empty() { fail .Mismatch }
+                if report && file_stamp("motion.csv").is_some() { fail .Mismatch }
+                scene.invalidate()
+                let kind=scene.step_host_with(s,mut sh,draw)
+                if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+                print_line("Cancel,${cancel.elapsed_ns()}")?
+                stage=1
+                if report { ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("motion.csv")) }
+                action(mut s,if report { .Report } else { .Integrate })?
+                if !s.job.active || s.job.display.pending { fail .Mismatch }
+            }
+            if waiting && (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
+        }
+        if waiting || stage!=2 { std.sys.Stdio.eprintln("stage $stage · ${s.review.notice}"); fail .Mismatch }
+        if report {
+            if !s.review.notice.starts_with("Saved motion report") || file_stamp("motion.csv").is_none() { fail .Mismatch }
+            print_line("Report,${start.elapsed_ns()}")?
+        } else {
+            if s.receipt.is_empty() || s.page!=2 { std.sys.Stdio.eprintln(s.review.notice); fail .Mismatch }
+            print_line("Stack,${start.elapsed_ns()}")?
+        }
+    }
+    s.output=Output {source:0,format:0,bin:2,crop:"1,2,3,4"}
+    let saving=std.time.Timer.start()
+    action(mut s,.SaveMaster)?
+    if s.receipt.is_empty() { fail .Mismatch }
+    ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("master.fits"))
+    action(mut s,.SaveMaster)?
+    print_line("Export,${saving.elapsed_ns()}")?
+    if !s.receipt.is_empty() || s.output.bin!=2 || s.output.crop!="1,2,3,4" { fail .Mismatch }
+    let f=load("master.fits")?
+    if f.w!=s.frame.w || f.h!=s.frame.h || f.data!=s.frame.data { fail .Mismatch }
+    sh.close()
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,ui.WindowHost,ui.desktop.Host.Memory,std.tasks.PoolTasks} {
+        let work=std.sync.Channel.new<StackWork>(1)
+        let results=std.sync.Channel.new<StackWork>(1)
+        let stop=std.sync.Atomic.new(false)
+        let code=0u8
+        scope {
+            let worker=fork { stack_worker(work,results,stop) }
+            let result=try target_trial(std.os.args(),work,results,stop)
+            stop.store(true,.Release)
+            std.sync.Channel.close(work)
+            std.sync.Channel.close(results)
+            std.tasks.Task.join_ok(move worker)
+            if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
+        }
+        std.sync.Channel.release(move work)
+        std.sync.Channel.release(move results)
+        code
+    }
+}

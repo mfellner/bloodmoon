@@ -1788,3 +1788,44 @@ test "Mac stack setup returns focus to alignment and keeps reports and combine v
         assert !s.review.choosing && scene.eph.focus==method
     }
 }
+
+test "Save master keeps the integrated FITS bytes and export records its own history" {
+    provide { FilePublication,std.sys.MemFs,ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let card="HISTORY Observing run"
+        card.push(std.text.repeat(" ",80-card.len()))
+        s.frame.cards=[sky_card("BUNIT","'electron'"),card.clone()]
+        s.frame.data[0]=-1.5
+        let baseline=s.frame.clone()
+        save("/input.fit",baseline,false)?
+        let expected=std.sys.Fs.read("/input.fit")?
+        let _=s.stack_sources.insert("/input.fit")
+        s.output=Output {format:0,source:3,bin:2,crop:"1,2,3,4",metadata:false}
+        for edited in [false,true] {
+            if edited {
+                s.original=[baseline.clone()]
+                s.frame.data[0]=42.0
+                s.frame.cards.clear()
+            }
+            s.receipt="Master"
+            action(mut s,.SaveMaster)?
+            assert s.receipt=="Master"
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/input.fit"))
+            assert (try action(mut s,.SaveMaster)) is .Err(.Exists)
+            assert s.receipt=="Master" && std.sys.Fs.read("/input.fit")?==expected
+            let path=if edited { "/second.fits" } else { "/first.fits" }
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some(path.clone()))
+            action(mut s,.SaveMaster)?
+            assert s.receipt.is_empty() && s.output.bin==2 && !s.output.metadata
+            assert std.sys.Fs.read(path)?==expected
+            let master=load(path)?
+            assert master.data==baseline.data && master.cards.contains(card)
+        }
+        let o=Output {format:4,source:1}
+        write_output("/export.fits",baseline.clone(),o,false)?
+        let exported=load("/export.fits")?
+        assert exported.data==baseline.data && exported.cards.contains(card)
+        assert exported.cards[exported.cards.len()-1].starts_with("HISTORY Blood Moon")
+        assert std.sys.Fs.read("/export.fits")?!=expected
+    }
+}
