@@ -54,8 +54,12 @@ def one(cli,siril,pair,folder,reverse,mode):
     assert before==[omega.sha(p) for p in pair]
     (folder/'local.cfg').touch()
     script=SCRIPT if mode=='sip' else SCRIPT.replace(' -disto=image','')
+    if mode=='joint':
+        assert len(paths)>2
+        script=script.replace('rej 3 3','mean none')
     (folder/'compare.ssf').write_text(script)
-    ours=[cli,'stack','mean','blood.fit','--star-field' if mode=='stars' else '--field',*paths]
+    option={'stars':'--star-field','joint':'--joint-field'}.get(mode,'--field')
+    ours=[cli,'stack','mean','blood.fit',option,*paths]
     theirs=[siril,'-d',folder,'-i',folder/'local.cfg','-s',folder/'compare.ssf']
     result={}
     for name in (['siril','blood'] if reverse else ['blood','siril']):
@@ -67,8 +71,13 @@ def one(cli,siril,pair,folder,reverse,mode):
             text=log.read_text()
             assert ('Distortion data is valid and will be used' in text)==(mode=='sip')
             if measure_result['success']:
-                assert '2 images have been stacked' in text
+                assert re.search(rf'\b{len(paths)} images have been stacked',text), 'Incomplete stack'
                 assert 'Pixel rejection in channel #0: 0.000% - 0.000%' in text
+                if mode=='joint':
+                    assert 'Not using rejection for stacking' in text
+                    for label,setting in [('Pixel combination','average'),('Input normalization','none'),
+                                          ('Output normalization','disabled'),('Pixel rejection','none')]:
+                        assert re.search(label+r' [ .]+ '+setting+r'\b',text)
         log.rename(folder/(name+'.log'))
         assert before==[omega.sha(p) for p in paths]
         generated=[p for p in folder.iterdir() if p.name not in prior and not p.name.endswith('.log')]

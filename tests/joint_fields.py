@@ -56,7 +56,7 @@ def exclude(detectors,links):
     return use
 
 
-def assess(cli,detectors):
+def assess(cli,detectors,coverage=None):
     images=[r[0]/'input.fit' for r in detectors]
     assert all(not WCS(fits.getheader(p)).has_celestial for p in images)
     summary,edges=js.evaluate(cli,images,(1014,1014))
@@ -85,8 +85,9 @@ def assess(cli,detectors):
         masks=list(omega.regions(a))
         ok&=any(m.any() for m in masks[:4]) and masks[-1].any()
         corners=[]
-        for m in masks[:4]:
+        for quadrant,m in enumerate(masks[:4]):
             if m.any():
+                if coverage is not None:coverage.add(quadrant)
                 delta=np.percentile(after[m],95)-min(np.percentile(e[m],95) for e in baselines)
                 corners.append((int(m.sum()),round(float(delta),6)))
                 ok&=delta<=0

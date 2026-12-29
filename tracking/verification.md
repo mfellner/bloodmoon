@@ -480,3 +480,7 @@ Local 94 clean `a42751fd` passed the [integrated rerun](joint-sequences.md#local
 ## Local 96 · Long registered jobs
 
 [Reusing the star index and limiting work between turns](joint-sequences.md#local-96--reusing-a-star-index) reduced the slowest p95 to 9.60 ms on 60 repeated lights. All four offscreen cancellation, session and reopen checks passed. Five alternating pairs gave 7.59% and 6.97% raw peak growth from six to sixty for Mean and Weighted. Cross-version replay and two missing tiles reproduced both files exactly. 315 tests, zero lint, all 16 photo regions matched, nine of nine development lights passed. Earlier failures and measured ranges remain in the ledger. Next freeze independent acquisition checks and measure the remaining methods. No remote release or CI.
+
+## Local 97 · Independent comparison
+
+Freeze [the seven-product comparison](joint-sequences.md#local-97--independent-visits-frozen-before-retrieval) at `c7474c3`. The development script and Siril controls pass. Retrieve the held-out products only after committing this plan and record their hashes. Separately, [three compact failures](joint-sequences.md#local-98--combination-failures-before-repair) require gathering and yielding within an output tile. Synthetic or repeated tests cannot replace validation on new observations.

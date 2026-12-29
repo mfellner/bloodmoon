@@ -55,12 +55,16 @@ def verify(p,r):
 
 def download(cache,split,fetch):
     rows,_=manifest(split)
+    return fetch_products(cache,rows,fetch,BASE/'tucanae-sha256.json')
+
+
+def fetch_products(cache,rows,fetch,known):
     cache.mkdir(parents=True,exist_ok=True)
-    known=BASE/'tucanae-sha256.json'
     hashes=json.loads(known.read_text()) if known.is_file() else {}
     receipts={}
     for r in rows:
         key=r['id']
+        assert len(key)==9 and key.isascii() and key.isalnum() and key.startswith('ib6v')
         p=cache/(key+'_flt.fits')
         if fetch and not p.exists():
             if shutil.disk_usage(cache).free<9*1024**3:
