@@ -90,3 +90,9 @@ Job 10467 used the 56-file development receipt and the same three-light, 49-cali
 | Similarity | 237,847 → 226,040 | 94–188 → 94–97 | 11,025 | `033cdfdda9d25ba91445414a4ef397dc7de7c16a6170993e7d814c1161c203e0` |
 
 The ordinary binary does not emit counters. The two measured decreases meet the repeated-decoding part of BM-120. Interactive memory and slower storage remain open.
+
+## Interactive output protocol · BM-120
+
+The older compact [camera trial](../tests/camera_ui.blood.in) exited after restore and render. Its log had no peak RSS (10807), and no compact master existed (10810). Remove that early exit. Measure each complete headless Metal process with `/usr/bin/time -l` under the existing isolated process-group cleanup. Keep wall time, peak resident bytes, phase cancel times, shape, output digest and loaded file count. Require matching saved sessions between both windows, exact master and all existing pause, cancellation, retry and reopen checks. The first run used an obsolete receipt (10814) and then an unmatched session, correctly refused (10816). The corresponding fixture and session passed both layouts (10819). [First real check](ngc896.md#h-alpha-session-and-compact-mac-recovery), job 10822.
+
+Before scaling, retain the original one- and ten-night 1024 × 1024 fixture, weighted off and shift mean, signed NumPy reference within one step and exact CLI bytes. Measure the live Stack host including setup, cancel, retry and export with identical settings per size, one warm-up and five alternating pairs. Use compact and default. Preserve all manifest overhead, require the ten-night median and maximum RSS below 110% of their one-night counterparts, keep the 500 ms cancellation ceiling and check original digests after testing. Record whole-process peak rather than inferring a memory budget from a single allocation. Keep the 61 MP run separate and leave slower physical media open.

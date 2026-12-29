@@ -844,3 +844,7 @@ Jobs 10663 and 10680 reproduced [all 61,018,176 signed pixels on desktop](large-
 ### BM-102 and BM-128 through BM-130 · Teide reductions
 
 Jobs 10785, 10789, 10795, 10798 and 10803 checked [both Teide selections](2024-on.md#teide-comparison-and-recovery), including original digests after replay. Both unaligned means were exact in Blood Moon. No verified endpoints. No substitute marks or registered claim.
+
+### BM-052, BM-062 and BM-120 · Both Mac sizes
+
+Jobs 10802, 10807, 10810, 10812, 10814, 10816, 10819 and 10822. [H-alpha through both browsers and Metal](ngc896.md#h-alpha-session-and-compact-mac-recovery), including [early return found in the prior compact test](many-nights.md#interactive-output-protocol--bm-120). Next run the ten-night and full-resolution controls without changing the existing limits. No physical interaction inferred.

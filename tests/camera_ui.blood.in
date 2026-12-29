@@ -37,7 +37,6 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,reg
     if s.review.rows[pin+1].metrics.is_empty() { fail .Mismatch }
     let kind=scene.step_host_with(s,mut sh,draw)
     let _=sh.present(mut scene,kind,scene.wants_frame())
-    if compact { sh.close(); return }
     let old=s.frame.data.clone()
     if !registered {
         let _=change(mut s,.Review(.TrimSection),ui.Cmds.new<Msg>())

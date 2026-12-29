@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from camera_inputs import digest
+from lco import measure
 from sutherland_ui import build
 
 
@@ -45,6 +46,26 @@ def checkpoint(cli, paths, trial, expected):
     print('Checkpoint replay, shifted crop, excluded substitution and collision controls passed')
 
 
+def verify_host(trial, session, expected, registered):
+    assert (trial/'view.png').stat().st_size
+    saved = json.loads((trial/'saved.bmoon').read_text())
+    original = json.loads(session.read_text())
+    assert len(saved) == len(original) == (5 if registered else 6)
+    for i in (0, *range(2, len(original))):
+        assert saved[i] == original[i], i
+    lines = (trial/'run.log').read_text().splitlines()
+    cancelled = [line.rsplit(',', 1) for line in lines if line.startswith('Cancel ')]
+    phases = ['Measuring flats', 'Combining pixels']
+    if registered:
+        phases[1:1] = ['Building masters', 'Registering light']
+    assert [s for s, _ in cancelled] == ['Cancel '+phase for phase in phases]
+    for label, ns in cancelled:
+        print(trial.name, label, round(int(ns)/1e6, 2), 'ms')
+        assert 0 < int(ns) <= 500_000_000
+    assert digest(trial/'result.fit') == expected
+    return {label: int(ns) for label, ns in cancelled}
+
+
 def main(cli, session, raw, case, work):
     work.mkdir()
     receipt = json.loads((case/'check.json').read_text())
@@ -62,23 +83,15 @@ def main(cli, session, raw, case, work):
                 '--headless-render', 'view.png', '--frames', '8192', '--'+size]
         if registered:
             args.append('--registered')
-        with (trial/'run.log').open('x') as log:
-            subprocess.run(args, cwd=trial, stdout=log, check=True, timeout=1800)
-        assert (trial/'view.png').stat().st_size
-    saved = json.loads((trial/'saved.bmoon').read_text())
-    original = json.loads(session.read_text())
-    assert len(saved) == len(original) == (5 if registered else 6)
-    for i in (0, *range(2, len(original))):
-        assert saved[i] == original[i], i
-    cancelled = [line.rsplit(',', 1) for line in (trial/'run.log').read_text().splitlines() if line.startswith('Cancel ')]
-    phases = ['Measuring flats', 'Combining pixels']
-    if registered:
-        phases[1:1] = ['Building masters', 'Registering light']
-    assert [s for s, _ in cancelled] == ['Cancel '+phase for phase in phases]
-    for label, ns in cancelled:
-        print(label, round(int(ns)/1e6, 2), 'ms')
-        assert int(ns) <= 500_000_000
-    assert digest(trial/'result.fit') == receipt['sha256']
+        seconds, peak = measure(args[0], trial, 'run', args[1:])
+        assert peak > 0 and seconds > 0
+        latency = verify_host(trial, session, receipt['sha256'], registered)
+        stats = dict(seconds=seconds, peak_rss=peak, cancel_ns=latency,
+                     frames=len(paths), shape=receipt['shape'], sha256=receipt['sha256'])
+        with (trial/'run.json').open('x') as out:
+            json.dump(stats, out, indent=2)
+            out.write('\n')
+    assert (work/'compact/saved.bmoon').read_bytes() == (work/'default/saved.bmoon').read_bytes()
     subprocess.run([cli, 'session', 'stack', 'saved.bmoon', 'replay.fit', *paths],
                    cwd=trial, timeout=1500, check=True)
     assert digest(trial/'replay.fit') == receipt['sha256']
