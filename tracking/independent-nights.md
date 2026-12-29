@@ -135,3 +135,28 @@ Before downloading full images the [frozen plan](m83-plan.json) yielded 191 non-
 Start with the 76 development lights and candidate masters in the admitted grid and time range. Check all remaining exclusions by headers. Distinguish files actually opened by the application from the independent header survey. Keep enough free space for the host. Include a wrong grid, wrong filter, wrong time, wrong dark duration and missing group as negative controls. H-Alpha cannot qualify as a complete matched-dark workflow on this acquisition. Do not double the 300 s dark, silently omit it or count this as an independent narrowband success.
 
 For each eligible filter use the same median and float64 mean protocol as Sutherland, with one read. Freeze the software and tests before retrieving any reserved lights. Require exact decoded integers, no false inclusions or exclusions, at most one float32 rounding step on all calibrated samples, exact resumed output and an unchanged input roster. Measure timing and memory independently of the 2400 × 2400 camera. The browser's 12 MP limit precludes these originals. Keep the platform gap visible.
+
+## M83 common rectangle on development data
+
+The B pilot had nine 300 s lights across midnight, 15 bias frames, five darks and five B flats. The untrimmed detector mean was correctly refused for a non-positive divisor. All 2,096,140,800 original integers matched Astropy. A `trimsec` round trip on `c7474c3` lost `SATURATE`. The camera also supplied `MAXLIN`, `RDNOISE` and `DARKCURR`. The new geometry test uses distinct limits, values above saturation and a second FITS read. All four cards must survive and obsolete sections must disappear. The corrected B pilot preserved all of them and matched 2,079,830,592 camera-trimmed integers. That grid still **failed** calibration.
+
+Use `tests/m83.py --band grid` to read just the 15 biases and twenty flats. The following counts are independent medians measured in storage order with Astropy and NumPy on the original camera rectangle. No science light contributes. All four invalid footprints span rows 0 through 6387 inclusive.
+
+| Filter | Divisors ≤0 | First and last affected columns, zero-based | Range of median flat minus median bias, ADU |
+| --- | ---: | --- | ---: |
+| B | 47,088 | 0–23 | −85 to 48,448 |
+| V | 49,493 | 0–23 | −80 to 65,045 |
+| rp | 49,968 | 0–23 | −72 to 65,046 |
+| H-Alpha | 48,826 | 0–23 | −53 to 65,047 |
+
+Freeze `trimsec=24,0,0,0` for this acquisition, including every validation and combined run. The intersection with the published section is FITS `[25:9576,35:6422]`, or `raw[34:6422,24:9576]` in NumPy. It retains 61,018,176 pixels, 9552 × 6388, with 153,312 removed from the camera section. Retain the original and header-only failures as controls. Never edit a section card, replace a zero with an epsilon or trim in response to a validation result. This rectangle applies only to this camera and acquisition. Count saturated lights and flats separately. Pixel agreement with a detector calculation cannot establish photometric validity of saturated samples.
+
+Six negative controls on the local candidate stopped with no output. These used a 2400 × 2400 center window, the following night's dark, a different filter, a light without its flat group, a 300 s dark for 600 s H-Alpha and calendar-date grouping across midnight. The first two controls decoded 5,760,000 and 61,651,200 samples exactly. There is still no matched 600 s dark, so H-Alpha is a negative control for calibration.
+
+### M83 blue development pilot
+
+Run `python3 tests/m83.py CLI CACHE NEW_DIR --band B --mac` on the public data. Use `--fetch` to retrieve only the pinned receipts in [the input inventory](m83-files.json) and `--band all` to include V, rp, the six negative controls and all four master-flat inspections. [Window exclusions](m83-windows.json) come from the development header survey. Keep at least 22 GiB free after download and use a local scratch volume. The CLI and the offscreen Mac harness should be built from identical sources. No frame or archive access token belongs in the repository.
+
+Development CLI `72a9f7907a018fdafa66be27400bd983c26c33791da071e7cd9a37c4d3df2e9f` decoded all 2,074,617,984 integers within the fixed rectangle exactly. The NumPy comparison found zero differences in 61,018,176 output pixels, including 11,676 negative results. There were 19,966 input light samples at or above 60,000 ADU. Calibration took 11.314 s with 32,489,472 peak bytes during other local work. This was an exploratory run. The two Mac sizes both stopped and retried, retained the earlier image on a wrong flat and preserved the selection, lock and view across two session opens. The slowest verification turn was 57.68 ms. Cancellation during combination took 8.53 and 8.27 ms. Each Mac export, CLI restart and subsequent replay matched `f30eb7a019cf16131a28106da56851e10eaafba283e94d795ae4e7d3a32af301`. A collision, reordered files, new settings, a changed input and a corrupt tile were refused.
+
+Next run all eligible development groups on the integrated revision and retain their results before freezing validation. Do not mix the 35 reserved lights into this pilot.

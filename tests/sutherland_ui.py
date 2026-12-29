@@ -22,13 +22,15 @@ def build(root, source=ROOT, template='sutherland_ui.blood.in'):
     subprocess.run(['blood','build','-o','trial'], cwd=root, check=True)
 
 
-def host(binary, paths, roles, count, folder, compact, mode, expected=None):
+def host(binary, paths, roles, count, folder, compact, mode, expected=None, *, m83=False):
     folder.mkdir()
     size = '--compact' if compact else '--default'
     args = [binary, str(count), roles, mode, *paths,
-            '--headless-render', 'view.png', '--frames', '8192', size]
+            '--headless-render', 'view.png', '--frames', '32768' if m83 else '8192', size]
+    if m83:
+        args.append('--m83')
     with (folder/'trial.log').open('x') as out:
-        subprocess.run(args, cwd=folder, timeout=600, stdout=out, check=True)
+        subprocess.run(args, cwd=folder, timeout=1200 if m83 else 600, stdout=out, check=True)
     if mode in ('quality', 'frames'):
         assert (folder/'view.png').is_file()
         return

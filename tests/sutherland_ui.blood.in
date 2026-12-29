@@ -24,12 +24,16 @@ priv fn session_drive(mut s:Studio,op:u64,text:str) needs {FilePublication,std.s
     }
 }
 
-priv fn trial(paths:[str],roles:str,included:u64,mode:str,width:f32,height:f32) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
-    let sh=ui.Window.open(width,height,"Sutherland",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+priv fn trial(paths:[str],roles:str,included:u64,mode:str,width:f32,height:f32,large:bool) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let title=if large { "M83" } else { "Sutherland" }
+    let columns=if large {9552u64} else {2400u64}
+    let rows=if large {6388u64} else {2400u64}
+    let sh=ui.Window.open(width,height,title,.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
     let scene=ui.Scene.open<Msg>(1536,width,height)
     let f=load(paths[0])?
+    if f.w!=columns || f.h!=rows || f.planes!=1 { fail .Mismatch }
     let m=stats(f.data)
-    let s=Studio {frame:move f,path:paths[0].clone(),name:"Sutherland",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+    let s=Studio {frame:move f,path:paths[0].clone(),name:title.clone(),measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
     s.mode=if mode=="weighted" {5} else {0}
     s.page=1
     s.align=.Off
@@ -54,7 +58,7 @@ priv fn trial(paths:[str],roles:str,included:u64,mode:str,width:f32,height:f32) 
     }
     s.review.pane=if mode=="frames" {0} else {1}
     review_preview(mut s.review,s.align,mut sh)
-    if s.review.w!=2400 || s.review.h!=2400 || s.review.rows[8].metrics.is_empty() { fail .Mismatch }
+    if s.review.w!=columns || s.review.h!=rows || s.review.rows[8].metrics.is_empty() { fail .Mismatch }
     if mode=="frames" || mode=="quality" {
         let kind=scene.step_host_with(s,mut sh,draw)
         let _=sh.present(mut scene,kind,scene.wants_frame())
@@ -65,7 +69,7 @@ priv fn trial(paths:[str],roles:str,included:u64,mode:str,width:f32,height:f32) 
     edit_selection(mut s.review,.Detail(0.25,0.75))
     check_view(s.review,roles,included)?
     let old=s.frame.data.clone()
-    // Turn on an incompatible central flat and keep the last preview
+    // Turn on an incompatible flat and keep the last preview
     // while showing a fix on the correct row.
     for i in included..roles.len() {
         if roles.byte(i)!=70 { continue }
@@ -118,7 +122,7 @@ priv fn trial(paths:[str],roles:str,included:u64,mode:str,width:f32,height:f32) 
                 break
             }
             if !s.job.active {
-                if phase!="Complete" || s.frame.data==old || s.frame.data.len()!=5760000 { fail .Mismatch }
+                if phase!="Complete" || s.frame.data==old || s.frame.w!=columns || s.frame.h!=rows || s.frame.data.len()!=columns*rows { fail .Mismatch }
                 print_line("Total,${total.elapsed_ns()}")?
                 check_view(s.review,roles,included)?
                 save("result.fit",s.frame,false)?
@@ -136,7 +140,7 @@ pub fn main() -> u8 {
         let args=std.os.args()
         let count=positive(args[0]) ?? { return 1 }
         let compact=args.contains("--compact")
-        if (try trial(args[3..3+args[1].len()],args[1],count,args[2],if compact {760.0} else {1170.0},if compact {590.0} else {800.0})) is .Err(e) {
+        if (try trial(args[3..3+args[1].len()],args[1],count,args[2],if compact {760.0} else {1170.0},if compact {590.0} else {800.0},args.contains("--m83"))) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
             return 1
         }
