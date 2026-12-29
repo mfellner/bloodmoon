@@ -1,4 +1,4 @@
-"""Reproduce the two public 2024 ON sky references without retrieving any exposures."""
+"""Reproduce the fixed public Sinistro sky references without retrieving any exposures."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 
 from apophis_positions import COLUMNS, GAIA, PUBLIC, horizon, location, self_test
 from flip_siril import write
-from sinistro import selection
+from sinistro import REQUESTS, selection
 from standards import fetch, verified_file
 
 
@@ -19,6 +19,9 @@ FIELDS = {
     'development': ('fa03', '268.84 +6.93', 1705,
                     '48f6a11b83ffccafd97d30a45c98e03f766429e5474e1b613270c57d4c04c00a',
                     '87ef0ca427ccfaba385224001736ed3a998f0cf7da3bc0456e4ad5981f05f686'),
+    'mk': ('fa20', '11.361 +44.417', 519,
+           '0d991e5241e5373d1a846ee9da287bda712ca554b08e66529e3776a4e49baf27',
+           '1f0c2510962c8a9c9bef6811b50dc6bb394f870a0cd77af7ff3a3b3e2338dfe7'),
     'validation': ('fa20', '268.98 +5.99', 1771,
                    '94e551c8f07d20c2c00e5649f69151af7f0cec4fcd39d971a9fb0e1113b47c82',
                    '1f0c2510962c8a9c9bef6811b50dc6bb394f870a0cd77af7ff3a3b3e2338dfe7')
@@ -60,7 +63,8 @@ def catalogue(cache, split, download):
         assert hashlib.sha256(canonical).hexdigest() == checksum
         return np.array([[float(s) if s.strip() else np.nan for s in row.split('\t')[1:]] for row in rows])
 
-    data = verified_file(cache/f'gaia2-{camera}.tsv', download, limit,
+    key = REQUESTS[split][1] if split == 'mk' else camera
+    data = verified_file(cache/f'gaia2-{key}.tsv', download, limit,
                          lambda: fetch(PUBLIC+urlencode(args), limit, 120), parse)
     table = parse(data)
     assert np.isfinite(table[:, :2]).all() and table.shape == (count, 11)
@@ -82,11 +86,12 @@ def ephemerides(cache, split, download):
     plan = [dict(DATE_OBS=r[2], EXPTIME=r[3]) for r in rows]
     blocks, times, receipts = [], [], []
     for j in range(0, len(plan), 36):
-        name = 'on-'+str(rows[j][0])
+        target = REQUESTS[split][0]
+        name = target.split()[-1].lower()+'-'+str(rows[j][0])
         coords = []
         for observer in (site, None):
-            mid, points, record = horizon(cache, name, plan[j:j+36], observer, download, target='2024 ON;')
-            assert record['orbit'] == 'JPL#103'
+            mid, points, record = horizon(cache, name, plan[j:j+36], observer, download, target=target+';')
+            assert record['orbit'] == ('JPL#47' if split == 'mk' else 'JPL#103')
             coords.append(points)
             receipts.append(dict(first=rows[j][0], geocenter=observer is None, **record))
         assert np.array_equal(coords[0][:, 0], coords[1][:, 0])
@@ -108,7 +113,8 @@ def reference(cache, split, download=False):
     summary = dict(camera=camera, catalogue=digest, stars=len(stars), controls=int(controls.sum()),
                    guide=int(guide.sum()), midpoints=len(mid), records=records,
                    max_three_sigma_arcsec=float(np.max(np.linalg.norm(topo[:, 6:8], axis=1))))
-    saved = Path(__file__).resolve().parents[1]/'tracking/2024-on-sky.json'
+    receipt = '2024-mk-sky.json' if split == 'mk' else '2024-on-sky.json'
+    saved = Path(__file__).resolve().parents[1]/'tracking'/receipt
     if saved.is_file():
         assert json.loads(saved.read_bytes())[split] == summary
     return (stars, controls, guide, site, mid, topo, geo), summary
@@ -121,11 +127,12 @@ if __name__ == '__main__':
     arg.add_argument('cache', type=Path)
     arg.add_argument('output', type=Path)
     arg.add_argument('--fetch', action='store_true')
+    arg.add_argument('--mk', action='store_true', help='Use the independent 2024 MK request')
     a = arg.parse_args()
     a.cache.mkdir(exist_ok=True)
     self_test()
     receipts = {}
-    for split in FIELDS:
+    for split in (['mk'] if a.mk else ['development', 'validation']):
         _, summary = reference(a.cache, split, a.fetch)
         receipts[split] = summary
         print(split, summary['stars'], summary['controls'], summary['guide'],

@@ -1,0 +1,55 @@
+{
+  "mk": {
+    "camera": "fa20",
+    "catalogue": "0d991e5241e5373d1a846ee9da287bda712ca554b08e66529e3776a4e49baf27",
+    "stars": 519,
+    "controls": 70,
+    "guide": 208,
+    "midpoints": 102,
+    "records": [
+      {
+        "first": 72893905,
+        "geocenter": false,
+        "orbit": "JPL#47",
+        "api": "1.2",
+        "data": "3e08d93cfb1067350da0ecac25c70622e73b10251974040516ed6324a8c6206b"
+      },
+      {
+        "first": 72893905,
+        "geocenter": true,
+        "orbit": "JPL#47",
+        "api": "1.2",
+        "data": "bf160c5920264ed088a742cd3275aacbb511276186e6972e6f2a7e9911e45846"
+      },
+      {
+        "first": 72895024,
+        "geocenter": false,
+        "orbit": "JPL#47",
+        "api": "1.2",
+        "data": "f01c613ee61031e68aaf94a84c45ff5137080c9bac1f3bac335b73856f87aa62"
+      },
+      {
+        "first": 72895024,
+        "geocenter": true,
+        "orbit": "JPL#47",
+        "api": "1.2",
+        "data": "11c635f9d588b72bdde62ea870e012406c172cd865c2e2725b57f79e12642f04"
+      },
+      {
+        "first": 72896014,
+        "geocenter": false,
+        "orbit": "JPL#47",
+        "api": "1.2",
+        "data": "c59962fde50f1da382ac5b50877ba0644472acc09fdd3bec2220f538427c4b46"
+      },
+      {
+        "first": 72896014,
+        "geocenter": true,
+        "orbit": "JPL#47",
+        "api": "1.2",
+        "data": "f858f8f231443c606dd65ca01656677cc207b6ef3d7afcffeb1d941f32ca0567"
+      }
+    ],
+    "max_three_sigma_arcsec": 0.09847334664770971
+  }
+}

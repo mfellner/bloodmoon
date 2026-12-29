@@ -310,5 +310,5 @@ if __name__ == '__main__':
     arg.add_argument('action', choices=['audit', 'paired', 'quality', 'recovery'])
     for k in ('cli', 'siril', 'raw', 'lights', 'calibrations', 'positions', 'root'):
         arg.add_argument(k, type=lambda s: Path(s).resolve())
-    arg.add_argument('--split', choices=['development', 'validation'], default='development')
+    arg.add_argument('--split', choices=['development', 'validation', 'mk'], default='development')
     execute(arg.parse_args())
