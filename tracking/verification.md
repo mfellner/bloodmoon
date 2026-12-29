@@ -680,3 +680,7 @@ The running M31 comparison uses the [immutable original script](m31.md#locked-be
 ## BM-062 and BM-128 through BM-130 · OIII intake
 
 The [NGC 896 controls](ngc896.md#development-intake--bm-062) passed on the locked 56 development inputs. Preserve the incorrect one-read refusal expectation and its corrected control. The synthetic and integrity checks do not establish registered quality or timing. Use the same one-thread settings on real data after the M31 run. No validation pixels opened. No new completed item.
+
+## BM-102 and BM-129 · reference ambiguity
+
+At `4d3d9aa` a new off-line [reference test](2024-on.md#detector-orientation--bm-102-and-bm-129) accepted an ambiguous planted field with a second solution eight pixels away. A follow-up also rejected one real field before refinement. Retain both results. Comparing fitted maps now rejects all planted ties and gives a single orientation on the first development exposure. No application or blind solver pass. Next measure the entire development request with the existing independent controls. No change to 110/131.
