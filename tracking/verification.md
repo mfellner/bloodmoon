@@ -626,3 +626,7 @@ Local 126 after `52e363e`. [ISO warnings and Stack menus](editor-controls.md#iso
 Max fixed the [1.0 register](v1-acceptance.md) at `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. **110/131 complete, 21 open**, including BM-128, BM-129, BM-130 and BM-131. Prior thresholds and failed evidence stand. Work only on existing gates, reporting correctness or safety findings against the affected IDs. [1.1](backlog-1.1.md) is separate. Continue fast local verification and group remote work at release checkpoints.
 
 Current task BM-037 feeds the three comparison gates BM-128 to BM-130. Verify independent DSLR positions, preserve the M17 development failure on light 15, and lock the separate night reduction before acquiring its pixels. Then complete BM-062 and the moving-object workflow of BM-102. Keep physical and human evidence [separate](v1-acceptance.md#physical-and-human-checks-still-open).
+
+## BM-037 · local 127
+
+`950860e` application sources. [M17 development control](m17.md#bm-037--withheld-dslr-positions) reached 1,059 withheld pairs on 15/15 targets, including 322 corner pairs. RMS 0.19217 px and corner RMS 0.21204. Siril reached 0.11965 and 0.14357. Retain the nominal saturation and blended-pair failures. Stop M17 work here. No qualification on a new night yet. **110/131** remain complete. Next lock the M31 recipes and measurements for BM-037 and BM-128 through BM-130, then retrieve the previously reserved 3 September night. No new release or CI.
