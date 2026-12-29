@@ -1,0 +1,145 @@
+namespace bloodmoon
+
+// Exercise the real Stack screen and its state transitions on a public
+// detector night. Python supplies the independently derived ordered roles.
+priv fn verify_rows(r:Review,roles:str,included:u64) fails {Problem} {
+    if r.rows.len()!=roles.len() || r.current!=8 || r.reference!=7 { fail .Mismatch }
+    for i in 0..roles.len() {
+        let row=r.rows[i]
+        if row.role!=roles[i..i+1].clone() || row.included!=(i<included) { fail .Mismatch }
+    }
+}
+
+priv fn check_view(r:Review,roles:str,included:u64) fails {Problem} {
+    verify_rows(r,roles,included)?
+    if !r.detail || r.detail_zoom!=4.0 || r.cx!=0.25 || r.cy!=0.75 || r.locked.is_none() { fail .Mismatch }
+}
+
+priv fn session_drive(mut s:Studio,op:u64,text:str) needs {FilePublication,std.sys.Fs,std.sys.Clock,std.sys.Stdio} fails {Problem} {
+    begin_session(mut s,op,"selection.bmoon",text)?
+    while s.job.active {
+        let timer=std.time.Timer.start()
+        stack_turn(mut s)
+        print_line("Session $op,${timer.elapsed_ns()}")?
+    }
+}
+
+priv fn trial(paths:[str],roles:str,included:u64,mode:str,width:f32,height:f32) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let sh=ui.Window.open(width,height,"Sutherland",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene=ui.Scene.open<Msg>(1536,width,height)
+    let f=load(paths[0])?
+    let m=stats(f.data)
+    let s=Studio {frame:move f,path:paths[0].clone(),name:"Sutherland",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+    s.mode=if mode=="weighted" {5} else {0}
+    s.page=1
+    s.align=.Off
+    s.logo=upload_logo(mut sh)
+    s.review.masters.push("night")
+    let timer=std.time.Timer.start()
+    add_exposures(mut s.review,paths)?
+    print_line("Add files,${timer.elapsed_ns()}")?
+    edit_selection(mut s.review,.Select(7))
+    edit_selection(mut s.review,.Reference)
+    edit_selection(mut s.review,.Select(8))
+    verify_rows(s.review,roles,roles.len())?
+    for k in 0..2 {
+        let t=std.time.Timer.start()
+        edit_selection(mut s.review,.Match)
+        print_line("Match,${t.elapsed_ns()}")?
+        verify_rows(s.review,roles,included)?
+        if k==0 {
+            edit_selection(mut s.review,.UndoMatch)
+            verify_rows(s.review,roles,roles.len())?
+        }
+    }
+    s.review.pane=if mode=="frames" {0} else {1}
+    review_preview(mut s.review,s.align,mut sh)
+    if s.review.w!=2400 || s.review.h!=2400 || s.review.rows[8].metrics.is_empty() { fail .Mismatch }
+    if mode=="frames" || mode=="quality" {
+        let kind=scene.step_host_with(s,mut sh,draw)
+        let _=sh.present(mut scene,kind,scene.wants_frame())
+        sh.close()
+        return
+    }
+    edit_selection(mut s.review,.LockStretch)
+    edit_selection(mut s.review,.Detail(0.25,0.75))
+    check_view(s.review,roles,included)?
+    let old=s.frame.data.clone()
+    // Turn on an incompatible central flat and keep the last preview
+    // while showing a fix on the correct row.
+    for i in included..roles.len() {
+        if roles.byte(i)!=70 { continue }
+        edit_selection(mut s.review,.Include(i))
+        integrate_selection(mut s)?
+        if s.job.active || s.review.suspect!=.Some(i) || s.frame.data!=old { fail .Mismatch }
+        edit_selection(mut s.review,.Include(i))
+        break
+    }
+    check_view(s.review,roles,included)?
+    session_drive(mut s,1,"")?
+    let text=std.sys.Fs.read_text("selection.bmoon") ?? { fail .Read }
+    let prior=std.mem.replace(mut s.review.rows,[])
+    for i in 0..prior.len() { s.review.rows.push(prior[prior.len()-1-i].clone()) }
+    s.review.current=0
+    s.review.reference=0
+    s.review.locked=.None
+    s.review.detail=false
+    session_drive(mut s,2,text)?
+    check_view(s.review,roles,included)?
+    for i in 0..paths.len() { if s.review.rows[i].path!=paths[i] { fail .Mismatch } }
+    let phases:Vec<str>=if mode=="weighted" {
+        ["Measuring flats","Building masters","Measuring sky noise","Combining pixels","Complete"]
+    } else { ["Measuring flats","Combining pixels","Complete"] }
+    for phase in phases {
+        let total=std.time.Timer.start()
+        integrate_selection(mut s)?
+        if !s.job.active || !s.job.tiled || s.job.mode!=mode { fail .Mismatch }
+        let stopped=false
+        while s.job.active {
+            let label=progress(s.job)
+            let t=std.time.Timer.start()
+            stack_turn(mut s)
+            scene.invalidate()
+            if s.dirty { refresh(mut s,mut sh) }
+            let kind=scene.step_host_with(s,mut sh,draw)
+            if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+            if phase=="Complete" {
+                print_line("$label,${t.elapsed_ns()}")?
+            } else if label.starts_with(phase) && progress(s.job).starts_with(phase) && phase_fraction(s.job)>0.0 {
+                let fraction=phase_fraction(s.job)
+                let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+                tick_stack(mut s)
+                if !s.job.paused || fraction!=phase_fraction(s.job) { fail .Mismatch }
+                scene.input_with(mut s,.Key {key:.Escape},draw,change)
+                print_line("Cancel $phase,${t.elapsed_ns()}")?
+                check_view(s.review,roles,included)?
+                if s.job.active || s.frame.data!=old { fail .Mismatch }
+                stopped=true
+                break
+            }
+            if !s.job.active {
+                if phase!="Complete" || s.frame.data==old || s.frame.data.len()!=5760000 { fail .Mismatch }
+                print_line("Total,${total.elapsed_ns()}")?
+                check_view(s.review,roles,included)?
+                save("result.fit",s.frame,false)?
+                let reopened=load("result.fit")?
+                if reopened.data!=s.frame.data { fail .Mismatch }
+            }
+        }
+        if phase!="Complete" && !stopped { fail .Mismatch }
+    }
+    sh.close()
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,ui.WindowHost} {
+        let args=std.os.args()
+        let count=positive(args[0]) ?? { return 1 }
+        let compact=args.contains("--compact")
+        if (try trial(args[3..3+args[1].len()],args[1],count,args[2],if compact {760.0} else {1170.0},if compact {590.0} else {800.0})) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}

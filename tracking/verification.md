@@ -404,3 +404,7 @@ Next address [multiple calibrated nights](many-nights.md). The initial timed syn
 ## Local 84 · Multiple nights · 29 December 2026
 
 Base `eebd31dd`. [Protocol, paired data and hashes](many-nights.md). Prior code failed all four growth limits and the browser rejected 50 files. Five timed pairs for each mode and night count now pass the median and maximum 10% growth gates. Ten-night peak RSS was at most 30,244,864 bytes. Both outputs matched the prior CLI, independent NumPy within one float32 rounding step and exact browser replay. The 19.8% and 22.1% median wall time penalties remain open. Verified 31-input and 50-input Mac workers at both sizes, Chrome desktop and WebKit phone emulation including changed input, pause, cancellation, retry and exact export. Local `make mac-test web-test` passed 287 native tests, checks, lint, CLI and rendering checks and browser regressions. Real nights, cold device responsiveness, signing and delivery remain separate gates.
+
+## Sutherland development freeze · 29 December 2026
+
+[Complete controls and frozen code](independent-nights.md#development-freeze--29-december-2026). Local `f1f362a` reproduced the original and intermediate results before accessing any reserved light. Native 72 of 187, eligible browser 72 of 112. Zero selection errors, exact mean and recovery. Next retrieve the 23 held-out lights by frozen archive identifier. Preserve the first validation and combined results independently.

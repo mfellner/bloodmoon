@@ -9,12 +9,13 @@ const path=require('node:path')
 const {execFileSync}=require('node:child_process')
 const withSite=require('./site.cjs')
 const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
-assert.ok(['ls-her','holomon','whirlpool','weighted'].includes(which))
+assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland'].includes(which))
 const weighted=which==='weighted',method=weighted?'weighted':'mean'
 const rgb=which==='whirlpool',hol=which==='holomon'
 const registered=align===(hol?'similarity':'shift')
 assert.ok(registered||(!rgb&&align==='off'))
-const counts=weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/43 of 43/:/52 of 52/
+const south=which==='sutherland'?require(path.resolve(reportPath)):null
+const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/43 of 43/:/52 of 52/
 const her=which==='ls-her'
 function aroundMidnight(){
   const all=require('../tracking/holomon.json')
@@ -26,7 +27,7 @@ function aroundMidnight(){
   assert.equal(list[17][0],'hatp16b-281.fit')
   return list
 }
-const rows=weighted?aroundMidnight():her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
+const rows=south?south.rows:weighted?aroundMidnight():her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
   .map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : require('../tracking/'+which+'.json')
 const files=rows.map(([name])=>path.resolve(root,name))
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -39,7 +40,7 @@ const referenceHashes={
   'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
   'holomon':'d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e'
 }
-const sha=weighted?'f4d8a52d0cb8d994220eaba30a182b029eae8f23e6df1bfef3f83078847e3289':registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
+const sha=south?south.sha256:weighted?'f4d8a52d0cb8d994220eaba30a182b029eae8f23e6df1bfef3f83078847e3289':registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
   '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'
 
 async function trial(base,page,dir){
@@ -75,7 +76,7 @@ async function trial(base,page,dir){
   await page.goto(base+'/app/')
   await add(files)
   assert.doesNotMatch(await id('stackError').textContent(),/No alignment/)
-  const reference=weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
+  const reference=south?7:weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
   assert.ok(reference>=0)
   const selected=reference+1
   await press(row('pin').nth(reference))
@@ -159,6 +160,22 @@ async function trial(base,page,dir){
     assert.ok(await id('showResiduals').isHidden())
   }
   await id('groupByDate').selectOption(rgb?'all':'night')
+  if(south) {
+    assert.ok(await id('integrate').isDisabled())
+    await click('workspace-1')
+    assert.match(await id('groupLabel').textContent(),/5 reads/)
+    const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
+    await click('groupOnly')
+    assert.deepEqual(await flags(),rows.map(row=>row[3]))
+    await click('undoMatch')
+    assert.ok((await flags()).every(Boolean))
+    assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+    await click('groupOnly')
+    assert.deepEqual(await flags(),rows.map(row=>row[3]))
+    await click('workspace-2')
+    assert.equal(await id('groupByDate').inputValue(),'night')
+    console.log('Central detector roster, read count, match, undo and repeat passed')
+  }
   if(weighted) {
     assert.ok(await id('integrate').isDisabled())
     assert.ok(await id('stackError').textContent())
@@ -250,10 +267,14 @@ async function trial(base,page,dir){
     assert.match(await id('status').textContent(),/· calibrated lights/)
     console.log('Exact calibrated report',calibrated.length,'bytes')
   }
-  if(weighted){
+  if(weighted||south){
     assert.equal(await id('method').inputValue(),method)
-    assert.equal(await id('reference').textContent(),'Pinned reference · '+rows[reference][0])
-    for(const phase of ['Measuring flats','Measuring sky noise']){
+    if(weighted)assert.equal(await id('reference').textContent(),'Pinned reference · '+rows[reference][0])
+    if(south) {
+      assert.equal(await id('groupByDate').inputValue(),'night')
+      assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(row=>row[3]))
+    }
+    for(const phase of (weighted?['Measuring flats','Measuring sky noise']:['Measuring flats'])){
       await click('integrate')
       await page.waitForFunction(phase=>document.getElementById('status').textContent.startsWith(phase),phase,{timeout:60000})
       const start=performance.now()
@@ -296,7 +317,7 @@ async function trial(base,page,dir){
   await page.waitForFunction(()=>!document.getElementById('cancel').offsetHeight && document.body.textContent.includes('download.fits'))
   if(rgb)assert.match(await id('dimensions').textContent(),/RGB/)
   assert.deepEqual(failures,[])
-  if(weighted) for(const [i,file] of files.entries()) assert.equal(hash(await fs.readFile(file)),rows[i][1])
+  if(weighted||south) for(const [i,file] of files.entries()) assert.equal(hash(await fs.readFile(file)),rows[i][1])
   console.log('Fresh reopen, exact FITS',sha)
 }
 

@@ -74,3 +74,24 @@ Siril 1.4.6 CLI and Blood Moon `c37eb210` on the same Apple silicon Mac. Same 23
 Work bytes exclude input links, copies, command logs and configuration. This is the size remaining at completion, not a peak disk trace. Both applications repeated their own pixels exactly. Multiplying the Blood Moon result by the common scale reproduced the raw ADU result exactly in all five pairs.
 
 Independent inspection of Siril's scaled intermediates found identical median masters and identical `D + 4B`. Inferred first-light flat normalization from nonzero numerator pixels was 32,488.6582 ADU versus the specified whole-frame mean of 32,079.7194 ADU, a ratio of 1.01274758. With the common scale undone the Siril final median absolute difference was 1.10307 ADU, p99 3.31433, maximum 4,224.08740. Taking a signed mean of Siril’s calibrated frames restored all 1,475 negative pixels. Ignoring exact zeros and clipping negative means to zero reproduced its final pixels exactly. The final stack differed from the signed mean at 3,129 pixels. These observations describe this script and dataset. Do not extrapolate to other settings or treat this as the full DSLR, narrowband and moving-object comparison.
+
+## Development freeze · 29 December 2026
+
+Use `f1f362a380ba77be71a9d2d54c751c1ca03e7f4a` for the first reserved run. This includes the [multi-night memory limit](many-nights.md) and [streamed output](stream-output.md). Before any reserved download the [187-file inventory](sutherland.json) had SHA-256 `870a85b2ce14705938ed2327bc80b3e195c0ed2bfcd4894ee061f0ce5196b56e`. Its 4,917,404,160 bytes passed archive MD5, SHA-256 and independent header checks. The frozen local CLI SHA-256 is `3d1cda0c1ae6e0855b63e0e8c173780daae11fa22fcc84b298c6d9084ba216db` and the browser engine is `97b1910d2c3dd6f4d238c939164693c8364fbf8cfe0ab1eb99708e72991492f0`.
+
+- [Native test](../tests/sutherland.py) repeated the 72-input development selection and all 414,720,000 detector integers. The result matched the original mean digest and independent reference at every pixel. Single-run time 7.412 s, peak 32,342,016 bytes. All failure cases held. Resume 7.685 s and complete replay 0.361 s, both exact. Restart data 23,044,835 bytes.
+- [Mac test](../tests/sutherland_ui.py) now includes all 187 files. Each size and mode accepted exactly 72 and excluded 115, including every full detector. Highest measured phase p95 52.81 ms, slowest cancellation 26.89 ms. Both mean and pinned weighted masters matched the development digests after retries, exports and reopening.
+- [Browser test](../tests/night_browser.cjs) included all 112 eligible windows. All 40 controls were excluded. The 75 larger grids are beyond the published 12 MP per-file limit. Chrome keyboard p95 6.29 ms. Maximum cancel 35.77 ms in Chrome and 39.12 ms in emulated touch WebKit. Retries 11.898 and 10.366 s. The mean remained byte-identical across both browsers and native code.
+
+### Reserved run plan
+
+Keep the first results, including any failure. Freeze the same tests and numerical criteria before retrieving the 23 additional originals. Append their SHA-256 values after checking archive MD5 and verify that the previous 187 entries are unchanged. Score `validation` independently before `combined`. Keep the 49 common masters and all 115 controls. The holdout separates light exposures within the same night. It shares a camera and calibration frames with development. No fitted corrections, threshold changes or crop adjustments are permitted.
+
+Use a separate empty directory for each run. Python needs Astropy and NumPy. Build both editors first with `make mac-test web-test`. Playwright needs Chrome and WebKit. Set `split` to `development`, `validation` or `combined`. The optional `--fetch` obtains missing archive objects by public identifier. Use `--scaled --pairs 5` for the separate development comparison with [Siril](../tests/sutherland_siril.py).
+
+```sh
+python3 tests/sutherland.py "$cli" "$raw" "$out" --split "$split" --fetch
+python3 tests/sutherland_ui.py "$cli" "$raw" "$out" "$mac" --split "$split" --weighted
+node tests/night_browser.cjs sutherland "$raw" "$cli" "$out/master.fit" chrome desktop off "$out/review.json"
+node tests/night_browser.cjs sutherland "$raw" "$cli" "$out/master.fit" webkit phone off "$out/review.json"
+```
