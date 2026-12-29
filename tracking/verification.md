@@ -840,3 +840,7 @@ Jobs 10663 and 10680 reproduced [all 61,018,176 signed pixels on desktop](large-
 ### BM-062, BM-128 through BM-130 · H-alpha validation
 
 [H-alpha verification and failed SNR test](ngc896.md#h-alpha-held-out-result). All required paired trials, masks, independent samples and interruption runs completed. Job 10773 exited zero on the checks implemented in the quality stage. The separate interval check in 10786 explicitly failed. No claim of parity. Keep the two filter trials and their different failures. Next finish cross-host handoff, the Teide unaligned controls and a distinct moving object under the separate public input lock.
+
+### BM-102 and BM-128 through BM-130 · Teide reductions
+
+Jobs 10785, 10789, 10795, 10798 and 10803 checked [both Teide selections](2024-on.md#teide-comparison-and-recovery), including original digests after replay. Both unaligned means were exact in Blood Moon. No verified endpoints. No substitute marks or registered claim.
