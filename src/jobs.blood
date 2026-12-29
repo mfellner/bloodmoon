@@ -321,6 +321,11 @@ priv fn survey_position(d:DiskStack,lights:u64) -> f32 {
 }
 
 priv fn combined_pixels(d:DiskStack,lights:u64) -> u64 {
+    // For a buffered tile, the first half covers reading sources and
+    // the second covers collapsing them into the final samples.
+    if d.source>0 && !d.rows.is_empty() && lights>0 {
+        return d.offset+d.filled+(d.rows.len()/lights+d.reduced)/2
+    }
     let partial=if d.source>0 && lights>0 { d.source*d.pending.sums.len()/lights } else { d.filled }
     d.offset+partial
 }

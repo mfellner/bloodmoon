@@ -48,12 +48,33 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
     disk_read(path,a,index,n,{ => false })?
 }
 
-priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool,move out:Vec<f32>=[]) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
+priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool,move out:Vec<f32>=[],reserve:u64=0,cut:TileColumns=TileColumns {}) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
     if stopped() { fail .Read }
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
     if n == 0 { return [] }
     if index+n > a.w*a.h*a.planes { fail .Truncated }
+    // Ordinary FITS rows are contiguous. Read at most one page of
+    // complete rows and decode only the columns inside the footprint.
+    if cut.w>0 {
+        if a.rice>0 || index%a.w!=0 || n%a.w!=0 || cut.x+cut.w>a.w { fail .Mismatch }
+        let total=n/a.w
+        let batch=std.num.max(1,1048576/(a.w*a.stride))
+        if out.is_empty() { out=Vec.with_capacity<f32>(std.num.max(total*cut.w,reserve)) } else { out.clear() }
+        let y=0u64
+        while y<total {
+            if stopped() { fail .Read }
+            let rows=std.num.min(batch,total-y)
+            let begin=a.at+(index+y*a.w+cut.x)*a.stride
+            let end=begin+((rows-1)*a.w+cut.w)*a.stride
+            let (page,skip)=disk_bytes(fd,a,begin,end)?
+            for j in 0..rows {
+                append_samples(mut out,page,skip+j*a.w*a.stride,a,cut.w,stopped)?
+            }
+            y+=rows
+        }
+        return move out
+    }
     if a.rice > 0 {
         let first = index/a.w
         let past = (index+n+a.w-1)/a.w
@@ -69,7 +90,7 @@ priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool,move 
     // interior cuts to verification blocks so each block is read once.
     let begin=a.at+index*a.stride
     let end=begin+n*a.stride
-    if out.is_empty() { out=Vec.with_capacity<f32>(n) } else { out.clear() }
+    if out.is_empty() { out=Vec.with_capacity<f32>(std.num.max(n,reserve)) } else { out.clear() }
     let pos=begin
     while pos<end {
         if pos>begin && stopped() { fail .Read }
@@ -116,6 +137,10 @@ priv struct DiskStack {
     filled:u64=0
     source:u64=0
     pending:WeightedTile=WeightedTile {}
+    // Source-major stack of projected values. Commit a row only after
+    // a verified read. Reuse the previous rectangle's capacity.
+    rows:Vec<f32>=[]
+    reduced:u64=0
     // Scratch storage only. Always clear and decode from verified bytes.
     strip:Vec<f32>=[]
     strip_peak:u64=0
@@ -214,6 +239,7 @@ priv fn disk_step(mut d: DiskStack, paths: [str], mode: str, budget: u64 = 13107
 
 priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:() -> bool) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
     if stopped() { fail .Read }
+    if paths.is_empty() { fail .Empty }
     if !read_layouts(mut d,paths,mode)? { return false }
     let weighted=mode=="weighted"
     let aligned = !(d.align is .Off)
@@ -223,6 +249,20 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     // on deep registered stacks. Keep the existing checkpoint partition.
     let bounded=aligned && (mean || weighted) && !checkpoints && paths.len()>16
     let size=std.num.min(budget,if bounded { 65536u64 } else if weighted { 131072u64 } else { tile_limit(paths.len()) })
+    // Rotated images can span a detector in one horizontal output
+    // row. Divide those bands across columns before gathering samples.
+    // Preserve the published tile partition of resumable stacks.
+    let retained=393216u64
+    let gather=aligned && !mean && !weighted && !checkpoints && size*paths.len()>retained
+    let width=d.layouts[0].w
+    let rectangular=gather && (field_alignment(d.align) || (d.align is .Similarity)) && width<=std.num.min(budget,131072u64)
+    if rectangular {
+        // Near-square output pieces keep the row spans small for
+        // rotations, including a vertical, one-column detector.
+        let side=std.num.max(1,std.f64.sqrt((retained/paths.len()).to_f64()).to_u64())
+        size=std.num.min(budget,std.num.min(131072,side*width))
+        size-=size%width
+    } else if gather { size=std.num.min(size,std.num.max(1,retained/paths.len())) }
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
@@ -265,7 +305,8 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     // The sample's detector location and checkpoint key stay absolute.
     // Only the destination buffer moves back to zero for the next tile.
     if d.streamed && d.output.data.len()!=n { d.output.data=Vec.filled<f32>(n,0.0) }
-    let dest=if d.streamed { d.filled } else { d.offset+d.filled }
+    let dest=if d.streamed { 0u64 } else { d.offset }
+    if !aligned { dest+=d.filled }
     // Restored pixels already include detector correction and registration.
     // Wait for the first gap before reading masters or aligning these lights.
     let path = resume_tile_path(d.cp.path,d.offset)
@@ -277,10 +318,11 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag,d.streamed)?
         d.cp.restored += n
         d.offset += n
+        if d.offset==total { d.rows=[]; d.strip=[] }
         return false
     }
     if d.plan.measuring || d.plan.building {
-        let master_budget=if weighted || mean { std.num.min(size,tile_limit(std.num.max(1,paths.len()-d.plan.lights.len()))) } else { size }
+        let master_budget=if weighted || aligned { std.num.min(size,tile_limit(std.num.max(1,paths.len()-d.plan.lights.len()))) } else { size }
         correction_step(mut d,paths,master_budget,stopped)?
         return false
     }
@@ -310,38 +352,78 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     let samples: Vec<Vec<f32>> = []
     let mapped = !d.plan.maps.is_empty()
     let count = if mapped { d.plan.lights.len() } else { paths.len() }
-    let start=d.offset+d.filled
-    let amount=if weighted || mean || mapped { n } else { std.num.min(d.plan.sampling_limit,n-d.filled) }
-    if d.source>0 && d.pending.sums.len()!=amount { fail .Mismatch }
+    let columns=TileColumns {}
+    if rectangular && std.num.min(size,plane)*count>retained {
+        // Use the full band height to keep the last band inside the
+        // same row buffers even when only a few rows remain.
+        let height=n/width
+        columns.x=d.filled/height
+        columns.w=std.num.min(width-columns.x,std.num.max(1,retained/count/(std.num.min(size,plane)/width)))
+    }
+    let start=if aligned { d.offset } else { d.offset+d.filled }
+    let amount=if columns.w>0 { columns.w*(n/width) }
+        else if weighted || aligned || mapped { n } else { std.num.min(d.plan.sampling_limit,n-d.filled) }
+    if d.source>0 {
+        if mean || weighted {
+            if d.pending.sums.len()!=amount { fail .Mismatch }
+        } else if !aligned || d.rows.len()!=d.source*amount { fail .Mismatch }
+    }
+    let ordered=aligned && !mean && !weighted
+    if ordered && d.source==0 {
+        if d.rows.is_empty() { d.rows=Vec.with_capacity<f32>(amount*count) } else { d.rows.clear() }
+    }
     let work=0u64
     for k in d.source..count {
         let i = if mapped { d.plan.lights[k] } else { k }
         let a = d.layouts[i]
         let piece=if !aligned || (k==0 && a.pattern.is_empty()) {
-            let raw=disk_read(paths[i],a,start,amount,stopped)?
+            // Keep the reference samples in detector units with no interpolation.
+            let span=if columns.w==0 { amount } else { n }
+            let raw=disk_read(paths[i],a,start,span,stopped)?
             apply_detector(mut d,paths,i,start,mut raw,stopped)?
-            work+=amount
-            move raw
+            work+=span
+            if !ordered { move raw } else {
+                if columns.w==0 { for v in raw { d.rows.push(v) } }
+                else {
+                    for y in 0..n/a.w {
+                        let left=y*a.w+columns.x
+                        for v in raw[left..left+columns.w] { d.rows.push(v) }
+                    }
+                }
+                std.mem.replace(mut d.rows,[])
+            }
         } else {
             let t=d.models[k]
-            let (first,rows)=row_window(a,start,amount,t)
+            let (first,rows)=row_window(a,start,n,t,columns)
             let (at,length)=sensor_window(a,first,rows,start)
             let reuse=a.rice==0 && a.pattern.is_empty()
-            if !reuse || length>d.strip_peak { d.strip=[]; d.strip_peak=length }
-            let raw=disk_read(paths[i],a,at,length,stopped,std.mem.replace(mut d.strip,[]))?
-            apply_detector(mut d,paths,i,at,mut raw,stopped)?
+            // Raw mosaics and calibrated samples need full detector
+            // rows until their neighborhood and correction are resolved.
+            let cut=if columns.w>0 && reuse && d.plan.roles.is_empty() { column_window(a,start,n,t,columns) } else { TileColumns {} }
+            let keep=if cut.w>0 { rows*cut.w } else { length }
+            if !reuse || keep>d.strip_peak {
+                d.strip=[]
+                let block=if cut.w>0 { 16384u64 } else { 131072u64 }
+                d.strip_peak=if mean || weighted { keep } else { std.num.min(plane,((keep+block-1)/block)*block) }
+            }
+            let raw=disk_read(paths[i],a,at,length,stopped,std.mem.replace(mut d.strip,[]),d.strip_peak,cut)?
+            if cut.w==0 { apply_detector(mut d,paths,i,at,mut raw,stopped)? }
             work+=std.num.max(amount,length)
             // Charge the eight-tap kernel as well as the decoded strip.
             if t.filtered { work+=4*amount }
             let channel=sensor_plane(move raw,a,at,first,rows,start)
-            let f=Frame {w:a.w,h:rows,data:move channel}
-            let pixels=project_strip(f,a,first,start,amount,t)
+            let f=Frame {w:if cut.w==0 { a.w } else { cut.w },h:rows,data:move channel}
+            // No fallible work remains for this source. Append directly
+            // to the verified prefix without a second copy of the row.
+            let buf=if ordered { std.mem.replace(mut d.rows,[]) } else { Vec.with_capacity<f32>(amount) }
+            let pixels=project_strip(f,a,first,start,amount,t,move buf,columns,cut.x)
             if reuse { d.strip=std.mem.replace(mut f.data,[]) }
             move pixels
         }
-        if weighted || mean {
+        if weighted || aligned {
             if mean { accumulate_tile(mut d.pending,piece,false,0.0,1.0) }
-            else { add_weighted(mut d.pending,d.survey,d.output.planes,start/plane,k,piece,!aligned) }
+            else if weighted { add_weighted(mut d.pending,d.survey,d.output.planes,start/plane,k,piece,!aligned) }
+            else { d.rows=move piece }
             // Commit the source cursor with its contribution. A later
             // read can fail before the next scheduled yield.
             d.source=k+1
@@ -353,6 +435,16 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         finish_weighted(d.pending,mut d.output,dest)?
         d.pending=WeightedTile {}
         d.source=0
+    } else if aligned {
+        let past=reduce_past(count,mode,d.reduced,amount)
+        reduce_band(mut d.output,dest,d.rows,mode,d.reduced,past,columns,amount,count)
+        d.reduced=past
+        if past<amount { return false }
+        d.reduced=0
+        d.source=0
+        d.filled+=amount
+        if d.filled<n { return false }
+        d.filled=0
     } else {
         let corrected=if mapped { move samples } else { correct_tile(mut d.plan,move samples,plane,start,amount)? }
         reduce_tile(mut d.output,dest,corrected,mode)
@@ -365,7 +457,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         checkpoint_publish(d.cp,path,bytes)?
     }
     d.offset += n
-    if d.offset==total { d.strip=[] }
+    if d.offset==total { d.rows=[]; d.strip=[] }
     !checkpoints && d.offset == total
 }
 
@@ -901,10 +993,17 @@ test "a registered strip verifies interior blocks and short tails while decoding
         let tail=disk_read(path,a,start+5,37,{ => false },move scratch)?
         assert tail==f.data.slice(start+5,start+42)
         assert disk_read(path,a,start,n,{ => false },move tail)?==f.data.slice(start,start+n)
+        let cols=TileColumns {x:241,w:73}
+        let roi=disk_read(path,a,0,f.data.len(),{ => false },[],0,cols)?
+        assert roi.len()==cols.w*a.h
+        for i in 0..roi.len() { assert roi[i]==f.data[(i/cols.w)*a.w+cols.x+i%cols.w] }
+        assert (try disk_read(path,a,1,a.w,{ => false },[],0,cols)) is .Err(.Mismatch)
+        assert (try disk_read(path,a,0,a.w,{ => false },[],0,TileColumns {x:512,w:6})) is .Err(.Mismatch)
         let altered=bytes.clone()
         altered[1050000]+=1
         std.sys.Fs.write(path,altered)?
         assert (try disk_piece(path,a,start,n)) is .Err(.Mismatch)
+        assert (try disk_read(path,a,0,f.data.len(),{ => false },[],0,cols)) is .Err(.Mismatch)
         assert disk_piece(path,a,0,1024)?==f.data.slice(0,1024)
         std.sys.Fs.write(path,bytes.slice(0,1048570))?
         assert (try disk_piece(path,a,start,n)) is .Err(.Truncated)
@@ -927,5 +1026,65 @@ test "stopping the last survey pass leaves the light available for registration"
         assert d.survey.levels.len()==1 && d.models.len()==1 && d.measuring.is_empty()
         while !disk_step(mut d,files,"weighted")? {}
         assert d.output.data==disk_stack(files,"weighted",131072,d.align)?.data
+    }
+}
+
+test "ordered tiles retain complete sources across a failed read without publishing" {
+    provide {FilePublication,std.sys.MemFs} {
+        assert (try disk_stack([],"median",131072,.Similarity)) is .Err(.Empty)
+        let f=blank(512,256,1)
+        for k in 0..3 {
+            for i in 0..f.data.len() { f.data[i]=((i*73+11*k)%997).to_f32()-270.0 }
+            save("/light-$k.fit",f,false)?
+        }
+        let paths:Vec<str>=[]
+        for i in 0..18 { paths.push("/light-${i%3}.fit") }
+        let align=Alignment.Track(-0.25,0.5)
+        for method in ["median","sigma","rejection","trim","max","min","sum"] {
+            let path="/$method.bmresume"
+            let tile=resume_tile_path(path,0)
+            let d=DiskStack {align,cp:Checkpoint {path:path.clone()}}
+            while d.source==0 { assert !disk_step(mut d,paths,method)? && d.offset==0 }
+            assert combined_pixels(d,18)>0 && d.source<17
+            let count=d.source
+            assert (try disk_turn(mut d,paths,method,131072,{ => true })) is .Err(.Read)
+            assert d.source==count && !std.sys.Fs.exists(tile)?
+            let prev=paths[count+1].clone()
+            paths[count+1]="/absent.fit"
+            assert (try disk_step(mut d,paths,method)) is .Err(.Read)
+            assert d.source==count+1 && !std.sys.Fs.exists(tile)?
+            paths[count+1]=move prev
+            let last=combined_pixels(d,18)
+            while !disk_step(mut d,paths,method)? {
+                let current=combined_pixels(d,18)
+                assert current>=last && current<=f.data.len()
+                last=current
+                if d.offset==0 { assert !std.sys.Fs.exists(tile)? }
+            }
+            assert d.source==0 && d.strip.is_empty() && d.rows.is_empty()
+            let other=disk_stack(paths,method,31013,align)?
+            assert d.output.data==other.data
+            let retry=DiskStack {align,cp:Checkpoint {path:path.clone()}}
+            while !disk_step(mut retry,paths,method)? {}
+            assert retry.cp.restored==f.data.len() && retry.output.data==other.data
+        }
+    }
+}
+
+test "Rice row reads keep a partial start and the next row at a column cut" {
+    provide {std.sys.MemFs} {
+        // Three independent rows. The middle one starts at 5 then
+        // increments once. The descriptors point into the same heap.
+        let a=FitsLayout {w:512,h:3,planes:1,at:0,bits:16,stride:2,scale:1.0,zero:0.0,cards:[],rice:35}
+        let data:Vec<u8>=[
+            0,0,0,10,0,0,0,0, 0,0,0,15,0,0,0,10, 0,0,0,10,0,0,0,25,
+            0,4,0,0,0,0,0,0,0,0,
+            0,5,0x19,255,255,255,252,0,0,0,0,0,0,0,0,
+            255,254,0,0,0,0,0,0,0,0
+        ]
+        std.sys.Fs.write("/three.fz",data)?
+        assert disk_piece("/three.fz",a,513,1)?==[6.0]
+        assert disk_piece("/three.fz",a,511,3)?==[4.0,5.0,6.0]
+        assert disk_piece("/three.fz",a,1023,2)?==[6.0,-2.0]
     }
 }

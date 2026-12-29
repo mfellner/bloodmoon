@@ -44,7 +44,7 @@ if __name__=='__main__':
     arg=argparse.ArgumentParser(description=__doc__)
     for name in ('baseline','cli','observations'):
         arg.add_argument(name,type=Path)
-    arg.add_argument('--mode',choices=('mean','weighted'),default='mean')
+    arg.add_argument('--mode',choices=('mean','weighted','median','sigma','trim','max','rejection','min','sum'),default='mean')
     args=arg.parse_args()
     with tempfile.TemporaryDirectory() as work, repetitions(args.observations,Path(work),10) as files:
         trials(args.baseline.resolve(),args.cli.resolve(),files,Path(work),args.mode)

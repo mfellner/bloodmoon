@@ -228,3 +228,87 @@ test "star field interpolation reproduces quadratic surfaces across a pixel" {
         assert sample_at(a,0,p,.Passband)==.Some(value.to_f32())
     }
 }
+
+test "rectangular bands reproduce every detector sample with tilted and cubic mappings" {
+    let a=FitsLayout {w:67,h:49,planes:1,at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
+    let f=blank(a.w,a.h,1)
+    for i in 0..f.data.len() { f.data[i]=((i*i+17*i)%149).to_f32()-85.25 }
+    for t in [
+        // At x=20, y=14 the projected y is one rounding step below
+        // 12. Computing the row bound in a different order gives 12.
+        Transform {a:0.984807753012208,b:0.17364817766693033,dy:-5.260272095509519},
+        Transform {a:0.6,b:0.8,dx:25.5,dy:-13.75},
+        Transform {a: -0.5,b: -0.866,dx:22.0,dy:66.75},
+        Transform {dx:1.25,dy: -1.375},
+        Transform {field:.Some(FieldMap {ux:0.7,uy:-0.68,vx:0.62,vy:0.79,u0:14.5,v0:-19.1,vxx:-0.01,vxy:0.005}),filtered:true},
+        Transform {field:.Some(FieldMap {ux:1.0,vy:1.0,v0:-5.75,vx:0.85,vxx:0.004,
+            cubic:.Some(CubicTerms {uxxx:-0.0002,uxxy:0.0004,uxyy:-0.0003,uyyy:0.0001,vxxx:-0.001,vxxy:0.001,vxyy:-0.0007,vyyy:0.0003})}),filtered:true}
+    ] {
+        let out=blank(a.w,a.h,1)
+        for group in 0..7 {
+            let y=group*7
+            let start=y*a.w
+            for k in 0..7 {
+                let x=k*10
+                let cols=TileColumns {x,w:std.num.min(10,a.w-x)}
+                let (lo,h)=row_window(a,start,7*a.w,t,cols)
+                let cut=column_window(a,start,7*a.w,t,cols)
+                let strip=Frame {w:cut.w,h,data:[]}
+                for row in lo..lo+h {
+                    let begin=row*a.w+cut.x
+                    for pixel in f.data[begin..begin+cut.w] { strip.data.push(pixel) }
+                }
+                let result=project_strip(strip,a,lo,start,7*cols.w,t,[],cols,cut.x)
+                for i in 0..result.len() {
+                    let expected=interpolate(f,0,x+i%cols.w,y+i/cols.w,t)
+                    if expected is .Some(v) { assert result[i]==v }
+                    else { assert !std.f32.is_finite(result[i]) }
+                }
+                reduce_band(mut out,start,result,"median",0,7*cols.w,cols,7*cols.w,1)
+            }
+        }
+        for y in 0..a.h {
+            for x in 0..a.w {
+                assert out.data[y*a.w+x]==(interpolate(f,0,x,y,t) ?? 0.0)
+            }
+        }
+    }
+}
+
+test "ordered column groups calibrate the mosaic before projecting each RGB plane" {
+    provide {FilePublication,std.sys.MemFs} {
+        let paths:Vec<str>=[]
+        let raw:Vec<Frame>=[]
+        let roles="DLLLLLLLLLLLLLLLLLLLLF"
+        for k in 0..roles.len() {
+            let f=flip_chart(k%2==0,false,k>0 && k<=20)
+            f.cards=[sky_card("BAYERPAT","'RGGB'"),sky_card("YBAYROFF","1")]
+            for i in 0..f.data.len() {
+                if k==0 { f.data[i]=0.5 }
+                else if k==21 { f.data[i]=1.0+0.125*(i%2).to_f32() }
+                else { f.data[i]+=0.025*(i%3+k).to_f32() }
+            }
+            paths.push("/$k.fit")
+            save(paths[k],f,false)?
+            raw.push(move f)
+        }
+        let expected=calibrated(move raw,roles,.Similarity,"sigma")?
+        let d=DiskStack {align:.Similarity,plan:MasterTiles {roles:roles.clone()}}
+        let last=0u64
+        let paused=false
+        while !disk_step(mut d,paths,"sigma",41000)? {
+            let current=combined_pixels(d,20)
+            assert current>=last && current<=expected.data.len()
+            last=current
+            if !paused && d.filled>0 {
+                paused=true
+                assert d.offset==0 && d.filled<40800 && d.source==0
+                assert (try disk_turn(mut d,paths,"sigma",41000,{ => true })) is .Err(.Read)
+                assert current==combined_pixels(d,20)
+            }
+        }
+        assert paused && d.output.planes==3 && d.output.data==expected.data
+        assert d.rows.is_empty() && d.strip.is_empty()
+        assert wcs_card(d.output,"BAYERPAT").is_none()
+    }
+}

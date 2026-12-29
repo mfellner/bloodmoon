@@ -13,13 +13,16 @@ async function exchange(w, job, data, cmd, len, out, progress) {
   if (!context || size>ranges) throw RangeError()
   const initial = new DataView(w.memory.buffer,data,size)
   files.forEach((f,i)=>initial.setUint32(i*4,f.size,true))
-  let previous = ''
+  let previous = '', cursor = 0
   for (;;) {
     new Uint8Array(w.memory.buffer,out,header).fill(0)
     const n = w[symbol](context,data,size,cmd,len,a,b,out,header+capacity) >>> 0
     if (n !== more) return n
     const response = new DataView(w.memory.buffer,out,header)
-    const count = response.getUint32(0,true)
+    const word = response.getUint32(0,true)
+    const advancing = word >= 0x80000000
+    const count = advancing ? 0 : word
+    const next = advancing ? word - 0x80000000 : 0
     const start = 4+12*count
     if (start>header) throw RangeError()
     const slices = []
@@ -33,9 +36,10 @@ async function exchange(w, job, data, cmd, len, out, progress) {
       slices.push(file.slice(at,at+length))
     }
     const note = decoded(w,out+start,header-start)
-    // A compute-only turn must advance the progress message. The next
-    // input is empty, so this never slices or reuses stale file bytes.
-    if (!count && (!note || note === previous)) throw RangeError()
+    // With no input, require a new message or a strictly increasing
+    // cursor. Keep displaying the same label while finer work advances.
+    if (!count && (!note || (advancing ? next <= cursor : note === previous))) throw RangeError()
+    cursor = next
     if (note && note !== previous) { progress(note); previous = note }
     if (!count) continue
     const bytes = await new Blob(slices).arrayBuffer()

@@ -197,35 +197,69 @@ priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str
         for i in 0..n { f.data[offset+i]=(sums[i]/count[i].to_f64()).to_f32() }
         return
     }
+    reduce_rows(mut f,offset,samples,mode,0,samples[0].len())
+}
+
+// A tile can span many turns. Keep both the number of input values
+// and the maximum insertion work bounded without changing their order.
+priv fn reduce_past(n:u64,mode:str,first:u64,size:u64) -> u64 {
+    let sorted=mode=="median" || mode=="sigma" || mode=="rejection"
+    let limit=if sorted { std.num.min(262144/n,12582912/n/n) } else { 524288/n }
+    std.num.min(size,first+std.num.max(1,limit))
+}
+
+@derive(Copy)
+priv struct TileColumns { x:u64=0,w:u64=0 }
+
+priv fn reduce_rows(mut f:Frame,offset:u64,samples:Vec<Vec<f32>>,mode:str,start:u64,past:u64) {
     let values = Vec.with_capacity<f32>(samples.len())
-    for i in 0..samples[0].len() {
+    for i in start..past {
         values.clear()
         for row in samples { if std.f32.is_finite(row[i]) { values.push(row[i]) } }
         f.data[offset+i] = reduce(mut values,mode)
     }
 }
 
+priv fn reduce_band(mut f:Frame,offset:u64,rows:Vec<f32>,mode:str,start:u64,past:u64,columns:TileColumns,width:u64,count:u64) {
+    let values=Vec.with_capacity<f32>(count)
+    for i in start..past {
+        values.clear()
+        for k in 0..count {
+            let v=rows[k*width+i]
+            if std.f32.is_finite(v) { values.push(v) }
+        }
+        let at=if columns.w==0 { i } else { columns.x+i%columns.w+(i/columns.w)*f.w }
+        f.data[offset+at] = reduce(mut values,mode)
+    }
+}
+
 // A registered tile is a run within one output plane. Read only the
 // overlapping source rows and the full support of the sampler.
-priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64) {
+priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform,columns:TileColumns=TileColumns {},extent:u64=0) -> (u64,u64) {
     let y = (offset/a.w)%a.h
     let end = ((offset+n-1)/a.w)%a.h
     // Source y = bx + ay + dy. Opposite extrema may be on either
     // diagonal depending on the sign of the rotation.
-    let span = t.b*(a.w-1).to_f64()
+    let width=if columns.w==0 { a.w } else { columns.w }
+    let left=columns.x.to_f64()
+    // Form the absolute endpoint products in project() order. Adding
+    // the left offset after dy can discard a valid boundary neighbor.
+    let x0=t.b*left
+    let x1=t.b*(columns.x+width-1).to_f64()
     let top = t.a*y.to_f64()
     let bottom = t.a*end.to_f64()
-    let low = std.num.min(span,0.0)+std.num.min(top,bottom)+t.dy
-    let high = std.num.max(span,0.0)+std.num.max(top,bottom)+t.dy
+    let low = std.num.min(x0,x1)+std.num.min(top,bottom)+t.dy
+    let high = std.num.max(x0,x1)+std.num.max(top,bottom)+t.dy
     if t.field is .Some(m) {
         // Center the polynomial on the output band. Bound the linear,
         // squared and cross terms independently, including interior extrema.
-        let rx=0.5*(a.w-1).to_f64()
+        let rx=0.5*(width-1).to_f64()
+        let cx=left+rx
         let ry=0.5*(end-y).to_f64()
         let cy=y.to_f64()+ry
-        let v=field_at(m,Point {x:rx,y:cy}).y
-        let dx=m.vx+2.0*m.vxx*rx+m.vxy*cy
-        let dy=m.vy+2.0*m.vyy*cy+m.vxy*rx
+        let v=field_at(m,Point {x:cx,y:cy}).y
+        let dx=m.vx+2.0*m.vxx*cx+m.vxy*cy
+        let dy=m.vy+2.0*m.vyy*cy+m.vxy*cx
         let xy=m.vxy
         let ax=m.vxx
         let ay=m.vyy
@@ -233,11 +267,11 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64
         if m.cubic is .Some(c) {
             // Taylor expansion about the band center is exact through
             // degree three. Bound each odd term in both directions.
-            dx+=3.0*c.vxxx*rx*rx+2.0*c.vxxy*rx*cy+c.vxyy*cy*cy
-            dy+=c.vxxy*rx*rx+2.0*c.vxyy*rx*cy+3.0*c.vyyy*cy*cy
-            ax+=3.0*c.vxxx*rx+c.vxxy*cy
-            ay+=c.vxyy*rx+3.0*c.vyyy*cy
-            xy+=2.0*(c.vxxy*rx+c.vxyy*cy)
+            dx+=3.0*c.vxxx*cx*cx+2.0*c.vxxy*cx*cy+c.vxyy*cy*cy
+            dy+=c.vxxy*cx*cx+2.0*c.vxyy*cx*cy+3.0*c.vyyy*cy*cy
+            ax+=3.0*c.vxxx*cx+c.vxxy*cy
+            ay+=c.vxyy*cx+3.0*c.vyyy*cy
+            xy+=2.0*(c.vxxy*cx+c.vxyy*cy)
             d+=rx*rx*(std.f64.abs(c.vxxx)*rx+std.f64.abs(c.vxxy)*ry)
             d+=ry*ry*(std.f64.abs(c.vxyy)*rx+std.f64.abs(c.vyyy)*ry)
         }
@@ -249,63 +283,81 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64
         low=v-d+std.num.min(xx,0.0)+std.num.min(yy,0.0)
         high=v+d+std.num.max(xx,0.0)+std.num.max(yy,0.0)
     }
-    let lo = std.num.clamp(low,0.0,(a.h-1).to_f64()).to_u64()
-    let last = std.num.clamp(high,0.0,(a.h-1).to_f64()).to_u64()
+    let limit=if extent==0 { a.h } else { extent }
+    let lo = std.num.clamp(low,0.0,(limit-1).to_f64()).to_u64()
+    let last = std.num.clamp(high,0.0,(limit-1).to_f64()).to_u64()
     if t.field.is_some() {
         let extra=if t.filtered { 3u64 } else { 1u64 }
         let first=std.num.max(extra,lo)-extra
-        return (first,std.num.min(a.h,last+2+extra)-first)
+        return (first,std.num.min(limit,last+2+extra)-first)
     }
-    (lo,std.num.min(a.h,last+2)-lo)
+    (lo,std.num.min(limit,last+2)-lo)
+}
+
+// Evaluate the same conservative bound for the horizontal detector
+// coordinate. Only the output axis changes, not the reference points.
+priv fn column_window(a:FitsLayout,offset:u64,n:u64,t:Transform,columns:TileColumns) -> TileColumns {
+    let q=Transform {a: -t.b,b:t.a,dy:t.dx,filtered:t.filtered}
+    if t.field is .Some(m) {
+        let v=FieldMap {v0:m.u0,vx:m.ux,vy:m.uy,vxx:m.uxx,vxy:m.uxy,vyy:m.uyy}
+        if m.cubic is .Some(c) {
+            v.cubic=.Some(CubicTerms {vxxx:c.uxxx,vxxy:c.uxxy,vxyy:c.uxyy,vyyy:c.uyyy})
+        }
+        q.field=.Some(move v)
+    }
+    let (x,w)=row_window(a,offset,n,q,columns,a.w)
+    TileColumns {x,w}
 }
 
 priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset: u64, n: u64, t: Transform) -> Vec<f32> {
     let f = Frame {w:a.w,h:piece.len()/a.w,data:move piece}
-    project_strip(f,a,first,offset,n,t)
+    project_strip(f,a,first,offset,n,t,Vec.with_capacity<f32>(n))
 }
 
-priv fn project_strip(f:Frame,a:FitsLayout,first:u64,offset:u64,n:u64,t:Transform) -> Vec<f32> {
-    let samples = Vec.with_capacity<f32>(n)
-    let x = offset%a.w
+priv fn project_strip(f:Frame,a:FitsLayout,first:u64,offset:u64,amount:u64,t:Transform,move samples:Vec<f32>,columns:TileColumns=TileColumns {},left:u64=0) -> Vec<f32> {
+    let n=samples.len()+amount
+    let x = if columns.w>0 { columns.x } else { offset%a.w }
+    let past=if columns.w>0 { columns.x+columns.w } else { a.w }
     let y = offset/a.w%a.h
     let missing = std.f32.from_bits(0x7fc00000)
     if t.field.is_some() || t.b != 0.0 || t.a != 1.0 {
         let kernel=sampling(t)
         while samples.len()<n {
-            let end=std.num.min(a.w,x+n-samples.len())
+            let end=std.num.min(past,x+n-samples.len())
             for col in x..end {
                 let p=project(t,Point {x:col.to_f64(),y:y.to_f64()})
+                p.x-=left.to_f64()
                 p.y-=first.to_f64()
                 samples.push(sample_at(f,0,p,kernel) ?? missing)
             }
-            x=0
+            x=columns.x
             y+=1
         }
         return samples
     }
-    let right = (a.w-1).to_f64()
+    let right = (f.w-1).to_f64()
     let bottom = (f.h-1).to_f64()
     while samples.len() < n {
-        let end = std.num.min(a.w,x+n-samples.len())
+        let end = std.num.min(past,x+n-samples.len())
         let py = y.to_f64()+t.dy-first.to_f64()
         if py < 0.0 || py > bottom {
             for _ in x..end { samples.push(missing) }
         } else {
             let sy = std.num.clamp(py,0.0,bottom)
-            let top = sy.to_u64()*a.w
-            let bot = std.num.min(top+a.w,f.data.len()-a.w)
+            let top = sy.to_u64()*f.w
+            let bot = std.num.min(top+f.w,f.data.len()-f.w)
             let v = sy-sy.to_u64().to_f64()
             for j in x..end {
-                let px = j.to_f64()+t.dx
+                let px = j.to_f64()+t.dx-left.to_f64()
                 if px < 0.0 || px > right { samples.push(missing); continue }
                 let sx = std.num.clamp(px,0.0,right)
                 let l = sx.to_u64()
-                let r = std.num.min(l+1,a.w-1)
+                let r = std.num.min(l+1,f.w-1)
                 let u = sx-l.to_f64()
                 samples.push(bilinear(f.data[top+l],f.data[top+r],f.data[bot+l],f.data[bot+r],u,v))
             }
         }
-        x=0
+        x=columns.x
         y+=1
     }
     samples

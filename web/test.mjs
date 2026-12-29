@@ -283,6 +283,15 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     const group=[chain(0),chain(76),chain(153)]
     const baseline=updates.length
     const dark=chain(0,true)
+    // An in-memory turn may finish less than one percent. The adapter
+    // must still observe forward progress with no new input bytes.
+    const still='median,track:0:0'
+    const many=await streamed(Array(160).fill(dark),still,area)
+    const fractions=updates.slice(baseline).filter(note=>note.startsWith('Stacking · '))
+    assert.equal(fractions[0],'Stacking · 0%')
+    assert.ok(fractions.length>50 && fractions.length<=100)
+    assert.equal(fractions.length,new Set(fractions).size)
+    assert.deepEqual(many.bytes,(await streamed([dark,dark],still,area)).bytes)
     for(const [images,roles] of [[group,''],[[dark,...group],',DLLL']]){
       const opt='joint-field'+roles
       const csv=await streamed(images,opt,area,images,8)
@@ -301,6 +310,14 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     for(const settings of ['mean,joint-field','weighted,joint-field']){
       const packed=await run(deep,4,'',area,settings)
       assert.deepEqual((await streamed(deep,settings,area)).bytes,packed.bytes)
+    }
+    for(const settings of ['median,joint-field','sigma,joint-field','rejection,joint-field','trim,joint-field','max,joint-field']) {
+      const expected=await run(deep,4,'',area,settings)
+      const begin=updates.length
+      const result=await streamed(deep,settings,area)
+      assert.deepEqual(result.bytes,expected.bytes)
+      const turns=new Set(updates.slice(begin).filter(v=>v.startsWith('Stacking')))
+      assert.ok(turns.size>=3,settings+' did not yield during combination: '+[...turns])
     }
     const messages=updates.slice(baseline)
     for(const stage of ['Finding stars','Matching stars','Checking star identities','Fitting field distortion','Checking alignment','Stacking'])

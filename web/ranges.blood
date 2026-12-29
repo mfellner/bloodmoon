@@ -40,6 +40,7 @@ priv struct RangeStack {
     tile:WeightedTile=WeightedTile {}
     models:Vec<Transform>=[]
     partial:Vec<f32>=[]
+    reduced:u64=0
     partial_index:u64=0
     partial_start:u64=0
     csv:str=""
@@ -318,9 +319,18 @@ priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
         s.offset+=s.count
         return s.offset==s.output.data.len()
     }
+    if !s.models.is_empty() {
+        let past=reduce_past(s.pieces.len(),s.mode,s.reduced,s.count)
+        reduce_rows(mut s.output,s.offset,s.pieces,s.mode,s.reduced,past)
+        s.reduced=past
+        if past<s.count { return false }
+        s.reduced=0
+        s.pieces=[]
+        s.offset+=s.count
+        return s.offset==s.output.data.len()
+    }
     let pieces=std.mem.replace(mut s.pieces,[])
-    let corrected=if s.models.is_empty() { correct_tile(mut s.plan,move pieces,plane,s.offset,s.count,s.window.limit==0)? }
-        else { move pieces }
+    let corrected=correct_tile(mut s.plan,move pieces,plane,s.offset,s.count,s.window.limit==0)?
     if s.plan.measuring || s.plan.building {
         finish_preparation(mut s.plan,s.count,detector_samples(s.layouts[0]))
         s.offset=s.plan.cursor
@@ -347,11 +357,19 @@ priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
         .Pixels=>{
             let label=if s.plan.measuring { "Measuring flats" } else if s.plan.building { "Building masters" } else { "Stacking" }
             let n=if s.plan.measuring || s.plan.building { detector_samples(s.layouts[0]) } else { s.output.data.len() }
-            "$label · ${100*s.offset/n}%"
+            "$label · ${100*(s.offset+s.reduced)/n}%"
         }
     }
     let b=std.bytes.Bytes.with_capacity(4+12*s.requests.len())
-    b.push_u32_le(s.requests.len().to_u32())
+    // A work slice may be smaller than one percent. Report its absolute
+    // cursor separately so rounding the label never looks like a stall.
+    let mark=s.requests.len().to_u32()
+    if s.requests.is_empty() && s.reduced>0 {
+        let done=s.offset+s.reduced
+        if done>0x7fffffff { fail .Size }
+        mark=0x80000000u32 | done.to_u32()
+    }
+    b.push_u32_le(mark)
     for r in s.requests {
         b.push_u32_le(r.index.to_u32())
         b.push_u32_le(r.at.to_u32())
@@ -413,6 +431,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
     s.requests.clear()
     s.expected=0
     while true {
+        let work=0u64
         while s.next<range_slots(s) && s.requests.len()<512 {
             let r=range_for(s,s.next)?
             if r.length==0 { s.next+=1; continue }
@@ -429,8 +448,12 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 s.next+=1
             }
             s.expected+=r.length
+            if (s.phase is .Pixels) && !s.models.is_empty() {
+                work+=std.num.max(s.count,r.amount)
+                if s.models[r.slot].filtered { work+=4*s.count }
+            }
             s.requests.push(r)
-            if windowed || split || (s.phase is .Register) || ((s.phase is .Headers) && s.prefix>92160) { break }
+            if work>=1048576 || windowed || split || (s.phase is .Register) || ((s.phase is .Headers) && s.prefix>92160) { break }
         }
         if !s.requests.is_empty() {
             range_query(s,mut out)?
@@ -480,6 +503,13 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 if range_reduce(mut s)? {
                     let result=std.mem.replace(mut s.output,blank(1,1,1))
                     return deliver(move result,["stack"],[],4,quality,mut out)?
+                }
+                if s.reduced>0 {
+                    // Advance the reduction in memory without asking for
+                    // the same detector ranges or repeating verification.
+                    s.next=range_slots(s)
+                    range_query(s,mut out)?
+                    return NEXT_READ
                 }
                 range_tile(mut s)
             }

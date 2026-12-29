@@ -8,9 +8,13 @@ const path=require('node:path')
 const {chromium,webkit}=require('playwright')
 const withSite=require('./site.cjs')
 const mode=process.argv[4]||'field'
-assert.ok(['field','star-field','missing-sky','joint-field','joint-before'].includes(mode))
+// The long variants replay public lights under distinct names. Do not
+// treat the repeated pixels as additional scientific observations.
+const deep=/^joint-(median|sigma|trim|max|rejection)$/.test(mode)
+const reducer=deep?mode.slice(6):'mean'
+assert.ok(deep||['field','star-field','missing-sky','joint-field','joint-before'].includes(mode))
 const joint=mode.startsWith('joint-')
-const method=mode==='missing-sky'?'field':mode==='joint-before'?'star-field':mode
+const method=deep?'joint-field':mode==='missing-sky'?'field':mode==='joint-before'?'star-field':mode
 const compareReport=(rows,expected)=>{
   assert.deepEqual(rows.slice(0,2),expected.slice(0,2))
   assert.equal(rows.length,expected.length)
@@ -69,7 +73,7 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     }
     await page.setViewportSize(original)
   }
-  page.setDefaultTimeout(18000)
+  page.setDefaultTimeout(deep?120000:18000)
   await page.goto(base+'/app/')
   await click('stack')
   await by('multi').setInputFiles(files)
@@ -78,13 +82,71 @@ async function test(page,base,mobile,files,expected,cli,dir) {
   await ready()
   await click('workspace-2')
   await by('align').selectOption(method)
-  await by('method').selectOption('mean')
+  await by('method').selectOption(reducer)
   await ready()
   await click('workspace-0')
   await press(row('pin').first())
   await press(row('pickframe').nth(1))
   await page.waitForFunction(()=>document.getElementById('frameName').textContent==='source.fit')
   await ready()
+  if(deep){
+    await click('workspace-2')
+    assert.equal(await by('method').inputValue(),reducer)
+    await click('integrate')
+    await page.waitForFunction(()=>/^Stacking · [1-9]/.test(document.getElementById('status').textContent)||
+      document.getElementById('stackError').textContent)
+    assert.equal(await by('stackError').textContent(),'')
+    console.log(reducer,files.length,page.viewportSize().width,'combining')
+    const original=page.viewportSize()
+    await page.setViewportSize(mobile?{width:844,height:390}:{width:760,height:590})
+    const t=performance.now()
+    await click('cancel')
+    await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
+    const latency=performance.now()-t
+    assert.ok(latency<=500,'cancel took '+latency+' ms')
+    assert.equal(await by('frameName').textContent(),'source.fit')
+    assert.equal(await by('align').inputValue(),method)
+    assert.equal(await by('method').inputValue(),reducer)
+    assert.equal(await row('pin').first().getAttribute('aria-pressed'),'true')
+    assert.equal(await row('pickframe').count(),files.length)
+    await page.setViewportSize(original)
+    await page.evaluate(()=>{
+      // Observe only visible status text and animation frame delivery.
+      const clock={updates:[],gaps:[],stop:false}
+      window.stackTrial=clock
+      let then
+      const status=document.getElementById('status')
+      function observe(now){
+        if(clock.stop)return
+        const part=/^Stacking · (\d+)%/.exec(status.textContent)
+        if(part){
+          if(clock.updates.at(-1)!==+part[1])clock.updates.push(+part[1])
+          if(then!==undefined)clock.gaps.push(now-then)
+          then=now
+        }
+        requestAnimationFrame(observe)
+      }
+      requestAnimationFrame(observe)
+    })
+    const start=performance.now()
+    await click('integrate')
+    await by('saveMaster').waitFor()
+    const {updates,gaps}=await page.evaluate(()=>{
+      window.stackTrial.stop=true
+      return window.stackTrial
+    })
+    const elapsed=performance.now()-start
+    assert.ok(updates.length>=3&&updates.every((p,i)=>!i||updates[i-1]<p),JSON.stringify(updates))
+    assert.ok(gaps.length>=20)
+    const p95=gaps.sort((a,b)=>a-b)[Math.ceil(gaps.length*.95)-1]
+    console.log(reducer,files.length,original.width,'cancel ms',latency.toFixed(2),
+      'retry ms',elapsed.toFixed(2),'progress updates',updates.length,
+      'frame gap p95 and max ms',p95.toFixed(2),gaps.at(-1).toFixed(2))
+    assert.ok(p95<=100)
+    await saveAndReopen()
+    console.log(reducer,files.length,original.width,'retry, export and reopen matched CLI')
+    return
+  }
   if(mode==='missing-sky'){
     await click('workspace-2')
     await capture('setup')
@@ -149,18 +211,21 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     assert.equal(await row('pin').first().getAttribute('aria-pressed'),'true')
   }
   await click('integrate')
-  await click('saveMaster')
-  await by('filename').fill('field-map')
-  const master=await download('download')
-  assert.equal(hash(master),expected)
-  await page.reload()
-  const [picker]=await Promise.all([page.waitForEvent('filechooser'),click('open')])
-  await picker.setFiles({name:'reopen.fits',mimeType:'application/fits',buffer:master})
-  await page.waitForFunction(()=>document.getElementById('title').textContent==='reopen.fits')
-  await by('cancel').waitFor({state:'hidden'})
-  await click('export')
-  await by('source').selectOption('original')
-  assert.equal(hash(await download('download')),expected)
+  await saveAndReopen()
+  async function saveAndReopen(){
+    await click('saveMaster')
+    await by('filename').fill('field-map')
+    const master=await download('download')
+    assert.equal(hash(master),expected)
+    await page.reload()
+    const [picker]=await Promise.all([page.waitForEvent('filechooser'),click('open')])
+    await picker.setFiles({name:'reopen.fits',mimeType:'application/fits',buffer:master})
+    await page.waitForFunction(()=>document.getElementById('title').textContent==='reopen.fits')
+    await by('cancel').waitFor({state:'hidden'})
+    await click('export')
+    await by('source').selectOption('original')
+    assert.equal(hash(await download('download')),expected)
+  }
   console.log(page.viewportSize().width,'report, session, mean and reopen matched CLI')
 
   // Registration failure must identify the right file without silently
@@ -265,9 +330,14 @@ withSite(async base=>{
       await fs.copyFile(path.join(process.argv[2],mode==='field'?'development':'',id,'input.fit'),file)
       files.push(file)
     }
-    const result=path.join(dir,'mean.fit')
+    if(deep)for(let i=files.length;i<60;i++){
+      const target=path.join(dir,'repeat-'+i+'.fit')
+      await fs.link(files[i%6],target)
+      files.push(target)
+    }
+    const result=path.join(dir,reducer+'.fit')
     const originals=await Promise.all(files.map(async file=>hash(await fs.readFile(file))))
-    if(mode!=='missing-sky'&&mode!=='joint-before')execFileSync(cli,['stack','mean',result,'--'+method,...files])
+    if(mode!=='missing-sky'&&mode!=='joint-before')execFileSync(cli,['stack',reducer,result,'--'+method,...files])
     const expected=mode==='missing-sky'||mode==='joint-before'?null:hash(await fs.readFile(result))
     if(captures)await fs.mkdir(captures)
     for(const mobile of [false,true]) {
@@ -282,7 +352,12 @@ withSite(async base=>{
           if(req.method()!=='GET'||(!req.url().startsWith('blob:')&&new URL(req.url()).origin!==new URL(base).origin))
             requests.push('unexpected request')
         })
-        await test(page,base,mobile,files,expected,cli,tmp)
+        page.on('pageerror',()=>requests.push('page error'))
+        try { await test(page,base,mobile,files,expected,cli,tmp) }
+        catch(e){
+          console.error(await page.evaluate(()=>['status','stackError','stackCount'].map(id=>document.getElementById(id)?.textContent)).catch(()=>[]))
+          throw e
+        }
         assert.deepEqual(requests,[])
         assert.deepEqual(await Promise.all(files.map(async file=>hash(await fs.readFile(file)))),originals)
       } finally { await browser.close() }

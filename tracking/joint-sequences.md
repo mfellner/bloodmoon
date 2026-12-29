@@ -250,3 +250,90 @@ The exported Siril reference differed from the native input by 0.000015 at p99.9
 ### Local 98 · Combination failures before repair
 
 On `c7474c3` the 60-light compact test failed the existing 100 ms p95 gate for Median (169.87 ms), Sigma clipping (167.75 ms) and Trimmed mean (144.42 ms). They had 30 combination turns each. Maximum turn times were 170.40, 168.10 and 146.32 ms and cancellation was 107.76, 111.01 and 102.49 ms respectively. The corresponding CLIs took 5.76, 5.90 and 5.46 seconds and peaked at 38,125,568, 38,223,872 and 27,820,032 bytes. Preserve sample order, use bounded gathering and reduction, recover after a missing input or cancellation and match the original files exactly. Include rejection maps and Maximum. Keep every original threshold, including the independent memory scaling check.
+
+### Local 98 · Deep combination and interruption
+
+The first interruption test reached 116,508 published pixels before the test could remove the next light. The web worker returned a single 0% stacking message. Hold a verified prefix of source rows until the next turn. Do not mix it with a failed read. Cap the work for both gathering and reduction, including a separate limit for insertion sorting. On Mac a rectangular patch advances within an output band. A checkpoint still contains only whole tiles using the existing partition and key. The browser requests no new ranges while finishing a reduction. These are scheduling changes. All reductions use the same sample order and arithmetic.
+
+For direct native registered combinations other than Mean and Noise weighted, target 393,216 gathered float32 samples across the inputs (1.5 MiB). For a rotated field use near-square pieces with whole output rows per band. Compute bounds for **both** detector coordinates, including internal extrema of quadratic and cubic fields. Include full kernel support. For ordinary uncalibrated FITS, read row groups in bounded pages and decode only the columns inside the footprint. Mosaics and calibration keep complete source rows until the neighboring samples and the raw-coordinate correction have been applied. Checkpoints retain their previous tile sizes. None of these sizes bound the entire process.
+
+Reusing rows alone reduced one 38.13 MB Median run to 24.3 MB. A first rectangular version peaked at 26.92 MB, then 22.05 MB after retaining the column width in the last band. Those failed the existing 10× memory scaling requirement. Further pilots used a contiguous source buffer and changed both axes. Preserve the 100 ms p95, 500 ms cancel and <10% peak growth gates.
+
+The new regressions cover a failed read after one successful contribution in the same turn, no publication before the complete tile, a paused calibrated 20-light Bayer half-turn, the final partial band, every sample of tilted and curved maps, a verified rectangular read spanning pages and a partial Rice read starting one pixel into the second row. The first web build rejected a disk-only test placed with the common codec. Moving that test beside the file reader kept the codec independent of filesystem imports.
+
+Candidate CLI SHA-256 `72a9f7907a018fdafa66be27400bd983c26c33791da071e7cd9a37c4d3df2e9f` against `c7474c3`. Integrated local `make mac-test web-test` passed 320 Blood tests and zero lint findings. AppKit adapter checks passed at both sizes. All 2,338,916 independently computed samples matched. All 16 matched photo crops were identical. Chrome and phone-emulated WebKit retained the last good result on a blank final light and matched the CLI after exclusion, undo, retry, export and reopen. Cancellation took 33.19 and 33.12 ms on six lights.
+
+Reproduce from the [joint sequence corpus](#local-96--reusing-a-star-index). Repeat `tests/joint_cost.py OLD NEW OBSERVATIONS --mode METHOD` and `tests/joint_scale.py NEW OBSERVATIONS EMPTY_DIRECTORY --method METHOD` with and without `--default`. Run `tests/joint_restart.py OLD NEW OBSERVATIONS --methods median sigma trim max rejection`. With the built site and Playwright installed, use `node tests/field.cjs OBSERVATIONS NEW joint-median` for a 60-light cancellation inside combination, resize, retry and exact FITS round trip. The tenfold workload repeats the same six public lights under distinct names. It measures resource use and recovery. No added independent science coverage.
+
+#### Five paired trials of each reducer
+
+After one warmup pair, alternate process order on the same Mac. Each cell reports the median and range from [the five measured pairs](joint-reducer-cost.json). Every run matched its baseline FITS file. Both pair and sequence reports matched the old CLI byte for byte.
+
+| Method | Lights | Prior seconds | Current seconds | Prior peak bytes | Current peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| median | 6 | 0.38 (0.37–0.38) | 0.35 (0.35–0.35) | 16,678,912 (16,662,528–16,793,600) | 17,154,048 (17,121,280–17,596,416) |
+| median | 60 | 5.81 (5.79–5.83) | 4.41 (4.4–4.43) | 27,820,032 (27,787,264–38,240,256) | 17,203,200 (15,974,400–18,055,168) |
+| sigma | 6 | 0.38 (0.38–0.39) | 0.36 (0.36–0.36) | 16,711,680 (16,678,912–16,760,832) | 17,121,280 (17,121,280–17,170,432) |
+| sigma | 60 | 5.86 (5.85–5.91) | 4.5 (4.49–4.52) | 38,223,872 (27,803,648–39,305,216) | 17,235,968 (16,007,168–18,038,784) |
+| trim | 6 | 0.35 (0.35–0.36) | 0.33 (0.33–0.34) | 16,678,912 (16,662,528–16,695,296) | 17,121,280 (17,104,896–18,235,392) |
+| trim | 60 | 5.39 (5.39–5.44) | 4.05 (4.03–4.06) | 38,125,568 (25,706,496–38,158,336) | 17,137,664 (15,990,784–17,252,352) |
+| max | 6 | 0.35 (0.35–0.35) | 0.33 (0.33–0.33) | 16,695,296 (16,646,144–17,170,432) | 17,104,896 (17,104,896–17,154,048) |
+| max | 60 | 5.39 (5.38–5.41) | 4.04 (4.03–4.04) | 27,869,184 (25,722,880–38,141,952) | 17,219,584 (15,908,864–18,022,400) |
+| rejection | 6 | 0.39 (0.38–0.39) | 0.36 (0.36–0.36) | 16,695,296 (16,678,912–20,365,312) | 17,137,664 (17,104,896–17,154,048) |
+| rejection | 60 | 5.87 (5.85–5.9) | 4.5 (4.49–4.51) | 35,012,608 (26,886,144–38,289,408) | 17,252,352 (15,925,248–18,055,168) |
+
+Across the methods, the largest increase in median peak RSS with ten times as many lights was 0.67%, without adjusting for the manifest. On the six-light stack the new CLI used roughly 0.4 MB more than before. At sixty lights it used less memory and cut median time by 23–25%. All measurements are specific to these files, hardware and direct CLI mode. Resumable runs have a separate cost.
+
+#### Ten offscreen runs of the registered reducers
+
+Use 760 × 590 and 1170 × 800. Each run used 60 lights. The slowest phase by p95 was matching stars. All 60 cancellations retained the previous result, reference, selection and view. Every completed run matched the direct CLI through export and reopen. A local web build overlapped part of the native interaction trials. Use the paired process table above for speed comparisons. These runs use the real Mac host offscreen, without physical gestures or spoken VoiceOver verification.
+
+| Method | Width | Combination turns | Combine p95 / max, ms | Highest phase p95, ms | Slowest cancel, ms | Completed run, s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Median | 760 | 1314 | 3.51 / 42.47 | 8.55 | 9.16 | 5.414 |
+| Median | 1170 | 1314 | 3.69 / 47.77 | 8.80 | 8.31 | 5.834 |
+| Trimmed mean | 760 | 1158 | 3.36 / 53.51 | 9.04 | 8.53 | 5.147 |
+| Trimmed mean | 1170 | 1158 | 4.59 / 47.88 | 10.05 | 8.97 | 7.038 |
+| Sigma clipping | 760 | 1314 | 3.90 / 49.60 | 8.79 | 8.59 | 5.735 |
+| Sigma clipping | 1170 | 1314 | 4.32 / 48.18 | 9.26 | 8.59 | 6.157 |
+| Maximum | 760 | 1158 | 3.59 / 47.56 | 8.77 | 9.10 | 5.315 |
+| Maximum | 1170 | 1158 | 3.53 / 47.34 | 9.31 | 9.42 | 5.389 |
+| Rejection | 760 | 1314 | 3.91 / 44.82 | 8.75 | 8.36 | 5.815 |
+| Rejection | 1170 | 1314 | 4.53 / 49.07 | 9.14 | 8.99 | 6.145 |
+
+#### Checkpoint recovery and browser cancellation
+
+Each method reopened all 30 tiles produced by `c7474c3` with no rewrites. With the last two tiles withheld, swapping the first two lights failed before publishing either replacement. Restoring the original order regenerated both tiles exactly. The manifest plus all tiles occupied 4,113,587 bytes per method. Intact replay, interrupted recovery and new direct output matched all five stored file hashes. An attempted output collision left each result intact.
+
+| Method | Resume seconds | Peak RSS, bytes |
+| --- | ---: | ---: |
+| Median | 2.07 | 25,296,896 |
+| Sigma clipping | 2.07 | 24,313,856 |
+| Trimmed mean | 2.04 | 26,361,856 |
+| Maximum | 2.03 | 26,345,472 |
+| Rejection | 2.07 | 24,281,088 |
+
+A longer test caught a real failure after the 18-light fixture passed. The first 60-light Chrome run reported a resource limit during Median. On an empty-input turn the adapter had required the rounded percentage to change. Reproduced on 160 repeated 256 × 256 frames while still at 0%. The [range protocol](../browser-host/README.md#optional-file-ranges) now accepts a strictly increasing work cursor and sends the display string to the editor only on change. The 160-frame regression checks an exact FITS result and at most 100 unique visible stacking percentages. Both Wasm builds passed.
+
+On the same 60-light job, resize the desktop to 760 × 590 or rotate the emulated phone to 844 × 390 after **Stacking** exceeds zero. Cancel, verify the reference, selection, reducer and alignment, then restore the original size, retry and download. Reopen in a fresh document and export Original. Both downloads matched the CLI. There were 39 distinct progress changes observed on animation frames in each browser. These gaps measure repaint intervals during combination. They are separate from the input-to-cancellation measurement. No external request was observed.
+
+| Browser | Cancel, ms | Retry, s | Frame gap p95 / max, ms |
+| --- | ---: | ---: | ---: |
+| Chrome 1440 × 900 | 32.70 | 7.858 | 16.70 / 16.80 |
+| WebKit 390 × 844 emulated touch | 42.50 | 7.348 | 19.00 / 19.00 |
+
+Review found another boundary failure in the development candidate. For a 10° rotation at (20, 14), adding the column offset after the translation rounded the lower limit to 12 while the actual sample was at 11.999999999999998. The shorter strip lost a valid −14.6833076 sample. Compute each absolute endpoint product before adding the translation, in projection order. The failing sample and the other detector comparisons now pass. An empty path list must also fail before computing a tile size.
+
+### Final local replay
+
+Integrated CLI SHA-256 `01e99aa33ebf12cf2d56e5486981a3502dd90b43472a90388f6746610e61a96f` includes the detector metadata fix in [M83](independent-nights.md#m83-common-rectangle-on-development-data). All ten combinations at six and sixty lights matched the stored FITS hashes. At each depth both registration reports matched the previous executable byte for byte. After both fixes, `make mac-test web-test` passed 320 Blood tests, zero lint findings and both Wasm targets. The bridge, reverse, RGB and Hubble comparisons matched all 2,338,916 samples. All 16 matched photo crops were identical. For six lights Chrome and emulated WebKit cancelled in 32.69 and 34.85 ms.
+
+Repeat `node tests/field.cjs INPUT CLI joint-METHOD` for each 60-light method. Cancel during combination, return to the original size, retry and download, then reopen and export again. All ten trials reproduced CLI files, with no external requests. The slowest observed frame gap was 16.8 ms in Chrome and 19.0 ms in phone WebKit. Each cell below gives cancellation in ms and total retry time in seconds. These are single interaction checks on repeated observations, not independent nights or physical phone measurements.
+
+| Method | Chrome 1440 × 900 | WebKit 390 × 844 |
+| --- | ---: | ---: |
+| `median` | 28.64 / 7.861 | 42.10 / 7.355 |
+| `sigma` | 33.08 / 7.860 | 44.85 / 7.352 |
+| `trim` | 29.46 / 7.357 | 43.89 / 6.849 |
+| `max` | 30.84 / 7.351 | 43.59 / 6.846 |
+| `rejection` | 29.32 / 7.857 | 41.32 / 7.350 |

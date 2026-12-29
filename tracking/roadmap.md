@@ -99,7 +99,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Diagnose joint maps across overlapping lights and identify disconnected groups in the CLI](joint-sequences.md)
 - [x] Resolve the two [joint dither corner failures on development data](joint-sequences.md#local-95--measured-development-result) against both affine references
 - [x] Keep [60-light Mean and Noise weighted](joint-sequences.md#local-96--reusing-a-star-index) responsive and measure memory growth
-- [ ] Keep deep Median, Sigma clipping, Trimmed mean, Maximum and Rejection responsive with exact resumed output
+- [x] [Keep deep Median, Sigma clipping, Trimmed mean, Maximum and Rejection responsive with exact resumed output](joint-sequences.md#local-98--deep-combination-and-interruption) on 60 repeated lights in both Mac sizes and retry in both browser engines
 - [x] [Apply joint maps to stacks, sessions, calibration and restart on Mac, CLI and web](joint-sequences.md#local-94--integration-gate-before-implementation)
 - [ ] [Validate joint field distortion on new independent sequences, including unsolved inputs](joint-sequences.md)
 - [x] [Compare residuals and sky-only SNR on dithered and rotated real fields](omega-centauri.md#held-out-mean-stacks)
