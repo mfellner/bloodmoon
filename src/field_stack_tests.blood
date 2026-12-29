@@ -312,3 +312,25 @@ test "ordered column groups calibrate the mosaic before projecting each RGB plan
         assert wcs_card(d.output,"BAYERPAT").is_none()
     }
 }
+
+test "solved registration uses the same eight taps in memory and on disk" {
+    let a=joint_chart(0)
+    a.cards=[sky_card("CTYPE1","'RA---TAN'"),sky_card("CTYPE2","'DEC--TAN'"),
+        sky_card("CRPIX1","128.5"),sky_card("CRPIX2","128.5"),
+        sky_card("CRVAL1","359.998"),sky_card("CRVAL2","54.125"),
+        sky_card("CD1_1","-2.6E-4"),sky_card("CD1_2","5E-6"),
+        sky_card("CD2_1","1E-5"),sky_card("CD2_2","2.9E-4")]
+    let direct=star_model(a,a,.Field)?
+    let tiled=tile_transform(a,a,.Field,1)?
+    assert direct.field.is_some() && tiled.field.is_some()
+    assert sampling(direct)==.Passband && sampling(tiled)==.Passband
+    assert sampling(Transform {})==.Linear
+    let shift=Transform {field:.Some(FieldMap {ux:1.0,vy:1.0,u0:0.375,v0:0.625}),filtered:direct.filtered}
+    let signal=blank(18,18,1)
+    signal.data[11*18+11]=100.0
+    // A nonzero outer lobe distinguishes eight taps from the earlier four.
+    let p=Point {x:7.375,y:7.625}
+    let v=interpolate(signal,0,7,7,shift) ?? 0.0
+    assert v!=0.0 && v==(sample_at(signal,0,p,.Passband) ?? 0.0)
+    assert (sample_at(signal,0,p,.CatmullRom) ?? -1.0)==0.0
+}

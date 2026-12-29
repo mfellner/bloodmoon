@@ -65,7 +65,7 @@ priv fn star_model(ref: Frame, f: Frame, mode: Alignment, light:u64=0) -> Transf
         let ordinal=if mode is .StarField { light } else { 0 }
         let pairs=field_pairs(ref,f,mode is .StarField,ordinal)?
         match try fit_pairs(pairs,ref.w,ref.h) {
-            .Ok(fit)=>{ return Transform {field:.Some(move fit.map),filtered:mode is .StarField} }
+            .Ok(fit)=>{ return Transform {field:.Some(move fit.map),filtered:true} }
             .Err(.NoStars)=>{ fail failed_field(ordinal) }
             .Err(e)=>{ fail e }
         }

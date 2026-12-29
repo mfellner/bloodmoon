@@ -1,6 +1,6 @@
 namespace bloodmoon
 
-// Eight-tap fractional delay for Star patterns. The taps minimize the
+// Eight-tap fractional delay for solved, star-pattern and joint field maps. The taps minimize the
 // integrated squared shift error up to 0.85 Nyquist, with a penalty of
 // 1/8 on squared distance from linear interpolation. Constrain the first
 // three moments to preserve constant, ramp and quadratic signals.

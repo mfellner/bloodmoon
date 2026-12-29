@@ -165,16 +165,14 @@ def evaluate(cli,root,a,b,folder,matched,stars=False):
                           scatter=round(float(np.median(sky[valid])),4),
                           fwhm=round(float(np.median(widths[name][both])),4) if paired>=50 else None,
                           paired_blood=round(float(np.median(widths['blood'][both])),4) if paired>=50 else None)
-        if stars:
-            # Decide with full precision. Keep incomplete comparisons separate
-            # from an actual regression on a common set of stars.
-            checks=dict(width_count=paired>=50,snr=bool(ci[1]>=0))
-            if name=='blood':
-                checks['aperture']=bool(abs(np.median((2*flux/(f+g))[valid])-1)<=.01)
-            if name=='wcslib':
-                checks['resolution']=paired>=50 and bool(
-                    np.median(widths['blood'][both])<=1.02*np.median(widths[name][both]))
-            result[name]['checks']=checks
+        # Apply the same full-precision sampling tests to both field modes.
+        checks=dict(width_count=paired>=50,snr=bool(ci[1]>=0))
+        if name=='blood':
+            checks['aperture']=bool(abs(np.median((2*flux/(f+g))[valid])-1)<=.01)
+        if name=='wcslib':
+            checks['resolution']=paired>=50 and bool(
+                np.median(widths['blood'][both])<=1.02*np.median(widths[name][both]))
+        result[name]['checks']=checks
         if paired<50:
             print('FAILED width threshold',name,paired,flush=True)
     return result
