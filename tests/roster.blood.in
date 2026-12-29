@@ -20,7 +20,9 @@ priv fn check_roster(paths:[str]) needs { std.sys.Fs,std.sys.Clock,std.sys.Stdio
     for i in 0..r.rows.len() {
         if r.rows[i].role!="L" { continue }
         let target=r.rows[i].obs
-        if target.len()!=9 { fail .Header }
+        let midpoint=review_clock(target) ?? { fail .Header }
+        if read_count(target)!=1 { fail .Header }
+        print_line("Midpoint,$i,${midpoint.seconds},${midpoint.ticks}")?
         let pin=i
         for j in 0..r.rows.len() {
             if i!=j && r.rows[j].role=="L" && r.rows[j].obs[1]==target[1] && r.rows[j].obs[2]==target[2] {

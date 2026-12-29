@@ -82,6 +82,33 @@ def check(kind, root, result, cli=None, legacy=False):
     files=sources(kind,root)
     assert len(files['L'])=={'ls-her':8,'holomon':353,'whirlpool':41}[kind]
 
+    if kind=='whirlpool' and not legacy:
+        # Keep the actual archive mismatch as the first two trials. Verify
+        # input numbers, no artifact and then retry without either correction.
+        assert list(files)==['L','B','F'] and len(files['B'])==len(files['F'])==1
+        assert {fits.getval(p,'ISOSPEED') for p in files['L']}=={500}
+        assert fits.getval(files['B'][0],'ISOSPEED')==200
+        assert fits.getval(files['F'][0],'ISOSPEED')==23
+        for role,position in [('F',43),('B',42)]:
+            if cli is not None:
+                result.parent.mkdir(parents=True,exist_ok=True)
+                bad=result.resolve().with_suffix('.rejected.fit')
+                resume=bad.with_suffix('.bmresume')
+                assert not bad.exists() and not resume.exists()
+                roles=''.join(k*len(paths) for k,paths in files.items())
+                paths=[p.resolve() for group in files.values() for p in group]
+                for command in [
+                    ['calibrate',roles,'mean',bad,'--checkpoint='+str(resume),'--align'],
+                    ['registration','shift','--roles='+roles],
+                ]:
+                    run=subprocess.run([cli,*command,*paths],cwd=bad.parent,
+                                       capture_output=True,text=True,timeout=420)
+                    assert run.returncode==1 and not run.stdout, run.stderr[:160]
+                    assert f'Input {position} ' in run.stderr and 'ISOSPEED' in run.stderr, run.stderr[:160]
+                    assert not bad.exists() and not resume.exists()
+                print('Rejected before reduction and report at',position)
+            del files[role]
+        print('M51 after explicit exclusions, 41 lights, no calibration frames')
     rotated=kind=='holomon' and not legacy
     if rotated:
         assert files['L'][177].name=='hatp16b-275.fit'
@@ -99,7 +126,10 @@ def check(kind, root, result, cli=None, legacy=False):
         subprocess.run([cli,'calibrate',roles,'mean',dest,*flags,
                         '--similarity' if rotated else '--align',*paths],
                        cwd=dest.parent,check=True,timeout=420)
-        inputs=[p.resolve() for p in files['L']] if legacy else ['--roles='+roles,*flags,*paths]
+        if legacy or kind=='whirlpool':
+            inputs=[p.resolve() for p in files['L']]
+        else:
+            inputs=['--roles='+roles,*flags,*paths]
         report=subprocess.run([cli,'registration','similarity' if rotated else 'shift',*inputs],
                               cwd=dest.parent,stdout=subprocess.PIPE,check=True,timeout=420)
         with table.open('xb') as out:
@@ -191,6 +221,8 @@ def check(kind, root, result, cli=None, legacy=False):
         np.testing.assert_array_max_ulp(actual.astype('f4'),want,maxulp=1)
     else:
         assert mismatch==0
+    if kind=='whirlpool':
+        assert sources(kind,root)['L']==files['L']
 
 
 if __name__=='__main__':

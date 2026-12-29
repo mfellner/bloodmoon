@@ -45,6 +45,23 @@ for (const file of files) {
   assert.match(inspected.message,/^[0-9a-f]{64}$/)
   keys.push(inspected.message)
 }
+if(rgb){
+  // Keep the real archive controls in order until each has been diagnosed.
+  assert.equal(roles.join(''),'L'.repeat(41)+'BF')
+  for(const n of [43,42]){
+    assert.equal(files.length,n)
+    for(const report of [false,true]){
+      const argument=(report?'':'mean,')+align+','+roles.join('')+'\nverify='+keys.join('')
+      await assert.rejects(execute(compiled,{files,symbol:'bm_ranges',argument,ranges:16777216,
+        a:report?8:4,b:93,header:8192,capacity:4*pixels+8*1024*1024}),
+        new RegExp('Input '+n+' .*ISOSPEED'))
+    }
+    files.pop()
+    keys.pop()
+    roles.pop()
+  }
+  console.log('Original M51 flat and bias refused. Retrying all 41 lights.')
+}
 const argument='mean,'+align+','+roles.join('')+(her?',median:median:median:night':'')+'\nverify='+keys.join('')
 const start=performance.now()
 let memory,total=0,peakBatch=0,batches=0,largest=0,reads=0,limit=0
@@ -89,23 +106,30 @@ console.log({which,align,checked:rows.length,selected:files.length,elapsed,linea
   rssKiB:process.resourceUsage().maxRSS,total,reads,batches,largest,peakBatch,sha256:hash})
 assert.ok(log.some(s=>s.includes('Checking originals')))
 assert.ok(log.some(s=>s.includes('Stacking')))
-if(!her)assert.ok(log.some(s=>s.includes('Measuring flats')))
+if(!her&&!rgb)assert.ok(log.some(s=>s.includes('Measuring flats')))
 const ref=await readFile(expected)
 assert.equal(hash,createHash('sha256').update(ref).digest('hex'))
 assert.ok(Buffer.from(result.bytes).equals(ref))
 assert.ok(memory.buffer.byteLength<(rgb?512:256)*1024*1024)
 if(registered) {
   assert.ok(log.some(s=>s.includes('Registering')))
-  assert.ok(log.some(s=>s.includes('Building masters')))
+  if(!rgb)assert.ok(log.some(s=>s.includes('Building masters')))
   const lights=files.filter((_,i)=>roles[i]==='L')
   const ids=keys.filter((_,i)=>roles[i]==='L')
   const csv=await execute(compiled,{files:lights,symbol:'bm_ranges',argument:align+'\nverify='+ids.join(''),
     ranges:16777216,a:8,b:0,header:8192,capacity:8192+lights.length*512})
   assert.ok(Buffer.from(csv.bytes).equals(await readFile(reportPath)))
   console.log('Exact CSV including reference',lights.length,'lights',csv.bytes.byteLength,'bytes')
-  const corrected=await execute(compiled,{files,symbol:'bm_ranges',argument:argument.slice('mean,'.length),
-    ranges:16777216,a:8,b:0,header:8192,capacity:8192+lights.length*512})
-  assert.ok(Buffer.from(corrected.bytes).equals(await readFile(expected.replace(/\.fit$/,'.csv'))))
-  assert.ok(!Buffer.from(corrected.bytes).equals(Buffer.from(csv.bytes)))
-  console.log('Exact calibrated CSV',lights.length,'lights',corrected.bytes.byteLength,'bytes')
+  const adjacent=await readFile(expected.replace(/\.fit$/,'.csv'))
+  if(rgb) {
+    assert.equal(files.length,41)
+    assert.equal(lights.length,files.length)
+    assert.ok(Buffer.from(csv.bytes).equals(adjacent))
+  } else {
+    const corrected=await execute(compiled,{files,symbol:'bm_ranges',argument:argument.slice('mean,'.length),
+      ranges:16777216,a:8,b:0,header:8192,capacity:8192+lights.length*512})
+    assert.ok(Buffer.from(corrected.bytes).equals(adjacent))
+    assert.ok(!Buffer.from(corrected.bytes).equals(Buffer.from(csv.bytes)))
+    console.log('Exact calibrated CSV',lights.length,'lights',corrected.bytes.byteLength,'bytes')
+  }
 }

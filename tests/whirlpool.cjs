@@ -12,13 +12,30 @@ async function digest(file) {
   return sha.digest('hex')
 }
 
-// SHA-256 of the known public inputs, then of the two CLI exports.
+// SHA-256 of the known public inputs, then of the two CLI exports with ISO 500.
 const inputs = [
   ['Light0001.fits','fb99fbe1b591abf6c89f72e38cf904545dc2305d39dbf18247d087c91ea003bf'],
   ['Light0041.fits','36c51e0989fc4d23d29e9461ad70fb06cd5037f456ac0b8eb59c776a13e19b27']
 ]
-const raw = 'c72a9ce645b29e31bbd1d8b18f7ea0da5e79c85758c784c546c7721d32fc17e6'
-const color = '885e5759d6782be95317b472210ec5bcda2d1f80f03d4cfbc0ad1af446481eff'
+const raw = '461749413f367e9dabec73f7ad35bcede988eb3e80ed164d89c42836fef772b6'
+const color = '784437070884150de63d08eaa4a74a5ce2cf2e84184ad60df4824ecb50232079'
+
+// Prove that the one extra FITS card accounts for the entire change from
+// the two previously verified downloads, including Undo. Leave the file alone.
+async function comparePrevious(file,expected) {
+  const {readFile} = require('node:fs/promises')
+  const bytes = await readFile(file)
+  const card = Buffer.from('ISOSPEED=                  500'.padEnd(80))
+  const header = bytes.subarray(0,2880)
+  const at = header.indexOf(card)
+  assert.ok(at >= 0 && at % 80 === 0)
+  const original = createHash('sha256')
+    .update(header.subarray(0,at)).update(header.subarray(at+80))
+    .update(' '.repeat(80)).update(bytes.subarray(2880))
+  assert.equal(original.digest('hex'),expected === raw
+    ? 'c72a9ce645b29e31bbd1d8b18f7ea0da5e79c85758c784c546c7721d32fc17e6'
+    : '885e5759d6782be95317b472210ec5bcda2d1f80f03d4cfbc0ad1af446481eff')
+}
 
 async function check(p,base,mobile,files) {
   const by = id=>p.locator('#'+id)
@@ -34,6 +51,7 @@ async function check(p,base,mobile,files) {
     assert.equal(download.suggestedFilename(),name+'.fits')
     const file = await download.path()
     assert.equal(await digest(file),expected)
+    if (expected === raw || expected === color) await comparePrevious(file,expected)
     return file
   }
   p.setDefaultTimeout(45000)

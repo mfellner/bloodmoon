@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import tempfile
 
+from astropy.io import fits
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -37,7 +39,8 @@ def predict(target, row, night):
 
 
 def trial(tool, paths, rows):
-    output = subprocess.run([tool, *paths], capture_output=True, text=True, timeout=60, check=True)
+    output = subprocess.run([tool, *paths], capture_output=True, text=True, timeout=60)
+    assert output.returncode == 0, (output.returncode, output.stderr[:240])
     records = output.stdout.splitlines()
     label, ns, roles = records.pop(0).split(',')
     assert label == 'Import' and roles == ''.join(row['role'] for row in rows)
@@ -45,7 +48,23 @@ def trial(tool, paths, rows):
     seen = set()
     totals = Counter()
     ticks = []
+    midpoints = set()
     for line in records:
+        if line.startswith('Midpoint,'):
+            _, index, seconds, midpoint_ticks = line.split(',')
+            i = int(index)
+            assert i not in midpoints and rows[i]['role'] == 'L'
+            with fits.open(paths[i]) as hdus:
+                header = hdus['SCI'].header
+                assert header['DATE-OBS'] == rows[i]['time']
+                assert header['EXPTIME'] == 300
+            # This May 2026 sequence is after all 27 UTC leap insertions.
+            epoch = dt.datetime(1858, 11, 17)
+            delta = dt.datetime.fromisoformat(rows[i]['time']) - epoch
+            assert int(seconds) == delta.days*86400 + delta.seconds + 27 + 150
+            assert int(midpoint_ticks) == delta.microseconds*2000
+            midpoints.add(i)
+            continue
         i, grouping, ns, selected, status = line.split(',', 4)
         ticks.append(int(ns)/1e6)
         night = grouping == '2'
@@ -64,6 +83,8 @@ def trial(tool, paths, rows):
         message = ('No matching ' + ', '.join(missing) + ' · ' if missing else '') + present
         assert status == message, (key, status, message)
         totals[target['band'], str(date(target,night)), 'Night' if night else 'Date', counts, status] += 1
+    assert len(midpoints) == roles.count('L')
+    print('UTC midpoints', len(midpoints), 'exact')
     assert len(seen) == 2*roles.count('L')
     for key, n in sorted(totals.items()):
         print(n, *key)

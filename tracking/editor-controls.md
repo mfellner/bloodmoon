@@ -130,3 +130,11 @@ Using the same seven kb88 SCI frames, first-light mark and appearance, the two 2
 ## Save the integrated file · local 114
 
 An actual Mac save in the offscreen [motion trial](apophis.md#save-and-reopen-the-same-master) added an export-history entry, although the observer had chosen Save master. Require identical bytes on all three platforms. Exercise signed pixels, an existing HISTORY and BUNIT, original and edited states, incompatible crop and binning, cancellation, a collision with the source, then a successful save. Preserve existing cards and saved preferences. Keep the settings entry on an ordinary export. The new test failed on the old path and passed after the change.
+
+### Calibration controls and conflict recovery
+
+Baseline `372d115d`. The 760 × 590 native status truncated a mismatched dark warning to “against the matching frame…”. Neither it nor the browser or CLI disclosed the competing numbers. The WebKit phone screenshot showed the calibration options compressed below the two alignment and combination controls. With alignment off, the current status claimed the frames were already aligned.
+
+Keep matching, grouping, files, pin, zoom and read counts unchanged. Present the normalized pair when the two known numeric ISO values conflict. For a mixed or unusable ISO, flag the header without guessing or exposing the source value. Require one-based frame identification and a complete warning for ISO 200 vs 1600 in the compact status. Reproduce wrong dark, bias, flat, malformed source, mixed master and known-value mismatch across dates. Require no file or checkpoint change, exact retry, Undo, choice persistence and byte-identical output. Avoid any claim about prior alignment when the operation is off.
+
+Measure each active Stack select with real browser geometry, native control activation, an accessible name, no overflow, a visible disclosure mark and reachable focus. Require at least 44 × 44 CSS px for touch, 39 px height on desktop, no clipping of calibration options and no loss of image area. Match 1170 × 800 and 760 × 590 Mac renders, Chrome 1440 × 900 and 760 × 590, WebKit touch 390 × 844, 844 × 390, 320 × 568 and 568 × 272. Check an excluded conflict, Undo and saved session after relinking. Keep actual phone and VoiceOver separate.

@@ -72,6 +72,20 @@ def crashes(device, since):
     return False
 
 
+def ready_nodes(tree):
+    """Report only recognized roles, marker membership and geometry."""
+    result = []
+    for line in tree.splitlines():
+        if 'Ready' not in line:
+            continue
+        role = re.search(r'\b(text|status|button|group|link|heading|switch|label) "', line)
+        bounds = re.search(r'\((\d+),(\d+) (\d+)x(\d+)\)', line)
+        result.append((role[1] if role else 'other', len(line), '"Ready"' in line,
+                       'text "Ready"' in line, 'Local processing' in line,
+                       bounds[0] if bounds else None))
+    return result
+
+
 def trial(args):
     def control(*params):
         command = ['node',args.runner,*params,'-d',args.device]
@@ -99,6 +113,7 @@ def trial(args):
                 return tree
         missing=[x for x in labels if x not in tree]
         traffic = "live" if args.live else f"documents {calls.count('/app/')}, engines {calls.count('/engine.wasm')}"
+        print('Ready nodes (role, length, exact label, exact text, privacy, bounds)', ready_nodes(tree))
         raise RuntimeError(f"Missing {missing}, {traffic}, states by elapsed seconds {observed}")
 
     # Terminate only MobileSafari in the explicitly named disposable simulator.

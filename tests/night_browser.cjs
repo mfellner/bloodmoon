@@ -15,7 +15,7 @@ const rgb=which==='whirlpool',hol=which==='holomon'
 const registered=align===(hol?'similarity':'shift')
 assert.ok(registered||(!rgb&&align==='off'))
 const south=which==='sutherland'?require(path.resolve(reportPath)):null
-const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/43 of 43/:/52 of 52/
+const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/41 of 43/:/52 of 52/
 const her=which==='ls-her'
 function aroundMidnight(){
   const all=require('../tracking/holomon.json')
@@ -37,7 +37,7 @@ const portrait={width:390,height:844},landscape={width:844,height:390}
 const viewport=mobile?portrait:{width:1440,height:910}
 const referenceHashes={
   'ls-her':'4bfabacdf34dc94ddfe2edc489d861820202c19e5dadcfe5ed26766f36527f72',
-  'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
+  'whirlpool':'cafcc8027dfba06663726010511f06820753a8072f57f453fa5d9e0c7b445db9',
   'holomon':'d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e'
 }
 const sha=south?south.sha256:weighted?'f4d8a52d0cb8d994220eaba30a182b029eae8f23e6df1bfef3f83078847e3289':registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
@@ -160,6 +160,45 @@ async function trial(base,page,dir){
     assert.ok(await id('showResiduals').isHidden())
   }
   await id('groupByDate').selectOption(rgb?'all':'night')
+  if(rgb){
+    const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
+    const startFrame=await id('frameName').textContent()
+    const width=()=>id('preview').evaluate(el=>el.getBoundingClientRect().width)
+    const zoom=await width()
+    for(const n of [43,42]){
+      const issue=async()=>{
+        assert.match(await id('stackError').textContent(),new RegExp('Frame '+n+' .*ISOSPEED'))
+        assert.ok(await id('integrate').isDisabled())
+        assert.ok(await id('calibratedReport').isDisabled())
+        if(await id('frameName').textContent()===rows[n-1][0]) {
+          assert.ok(await id('inspectFailure').isHidden())
+        } else {
+          assert.ok(await id('inspectFailure').isVisible())
+          assert.equal(await id('inspectFailure').textContent(),'Review frame '+n)
+        }
+        assert.deepEqual(await flags(),rows.map((_,i)=>i<n))
+        assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+      }
+      await issue()
+      if(mobile)await click('inspectFailure')
+      else await id('inspectFailure').press('Enter')
+      await ready()
+      assert.equal(await id('frameName').textContent(),rows[n-1][0])
+      assert.ok(Math.abs((await width())-zoom)<1)
+      await click('includeCurrent')
+      await click('undoChoice')
+      await issue()
+      await click('includeCurrent')
+      await press(row('pickframe').nth(selected))
+      await ready()
+      assert.equal(await id('frameName').textContent(),startFrame)
+      await click('workspace-2')
+    }
+    assert.deepEqual(await flags(),rows.map(r=>r[2]==='L'))
+    assert.ok(await id('calibratedReport').isHidden())
+    assert.ok(Math.abs((await width())-zoom)<1)
+    console.log('Inspected both ISO conflicts, excluded, undid and retried with all 41 lights')
+  }
   if(south) {
     assert.ok(await id('integrate').isDisabled())
     await click('workspace-1')
@@ -261,11 +300,17 @@ async function trial(base,page,dir){
       assert.equal(await id('frameName').textContent(),frame)
       assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
     }
-    const calibrated=await download('calibratedReport')
-    assert.ok(calibrated.equals(await fs.readFile(expected.replace(/\.fit$/,'.csv'))))
-    assert.ok(!calibrated.equals(report))
-    assert.match(await id('status').textContent(),/· calibrated lights/)
-    console.log('Exact calibrated report',calibrated.length,'bytes')
+    if(rgb) {
+      assert.ok(await id('calibratedReport').isHidden())
+      assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(r=>r[2]==='L'))
+      assert.ok(report.equals(await fs.readFile(expected.replace(/\.fit$/,'.csv'))))
+    } else {
+      const calibrated=await download('calibratedReport')
+      assert.ok(calibrated.equals(await fs.readFile(expected.replace(/\.fit$/,'.csv'))))
+      assert.ok(!calibrated.equals(report))
+      assert.match(await id('status').textContent(),/· calibrated lights/)
+      console.log('Exact calibrated report',calibrated.length,'bytes')
+    }
   }
   if(weighted||south){
     assert.equal(await id('method').inputValue(),method)
@@ -317,7 +362,7 @@ async function trial(base,page,dir){
   await page.waitForFunction(()=>!document.getElementById('cancel').offsetHeight && document.body.textContent.includes('download.fits'))
   if(rgb)assert.match(await id('dimensions').textContent(),/RGB/)
   assert.deepEqual(failures,[])
-  if(weighted||south) for(const [i,file] of files.entries()) assert.equal(hash(await fs.readFile(file)),rows[i][1])
+  if(weighted||south||rgb) for(const [i,file] of files.entries()) assert.equal(hash(await fs.readFile(file)),rows[i][1])
   console.log('Fresh reopen, exact FITS',sha)
 }
 

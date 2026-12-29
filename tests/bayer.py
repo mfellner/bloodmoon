@@ -49,6 +49,7 @@ def compare(cli, patterns, sample):
         def run(*args, expected=0):
             r = subprocess.run([cli, *args], cwd=root, capture_output=True, timeout=180)
             assert r.returncode == expected, (args[:3], r.returncode, r.stderr)
+            return r
 
         count = 0
         with tarfile.open(patterns) as archive:
@@ -93,18 +94,33 @@ def compare(cli, patterns, sample):
         run('calibrate', 'LLD', 'mean', 'wrong.fit', '--masters=median:median:median:night',
             a, b, 'dark0010.fits', expected=1)
         assert not (root/'wrong.fit').exists()
-        # No exposure-matched dark in this sample. Compare uncalibrated
-        # and bias-plus-flat runs at a prescribed, fractional displacement.
-        bias = fits.getdata(root/'bias0010.fits').astype('f4')
-        flat = fits.getdata(root/'flat.fits').astype('f4')-bias
+        # The archive bias and flat disagree with each other and the lights.
+        # Reject the original combination before creating any checkpoint.
+        assert [fits.getval(root/name, 'ISOSPEED') for name in
+                (a, b, 'bias0010.fits', 'flat.fits')] == [500, 500, 200, 23]
+        move = '--track=0.5,-0.75'
+        bad = run('calibrate', 'LLBF', 'mean', 'incompatible.fit',
+                  '--checkpoint=incompatible.bmresume', move,
+                  a, b, 'bias0010.fits', 'flat.fits', expected=1)
+        assert b'ISOSPEED' in bad.stderr and not list(root.glob('incompatible*'))
+        print('Refused incompatible M51 bias and flat before writing')
+
+        # Use generated, nonuniform calibration planes for the arithmetic
+        # check on the real photos. Do not relabel the mismatched originals.
+        y, x = np.indices(data.shape, dtype=np.float32, sparse=True)
+        bias = 256 + (3*x + y) % 17
+        flat = 8000 + 4*x + 2*y
+        for name, plane in [('bias', bias), ('flat', flat+bias)]:
+            header = fits.Header({'ISOSPEED': 500, 'BAYERPAT': 'RGGB', 'IMAGETYP': name.upper(),
+                                  'XBINNING': 1, 'YBINNING': 1})
+            fits.writeto(root/('generated-'+name+'.fits'), plane, header)
         scale = (flat.astype('f8')/flat.mean(dtype='f8')).astype('f4')
         for calibrated in (False, True):
             target = root / f'rgb-{calibrated}.fits'
-            move = '--track=0.5,-0.75'
             if calibrated:
                 for output in (target, root/'retry.fits'):
                     run('calibrate', 'LLBF', 'mean', output, '--checkpoint=color.bmresume',
-                        move, a, b, 'bias0010.fits', 'flat.fits')
+                        move, a, b, 'generated-bias.fits', 'generated-flat.fits')
                 assert (root/'retry.fits').read_bytes() == target.read_bytes()
             else:
                 run('stack', 'mean', target, move, a, b)
@@ -121,7 +137,7 @@ def compare(cli, patterns, sample):
                 expected[i] = np.where(np.isnan(moved), expected[i], (expected[i]+moved)*0.5)
             result, h = fits.getdata(target, header=True)
             assert 'BAYERPAT' not in h
-            print('Calibrated', calibrated, result.size, 'samples, unequal',
+            print('Synthetic calibration', calibrated, result.size, 'samples, unequal',
                   np.count_nonzero(result != expected), 'max error', np.max(abs(result-expected)))
             np.testing.assert_array_max_ulp(result, expected, 1)
 
