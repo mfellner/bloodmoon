@@ -82,3 +82,11 @@ For the matched baseline, run the same Mac harness with `--before --source` poin
 ### Next acceptance work
 
 Keep `b30f4a1` and local 94 as comparison points. Reproduce the two dither regressions before changing registration. Compare robust estimators on development-only observations with unmodified external masks and both linear references. Preserve the existing cubic and quadratic guards. Test a new held-out acquisition only after freezing a candidate. Measure a longer sequence and compare the resulting stars, sky and cost with Siril. The earlier failed fields, independent meridian flip, physical accessibility and clean distribution gates remain open.
+
+### Local 94 · Clean integrated rerun
+
+Revision `a42751fd1b1db6be396e8f7f7105cf778f512264`, CLI SHA-256 `4b871e5a808f210b88b020255e2ac5c922ffcce97dbb93834ff2a4825505ba4c`. `make mac-test web-test` passed all 307 tests with zero lint findings. AppKit adapter checks passed at both sizes. All four joint FITS files were byte-identical to pilot 94e. The six-light HST run took 0.41 s at 24,444,928 bytes peak RSS. One of 2,338,916 samples differed from the independent calculation by one float32 rounding step. In four offscreen Mac trials the maximum tile p95 was 70.07 ms and the slowest cancel took 21.01 ms. Chrome and emulated mobile WebKit took 32.96 and 33.14 ms to cancel. All sixteen matched images retained the same photo pixels. This is a local integration, with no tag or remote run.
+
+### Local 95 · Dither investigation
+
+Keep the same 11 development lights, external association rules, seed exclusions, thresholds and incumbent linear controls. Reproduce the local 94 errors on the identical stars. Test bounded influence, repeated-track weighting, brightness-dependent centroid shifts and saturation checks separately. Keep every link, fold, round-trip and independent dense-solve requirement. For any change in measured ties verify the previous affine and joint models on exactly the same external stars as well as the new controls. Never improve the comparison by worsening the baseline. Verify an unchanged or better synthetic bridge, a disconnected field, known blends and distorted stars. Change the checkpoint recipe if output coordinates change. Reserve new acquisitions for a frozen method.
