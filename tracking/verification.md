@@ -438,3 +438,5 @@ A second issue surfaced when replaying the old solved controls. The metadata rea
 ## Local 89 · Star patterns resampling
 
 [Fixed-coordinate controls, sampler, thresholds and rerun](field-sampling.md). The four-sample method failed even with independent coordinates. The six-sample implementation passed five development pairs and preserved all 11 Solved field means byte for byte. Continue with the reused validation images at the frozen revision and a separate acquisition before generalizing. Preserve the earlier failures. No change to deployment, public versions or the installed build.
+
+**Frozen `81081153`.** The [six reused pairs](field-sampling.md#frozen-81081153--6-reused-omega-centauri-pairs) met all numerical gates, including the previous dither failure. Five repeats each completed 30/30 here and 15/30 in Siril. The comparison exited 1 because three Siril registrations were missing. Next predeclare independent WFC3/IR data and disjoint external checks. Keep the SNR row open through that test.

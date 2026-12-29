@@ -39,3 +39,31 @@ The independent higher-order oracle failed against the earlier binary. The new i
 ### Reused validation protocol
 
 Before replay, freeze this revision and binary. Use [the same six pairs](unsolved-fields.md#matched-runs-without-sky-coordinates), separate working directories and the same five alternating trials. Check against the same-kernel affine baseline and independent implementation in `field_stack.py`. In `field_siril.py` require at least 100 stars, 50 paired widths, ≤1% aperture bias, SNR upper interval endpoint ≥0 against WCSLIB and every completed Siril result, and median FWHM ≤102% of WCSLIB. Record every missing comparison separately. Independent observations are still required.
+
+### Frozen 81081153 · 6 reused Omega Centauri pairs
+
+CLI SHA-256 `6d7376398c9d92e1cc2524f4b36e8511a71978f9615e2a153e62aae94d2d1f10`. Same input order and [commands](unsolved-fields.md#image-thresholds-fixed-before-testing-the-six-reused-pairs). `field_stack.py` exited 0. Of 6,169,176 output pixels, 6,169,175 agreed exactly. On pair 1 at zero-based (919, 923) the independent matrix multiplication and convolution yielded 40.583927 and Blood Moon yielded 40.58393. The difference is one float32 step (3.8146973 × 10⁻⁶). Re-evaluating the fitted coefficients and both cubic axes as exact fractions of their binary values followed by the two float32 roundings reproduced the Blood Moon value. Every uncovered pixel remained identical to the reference.
+
+The WCS columns below use WCSLIB with a SciPy cubic spline and no fit to the measured star positions. All changes are paired bootstrap intervals for the median difference in sky-only SNR (Blood Moon minus control). SNR values in the column before the intervals are separate medians. Widths use the intersection of valid fits, in pixels.
+
+| Pair | Stars / widths | Flux ratio | Sky scatter | SNR WCS → Blood | vs affine | vs WCS | FWHM WCS → Blood | vs Siril |
+| --- | ---: | ---: | ---: | --- | --- | --- | --- | --- |
+| 1 | 641 / 128 | 0.992708 | 21.2184 | 30.727 → 30.854 | −0.040 to 0.058 | −0.040 to 0.102 | 1.3823 → 1.3856 | −0.054 to 0.086 |
+| 2 | 706 / 128 | 1.001691 | 20.9286 | 32.409 → 31.823 | 10.243 to 12.619 | −0.069 to 0.069 | 1.4123 → 1.4093 | No match |
+| 3 | 655 / 128 | 0.999834 | 20.2067 | 32.347 → 32.406 | 4.735 to 6.537 | −0.036 to 0.128 | 1.4388 → 1.4396 | No match |
+| 4 | 688 / 128 | 0.999285 | 20.8097 | 31.240 → 30.996 | 10.587 to 13.189 | 0.026 to 0.210 | 1.4227 → 1.4253 | 1.905 to 3.305 |
+| 5 | 698 / 128 | 0.996040 | 21.6528 | 28.544 → 28.599 | 5.050 to 6.497 | −0.010 to 0.196 | 1.4444 → 1.4462 | 0.046 to 0.489 |
+| 6 | 750 / 125 | 1.001183 | 20.9825 | 31.461 → 32.302 | 13.288 to 16.482 | 0.015 to 0.148 | 1.4030 → 1.4112 | No match |
+
+All numerical thresholds passed in the completed comparisons. The maximum absolute median aperture bias was 0.7292%. The largest broadening relative to WCSLIB was 0.58%. Paired widths against Siril were 1.4148 → 1.3856, 1.2962 → 1.4253 and 1.4994 → 1.4462. The second of those is broader here, with a higher SNR and less aperture bias. Compare the [original measurements](unsolved-fields.md#frozen-5cfb7c92--six-reused-pairs). Each Siril output reproduced its previous flux, scatter, SNR and width to the reported precision.
+
+| Pair | Blood Moon s median [range] | Peak bytes | Siril 1.4.6 successes | Siril s median [range] | Peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.06 [0.06–0.06] | 27918336 | 5/5 | 0.49 [0.48–1.79] | 57589760 |
+| 2 | 0.07 [0.07–0.07] | 26836992 | 0/5 | 0.42 [0.41–0.42] | 47431680 |
+| 3 | 0.07 [0.07–0.07] | 26836992 | 0/5 | 0.41 [0.41–0.42] | 47022080 |
+| 4 | 0.07 [0.07–0.07] | 27607040 | 5/5 | 0.46 [0.46–0.47] | 57131008 |
+| 5 | 0.07 [0.07–0.07] | 26836992 | 5/5 | 0.47 [0.47–0.47] | 57114624 |
+| 6 | 0.07 [0.07–0.07] | 26869760 | 0/5 | 0.42 [0.42–0.42] | 47054848 |
+
+**Incomplete comparison.** `field_siril.py` exited 1 on missing registration for pairs 2, 3 and 6. Timings for those Siril attempts are time to failure. All 30 Blood Moon runs completed. On the common cases, retained files were 4,118,400 bytes here and 12,356,541–12,356,551 bytes in Siril. These are final working files, excluding shared inputs. They do not measure peak scratch space. Wall time precision was 0.01 s. Repeated images on one machine cannot prove general superiority. Independent scenes, joint multi-image constraints and full-night comparisons remain open.
