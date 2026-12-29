@@ -202,3 +202,53 @@ test "Motion reports retain list order, reject stale rates and preserve the curr
         assert s.frame.data==old && s.review.reference==3 && s.review.current==2
     }
 }
+
+test "Raw CSV refuses changed bytes at read and before publication despite matching file stamps" {
+    provide { FilePublication,std.sys.MemFs,ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let original=target_sample("2024-02-29T23:59:37.125","5.75",35,70)
+        let middle=target_sample("2024-03-01T00:01:07.75","4.5",53,61)
+        let end=target_sample("2024-03-01T00:02:09","2",65,55)
+        let paths:Vec<str>=["/one.fit","/middle.fit","/end.fit"]
+        save(paths[0],original,false)?
+        save(paths[1],middle,false)?
+        save(paths[2],end,false)?
+        add_exposures(mut s.review,paths)?
+        s.review.current=1
+        s.review.reference=2
+        s.review.timed=true
+        s.review.anchor="35,70"
+        s.review.motion="12,-6"
+        s.align=.Track(0.0,0.0)
+        write_settings("/motion.csv","last good")?
+        for i in 0..2 {
+            begin_report(mut s,"/motion.csv")?
+            while s.job.active && s.job.report.next<1 { tick_stack(mut s) }
+            assert s.job.active && s.job.report.next==1
+            let bytes=std.sys.Fs.read(paths[i])?
+            let changed=bytes.clone()
+            changed[changed.len()-1]=1
+            std.sys.Fs.write(paths[i],changed)?
+            let now=input_stat(paths[i]) ?? { assert false; return }
+            // MemFs advances its clock on write. Force matching metadata
+            // here. tests/report_guard.py restores real nanosecond stamps.
+            assert input_stamp(now).size==s.job.stamps[i].size
+            s.job.stamps[i]=input_stamp(now)
+            if i==1 {
+                // A selected snapshot that changes only during measurement
+                // must fail even when restored before the last check.
+                tick_stack(mut s)
+                std.sys.Fs.write(paths[i],bytes)?
+                assert !s.job.active && s.review.notice.contains(explain(.ChangedInput))
+            }
+            while s.job.active { tick_stack(mut s) }
+            assert (std.sys.Fs.read_text("/motion.csv") ?? "")=="last good"
+            assert s.frame.data==old && s.review.reference==2 && s.review.current==1
+            std.sys.Fs.write(paths[i],bytes)?
+        }
+        begin_report(mut s,"/motion.csv")?
+        while s.job.active { tick_stack(mut s) }
+        assert (std.sys.Fs.read_text("/motion.csv") ?? "").contains("3,refined,utc_minute")
+    }
+}

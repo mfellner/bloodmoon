@@ -6,6 +6,7 @@ priv struct AlignmentReport {
     csv:str=""
     scan:InputScan=InputScan {}
     guard:str=""
+    sources:Vec<str>=[]
     reference:RegistrationReference=RegistrationReference {}
 }
 
@@ -68,23 +69,33 @@ priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {s
         originals_match(j,r)?
         return true
     }
+    if stopped() { fail .Read }
+    // Scan each distinct source once per pass, including a SER capture
+    // selected many times. Ordinary stills also check the decoded snapshot.
+    if j.report.sources.is_empty() {
+        if !verify_files(mut j)? { return false }
+        j.report.sources=std.mem.replace(mut j.session.digests,[])
+        j.session=SessionCheck {}
+    }
     let k=j.report.next
-    if k==j.lights && (j.stream.alignment is .JointField) {
-        if !joint_report(mut j.report.reference.joint,mut j.report.csv)? { return false }
+    if k==j.lights {
+        if (j.stream.alignment is .JointField) && j.report.csv.is_empty() {
+            if !joint_report(mut j.report.reference.joint,mut j.report.csv)? { return false }
+        }
+        if !verify_files(mut j)? { return false }
+        if j.session.digests!=j.report.sources { fail .ChangedInput }
         originals_match(j,r)?
         return true
     }
     if k>=j.order.len() || j.order[k]>=r.rows.len() { fail .Mismatch }
     let row=r.rows[j.order[k]]
     if row.path!=j.paths[k] || row.index!=j.indices[k] { fail .Mismatch }
-    let f=read_selected(row,stopped)?
+    let f=read_selected(row,stopped,j.report.sources[k])?
     if stopped() { fail .Read }
     prepare_light(mut f)?
     if stopped() { fail .Read }
     add_measurement(mut j,move f)?
-    if j.report.next<j.order.len() || (j.stream.alignment is .JointField) { return false }
-    originals_match(j,r)?
-    true
+    false
 }
 
 priv fn configure_report(mut j:StackJob,methods:Vec<str>) fails {Problem} {
@@ -120,6 +131,10 @@ priv fn report_status(j:StackJob) -> str {
         if j.disk.plan.measuring || j.calibration.measuring { return "Measuring flats" }
         if j.disk.plan.building || (!j.tiled && !j.calibrated) { return "Calibrating lights" }
     }
+    if j.roles.is_empty() && (j.report.next==j.lights || j.session.index>0 || j.session.offset>0) {
+        let state=if j.report.next==j.lights { "Rechecking" } else { "Checking" }
+        return "$state source ${j.session.index+1} of ${j.paths.len()}"
+    }
     "Checking alignment · light ${j.report.next+1} of ${j.lights}"
 }
 
@@ -136,6 +151,9 @@ priv fn report_progress(j:StackJob) -> f32 {
             return j.disk.plan.cursor.to_f32()/detector_samples(j.disk.layouts[0]).to_f32()
         }
         if !j.tiled && !j.calibrated { return j.calibration.cursor.to_f32()/j.frames[0].data.len().to_f32() }
+    }
+    if j.roles.is_empty() && (j.report.next==j.lights || j.session.index>0 || j.session.offset>0) {
+        return j.session.index.to_f32()/j.paths.len().to_f32()
     }
     j.report.next.to_f32()/j.lights.to_f32()
 }

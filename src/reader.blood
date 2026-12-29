@@ -76,11 +76,22 @@ priv fn review_frame(row: Exposure, stop: std.sync.Atomic<bool>) -> Frame needs 
     read_selected(row,{ => stop.load(.Acquire) })?
 }
 
-priv fn read_selected(row:Exposure,stopped:() -> bool) -> Frame needs {std.sys.Fs} fails {Problem} {
+priv fn read_selected(row:Exposure,stopped:() -> bool,expected:str="") -> Frame needs {std.sys.Fs} fails {Problem} {
     if stopped() { fail .Read }
     if std.text.lower(row.path).ends_with(".ser") { return exposure_frame(row)? }
     let bytes=std.sys.Fs.read(row.path) ?? { fail .Read }
     if stopped() { fail .Read }
+    if !expected.is_empty() {
+        let hash=std.hash.Blake3.new()
+        let at=0u64
+        while at<bytes.len() {
+            if stopped() { fail .Read }
+            let end=std.num.min(at+1048576,bytes.len())
+            hash.update(bytes[at..end])
+            at=end
+        }
+        if std.enc.hex_32(hash.finish())!=expected { fail .ChangedInput }
+    }
     if bytes.len()<6 || bytes[0]!=83 || bytes[1]!=73 { return decode_frame(bytes,67000000)? }
     let a=fits_layout(bytes,67000000)?
     fits_extent(a,bytes.len())?

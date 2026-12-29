@@ -1,0 +1,44 @@
+namespace bloodmoon
+
+// The parent mutates only disposable generated FITS files.
+priv fn barrier(label:str) needs {std.sys.Fs,std.sys.Clock,std.tasks.Tasks} fails {Problem} {
+    write_settings("ready-$label","1")?
+    let start=std.time.Timer.start()
+    while file_stamp("go-$label").is_none() {
+        if start.elapsed_ns()>10000000000 { fail .Write }
+        if (try std.tasks.sleep(std.time.Duration {ns:2000000})) is .Err(_) { fail .Read }
+    }
+}
+
+priv fn check_sources(paths:[str]) needs {FilePublication,std.sys.Fs,std.sys.Clock,std.tasks.Tasks} fails {Problem} {
+    let s=Studio {frame:blank(16,16,1),name:"Previous",path:"previous.fit",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    s.frame.data[0]=-12.0
+    s.page=1
+    s.align=.Track(0.0,0.0)
+    add_exposures(mut s.review,paths)?
+    s.review.current=1
+    s.review.reference=2
+    s.review.timed=true
+    s.review.motion="12,-6"
+    s.review.anchor="35,70"
+    begin_report(mut s,"motion.csv")?
+    while s.job.active && s.job.report.next<1 { tick_stack(mut s) }
+    if !s.job.active || s.job.report.next!=1 { fail .Mismatch }
+    barrier("first")?
+    tick_stack(mut s)
+    barrier("second")?
+    while s.job.active { tick_stack(mut s) }
+    if s.frame.data[0]!=-12.0 || s.review.current!=1 || s.review.reference!=2 { fail .Mismatch }
+    if s.review.notice.contains(explain(.ChangedInput)) { fail .ChangedInput }
+    if !s.review.notice.starts_with("Saved motion report") { fail .Mismatch }
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,std.tasks.PoolTasks} {
+        match try check_sources(std.os.args()) {
+            .Ok(_)=>0
+            .Err(.ChangedInput)=>2
+            .Err(e)=>{ std.sys.Stdio.eprintln(explain(e)); 1 }
+        }
+    }
+}

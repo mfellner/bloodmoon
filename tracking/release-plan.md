@@ -215,6 +215,22 @@ Both reports matched the corresponding `bloodmoon registration` output byte for 
 
 A test with four 16 MiB replacements of one disposable CSV reproduced **four reported successes** after a pre-write identity check. The replacement path now stages the entire file first, locks the old file without blocking, compares metadata on its descriptor and pathname and checks the prior BLAKE3 digest. The single successful writer produced exactly its own 16 MiB payload. Three attempts reported a conflict. The same one-winner rule held for four concurrent new and existing CSV and `.bmoon` saves. Locks are advisory. A program ignoring the lock can still make a last-moment change after the final check. Keep other writers away from a destination being replaced.
 
+### Raw report source checks
+
+Local 110 after `72e3d59`. A raw Mac report could publish a measured position from an obsolete exposure if an in-place change restored its original modification time. A [real file test](../tests/report_guard.py) changed only the FITS start time of a disposable light after the first measurement. With identical size, inode and nanosecond modification time, the old path returned success and replaced the previous CSV. Run `python3 tests/report_guard.py CLI` in the same environment as the UTC checks.
+
+Raw reports now verify distinct files in one-MiB steps before and after the measurements. The still-image reader checks the bytes of each actual decoded snapshot against the first pass, polling cancellation between hash chunks. A SER capture shares a whole-file digest across its rows for both scans. SER frames are range reads, so a change restored entirely between scans is still a risk for that format. The final UI check compares paths, indices, stamps and settings. The files are never locked against outside edits. Concurrent edits after the final byte check can still require a new report.
+
+Both the persistent edit and an edit restored immediately after reading light two returned the changed-source error. The previous CSV remained intact each time. Retry matched CLI output. The memory filesystem test separately forces matching stamps. Local `make mac-test` passed 348 tests, checking, lint, packaging, relocation, renders and CLI. SHA-256 `97983fcde7505f9b260ec13c85ef287e7739974bd8f03c4064d3e61042de6fa2`. Web was unchanged.
+
+One run of `tests/report.py` with `--holomon`, offscreen at 760 × 590, simulated save dialog and real worker, files and publication. Milliseconds, maxima within each scenario. All three CSVs matched the CLI. The calibrated case retained its one unmatched light. Four-way simultaneous saves to existing and new targets each produced exactly one winner for CSV and session. Removed, edited, replaced, locked and broken-link destinations remained protected.
+
+| Input | Submit | Slowest redraw | Cancel | Idle after cancel | Total with retry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Two NGC 1365 lights | 0.018 | 12.303 | 8.386 | 13.359 | 1517.036 |
+| Omega Centauri field pair | 0.019 | 12.306 | 8.575 | 23.555 | 76.982 |
+| Holomon, 368 files with calibration | 0.609 | 15.296 | 9.867 | 15.496 | 9034.223 |
+
 ### Disk image failures and retry
 
 Run `python3 tests/media.py CLI PAIRS` on macOS. This creates private 160 MiB disk images and mounts them without opening Finder. It verifies the mount and its size before filling it. The original measurements below used `--fs APFS HFS+ ExFAT`. Test source bytes stay unchanged. HFS+ and APFS supported exclusive rename and hard links. On this Mac both operations returned `ENOTSUP` on exFAT, leaving a new export impossible even after freeing space. On that error, Blood Moon now exclusively creates an empty destination only after staging the complete result. It locks that file and checks that both the pathname and open descriptor still identify the same empty reservation before replacing it. An occupied name, lost reservation or changed identity fails closed.
