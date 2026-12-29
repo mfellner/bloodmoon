@@ -38,6 +38,11 @@ def basename(k):
     return f'IMG_{k:04}.CR2'
 
 
+def expected_duration(name):
+    # The observer had already excluded these interrupted exposures.
+    return {'IMG_4450.CR2': 39, 'IMG_4454.CR2': 5}.get(name, 300)
+
+
 def sample(raw, biases):
     sources = {}
     for key, group in GROUPS.items():
@@ -82,7 +87,7 @@ def describe(sources):
             timed = key in ('light', 'dark', 'excluded')
             expected_iso = 1600 if timed else 200
             if (r['Model'] != 'Canon EOS 5D Mark II' or iso != expected_iso or sec <= 0
-                    or (timed and sec != 300)
+                    or (timed and sec != (expected_duration(p.name) if key == "excluded" else 300))
                     or (key != 'bias' and date[:10] not in ('2011:09:03', '2011:09:04'))):
                 incompatible.append(p.name)
             manifest.append(dict(name=p.name, role=key, iso=iso, seconds=sec, local=date,
@@ -118,7 +123,7 @@ def verify_trim(original, processed, siril=False):
                 assert h['ISOSPEED'] == (200 if group in ('flat', 'bias') else 1600)
                 assert 'DATE-OBS' not in h
                 if group in ('dark', 'light', 'excluded'):
-                    assert h['EXPTIME'] == 300
+                    assert h['EXPTIME'] == (expected_duration(src.name) if group == 'excluded' else 300)
 
 
 def prepare(cli, root, sources):

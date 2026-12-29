@@ -1,0 +1,852 @@
+[
+  {
+    "name": "IMG_9037.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:40",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "3a0636af282a16ccdfc70cb1919f0ba7948488bf230557bd3b1b1cec50b2b04d",
+    "bytes": 20619908
+  },
+  {
+    "name": "IMG_9038.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:53",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b3186c0e8608372d6cfaf3ed38f10325c220da229afa18ff8aad4f3c6667462b",
+    "bytes": 20620158
+  },
+  {
+    "name": "IMG_9039.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:53",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b76bf5a04996b63799b9b0678571fa28b191c66e3a83aba49389257ed0a32695",
+    "bytes": 20622625
+  },
+  {
+    "name": "IMG_9040.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:54",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "8cdd13ff0a22e0d3bb3494a32191b2fcc962eed5ea204dcbbfbcb5e339c24da1",
+    "bytes": 20619982
+  },
+  {
+    "name": "IMG_9041.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:54",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d472d21e18fd761320c1704bc0f5eb1f3d74c610763626f69709afdba1103b41",
+    "bytes": 20620240
+  },
+  {
+    "name": "IMG_9042.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:54",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "e8c57035ba2dcb6ec4dddde21a82bb3e5f842e2477b98eee9b50938bf6969fca",
+    "bytes": 20620373
+  },
+  {
+    "name": "IMG_9043.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:55",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "98c75b71e78da8627e1d3686b78a5b603f2df7ba4750350a27a5b66ddf5d55ac",
+    "bytes": 20619751
+  },
+  {
+    "name": "IMG_9044.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:55",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d45d44a8d6802cda37916a3a707114e06a9237a02a9493963c052432cbc342d2",
+    "bytes": 20620589
+  },
+  {
+    "name": "IMG_9045.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:55",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "1f824b9dadf7ca1364d40d68c9d2d7c21c457475f818375774d9db73f164a04c",
+    "bytes": 20618460
+  },
+  {
+    "name": "IMG_9046.CR2",
+    "role": "bias",
+    "iso": 200,
+    "seconds": 0.000125,
+    "local": "2017:10:18 10:13:56",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "564ca7a45756fcb6812bad9616920bbbb37c55da6039e598d0545494b82b4866",
+    "bytes": 20623277
+  },
+  {
+    "name": "IMG_4470.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:36:49",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "8b67663403b624f8132ac6b177a2f51fb7ad6950052f864f489e707650b11389",
+    "bytes": 25292087
+  },
+  {
+    "name": "IMG_4471.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:41:56",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "6b54acd83b43df35054c8d3eb9b706f00519fa9c46eb598e5d7a224661fffeb7",
+    "bytes": 25346571
+  },
+  {
+    "name": "IMG_4472.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:47:02",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "09700c7d1552f0dc9a5a454b207e7373fa661af2f15408dbefd24c957f125e66",
+    "bytes": 25424691
+  },
+  {
+    "name": "IMG_4473.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:52:09",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "8a7f7da6d11d58189c45c598213d735037defe8dac93032b01e7f70328784f44",
+    "bytes": 25450299
+  },
+  {
+    "name": "IMG_4474.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:57:15",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "ce017d7f1ce91133d978a6c139d70d1e28f54f31684e409dc7119200b898e231",
+    "bytes": 25460348
+  },
+  {
+    "name": "IMG_4502.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:42:41",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "469069a3734156156d3e3a975fe62e9a10ca88c53c62488a39232d22fe27e1a9",
+    "bytes": 25001289
+  },
+  {
+    "name": "IMG_4503.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:47:51",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d4c05985b0b467944f23abac5da853a85ebf3afa67c5c702f8301c6bc7a5785f",
+    "bytes": 25035718
+  },
+  {
+    "name": "IMG_4504.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:53:01",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "1e03128752bc42a23ff0c2987228935ab235ab433c84285cb787c12774d8b2b0",
+    "bytes": 25060214
+  },
+  {
+    "name": "IMG_4505.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:58:11",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b2b3bafe0d16b37a54b80663ed9bddb63ee033b84bacdfc41f8bd61546834d8d",
+    "bytes": 25088320
+  },
+  {
+    "name": "IMG_4506.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 05:03:21",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d44a431812a4ec35f0d6a4cc27d414b94ec4d25a63a637e4dbb2021001f46365",
+    "bytes": 25113247
+  },
+  {
+    "name": "IMG_4507.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 05:08:31",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "48d9628d88640ad0754043870a3a1335210f7126e5ef5f6be5a1da02b9b3ebc6",
+    "bytes": 25136173
+  },
+  {
+    "name": "IMG_4508.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 05:13:41",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b698a895fba53580b2b1c4038d143315d6b628ebad12d8967c248c306323d986",
+    "bytes": 25181489
+  },
+  {
+    "name": "IMG_4509.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 05:18:51",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "3102629aed88f11d0339e628fd8d4d17d6bef9d5722ad05bbe1b5e669141d31c",
+    "bytes": 25305278
+  },
+  {
+    "name": "IMG_4510.CR2",
+    "role": "dark",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 05:24:01",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "4772df3f264192e78978b18811c29aee8c3cb9ee42ce20f3a15f1c0922a4ffde",
+    "bytes": 25635501
+  },
+  {
+    "name": "IMG_4513.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:14",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "a2425a9f983c8d1f32aa3c1341a896693be1b5da79feba6f1f9b59f6bd8c392e",
+    "bytes": 23306887
+  },
+  {
+    "name": "IMG_4514.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:15",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "691004dbcff803d02f5d9bfeaf24bfac62d3a5c26c9f6af0bd1ac96bac749c98",
+    "bytes": 23340096
+  },
+  {
+    "name": "IMG_4515.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:16",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "dcce75d6d662e2e9932b302b73c6c88710c9849fe9998277e202966577faba81",
+    "bytes": 23300512
+  },
+  {
+    "name": "IMG_4516.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:16",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "517d828d8cfcdb7bd63007aa5fd54c9a2cb593ded31afa1ff5a42288c6afbf5e",
+    "bytes": 23295978
+  },
+  {
+    "name": "IMG_4517.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:17",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "035c4e8082a410dfada1f93506fddb00e5ab2ac41f295ccfaeec9b0613c904de",
+    "bytes": 23321717
+  },
+  {
+    "name": "IMG_4518.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:18",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "196d31389e808d7d2fb3b04fdcb1a7904f7ee67dfd86eaf6dceb5b2787d21d33",
+    "bytes": 23492493
+  },
+  {
+    "name": "IMG_4519.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:31",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "f449cf05c8598550cb6b5b1a03b202da83fdd417e516e78a3bd93bacca6b050e",
+    "bytes": 23678427
+  },
+  {
+    "name": "IMG_4520.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:32",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "ba4c7d22da75674c97d1148f7c2de616283256de034764272c043c5971a52727",
+    "bytes": 23456427
+  },
+  {
+    "name": "IMG_4521.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:33",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "545334ddd34413635166c2ece31d65b8e21806bdf287006e35694b7b51e8c4b4",
+    "bytes": 23295750
+  },
+  {
+    "name": "IMG_4522.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:34",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "4d6a1cbb93f3e3d9859e12f353b1f544fd170e7d5557da0d7d5c4b45e8a8cc3d",
+    "bytes": 23518665
+  },
+  {
+    "name": "IMG_4523.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:35",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "57f030b0ae069b53297386b5067500748c5e90120b8df036907ee7401400ea78",
+    "bytes": 23862580
+  },
+  {
+    "name": "IMG_4524.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:36",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "4a179d4393c221585a67a6cabfd1db685130f77c35c634666eac15d9d3ec608f",
+    "bytes": 23465509
+  },
+  {
+    "name": "IMG_4525.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:37",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "e6bededf7a79ced8c341e40fd13638029b763ad175fbe89f1bc19a237f17ed0d",
+    "bytes": 23303477
+  },
+  {
+    "name": "IMG_4526.CR2",
+    "role": "flat",
+    "iso": 200,
+    "seconds": 0.06666666667,
+    "local": "2011:09:04 05:37:38",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "251051e5dc29e6bb6bd82e70f412093bef4ad58810d18bd68c5baf0576e7c525",
+    "bytes": 23283604
+  },
+  {
+    "name": "IMG_4445.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:17:41",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "5f579b07c82eaff86669514da9dc8d270d7191a1087c66007f179e6c2136f5f1",
+    "bytes": 30217654
+  },
+  {
+    "name": "IMG_4446.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:23:09",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "407c0b3fe1f145841fde3f22b3c6725645d45bef25d96d848206bf0c75fb35cc",
+    "bytes": 29104282
+  },
+  {
+    "name": "IMG_4447.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:28:30",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b4a4e3c8f2689bd2a24a9f2778b1cb7d4738ee77a2db47980222a08878e73974",
+    "bytes": 28675390
+  },
+  {
+    "name": "IMG_4448.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:33:59",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "801731ca2fd22c9ce89d5e9cee245be7ff2c0b9e7bb8821bcb0d9ca0e57f64ea",
+    "bytes": 28456783
+  },
+  {
+    "name": "IMG_4449.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:39:20",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "a23aae664d6a36d94bddbc9ee36705a3ca7399322ce97108a7bb1b3443b7bc6d",
+    "bytes": 28363676
+  },
+  {
+    "name": "IMG_4451.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:47:59",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "4cfba5d512b30fae46a1ad936f232db209200e074ea76a1bd61361fbdf959c58",
+    "bytes": 28100756
+  },
+  {
+    "name": "IMG_4452.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:53:32",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "6901fb260fa512322eb890281635f12f260d412e86aa6fd32a75bf4516c28b05",
+    "bytes": 28154154
+  },
+  {
+    "name": "IMG_4453.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:03 23:58:58",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "dee84fd901a25fcc46455d982736667c11a77825782062e43cf097456d7b7966",
+    "bytes": 28215514
+  },
+  {
+    "name": "IMG_4455.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:07:16",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "611bf7c39b08398c73c739e4fc61c118fd35f3b3b8031e61ee719d43335232f2",
+    "bytes": 27985662
+  },
+  {
+    "name": "IMG_4456.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:12:58",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "4848f6c0c2925650eb6be5fce5159e28801a8cbc9bbeff38b83ecf6f3c12121a",
+    "bytes": 28016017
+  },
+  {
+    "name": "IMG_4458.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:26:53",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "672996423f1006e6a5e0d959fd6b7c47ad5a5251487ce8c0b99a6358bde075fa",
+    "bytes": 27792137
+  },
+  {
+    "name": "IMG_4459.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:32:28",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "79aca5e9dbe29e77e2468c5a355c439ed1f750f249e3667dd15354463f5a6741",
+    "bytes": 27853071
+  },
+  {
+    "name": "IMG_4460.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:38:06",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "823823c6bfa8947a061092c837902f156898153121ab5959dc450f93345e126b",
+    "bytes": 27878549
+  },
+  {
+    "name": "IMG_4461.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:43:44",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "aec44c5a97a68d6e00be1cb19f3b88efeecea8e1da613476ad46e1f17dc2bacc",
+    "bytes": 27862451
+  },
+  {
+    "name": "IMG_4462.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:49:07",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "21e52af5308232980ed8f7e218382d13b831dc4eab4a49b17355e22871d342f8",
+    "bytes": 27852778
+  },
+  {
+    "name": "IMG_4463.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:54:40",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "14ea280606ea2da6c1f8a4a66ccf23bb310f33fec08673f377e68dcb1cc77da2",
+    "bytes": 27839463
+  },
+  {
+    "name": "IMG_4464.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:02:20",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "9c0bee751fa2d60af526bea5b4d10252b55b82890e8fa575c9aa8bf777bfd0c6",
+    "bytes": 27664710
+  },
+  {
+    "name": "IMG_4465.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:08:02",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "55b740aa24440831b3b157d4e5e5c8d56f39073b7ecad0397dcff07f2fca6e91",
+    "bytes": 27709907
+  },
+  {
+    "name": "IMG_4466.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:13:30",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "86b7c209760d40f7c6421a24771d7eaf25f3a94c2f03438886fb6194873fa90b",
+    "bytes": 27789134
+  },
+  {
+    "name": "IMG_4467.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:19:11",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "63b2e5b23f1faa43ab083f35199029b34a54870c93984c7a07a8f15f5fcf9ba5",
+    "bytes": 27846175
+  },
+  {
+    "name": "IMG_4468.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:24:31",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "ee306749707866e72def9a7f3073c791111a7cef1632617f42e3de23a95866d1",
+    "bytes": 27931432
+  },
+  {
+    "name": "IMG_4469.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 01:30:10",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "3e7a7d7362f4b52171cf2d2f54a7094c342315ddb9e068321957e5e3276bbaaf",
+    "bytes": 27986055
+  },
+  {
+    "name": "IMG_4478.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 02:28:54",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "9e245cde582b886173a7de498faf37919c1c23dbfc7021b2d3bb0d32bae6f353",
+    "bytes": 28803532
+  },
+  {
+    "name": "IMG_4479.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 02:34:34",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "206dc3d01c48e4355fc1f4ac623e0ac64fb70121f936b2c98a74ee25dcaea912",
+    "bytes": 28483276
+  },
+  {
+    "name": "IMG_4480.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 02:39:55",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "799221604231989594910d54ef22af3b0862e123250e4c7c6d3cd57f5ac21347",
+    "bytes": 28381824
+  },
+  {
+    "name": "IMG_4481.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 02:45:22",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b9d28261e4fff8f0e4bc031ee429030c117eed918cc963f31594e3e906b4c96e",
+    "bytes": 28266777
+  },
+  {
+    "name": "IMG_4482.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 02:50:43",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d5d0b2144219bb2274b2cc4cbb09605e396ee37b116c8babb7158d68dc29a387",
+    "bytes": 28196812
+  },
+  {
+    "name": "IMG_4483.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 02:56:06",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "5e29b79fdf5b8751f4d871d34cfa54bcc42c893fbb675870db4f25a579ecf687",
+    "bytes": 28130192
+  },
+  {
+    "name": "IMG_4484.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:01:34",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "30f33c014fa6b62b80814346f3ceca55f4b5a41d29f2a05ea1ec2a35936d52c9",
+    "bytes": 28082938
+  },
+  {
+    "name": "IMG_4485.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:07:10",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "270f81995c4b360157cab41e2690ad292cf1e8e826cbb7cfa4a4a0bc1ac2ff22",
+    "bytes": 28043516
+  },
+  {
+    "name": "IMG_4486.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:12:45",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "8ebaa6b350a2758941f23feada20da9a0dbc9606ba5637bff559c492cba8a001",
+    "bytes": 28011302
+  },
+  {
+    "name": "IMG_4487.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:18:07",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "5d1edaac89fae242efc792f0add4bfa4165a386741138eb1bb9c701d4cce63b2",
+    "bytes": 27965498
+  },
+  {
+    "name": "IMG_4488.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:23:27",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "7b6d71d3770969c7f287c0b13a4de6be1af1e5f856c48c7b3fb4ffdd9f2fafb6",
+    "bytes": 27942652
+  },
+  {
+    "name": "IMG_4489.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:28:47",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "2f8a1ed76636b3e95320ef69a19fdb9e29dc85a4924425eea563159ca22d7fb2",
+    "bytes": 27908689
+  },
+  {
+    "name": "IMG_4490.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:34:13",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "8bf62599059caa268f4dd3336b9ca772741b8d5a5e6c559f0747240b35d8cedf",
+    "bytes": 27884053
+  },
+  {
+    "name": "IMG_4493.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:50:48",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "edead743726de7c83e474f2e1084b30e8e2227dd261722a343bb5496e7524876",
+    "bytes": 28474272
+  },
+  {
+    "name": "IMG_4494.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 03:56:24",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "7a7d25dba173d33ff366e3e9e3a3e631d2c93fdd95e591a09e3dfdd3d5923d26",
+    "bytes": 28024405
+  },
+  {
+    "name": "IMG_4495.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:02:01",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "7cc515663b24c95b2d831c69c885dfd3e96b49b2b9202de8dc4202a43feaf0e5",
+    "bytes": 27904393
+  },
+  {
+    "name": "IMG_4496.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:07:39",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "97f4de121c3335e202032f407b54d8dfa31c6bb4dface759955026e7eaf4b88f",
+    "bytes": 27886149
+  },
+  {
+    "name": "IMG_4497.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:12:59",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d9c99a29418dfc7fd3b9ea824b20162fe0a89b3bb1efcca0137944f5102e909b",
+    "bytes": 27866427
+  },
+  {
+    "name": "IMG_4498.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:18:33",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "f9800e637463058b7c6b30f83c942e4527e70834df18b1ef1775ec56abf3937f",
+    "bytes": 27855836
+  },
+  {
+    "name": "IMG_4499.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:23:58",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "c76e82d6102354987e5324818d3c87e3358b192badbbd578cdf01f635a6c7334",
+    "bytes": 27864620
+  },
+  {
+    "name": "IMG_4500.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:29:21",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b0b4a61e2ca4eb5e31bd168b84db6726835920666d5ee34db291367cdcd5992e",
+    "bytes": 27942145
+  },
+  {
+    "name": "IMG_4501.CR2",
+    "role": "light",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 04:34:58",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d9acefa0ba293c8d815a7f3e6489cdb15bc7a66c8bda5033d35fb05f17e79a78",
+    "bytes": 28120959
+  },
+  {
+    "name": "IMG_4450.CR2",
+    "role": "excluded",
+    "iso": 1600,
+    "seconds": 39,
+    "local": "2011:09:03 23:44:41",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "e4d1e022a5f9b30a14b2de215cafac56c39e802502249e8f3d5c0cd50943a49d",
+    "bytes": 22887987
+  },
+  {
+    "name": "IMG_4454.CR2",
+    "role": "excluded",
+    "iso": 1600,
+    "seconds": 5,
+    "local": "2011:09:04 00:05:13",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "b1a6aec1772e6541ea902b2fdd762cbf8b47e45dd83697652ddbca3532b59ef4",
+    "bytes": 21543743
+  },
+  {
+    "name": "IMG_4457.CR2",
+    "role": "excluded",
+    "iso": 1600,
+    "seconds": 300,
+    "local": "2011:09:04 00:18:20",
+    "camera": "Canon EOS 5D Mark II",
+    "sha256": "d159bf11f01f971c24f6a121beccd4011a1a6628d3c498ac68ba9eb4832beeb3",
+    "bytes": 27961674
+  }
+]

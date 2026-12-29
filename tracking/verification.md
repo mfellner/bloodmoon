@@ -646,3 +646,7 @@ The [shared output path](../src/sky_geometry.blood) now retains a unique valid r
 ## BM-062 · independent narrowband selection
 
 [NGC 896](ngc896.md) has two complete mono calibration sets, determined from 113 public headers before retrieval. Use OIII for development. Keep H-alpha lights and flats closed until the code is fixed. SII readout mismatch remains a rejection test. Check the separate large-frame browser limitation. This advances preparation for BM-128 through BM-130 while the independent M31 night downloads. No changes to the count.
+
+## BM-037 · independent night intake
+
+Preserve the [short exposure rejection](m31.md#intake--bm-037). The two interrupted controls were already marked bad. Only their expected exposure checks changed, before geometry or reduction. Same `26740c0` application, same 85 source hashes on both attempts. Next verify all decoded sites, quality report and withheld-star measurements, then carry out the paired reduction and restart. BM-128 through BM-131 remain open.
