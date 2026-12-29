@@ -92,3 +92,21 @@ test "rotation guides and stored phases stay independent of color recovery" {
     assert stack_guides(bad,.Similarity).points.is_empty()
     assert (try stack([bad.clone(),bad],.Similarity,"mean")) is .Err(_)
 }
+
+// From M31 light 36. Exact binary inputs evaluated at 80 decimal digits
+// give -70.63161849984656, just below the float32 rounding midpoint.
+test "rotating a Bayer grid keeps the subpixel contribution of a signed stellar wing" {
+    let t=Transform {a:0.9997394031045538,b:-0.01612830673105873,dx:-33.812751024582184,dy:14.447694245047181}
+    let f=blank(3882,160,1)
+    f.mosaic_guides=.Some([])
+    let at=158*f.w+3880
+    f.data[at]=-263.2956237792969
+    f.data[at+1]=115.03235626220703
+    f.data[at+f.w]=-223.0723114013672
+    f.data[at+f.w+1]=83.04013061523438
+    let expected=-70.63162231445312f32
+    assert (interpolate(f,0,3912,207,t) ?? 0.0)==expected
+    let a=FitsLayout {w:5616,h:3744,planes:1,pattern:"GBRG",at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
+    let piece=project_strip(f,a,0,207*a.w+3912,1,t,[])
+    assert piece[0]==expected
+}

@@ -271,6 +271,15 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform,columns:Tile
     let bottom = t.a*end.to_f64()
     let low = std.num.min(x0,x1)+std.num.min(top,bottom)+t.dy
     let high = std.num.max(x0,x1)+std.num.max(top,bottom)+t.dy
+    if !a.pattern.is_empty() && rotated_mosaic(t) {
+        let right=(columns.x+width-1).to_f64()
+        let first=y.to_f64()
+        let last=end.to_f64()
+        low=sensor_coordinate(t.b,if t.b<0.0 { right } else { left },
+            t.a,if t.a<0.0 { last } else { first },t.dy)
+        high=sensor_coordinate(t.b,if t.b<0.0 { left } else { right },
+            t.a,if t.a<0.0 { first } else { last },t.dy)
+    }
     if t.field is .Some(m) {
         // Center the polynomial on the output band. Bound the linear,
         // squared and cross terms independently, including interior extrema.
@@ -346,7 +355,7 @@ priv fn project_strip(f:Frame,a:FitsLayout,first:u64,offset:u64,amount:u64,t:Tra
         while samples.len()<n {
             let end=std.num.min(past,x+n-samples.len())
             for col in x..end {
-                let p=project(t,Point {x:col.to_f64(),y:y.to_f64()})
+                let p=detector_point(t,Point {x:col.to_f64(),y:y.to_f64()},!a.pattern.is_empty())
                 p.x-=left.to_f64()
                 p.y-=first.to_f64()
                 samples.push(sample_at(f,0,p,kernel) ?? missing)

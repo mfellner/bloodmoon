@@ -61,3 +61,9 @@ python3 -B tests/registered_color_replay.py "$cli150" "$cli151" "$replay"
 node tests/registered_color.cjs "$replay"
 python3 -B tests/registered_color_ui.py "$replay" "$renders"
 ```
+
+## One signed rounding failure · BM-129
+
+Job 11722 ran pilot `5e7cf5bc042ea6801473dfc91bb1a6e2ef96d8b57adcf8473a4ac5d93dbde435` from the native changes in `38bba8a`. All 44 registration rows matched exactly, all five photometric and image criteria passed, and all 85 originals were unchanged. [The sample test failed](registered-color-rounding.json). In 63,078,912 samples, 29 values differed. One exceeded the one-step limit. Blue at zero-based (3912,207) was 0.7995098233 instead of 0.7995096445, a three-step difference. Preserve the threshold and this failure.
+
+Jobs 11790, 11795 and 11798 reconstructed the 29 positions. Only light 36 caused the outlier. The four neighboring color samples agreed even with an independent 80-decimal-digit constrained filter. The x coordinate rounded up by 2.80 × 10⁻¹³ px. Bilinear interpolation rounded to −70.6316146850586. The independent value −70.63161849984656 was below the midpoint −70.63161849975586. The rounded contribution should be −70.63162231445312. Cancellation in the final signed stack magnified this single difference. Job 11803 reproduced the original value before the fix. Job 11804 passed both full and tiled projection and rechecked calibration, guides and failure handling. Keep the measured coefficients, interpolation kernel, coverage and comparison unchanged. Retain the lost product and addition terms when projecting rotating mosaics. Distinguish the changed checkpoint arithmetic.

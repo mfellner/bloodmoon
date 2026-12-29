@@ -306,7 +306,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     if d.align is .JointField { key.push("/network2-band85-8-64") }
     else if (d.align is .StarField) || (d.align is .Field) { key.push("/band85-8-64") }
     else if aligned { key.push("/bilinear64-strict") }
-    if (d.align is .Similarity) && !d.layouts[0].pattern.is_empty() { key.push("/cfa85-8") }
+    if (d.align is .Similarity) && !d.layouts[0].pattern.is_empty() { key.push("/cfa85-8-compensated") }
     if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty() || (d.align is .JointField)) {
         d.output = detector_output(d.trim,d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?

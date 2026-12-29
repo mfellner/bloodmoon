@@ -46,3 +46,32 @@ priv fn sensor_value(f:Frame,pattern:str,first:u64,x:u64,y:u64,color:u8,precise:
     let rounded=value.to_f32()
     if std.f32.is_finite(rounded) { rounded } else { bayer_value(f,pattern,first,x,y,color) }
 }
+
+// Preserve the fractional pixel when large detector coordinates and
+// offsets nearly cancel. Round both product errors and both sum errors
+// into the final coordinate, without changing any fitted coefficient.
+@inline(always)
+priv fn sum_residue(a:f64,b:f64,s:f64) -> f64 {
+    let v=s-a
+    (a-(s-v))+(b-v)
+}
+
+@inline(always)
+priv fn sensor_coordinate(a:f64,x:f64,b:f64,y:f64,offset:f64) -> f64 {
+    let u=a*x
+    let v=b*y
+    let s=u+v
+    let q=s+offset
+    let r=std.f64.fma(a,x,-u)+std.f64.fma(b,y,-v)
+    q+((r+sum_residue(u,v,s))+sum_residue(s,offset,q))
+}
+
+priv fn rotated_mosaic(t:Transform) -> bool {
+    t.field.is_none() && (t.b!=0.0 || t.a!=1.0)
+}
+
+priv fn detector_point(t:Transform,p:Point,mosaic:bool) -> Point {
+    if !mosaic || !rotated_mosaic(t) { return project(t,p) }
+    Point {x:sensor_coordinate(t.a,p.x,-t.b,p.y,t.dx),
+           y:sensor_coordinate(t.b,p.x,t.a,p.y,t.dy)}
+}
