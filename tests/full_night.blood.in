@@ -1,0 +1,203 @@
+namespace bloodmoon
+
+// Exercise the actual interactive queues on real frames, in a disposable
+// offscreen window. No existing app, document, defaults or focus involved.
+priv fn submit(s:Studio,mut scene:ui.Scene<Msg>,mut sh:ui.Window) needs {ui.WindowHost} fails {Problem} {
+    scene.invalidate()
+    let kind=scene.step_host_with(s,mut sh,draw)
+    if kind is .Idle { fail .Read }
+    let _=sh.present(mut scene,kind,scene.wants_frame())
+}
+
+priv fn night_trial(paths:[str],input:std.sync.Channel<FrameRequest>,output:std.sync.Channel<FrameDelivery>,
+    interrupt:std.sync.Atomic<bool>,work:std.sync.Channel<StackWork>,results:std.sync.Channel<StackWork>,
+    cancel:std.sync.Atomic<bool>,width:f32,height:f32)
+    needs {FilePublication,std.tasks.Tasks,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let sh=ui.Window.open(width,height,"Night",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    if !sh.is_open() { fail .Read }
+    let _=sh.font(ui.FACE_USER,"Avenir Next",3)
+    let scene=ui.Scene.open<Msg>(2048,width,height)
+    let s=Studio {frame:blank(16,16,1),name:"Previous",path:"previous.fit",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    s.page=1
+    s.align=.Off
+    s.mode=0
+    let old=s.frame.data.clone()
+    let total=std.time.Timer.start()
+    add_exposures(mut s.review,paths)?
+    print_line("Import,${total.elapsed_ns()}")?
+    if s.review.rows.len()!=420 || included_count(s.review)!=405 { fail .Mismatch }
+    let pin=s.review.reference
+    let waiting=false
+    for i in 0..420 {
+        if i==30 || i==90 { edit_selection(mut s.review,.Detail(0.25,0.75)) }
+        let start=std.time.Timer.start()
+        if i>0 {
+            scene.input_with(mut s,.Key {key:.Down},draw,change)
+            if s.review.current!=i { fail .Mismatch }
+        }
+        let _=review_turn(mut s,mut sh,false,mut waiting,input,output,interrupt)
+        submit(s,mut scene,mut sh)?
+        if i>0 { print_line("Browse,${start.elapsed_ns()}")? }
+        while s.review.dirty || s.review.loading || s.review.w==0 {
+            if start.elapsed_ns()>5000000000 {
+                std.sys.Stdio.eprintln("Preview $i · ${s.review.notice}")
+                fail .Read
+            }
+            if (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
+            if review_turn(mut s,mut sh,false,mut waiting,input,output,interrupt) {
+                submit(s,mut scene,mut sh)?
+            }
+        }
+        let label=if i==0 { "First" } else { "Preview" }
+        print_line("$label,${start.elapsed_ns()}")?
+        if s.review.current!=i || s.review.reference!=pin || s.review.w!=1688 || s.review.h!=1288 ||
+           s.review.rows[i].metrics.len()!=4 || s.frame.data!=old { fail .Mismatch }
+        if i>=30 && i<90 && (!s.review.detail || s.review.cx!=0.25 || s.review.cy!=0.75) { fail .Mismatch }
+        if i%20==10 {
+            let on=s.review.rows[i].included
+            for value in [!on,on] {
+                let key=std.time.Timer.start()
+                scene.input_with(mut s,.Key {key:.Space},draw,change)
+                if s.review.rows[i].included!=value { fail .Mismatch }
+                submit(s,mut scene,mut sh)?
+                print_line("Toggle,${key.elapsed_ns()}")?
+            }
+        }
+    }
+    print_line("Review,${total.elapsed_ns()}")?
+    if included_count(s.review)!=405 || s.review.reference!=pin { fail .Mismatch }
+    edit_selection(mut s.review,.Select(52))
+    edit_selection(mut s.review,.Reference)
+    for event in [ReviewAction.Duration,.UndoMatch,.Duration] {
+        let start=std.time.Timer.start()
+        edit_selection(mut s.review,event)
+        submit(s,mut scene,mut sh)?
+        print_line("Duration,${start.elapsed_ns()}")?
+        if s.review.reference!=52 || s.review.current!=52 { fail .Mismatch }
+        for i in 0..420 {
+            let expected=(event is .UndoMatch) || i>=52
+            if s.review.rows[i].included!=expected { fail .Mismatch }
+        }
+    }
+    s.align=.Similarity
+    s.review.detail=true
+    s.review.cx=0.25
+    s.review.cy=0.75
+    let computing=false
+    let stage=0u64
+    let registered=0u64
+    let phase=""
+    let last=0u64
+    let withdrawn=0u64
+    let checkpoint=std.time.Timer.start()
+    integrate_selection(mut s)?
+    if !s.job.active || !s.job.tiled || s.job.paths.len()!=368 || s.job.lights!=353 { fail .Mismatch }
+    while checkpoint.elapsed_ns()<240000000000 {
+        let start=std.time.Timer.start()
+        let key=""
+        let now=checkpoint.elapsed_ns()
+        let label=progress(s.job)
+        if label!=phase && !s.job.paused {
+            if label.starts_with("Registering light") {
+                if phase.starts_with("Registering light") {
+                    print_line("Registration,${now-last}")?
+                }
+                registered+=1
+                last=now
+            }
+            phase=label.clone()
+        }
+        if stage==0 && computing && label.starts_with("Registering light 8 ") {
+            scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
+            if !s.job.paused { fail .Mismatch }
+            key="Pause"
+            stage=1
+        } else if stage==1 && now-last>32000000 {
+            scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
+            if s.job.paused { fail .Mismatch }
+            key="Resume"
+            stage=2
+        } else if stage==2 && computing && label.starts_with("Registering light 12 ") {
+            scene.input_with(mut s,.Key {key:.Escape},draw,change)
+            if s.job.active { fail .Mismatch }
+            key="Cancel"
+            withdrawn=now
+            stage=3
+        }
+        let paint=background_stack(mut s,mut computing,work,results,cancel)
+        if waiting { interrupt.store(true,.Release) }
+        if stage==3 && !computing {
+            print_line("Quiescent,${checkpoint.elapsed_ns()-withdrawn}")?
+            stage=4
+        }
+        if paint || !key.is_empty() {
+            if s.dirty { refresh(mut s,mut sh) }
+            submit(s,mut scene,mut sh)?
+            let tag=if key.is_empty() { "Paint" } else { key.clone() }
+            print_line("$tag,${start.elapsed_ns()}")?
+        }
+        if s.job.active || !key.is_empty() {
+            if s.frame.data!=old || s.review.reference!=52 || s.review.current!=52 ||
+               !s.review.detail || s.review.cx!=0.25 || s.review.cy!=0.75 { fail .Mismatch }
+        }
+        if key=="Cancel" {
+            integrate_selection(mut s)?
+            if !s.job.active || s.job.display.pending { fail .Mismatch }
+        } else if !s.job.active {
+            if computing { fail .Mismatch }
+            if stage==4 && s.review.suspect is .Some(229) {
+                if s.frame.data!=old || s.review.current!=52 || s.review.reference!=52 { fail .Mismatch }
+                print_line("FailedRow,${checkpoint.elapsed_ns()}")?
+                edit_selection(mut s.review,.Include(229))
+                if included_count(s.review)!=352 { fail .Mismatch }
+                integrate_selection(mut s)?
+                if !s.job.active || s.job.paths.len()!=367 { fail .Mismatch }
+                stage=5
+            } else {
+                if stage!=5 || s.frame.w!=1688 || s.frame.h!=1288 || !s.status.contains("Stacked 352") {
+                    std.sys.Stdio.eprintln("stage $stage · ${s.review.notice} · ${s.status}")
+                    fail .Mismatch
+                }
+                print_line("Stack,${checkpoint.elapsed_ns()}")?
+                print_line("Transitions,$registered")?
+                save("result.fit",s.frame,false)?
+                sh.close()
+                return
+            }
+        }
+        if (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
+    }
+    fail .Read
+}
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,ui.WindowHost,std.tasks.PoolTasks} {
+        let args=std.os.args()
+        let compact=args.contains("--compact")
+        let input=std.sync.Channel.new<FrameRequest>(1)
+        let output=std.sync.Channel.new<FrameDelivery>(1)
+        let interrupt=std.sync.Atomic.new(false)
+        let work=std.sync.Channel.new<StackWork>(1)
+        let results=std.sync.Channel.new<StackWork>(1)
+        let cancel=std.sync.Atomic.new(false)
+        let code=0u8
+        scope {
+            let reader=fork { frame_reader(input,output,interrupt) }
+            let worker=fork { stack_worker(work,results,cancel) }
+            let result=try night_trial(args[0..420],input,output,interrupt,work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0})
+            interrupt.store(true,.Release)
+            cancel.store(true,.Release)
+            std.sync.Channel.close(work)
+            std.sync.Channel.close(results)
+            std.sync.Channel.close(input)
+            std.sync.Channel.close(output)
+            std.tasks.Task.join_ok(move reader)
+            std.tasks.Task.join_ok(move worker)
+            if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
+        }
+        std.sync.Channel.release(move work)
+        std.sync.Channel.release(move results)
+        std.sync.Channel.release(move input)
+        std.sync.Channel.release(move output)
+        code
+    }
+}

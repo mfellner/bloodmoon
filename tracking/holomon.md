@@ -271,3 +271,24 @@ python3 tests/uncertain.py "$wasp" "$out/wasp" "$out/diagnostic.csv"
 ```
 
 Keep the held-out results frozen. Seek independent references for the uncertain cases and another densely populated acquisition with a turn. Require at least the same coverage, confidence and accuracy gates before a flip claim. Continue the separate real-distortion, matched SNR, photometric and resource checks.
+
+### Full-night foreground protocol
+
+Before measuring local `7eebccd6` use every file in manifest order on this Mac, including lights spanning midnight, all calibration roles and the failed exposure. Exercise the asynchronous reader with actual offscreen Metal submission, then the background stacking worker in the same process. Isolate a temporary home. Verify all hashes before and after. Keep OS event delivery, display refresh and spoken review as separate measurements.
+
+Report the first import and first ready image separately. For both 760 × 590 and 1170 × 800 pt require 419 correct Down transitions. Time the key through the first submitted state, and separately through submission of the selected image. Preserve the reference and the last result, inspect at a fixed detector position, toggle Space twice every twentieth row, cut to 60 s lights, undo and repeat. Require exact flags and counts, including all 15 calibration frames. For ordinary interactions and repaints require nearest-rank p95 ≤100 ms. Apply the same target to useful preview arrival and record any miss explicitly. Report the first import separately even if it is slow.
+
+Pause, resume and cancel during calibrated registration. Retry while the previous reply is pending, verify the one failed light by original row, exclude it explicitly and finish a 352-light similarity mean. Use the same signed samples and exact digest as the earlier CLI. Require no late adoption, pause and cancel acknowledgement and stale-worker drain within 500 ms. Include any overrun in the evidence. Keep the separate high-resolution checks and the remaining physical work open.
+
+### Foreground results · 29 December 2026
+
+`python3 tests/full_night.py RAW OUT --trials 2` uses a fresh directory, a copy of the tested Blood source and the stock UI and worker implementations. The two pairs alternate compact-first and default-first on the same Apple silicon Mac. All four passed. The first pair used a compact window first. The table gives the worse of each size’s two nearest-rank p95 measurements in ms. Peak RSS and single actions are maxima across the two trials.
+
+| Size in pt | Select | New photo | Space | Stack paint | Registration interval | Pause | Cancel | Old job idle | Peak RSS bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 760 × 590 | 2.962 | 48.426 | 3.000 | 1.502 | 21.552 | 1.776 | 2.863 | 12.988 | 160,432,128 |
+| 1170 × 800 | 4.976 | 51.489 | 5.129 | 2.455 | 22.181 | 2.182 | 5.603 | 13.819 | 174,538,752 |
+
+The import took 15.659–22.405 ms and the first image 39.342–43.042 ms after import. There were 419 transitions, 42 inclusion changes and three duration actions per run. Longest single navigation 25.790 ms, preview 89.055 ms and stack repaint 46.301 ms. Registration intervals are between changing progress labels, including scheduling, input and rendering. There were 536 or 537 intervals per run. The review took 18.897–19.263 s. Stacking including pause, cancellation, retry, the bad frame and the corrected run took 22.526–23.131 s. The first error after retry was frame 230. Final FITS SHA-256 `d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e` in every run.
+
+The local editor built over the same grouping change passed desktop Chrome and phone WebKit emulation with all 420 inputs, the same explicitly excluded row, both exact reports and a fresh reopen matching the same digest. Calibrated-report cancellation was 69.07 and 40.73 ms. Integration cancellation was 64.22 and 39.80 ms. Retry took 33.734 and 27.934 s. These are one run each. No physical input or measurement of monitor presentation is implied.

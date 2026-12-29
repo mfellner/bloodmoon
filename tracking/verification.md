@@ -356,3 +356,7 @@ The [reserved field protocol](holomon.md#reserved-field-protocol--locked-before-
 ## Diagnose a strict group and keep the last result · local 77
 
 Over `1b46323d`, [group recovery](night-selection.md#diagnose-a-strict-group--29-december-2026) passed all 269 native tests, checking, zero lint, relocated app and CLI, both web builds and workers. Six browser sizes reached the exact source row with keyboard or touch and recovered the signed master. The Teide B/V and pinned registration exercises, Stack controls and nine-size gesture and layout run passed. Both reserved nights still refused uncertain calibration with no output. No change to numerical acceptance. The installed build is still `7c294279` pending the next local integration checkpoint. Next measure foreground input throughout a complete real night and through calibration and registration. Retain the single-step and interruption gates and collect all misses.
+
+## Full-night asynchronous review · local 78
+
+Measured [all 420 exposures and the registration failure](holomon.md#foreground-results--29-december-2026) on `7eebccd6`. The two alternating pairs passed in both window sizes. Desktop Chrome and WebKit phone emulation matched the CLI. This covers the interactive queues with simulated events. Investigate obsolete plain FITS reads and busy detector quality scans next. Retain all measured exposure positions and exact flag, quality and result comparisons.
