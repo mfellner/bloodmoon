@@ -75,3 +75,7 @@ With the [locked application](field-lock.json) and linked Wasm `d26cc1b92540b86c
 node tests/night_ranges.mjs detector "$raw" "$reference/reference.fit" build/site/engine.wasm off "$reference/check.json"
 NIGHT_RENDER="$lab/desktop" node tests/night_browser.cjs detector "$raw" "$cli" "$reference/reference.fit" chrome desktop off "$reference/check.json"
 ```
+
+### 61 MP phone emulation
+
+Job 10831, WebKit 27.2 at 390 × 844 and 844 × 390. Same [detector check](../tests/night_browser.cjs), executable, Wasm, source list, geometry and reference as the desktop trial, with `webkit phone`. Both roster passes (165.716 s, 171.585 s), match, undo, repeat, invalid flat, margin and mismatched shape recovery, 13,213-byte saved session, reversed CLI replay and fresh reopen passed. Both orientations showed 62 selected inputs and 9552 × 6388 output (10875). Cancellation took 40.09 ms during flat measurement and 39.15 ms while stacking. The successful retry took 92.262 s. Export SHA-256 `a220c14e3c7f1613d15d84c14c0e9b3baa8d49e173af8522f2b138cef7ca4957`. One local run. Physical devices and manual accessibility checks remain open.

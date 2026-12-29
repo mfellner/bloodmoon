@@ -96,3 +96,20 @@ The ordinary binary does not emit counters. The two measured decreases meet the 
 The older compact [camera trial](../tests/camera_ui.blood.in) exited after restore and render. Its log had no peak RSS (10807), and no compact master existed (10810). Remove that early exit. Measure each complete headless Metal process with `/usr/bin/time -l` under the existing isolated process-group cleanup. Keep wall time, peak resident bytes, phase cancel times, shape, output digest and loaded file count. Require matching saved sessions between both windows, exact master and all existing pause, cancellation, retry and reopen checks. The first run used an obsolete receipt (10814) and then an unmatched session, correctly refused (10816). The corresponding fixture and session passed both layouts (10819). [First real check](ngc896.md#h-alpha-session-and-compact-mac-recovery), job 10822.
 
 Before scaling, retain the original one- and ten-night 1024 × 1024 fixture, weighted off and shift mean, signed NumPy reference within one step and exact CLI bytes. Measure the live Stack host including setup, cancel, retry and export with identical settings per size, one warm-up and five alternating pairs. Use compact and default. Preserve all manifest overhead, require the ten-night median and maximum RSS below 110% of their one-night counterparts, keep the 500 ms cancellation ceiling and check original digests after testing. Record whole-process peak rather than inferring a memory budget from a single allocation. Keep the 61 MP run separate and leave slower physical media open.
+
+## Interactive baseline results
+
+[Driver](../tests/interactive_memory.py), same measurements on one and ten simulated nights using a full Metal render per turn. Jobs 10838 and 10841 found an unrecognized one-night argument and a parser error for the registration phase. Both are fixed in the driver. Job 10845 passed the eight pilot checks for exact output and latency, with compact shift mean peaks of 118.51 versus 104.64 MB. The [full run](interactive-baseline.json) used application code `335eb3e`, the [locked executable](field-lock.json) and fresh output for every process. Job 10882 failed. Do not combine warm-ups with the five measured pairs. This is a shared Mac. Two focused compiler runs overlapped part of the weighted trial.
+
+| Method and window | 1 night median / max MB | 10 nights median / max MB | Ratios | Worst turn ms including warm-up |
+| --- | ---: | ---: | ---: | ---: |
+| Weighted 760 × 590 | 104.35 / 106.07 | 98.22 / 108.77 | 0.941 / 1.025 | 100.066 |
+| Weighted 1170 × 800 | 119.14 / 120.64 | 116.60 / 125.68 | 0.979 / 1.042 | 42.012 |
+| Shift mean 760 × 590 | 104.51 / 104.64 | 111.15 / 125.39 | 1.063 / 1.198 | 49.202 |
+| Shift mean 1170 × 800 | 120.24 / 121.44 | 125.35 / 142.93 | 1.043 / 1.177 | 50.967 |
+
+All 48 processes matched the CLI. All four CLI files agreed with signed NumPy to one float32 step. Original hashes unchanged. Worst cancel 18.668 ms. Job 10906 localized the one missed 100 ms p95 to a single final turn. Work including source stamps ended at 0.126 ms, refresh at 4.771 ms and presentation at 100.066 ms. Retain the miss. Both aligned peak ratios exceed the 1.10 limit. Investigate retained detector corrections across calibration groups and rerun all arms without concurrent tasks.
+
+```sh
+python3 -B tests/interactive_memory.py "$cli" "$fresh"
+```

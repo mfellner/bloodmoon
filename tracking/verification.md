@@ -852,3 +852,7 @@ Jobs 10802, 10807, 10810, 10812, 10814, 10816, 10819 and 10822. [H-alpha through
 ### BM-102 and BM-126 · Independent inputs
 
 Jobs 10699, 10706, 10712, 10713, 10715, 10724, 10725, 10730, 10734–10738, 10744, 10747–10749 and 10834. [Independent MK request](2024-mk.md) fixed in `933bca4` before acquisition. Controls repeated both ON catalogues exactly after restoring the checked-in final newline on the temporary receipts. Original ON and H-alpha protocols frozen at `b285005`. Retrieve only the exact 124 files for MK. [Sony transfer failure and independent gallery](arw.md#supplemental-sony-sample-access) remain separate. Do not credit missing RAW PIXLS cameras.
+
+### BM-052 and BM-120 · Phone replay and interactive baseline
+
+Jobs 10831 and 10875 reproduced the [full 61 MP reference on WebKit](large-web.md#61-mp-phone-emulation) after cancellation and retry. Jobs 10838, 10841, 10845, 10882, 10906 and 10913 recorded the [one-night and ten-night results](many-nights.md#interactive-baseline-results). Compact and default peak ratios failed for shift mean. One final render missed p95 for weighted compact. Preserve those results. Next check both full-size Metal sessions, then bound retained corrections and repeat all arms. No change to 111/131.

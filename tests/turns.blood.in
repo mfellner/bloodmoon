@@ -1,20 +1,22 @@
 namespace bloodmoon
 
 // External driver for calibration, pause and retry with real inputs.
-priv fn trial(paths: [str], current: bool, render: bool, width: f32, height: f32) needs { FilePublication, ui.WindowHost, std.sys.Clock, std.sys.Stdio, std.sys.Fs } fails { Problem } {
+priv fn trial(paths: [str], current: bool, render: bool, aligned: bool, width: f32, height: f32) needs { FilePublication, ui.WindowHost, std.sys.Clock, std.sys.Stdio, std.sys.Fs } fails { Problem } {
     let sh = ui.Window.open(width,height,"Stack timing",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
     let scene = ui.Scene.open<Msg>(1536,width,height)
     let f = load(paths[0])?
     let m = stats(f.data)
     let s = Studio {frame:move f, path:paths[0].clone(), name:"CCD", measurements:m, tex:ui.ImageId.none(), base:initial(m), tune:initial(m)}
-    s.mode = 5
+    s.mode = if aligned { 0 } else { 5 }
     s.page = 1
-    s.align = .Off
+    s.align = if aligned { .Shift } else { .Off }
     add_exposures(mut s.review,paths)?
-    let many=paths.len()==50
+    let many=paths.len()==50 || paths.len()==5
     if many { s.review.masters.push("night") }
-    if s.review.rows.len()!=paths.len() || included_count(s.review)!=(if many {20u64} else {16u64}) { fail .Mismatch }
-    s.review.current = 8
+    let lights = if many {2*paths.len()/5} else {16u64}
+    if s.review.rows.len()!=paths.len() || included_count(s.review)!=lights { fail .Mismatch }
+    let selected = if many { 1u64 } else { 8u64 }
+    s.review.current = selected
     if render {
         s.logo=upload_logo(mut sh)
         s.review.reference = 7
@@ -30,11 +32,13 @@ priv fn trial(paths: [str], current: bool, render: bool, width: f32, height: f32
     s.review.cx = 0.25
     let pin = s.review.reference
     let old = s.frame.data.clone()
-    let phases: Vec<str> = if current { ["Measuring flats","Building masters","Measuring sky noise","Combining pixels","Complete"] } else { ["Complete"] }
+    let phases: Vec<str> = if current {
+        ["Measuring flats","Building masters",if aligned { "Registering light" } else { "Measuring sky noise" },"Combining pixels","Complete"]
+    } else { ["Complete"] }
     for phase in phases {
         let total = std.time.Timer.start()
         integrate_selection(mut s)?
-        if !s.job.active || (current && !s.job.tiled) || s.job.mode != "weighted" { fail .Mismatch }
+        if !s.job.active || (current && !s.job.tiled) || s.job.mode != (if aligned { "mean" } else { "weighted" }) { fail .Mismatch }
         let stopped = false
         while s.job.active {
             let label = progress(s.job)
@@ -59,7 +63,7 @@ priv fn trial(paths: [str], current: bool, render: bool, width: f32, height: f32
                 scene.input_with(mut s,.Key { key:.Escape },draw,change)
                 let cancel = t.elapsed_ns()
                 print_line("Cancel $phase,$cancel")?
-                if s.job.active || s.frame.data != old || s.review.current != 8 || s.review.reference != pin || !s.review.detail || s.review.cx != 0.25 { fail .Mismatch }
+                if s.job.active || s.frame.data != old || s.review.current != selected || s.review.reference != pin || !s.review.detail || s.review.cx != 0.25 { fail .Mismatch }
                 stopped = true
                 break
             }
@@ -81,8 +85,9 @@ pub fn main() -> u8 {
     provide { FilePublication, std.sys.Host, ui.WindowHost } {
         let args = std.os.args()
         let compact = args.contains("--compact")
-        let n=if args.contains("--many") {50u64} else {31u64}
-        if (try trial(args[0..n],args[n] == "retry",args[n] == "render",if compact {760.0} else {1170.0},if compact {590.0} else {800.0})) is .Err(e) {
+        let n=if args.contains("--many") {50u64} else if args.contains("--one-night") {5u64} else {31u64}
+        if args.len()<=n { return 1 }
+        if (try trial(args[0..n],args[n] == "retry",args[n] == "render",args.contains("--aligned-mean"),if compact {760.0} else {1170.0},if compact {590.0} else {800.0})) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
             return 1
         }
