@@ -876,3 +876,7 @@ Job 11157 recomputed all [five recorded position sets](m31.md#independent-check-
 ### BM-102 and BM-128 through BM-130 · Didymos metadata
 
 [Inputs fixed at `8f9401a`](didymos.md). Job 11251 found a [time and site discrepancy](didymos.md#bm-102--conflicting-clocks-and-site). On all 66 raw metadata records the shutter, DATE-OBS and PDS times agree to recorded precision but MJD-OBS is 11.603 to 13.301 seconds earlier. The resulting 0.48–0.57 px shift matters for identity. Retain the alternative prediction and no absolute clock claim. Jobs 11263, 11274, 11277, 11280 and 11284. Online and offline receipts identical. Next verify stored checksums, signed data and CLI reopen on the first w observation. Reserve rp images until development and reference lock. No gate change.
+
+### BM-037, BM-120, BM-128 through BM-130 · projection repeat
+
+Jobs 11049, 11052, 11120, 11342 and 11344. [New receipts](m31-projection.json) on `335eb3e`, CLI `3d3d19b91a0eaa33a0fde36064df734314d31d391b6b87094009b038d1af9435`. [All 12 warm and measured runs](m31.md#bounded-projection-on-the-same-inputs) retained earlier output pixels. Median 326.338 / 112.048 s, peak memory 415.990 / 4579.967 MB, logical scratch 7.149 / 22.472 GB. Width and blue bias still fail. Job 11343 interrupted Blood Moon after two verified tiles at 142.668 s and refused reordering, changed bytes and corrupt tile. Await actual retry and replay before updating the acceptance register.

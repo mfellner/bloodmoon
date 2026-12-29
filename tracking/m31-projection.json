@@ -1,0 +1,248 @@
+{
+  "inventory": "91fc7a18f148828a85f116256498d5a54cd3a147d03b323b836c013eee88b111",
+  "recipe": "927128f4751298e7020c2f12cc298b9b3438ae2cdd1b285e071250311e162a33",
+  "cli": "3d3d19b91a0eaa33a0fde36064df734314d31d391b6b87094009b038d1af9435",
+  "siril_cli": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4",
+  "paired": "4fd37b56e9d61582b8b82b60a29ae8ffa5fdcaf714afc719112f5fa82c8d0678",
+  "label_order": [
+    "warm",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "blood": {
+    "order": "TOP-DOWN",
+    "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+    "pixels": "5f9fea4fa5809a3c16f4249b80dbe4432ead77eeb992af7747ffee44994a7fc2",
+    "negatives": 6,
+    "zeros": 0,
+    "warm": {
+      "seconds": 328.6498119169846,
+      "rss": 428556288,
+      "stages_s": [
+        38.363200499967206,
+        289.78832833399065,
+        0.49828308302676305
+      ],
+      "transfers_s": 0.0,
+      "launches": 3,
+      "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+      "logical": 7149372480,
+      "allocated": 7165571072,
+      "files": 83
+    },
+    "trials": [
+      {
+        "seconds": 326.3382909169304,
+        "rss": 415989760,
+        "stages_s": [
+          38.54405787499854,
+          287.3356821249472,
+          0.4585509169846773
+        ],
+        "transfers_s": 0.0,
+        "launches": 3,
+        "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+        "logical": 7149372480,
+        "allocated": 7165571072,
+        "files": 83
+      },
+      {
+        "seconds": 324.1419514180161,
+        "rss": 415268864,
+        "stages_s": [
+          38.65381183399586,
+          284.9984820840182,
+          0.48965750000206754
+        ],
+        "transfers_s": 0.0,
+        "launches": 3,
+        "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+        "logical": 7149372480,
+        "allocated": 7165571072,
+        "files": 83
+      },
+      {
+        "seconds": 327.0282618740457,
+        "rss": 416464896,
+        "stages_s": [
+          38.57089408300817,
+          287.9892829580349,
+          0.46808483300264925
+        ],
+        "transfers_s": 0.0,
+        "launches": 3,
+        "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+        "logical": 7149372480,
+        "allocated": 7165571072,
+        "files": 83
+      },
+      {
+        "seconds": 325.1788242920302,
+        "rss": 415727616,
+        "stages_s": [
+          38.60218004201306,
+          286.07480362500064,
+          0.5018406250164844
+        ],
+        "transfers_s": 0.0,
+        "launches": 3,
+        "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+        "logical": 7149372480,
+        "allocated": 7165571072,
+        "files": 83
+      },
+      {
+        "seconds": 330.1991098750732,
+        "rss": 416481280,
+        "stages_s": [
+          38.675692125048954,
+          291.0445753749809,
+          0.47884237504331395
+        ],
+        "transfers_s": 0.0,
+        "launches": 3,
+        "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+        "logical": 7149372480,
+        "allocated": 7165571072,
+        "files": 83
+      }
+    ]
+  },
+  "siril": {
+    "order": "BOTTOM-UP",
+    "sha256": "1b6a4bb01ebe89413ab58c49326796113d49e16d66b97694fd9905333c6b7b52",
+    "pixels": "53f5819675fc19cde3047d4ce3fc3f5e5904b5a288d5b86da079dc873b32dc92",
+    "negatives": 0,
+    "zeros": 6,
+    "warm": {
+      "seconds": 121.79756491695298,
+      "rss": 4580032512,
+      "stages_s": [
+        58.184156625007745,
+        63.22984424995957
+      ],
+      "transfers_s": 0.3835640419856645,
+      "launches": 2,
+      "sha256": "1b6a4bb01ebe89413ab58c49326796113d49e16d66b97694fd9905333c6b7b52",
+      "logical": 22472483578,
+      "allocated": 22472716288,
+      "files": 239,
+      "sequence": "26154aa90642c9658fce6a8379149a9f7cdcc3ae1d241d433becda3e51c5a581"
+    },
+    "trials": [
+      {
+        "seconds": 115.75089549995027,
+        "rss": 4579868672,
+        "stages_s": [
+          51.37893195799552,
+          64.20843879197491
+        ],
+        "transfers_s": 0.16352474997984245,
+        "launches": 2,
+        "sha256": "0e38d83348723352f00e561ff42ba6a41e0c95c23129855b1334514f96fa8085",
+        "logical": 22472483575,
+        "allocated": 22472716288,
+        "files": 239,
+        "sequence": "26154aa90642c9658fce6a8379149a9f7cdcc3ae1d241d433becda3e51c5a581"
+      },
+      {
+        "seconds": 110.92830366705311,
+        "rss": 4579885056,
+        "stages_s": [
+          47.56420958304079,
+          63.21166491700569
+        ],
+        "transfers_s": 0.15242916700663045,
+        "launches": 2,
+        "sha256": "dec6b5a06a968b8819347cb55ff21e00da6a408bde4407ec79a40774a686b4eb",
+        "logical": 22472483575,
+        "allocated": 22472716288,
+        "files": 239,
+        "sequence": "26154aa90642c9658fce6a8379149a9f7cdcc3ae1d241d433becda3e51c5a581"
+      },
+      {
+        "seconds": 112.0475763749564,
+        "rss": 4579966976,
+        "stages_s": [
+          47.91417166602332,
+          63.96956845896784
+        ],
+        "transfers_s": 0.16383624996524304,
+        "launches": 2,
+        "sha256": "b64a8feddcedfdced27f056cc3f1455afadf7db04ce449ca51af2b3fcdb7242a",
+        "logical": 22472483575,
+        "allocated": 22472716288,
+        "files": 239,
+        "sequence": "26154aa90642c9658fce6a8379149a9f7cdcc3ae1d241d433becda3e51c5a581"
+      },
+      {
+        "seconds": 111.81576199905248,
+        "rss": 4580048896,
+        "stages_s": [
+          47.90323570801411,
+          63.75792875001207
+        ],
+        "transfers_s": 0.1545975410263054,
+        "launches": 2,
+        "sha256": "3b0133aeda283c8e6168d2749834777c455c4bce56eb7112c9758784a02a1d97",
+        "logical": 22472483575,
+        "allocated": 22472716288,
+        "files": 239,
+        "sequence": "26154aa90642c9658fce6a8379149a9f7cdcc3ae1d241d433becda3e51c5a581"
+      },
+      {
+        "seconds": 113.91722983302316,
+        "rss": 4579999744,
+        "stages_s": [
+          48.547418000001926,
+          65.21253062499454
+        ],
+        "transfers_s": 0.15728120802668855,
+        "launches": 2,
+        "sha256": "ec02a9193c4bb1a4192186b0f6ee42b89c851ba1347f66a93633fbb28b4d097a",
+        "logical": 22472483575,
+        "allocated": 22472716288,
+        "files": 239,
+        "sequence": "26154aa90642c9658fce6a8379149a9f7cdcc3ae1d241d433becda3e51c5a581"
+      }
+    ]
+  },
+  "blood_over_siril": {
+    "seconds": {
+      "median": 2.908166241310288,
+      "below": 0,
+      "interval95": [
+        2.8193154749033504,
+        2.922085173058404
+      ]
+    },
+    "rss": {
+      "median": 0.09083006299792869,
+      "below": 5,
+      "interval95": [
+        0.0906723332403214,
+        0.09093478237539394
+      ]
+    },
+    "logical": {
+      "median": 0.3181389567441257,
+      "below": 5,
+      "interval95": [
+        0.3181389567441257,
+        0.3181389567441257
+      ]
+    },
+    "allocated": {
+      "median": 0.3188564737866725,
+      "below": 5,
+      "interval95": [
+        0.3188564737866725,
+        0.3188564737866725
+      ]
+    }
+  },
+  "baseline": "905eb8acd718445b8a9784e826aa40e55626fd8be6f28577b9339383e5973086"
+}
