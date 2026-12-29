@@ -1,0 +1,19 @@
+namespace bloodmoon
+
+test "four detector quadrants preserve corners, direction and signed storage sums" {
+    let f=blank(1024,1024,1)
+    let values=Vec.filled<f32>(544*522,99.0)
+    for k in 1..=4 {
+        values[0]=k.to_f32()
+        values[511+544*511]=(k+4).to_f32()
+        amplifier_place(mut f,k,values,{ => false })?
+    }
+    assert f.data[0]==2.0 && f.data[1023]==3.0
+    assert f.data[1023*1024]==1.0 && f.data[1024*1024-1]==4.0
+    assert f.data[511*1024+511]==6.0 && f.data[511*1024+512]==7.0
+    assert f.data[512*1024+511]==5.0 && f.data[512*1024+512]==8.0
+    assert amplifier_sum([0.0,32768.0,32768.0,65535.0])?==2147516415
+    assert amplifier_sum([32767.0,32767.0,32768.0,32769.0])?==1
+    assert (try amplifier_place(mut f,2,values,{ => true })) is .Err(.Read)
+    assert (try amplifier_place(mut f,5,values,{ => false })) is .Err(.Mismatch)
+}

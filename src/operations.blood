@@ -4,6 +4,8 @@ pub fn explain(e: Problem) -> str {
     match e {
         .CatalogOverlap(i) => "Catalog row $i · choose a separate star for every position."
         .ComparisonSet => "Use at least three consistent, independent comparison stars."
+        .AmplifierSum => "Detector checksum failed or missing. Check the original file."
+        .AmplifierBatch => "For a tiled stack, save the four-amplifier images as individual linear FITS files first."
         .Observation => "Use a solved SCI, CAT, BPM, ERR observation with valid detector limits."
         .ErrorPlane => "ERR must give one-sigma errors in the same units as SCI."
         .Photometry(i,issue) => {

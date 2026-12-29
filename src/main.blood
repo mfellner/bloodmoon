@@ -67,6 +67,7 @@ Operations run left to right
   @image.bmedits  (selected history revision on matching original pixels)
 Input    Selected Canon .cr2 and Bayer .dng files open as unscaled mosaics.
          .fits.fz reads single Rice images with one row per tile, including supported dithered floats.
+         Sinistro central 2x2 readouts open in detector ADU. Use batch to prepare linear FITS for stacking.
          For summed reads use calibrate. Include bias if light and dark read counts differ.
 Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 Bayer FITS uses BAYERPAT, offsets and ROWORDER. Match all sensor patterns.
@@ -407,10 +408,18 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             }
             if n != 2 { fail .Arguments }
             if a[0]!="stars" && inspection_source(a[1]) {
-                let layout=inspection_layout(a[1])?
-                let metrics=inspect_planes(a[1],layout,a[0]=="info")?
-                print_inspection(layout.w,layout.h,layout.cards,metrics)?
-                return
+                match (try inspection_layout(a[1])) {
+                    .Ok(layout) => {
+                        let metrics=inspect_planes(a[1],layout,a[0]=="info")?
+                        print_inspection(layout.w,layout.h,layout.cards,metrics)?
+                        return
+                    }
+                    .Err(.AmplifierBatch) => {
+                        // Statistics describe the assembled image, without overscan.
+                        if (input_stat(a[1]) ?? { fail .Read }).len>16*1024*1024 { fail .Size }
+                    }
+                    .Err(e) => { fail e }
+                }
             }
             let f = load(a[1])?
             if a[0] == "stars" {

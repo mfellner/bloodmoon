@@ -12,7 +12,7 @@ priv struct PlaneHeader {
     datasum:Option<str>
 }
 
-priv fn plane_header(bytes:[u8],start:u64,name:str) -> PlaneHeader fails {Problem} {
+priv fn plane_header(bytes:[u8],start:u64,name:str,amp:u64=0) -> PlaneHeader fails {Problem} {
     let fields=Map.new<str,str>()
     let p=start
     let primary=name=="PRIMARY"
@@ -39,10 +39,9 @@ priv fn plane_header(bytes:[u8],start:u64,name:str) -> PlaneHeader fails {Proble
             key=="DATASUM" || key=="CHECKSUM" || key=="EXTVER" || key=="TFIELDS" || (catalog && key.starts_with("TFORM")) {
             if fields.contains(key) || line[8..10].clone()!="= " { fail .Header }
             let v=line[10..80].clone().split("/")[0].clone().trim()
-            // The supported layout has exactly one HDU of each name.
-            // FITS defaults an absent EXTVER to integer 1. Never silently
-            // select among alternative versions, even on an unused plane.
-            if key=="EXTVER" && (primary || (std.num.parse_u64(v) ?? 0)!=1) { fail .Unsupported }
+            // Ordinary observations still require version 1. A four-amplifier
+            // raw readout instead has a known, mandatory version in each slot.
+            if key=="EXTVER" && (primary || (std.num.parse_u64(v) ?? 0)!=std.num.max(1,amp)) { fail .Unsupported }
             if v.contains("'") && (!v.starts_with("'") || !v.ends_with("'") || v.len()<2) { fail .Header }
             if (key=="SIMPLE" || key=="ZIMAGE") && v!="T" { fail .Unsupported }
             if (key=="XTENSION" || key=="EXTNAME") && !v.starts_with("'") { fail .Header }
@@ -51,6 +50,14 @@ priv fn plane_header(bytes:[u8],start:u64,name:str) -> PlaneHeader fails {Proble
     }
     let at=(p+2879)/2880*2880
     if at>bytes.len() { fail .Truncated }
+    if amp>0 && primary {
+        if amp!=1 || (fields.lookup("BITPIX") ?? "")!="16" || (fields.lookup("SIMPLE") ?? "")!="T" ||
+            (fields.lookup("NAXIS") ?? "")!="2" || (fields.lookup("NAXIS1") ?? "")!="0" ||
+            (fields.lookup("NAXIS2") ?? "")!="0" || fields.contains("XTENSION") ||
+            fields.contains("ZIMAGE") || fields.contains("EXTNAME") { fail .Unsupported }
+        return PlaneHeader {at,end:at,first:start,name:name.clone(),sum:fields.lookup("CHECKSUM"),datasum:fields.lookup("DATASUM")}
+    }
+    if amp>0 && (name!="SCI" || amp>4 || !fields.contains("EXTVER")) { fail .Unsupported }
     if (fields.lookup("BITPIX") ?? "")!="8" { fail .Unsupported }
     if primary {
         if (fields.lookup("SIMPLE") ?? "")!="T" || (fields.lookup("NAXIS") ?? "")!="0" ||

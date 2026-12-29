@@ -658,3 +658,7 @@ At `f4511f8` the [first M31 run](m31.md#m31-geometry--first-measurement) verifie
 ## BM-102 and the moving comparison · selection lock
 
 [2024 ON](2024-on.md) includes two more dates and a different moving target. Locked 103 development and 81 held-out originals by archive metadata and independent predicted displacement. No target pixels at lock. Check the first fa03 raw and embedded sums before the full development request. Leave the fa20 data closed until the protocol is frozen. Keep the prior Apophis and standard-star integrity failures visible. BM-128 through BM-131 still open, 110/131 unchanged. M31 timing and OIII acquisition in progress.
+
+## BM-102 and BM-126 · four-amplifier input
+
+The [2024 ON detector check](2024-on.md#read-the-detector--bm-102-and-bm-126) went from an unreadable primary to exact active detector counts on the first exposure. Retain the virtual-header, initial inspection and web build failures. See the linked checks for scope, binaries and independent sums. Next verify the complete development request and its reference. The [frozen register](v1-acceptance.md) remains 110/131 with all four validation rows open. Local work only.

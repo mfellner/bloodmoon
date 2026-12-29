@@ -13,7 +13,7 @@ pub struct Frame {
 
 @derive(Show, Eq, Copy)
 pub enum Problem {
-    Read, Write, Header, Unsupported, Truncated, NonFinite, Precision, Size, Format,
+    Read, Write, Header, AmplifierSum, AmplifierBatch, Unsupported, Truncated, NonFinite, Precision, Size, Format,
     CatalogOverlap(u64), Photometry(u64,StarIssue), ComparisonSet, Observation, ErrorPlane,
     ChangedInput, Mismatch, PlateMismatch, SkyFile, SkyTable, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Timing(u64), ClockOrder(u64), LostTarget(u64), Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer, MasterIso
 }
@@ -92,6 +92,7 @@ priv fn fits_layout(bytes: [u8], limit: u64) -> FitsLayout fails { Problem } {
             _ => cards.push(line)
         }
     }
+    if axes==2 && w==0 && h==0 && four_amplifiers(bytes) { fail .AmplifierBatch }
     if axes == 0 && empty_image_primary(bytes) {
         return rice_layout(bytes,(at+2879)/2880*2880,limit,move cards)?
     }
@@ -110,6 +111,7 @@ priv fn fits_layout(bytes: [u8], limit: u64) -> FitsLayout fails { Problem } {
 }
 
 priv fn fits_limited(bytes: [u8], limit: u64) -> Frame fails { Problem } {
+    if four_amplifiers(bytes) { return amplifier_image(bytes,limit,{ => false })? }
     let layout = fits_layout(bytes,limit)?
     fits_extent(layout,bytes.len())?
     let data = fits_range(bytes,layout,0,layout.w*layout.h*layout.planes)?

@@ -94,6 +94,7 @@ priv fn read_selected(row:Exposure,stopped:() -> bool,expected:str="") -> Frame 
         if std.enc.hex_32(hash.finish())!=expected { fail .ChangedInput }
     }
     if bytes.len()<6 || bytes[0]!=83 || bytes[1]!=73 { return decode_frame(bytes,67000000)? }
+    if four_amplifiers(bytes) { return amplifier_image(bytes,67000000,stopped)? }
     let a=fits_layout(bytes,67000000)?
     fits_extent(a,bytes.len())?
     if a.rice==0 {

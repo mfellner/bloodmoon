@@ -41,6 +41,15 @@ bloodmoon info linear.fits
 
 `.fz` is an input extension only. `process` writes a new uncompressed float32 primary image. A batch pattern of `{name}.fits` removes both filename suffixes. Use a separate output directory. Stack and Calibrate can read supported compressed and ordinary FITS together. Confirm the same detector crop, binning, gain and filters. For a night across UTC midnight, see the [NGC 1365 procedure](../tracking/lco-night.md). The web limit is 12 MP per expanded frame. See [codec limits](../tracking/NOTES.md#compressed-fits).
 
+For raw Sinistro `central_2k_2x2` exposures with four Rice SCI amplifiers, `info`, `header` and `process` use the full active detector. For a sequence, create an empty folder and run
+
+```sh
+mkdir linear
+bloodmoon batch linear '{name}.fits' -- night/*.fits.fz
+```
+
+Use these copies for tiled stacks. Each 1024 × 1024 file keeps the original uncalibrated counts, exposure time and [per-amplifier gains](../tracking/NOTES.md#sinistro-central-window). Overscan and the other extension headers stay in the original. Keep it for calibration work. Do not use `plane SCI` to extract one amplifier. This readout has no single science extension.
+
 ### Extract one image from an observation
 
 An observatory file can contain a science image, a source catalogue, a mask and a map of uncertainties. With the [supported four-extension layout](../tracking/NOTES.md#explicit-observation-extraction), choose the image to save. Keep the untouched observation and use a new output name each time.

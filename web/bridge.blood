@@ -28,6 +28,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
         pos += 4
         if pos+size > data.len() { fail .Truncated }
         if size < 6 || data[pos] != 83 || data[pos+1] != 73 { return .None }
+        if four_amplifiers(data[pos..pos+size]) { return .None }
         let a = fits_layout(data[pos..pos+size],12000000)?
         pixels += a.w*a.h
         if pixels > 24000000 || a.w > 32768 || a.h > 32768 { fail .Size }

@@ -1,0 +1,121 @@
+namespace bloodmoon
+
+// Sinistro central 2k, binned 2 by 2. A zero-area primary is followed
+// by four independently checksummed Rice arrays. A normal SCI/CAT/BPM/ERR
+// observation or a different window must never enter this decoder.
+priv fn four_amplifiers(bytes:[u8]) -> bool {
+    if bytes.len()<400 || bytes[240]!=78 || bytes[320]!=78 { return false }
+    for k in 0..2 {
+        let start=240+k*80
+        let line=std.text.from_utf8_slice(bytes[start..start+80]) ?? { return false }
+        if !line.starts_with("NAXIS${k+1}  = ") || line[10..80].clone().split("/")[0].trim()!="0" { return false }
+    }
+    let at=400u64
+    while at+80<=bytes.len() && at<262144 {
+        let line=std.text.from_utf8_slice(bytes[at..at+80]) ?? { return false }
+        if line.starts_with("END     ") { return false }
+        if line.starts_with("CONFMODE= ") { return line[10..80].clone().split("/")[0].replace("'","").trim()=="central_2k_2x2" }
+        at+=80
+    }
+    false
+}
+
+priv fn amplifier_cards(bytes:[u8],h:PlaneHeader) -> Frame fails {Problem} {
+    let f=Frame {w:0,h:0,data:[]}
+    let seen=Map.new<str,bool>()
+    let cursor=h.first
+    while cursor+80<=h.at {
+        let line=std.text.from_utf8_slice(bytes[cursor..cursor+80]) ?? { fail .Header }
+        cursor+=80
+        let key=line[0..8].clone().trim()
+        if key=="END" { return f }
+        if key=="HISTORY" || key=="COMMENT" || key.is_empty() || key=="CONTINUE" {
+            f.cards.push(line.clone())
+            continue
+        }
+        if seen.contains(key) || key.starts_with("BMGAIN") || key=="BMCKSUM" || key=="BMPLANE" { fail .Header }
+        seen.insert(key.clone(),true)
+        if line[8..10].clone()!="= " { fail .Header }
+        f.cards.push(line.clone())
+    }
+    fail .Header
+}
+
+// Recreate the stream of signed big-endian words from before Rice
+// compression. ZDATASUM covers the entire image including overscan.
+priv fn amplifier_sum(data:[f32]) -> u64 fails {Problem} {
+    if data.len()%2!=0 || data.len()>544*522 { fail .Size }
+    let sum=0u64
+    for i in 0..data.len()/2 {
+        let left=(data[i*2].to_u64()+32768)%65536
+        let right=(data[i*2+1].to_u64()+32768)%65536
+        sum+=(left<<16)+right
+    }
+    let low=(sum & 4294967295)+(sum >> 32)
+    (low & 4294967295)+(low >> 32)
+}
+
+priv fn amplifier_place(mut f:Frame,amp:u64,values:[f32],stopped:() -> bool) fails {Problem} {
+    if f.data.len()!=1024*1024 || values.len()!=544*522 || amp<1 || amp>4 { fail .Mismatch }
+    for y in 0..512 {
+        if y%32==0 && stopped() { fail .Read }
+        let row=if amp==1 || amp==4 { 1023-y } else { y }
+        for x in 0..512 {
+            let column=if amp>=3 { 1023-x } else { x }
+            f.data[row*1024+column]=values[544*y+x]
+        }
+    }
+}
+
+priv fn amplifier_image(bytes:[u8],limit:u64,stopped:() -> bool) -> Frame fails {Problem} {
+    if limit<1024*1024 || bytes.len()>16*1024*1024 { fail .Size }
+    if stopped() { fail .Read }
+    let primary=plane_header(bytes,0,"PRIMARY",1)?
+    if plane_check(bytes,primary)!="PASS" { fail .AmplifierSum }
+    let p=amplifier_cards(bytes,primary)?
+    let name=wcs_ctype(p,"INSTRUME")?
+    if name.len()!=4 || !name.starts_with("fa") || name.byte(2)<48 || name.byte(2)>57 || name.byte(3)<48 || name.byte(3)>57 ||
+        wcs_ctype(p,"CONFMODE")? !="central_2k_2x2" || wcs_ctype(p,"CCDSUM")? !="2 2" ||
+        wcs_ctype(p,"TRIMSEC")? !="[1:1024,1:1024]" || wcs_ctype(p,"CCDSEC")?.replace(" ","")!="[1025:3072,1025:3072]" ||
+        wcs_ctype(p,"DATASEC")? !="[1:1088,1:1044]" || wcs_num(p,"BZERO")? !=32768.0 ||
+        wcs_num(p,"BSCALE")? !=1.0 || wcs_num(p,"GAIN")? !=0.0 { fail .Unsupported }
+    let f=blank(1024,1024,1)
+    for line in p.cards {
+        let key=line[0..8].clone().trim()
+        match key {
+            "SIMPLE" | "NAXIS" | "NAXIS1" | "NAXIS2" | "BITPIX" | "EXTEND" | "NEXTEND" |
+            "BZERO" | "BSCALE" | "CHECKSUM" | "DATASUM" | "DATAMIN" | "DATAMAX" |
+            "GAIN" | "BIASSEC" | "DATASEC" | "DETSEC" => {}
+            "BLANK" | "BAYERPAT" | "PCOUNT" | "GCOUNT" | "GROUPS" | "TFIELDS" => { fail .Unsupported }
+            _ => f.cards.push(line.clone())
+        }
+    }
+    f.cards.push(sky_card("DATASEC","'[1:1024,1:1024]'"))
+    let sections:Vec<str>=["[1025:2048,3072:2049]","[1025:2048,1025:2048]","[3072:2049,1025:2048]","[3072:2049,3072:2049]"]
+    let cursor=primary.at
+    for k in 1..=4 {
+        if stopped() { fail .Read }
+        let h=plane_header(bytes,cursor,"SCI",k)?
+        if plane_check(bytes,h)!="PASS" { fail .AmplifierSum }
+        let cards=amplifier_cards(bytes,h)?
+        let gain=wcs_num(cards,"GAIN")?
+        if gain<=0.0 || gain>=100.0 || wcs_ctype(cards,"DETSEC")? !=sections[k-1] ||
+            wcs_ctype(cards,"DATASEC")? !="[1:512,1:512]" || wcs_ctype(cards,"CCDSUM")? !="2 2" ||
+            wcs_ctype(cards,"BIASSEC")? !="[520:540,1:512]" { fail .Unsupported }
+        let a=rice_layout(bytes,cursor,544*522,[])?
+        if a.at!=h.at || a.w!=544 || a.h!=522 || a.bits!=16 || a.zero!=32768.0 || a.scale!=1.0 { fail .Unsupported }
+        fits_extent(a,h.end)?
+        let heap=a.at+a.h*a.row_bytes
+        let table=bytes[a.at..heap]
+        let _=rice_span(table,a,0)?
+        let data=rice_rows(table,bytes[heap..heap+a.rice],a,0,a.w*a.h,stopped)?
+        let expected=std.num.parse_u64(wcs_ctype(cards,"ZDATASUM")?) ?? { fail .AmplifierSum }
+        if amplifier_sum(data)? !=expected { fail .AmplifierSum }
+        amplifier_place(mut f,k,data,stopped)?
+        f.cards.push(sky_card("BMGAIN$k","$gain"))
+        cursor=h.end
+    }
+    if cursor!=bytes.len() { fail .Unsupported }
+    f.cards.push(sky_card("BMCKSUM","'PASS'"))
+    move f
+}
