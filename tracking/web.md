@@ -1,5 +1,7 @@
 # Web release plan
 
+[Published 0.4.13 build 62](verification.md#published-0413-build-62) passed 48 revision and layout checks and 30 simulated Safari starts. [Current limits](../docs/web.md#limits) include large sensor overviews and the [mixed-night timeout](independent-nights.md#build-62-release-repeat). Physical phones and spoken VoiceOver still need testing. For current controls see [the editor guide](https://bloodmoonastro.com/docs/). The sequence below records the original delivery plan.
+
 ## Goal
 
 Visit [Blood Moon Astro](https://bloodmoonastro.com/) on a computer or phone and open the [editor](https://bloodmoonastro.com/app/) with the Orion sample. Let a photographer inspect, combine, develop and export their own exposures locally. Guide Mac users to the source install. Keep native features intact.

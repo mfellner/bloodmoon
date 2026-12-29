@@ -2,6 +2,8 @@
 
 [Research and acceptance scenarios](../plans/blood-moon-ux.md) · [Roadmap](roadmap.md) · [Web builds](../landing/README.md)
 
+[Build 62 verification](verification.md#published-0413-build-62) covers desktop, phone layouts and simulated Safari. The [three control passes](editor-controls.md) use **Original** for comparison and **Processed master** for linear processed samples. [Resume checks](#bm-052--resume-frame-checks) repairs interrupted file checks. The [210-file reverse review](independent-nights.md#build-62-release-repeat) and physical interaction tests remain open.
+
 The research examined `eefe052`. Since then `876cbb6` moved the UI into Blood and made Pipeline the default for floating-point formats. Use the scenarios in the brief, with the current source under `landing/editor/` and `landing/builder/`.
 
 ## 1 · Protect work and choose an output

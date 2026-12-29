@@ -2,6 +2,8 @@
 
 Priority from Max, 29 December 2026. Preserve the separate research handoff on local main. Start with `4f67773c7dfcbfe5f71ae78cc2556c88e2128d15`, local 0.4.13. Compare generated assets on loopback and independent offscreen Mac renders. No remote action is part of these three passes. Keep any result from a physical user or device separate from automation.
 
+All three passes shipped in [0.4.13 build 62](verification.md#published-0413-build-62). The release also includes [Resume checks](web-ux.md#bm-052--resume-frame-checks) for an interrupted preview or file check. Physical and human verification remains open.
+
 ## Active queue in order
 
 - [x] **1. Develop on Mac and web.** Distinguish the workspace, inspector tab, display toggle and output command. First change the selected workspace to a dark segment with a visible indicator. Reserve a coral fill for Export. Derive history availability from the editor, including after Undo and Redo. Keep the existing moon and Mac title region. Separate Original, Compare, viewing aids and Auto tone. Keep the current image, preview state, zoom and Fit visible. Use a named Zoom control at narrow widths. Retain the web landscape rails and route Guide and Mac app through Help. Preserve the current star through rotation and panel changes. Validate original and stretched pixels, B, undo, redo, Mac split dragging, side by side, proof, night mode, Measure, small images and 1:1. Record matched Orion renders before extending the styles.

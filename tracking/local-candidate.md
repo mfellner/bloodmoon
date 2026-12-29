@@ -1,5 +1,7 @@
 # Local test candidate · 0.4.13 build 61
 
+For current testing use the [published source preview](verification.md#published-0413-build-62) or install [build 62](../README.md#install-on-macos). The earlier build 61 handoff below remains a record of the original kit and its limitations.
+
 ## Superseding publication request
 
 At 22:38 UTC on 29 December 2026 Max requested a public source prerelease after a [frame check recovery correction](web-ux.md#bm-052--resume-frame-checks). Use 0.4.13 build 62 and the [release process](../docs/releasing.md). The path and fingerprints below describe the unchanged build 61 kit. In that earlier kit, selecting another frame will restart a cancelled check even if the message still says “Checking”. Select a damaged file again or remove it from the list if its missing identity blocks Save. Build 62 offers **Resume checks**.

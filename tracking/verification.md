@@ -2,6 +2,8 @@
 
 Read with the [roadmap](roadmap.md), [acceptance rows](release-plan.md), [web scenarios](web-ux.md), [release procedure](../docs/releasing.md) and [distribution setup](../docs/stable-setup.md). Preview numbers identify artifacts. Milestone numbers identify acceptance tests. Append evidence without erasing failures.
 
+[Latest published preview · 0.4.13 build 62](#published-0413-build-62) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
+
 ## Decision criteria
 
 These are prospective engineering gates in addition to the existing criteria. Keep raw inputs read-only. Report timing distributions on the same hardware, data, precision, output and warm-up policy. Separate synthetic, public field, emulated and physical results. Keep withheld validation data out of tuning. Do not claim superiority without a matched comparison.

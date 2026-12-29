@@ -40,6 +40,10 @@ git ls-remote origin "refs/tags/$tag^{}"
 
 Confirm the peeled tag matches the live and installed source commit. Verify the source archive unpacks and builds. Close temporary browser sessions, servers and task-owned terminal panes. Retain the last working build for recovery. Never move a published tag. Correct a broken release with a new version, restoring the last known good behavior if necessary.
 
+### Documentation after publication
+
+Keep the released source and the installed build tied to the immutable tag. For a subsequent documentation push, verify the new main SHA on both workflows, compare the live site with its Pages artifact, and check the new commit link on all three routes. Confirm the previous tag still peels to the published source. Record the deployment separately. The [build identity guide](web.md#build-identity) explains how readers can tell the two revisions apart.
+
 ## Stable 1.0.0
 
 Follow [stable setup](stable-setup.md) for certificate, notarization and test devices. Require complete [release evidence](../tracking/release-plan.md), a green build on both platforms, validated accessibility and physical phones, signed and notarized Mac distribution tested in the clean environments on the available Mac, and a public compatibility matrix. Publish the verified binary and checksum with the stable GitHub Release. Omit the preview flag only after these checks pass.

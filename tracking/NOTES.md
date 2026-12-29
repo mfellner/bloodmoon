@@ -2,15 +2,15 @@
 
 ## Baseline
 
-The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/45cfd57). Its [command table](https://gitlab.com/free-astro/siril/-/blob/45cfd57/src/core/command_list.h) includes over 200 entries including platform variants. Blood Moon implements an independent subset and translates [nine geometry and pixel math commands](../docs/command-line.md#siril-recipe-import). Only the optional comparison tests run Siril.
+The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/45cfd57). Its [command table](https://gitlab.com/free-astro/siril/-/blob/45cfd57/src/core/command_list.h) includes over 200 entries including platform variants. Blood Moon implements an independent subset and translates [eleven geometry and pixel math commands](../docs/command-line.md#siril-recipe-import). Only the optional comparison tests run Siril.
 
 | Area | Available | Main gaps |
 | --- | --- | --- |
-| Data | Primary FITS, [integer and dithered float Rice rows](#compressed-fits), SER frame access, PNG16, uncompressed TIFF, uncompressed and lossless JPEG Bayer DNG strips and tiles at even bit depths from 10–16, camera linearization tables, [12- and 14-bit CR2](m17.md), common 8-bit raster formats | Other RAW, compressed TIFF, XISF, other compressed FITS, FITS sequences, general extensions |
+| Data | Primary FITS, [integer and dithered float Rice rows](#compressed-fits), [SCI, CAT, BPM and ERR observations](../docs/command-line.md#extract-one-image-from-an-observation), [four-amplifier Sinistro frames](../src/sinistro.blood), SER frame access, PNG16, uncompressed TIFF, uncompressed and lossless JPEG Bayer DNG strips and tiles at even bit depths from 10–16, camera linearization tables, [12- and 14-bit CR2](m17.md), [selected uncompressed 14-bit Sony ARW](arw.md), common 8-bit raster formats | Other RAW, compressed TIFF, XISF, other compressed FITS, FITS sequences, general extensions |
 | Calibration | Bias, dark, per-plane normalized flat, calendar and noon UTC observing-night groups, defect maps, four Bayer patterns | Dark optimization, X-Trans |
 | Alignment | Integer and subpixel translation, rotation and uniform scale, target drift, centroid tracking, pairwise and joint distortion fits | Independent joint validation, mosaics |
 | Integration | Mean, median, trimmed and robust means, sum, min, max, noise weighting, median sky matching, rejection map and similarity drizzle | Distortion-aware drizzle, streaming beyond FITS |
-| Analysis | Statistics, peak lists, aperture photometry, manual and guided TAN fit, TAN-SIP readout and [validated quadratic fitting](field-fit.md), reference-star and catalog balance, local catalog magnitude offsets | Blind solving, automatic catalog queries, light curves |
+| Analysis | Statistics, peak lists, aperture photometry, manual and guided TAN fit, TAN-SIP readout and [validated quadratic fitting](field-fit.md), reference-star and catalog balance, local catalog magnitude offsets, [masked photometry](standards.md), [experimental offline identification from a .bmsky index](sky-index.md) | Blind identification accuracy and coverage on independent fields, automatic catalog queries, light curves |
 | Processing | Color planes, filters, stretches, gradient removal, masks, approximate star layers, wavelets, Gaussian or B-spline deconvolution | Learned separation, SPCC, field-dependent PSFs |
 | Automation | Headless CLI, ordered text recipes and [eleven Siril commands](../docs/command-line.md#siril-recipe-import) | General Siril scripts, sequence project files, interprocess API, plug-ins |
 

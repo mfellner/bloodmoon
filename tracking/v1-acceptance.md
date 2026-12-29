@@ -8,7 +8,9 @@ Update a status and the corresponding roadmap check together only with linked ev
 
 ## Work order
 
-First run BM-037, BM-062 and the moving-object portion of BM-102 against Siril for BM-128 through BM-130. Use the recorded selections, independent checks and exclusions. Measure at least five matched repetitions per workflow with the same machine, inputs, geometry, precision and warm-up policy. Include failure, recovery and reopen. Preserve failed controls. No claims of a win on incomplete comparisons. If a prerequisite is unavailable, record the exact gap and move to another open gate. Stop tuning passed criteria.
+Repeat the [mixed-night browser check](independent-nights.md#build-62-release-repeat) for BM-052 and BM-120. Keep the 240 s limit for each order and verify relinking, cancellation, retry and the master. Physical checks stay open until measured.
+
+Complete [three comparisons with Siril](siril-v1.md) for BM-128 through BM-130. Reuse the completed BM-037 and BM-062 evidence. Continue BM-102 for the moving target. Use the recorded selections, independent checks and exclusions. Measure at least five matched repetitions per workflow with the same machine, inputs, geometry, precision and warm-up policy. Include failure, recovery and reopen. Preserve failed controls. No claims of a win on incomplete comparisons. If a prerequisite is unavailable, record the exact gap and move to another open gate. Stop tuning passed criteria.
 
 Next take remaining actionable rows in dependency order. Perform focused tests during each local change and run the integrated Mac and web suites as a batch. Keep remote checks for meaningful release checkpoints. Preserve signing, notarization, clean installation, physical devices, human checks, both CI workflows, deployed revision, immutable tag and all publication and download requirements for stable.
 

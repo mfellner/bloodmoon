@@ -1,6 +1,6 @@
 # Blood Moon release tracker
 
-The goal is to complete an observing session from camera files to a scientifically useful master and a finished image. A checked box means the feature has shipped in the working tree. Evidence and limits belong in the release file.
+The goal is to complete an observing session from camera files to a scientifically useful master and a finished image. The [frozen 1.0 register](v1-acceptance.md) tracks acceptance independently of the preview number. At build 62, 116 of 131 items passed. All four final checks are open. See the [three Siril comparisons](siril-v1.md), [compatibility matrix](../docs/compatibility.md) and [physical checks](../docs/stable-setup.md).
 
 | Release | Outcome | Status |
 | --- | --- | --- |
@@ -12,6 +12,9 @@ The goal is to complete an observing session from camera files to a scientifical
 | [0.4.0](release-plan.md) | Sessions, recovery, frame quality, calibration and integration controls | Source build and browser editor |
 | [0.4.1 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.1) | Mac build 31, CLI and web release identity | [Release process](../docs/releasing.md) · [Remaining work](stable-1.0.md) |
 | [0.4.2 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.2) | Build 32, reversible matching and split UTC clocks | [Evidence and next actions](verification.md) · [Holomon](holomon.md) |
+| [0.4.3–0.4.11](stable-1.0.md#prior-preview--0411-build-41) | Builds 33–41 | [Release history](https://github.com/mfellner/bloodmoon/releases) |
+| [0.4.12](stable-1.0.md#untagged-deployment--0412-build-42) | Build 42 on main and Pages | No release tag |
+| [0.4.13 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) | Mac build 62, CLI and web with resumable frame checks | [Release evidence](verification.md#published-0413-build-62) · [Mixed-night limit](independent-nights.md#build-62-release-repeat) |
 | [Web](web.md) | [Browser editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/) | Published on GitHub Pages |
 | [0.4.1–1.0](roadmap.md) | Frame selection through validated Siril replacement | In progress. See [measurements and remaining checks](release-plan.md). |
 
@@ -20,7 +23,7 @@ The goal is to complete an observing session from camera files to a scientifical
 ## Web research
 
 - [Publishing experiments](web-publishing-research.md) and [current deployment instructions](../docs/web.md)
-- [Editor UX research](../plans/blood-moon-ux.md) and [illustrated edition](../plans/blood-moon-ux.html) describe the original web editor at `eefe052`. The [Blood migration](web.md#blood-editor-migration--2026-12-28) changed the floating-point export default to Pipeline.
+- [Editor UX research](../plans/blood-moon-ux.md) and [illustrated edition](../plans/blood-moon-ux.html) describe the original web editor at `eefe052`. The [Blood migration](web.md#blood-editor-migration--2026-12-28) changed the floating-point export default to Pipeline. The [current editor](editor-controls.md) calls this source **Processed master**.
 
 ## Release gates
 

@@ -34,6 +34,8 @@ For a sequence, choose **Stack → Add frames**. Preview each exposure, exclude 
 
 For a [full night in the browser](docs/web.md#large-fits-stacks), add up to 512 FITS files of up to 12 megapixels each. Choose a reference and alignment method, then Mean, Median, Maximum, Sigma clipping, Trimmed mean, Noise weighted or Rejection map. Choose **No alignment** for registered data or a detector master. Include matching calibration frames if needed. The editor checks that the files still match your review, then reads them in small batches. Cancel leaves your choices in place.
 
+**Allow time to reopen a long night.** In a [210-file test](tracking/independent-nights.md#build-62-release-repeat), the first review took almost four minutes. After reloading in reverse order, the browser was still checking files at the four-minute test deadline. Save the `.bmoon` list after all checks finish. You can [verify and stack the list from Terminal](docs/command-line.md#replay-a-saved-observing-session) with every original, including excluded files.
+
 For a larger **mono FITS** file, the [overview](docs/web.md#limits) shows the whole frame. Review and stack up to 64 megapixels and 256 MiB per file using **No alignment** and an unweighted method. Quality measurements and float32 FITS downloads use the original resolution. Use Mac for registration, pixel inspection or edits above 12 megapixels.
 
 The web app needs JavaScript and WebAssembly. Mixed formats and other methods take up to 32 files, 24 megapixels combined and 160 MiB of input. Use the Mac app or CLI for larger exposures, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
@@ -42,7 +44,7 @@ The web app needs JavaScript and WebAssembly. Mixed formats and other methods ta
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-[Blood Moon 0.4.13](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) (build 62) is a source preview. Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+[Blood Moon 0.4.13](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) (build 62) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0413-build-62). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -237,7 +239,7 @@ Check each role before stacking. Filenames with separate **dark**, **flat** or *
 
 In the web editor, **Cancel** pauses frame checks. **Resume checks** continues from the paused frame. You can also select another frame to preview it and continue checking the list. Finish the checks before saving a session, including for files you excluded.
 
-On Mac or the web, open **Stack** and add files or a folder. **Save** in Session downloads or writes a small `.bmoon` file with the list order, selection, exclusions, reference, integration settings, zoom, position and any locked preview stretch. Older sessions open at Fit. In the web editor, change **Preview stretch** in **Session & folder import** to release the lock and switch between automatic and linear previews. To resume, add the same exposures and choose **Restore**. New sessions verify file contents as well as filename, size, modification time and frame index. Include the excluded files too. If an older session opens by name and date, check the originals and save again. On Mac you can pause or cancel the file checks. Keep the originals and save developed images and recipes separately.
+On Mac or the web, open **Stack** and add files or a folder. On the web choose **Frames → Session & folder import → Save**. On Mac choose **Frames → Session → Save…**. This creates a small `.bmoon` file with the list order, selection, exclusions, reference, integration settings, zoom, position and any locked preview stretch. Older sessions open at Fit. In the web editor, change **Preview stretch** in **Session & folder import** to release the lock and switch between automatic and linear previews. To resume, add the same exposures and choose **Restore**. New sessions verify file contents as well as filename, size, modification time and frame index. Include the excluded files too. If an older session opens by name and date, check the originals and save again. On Mac you can pause or cancel the file checks. Keep the originals and save developed images and recipes separately.
 
 For large mono FITS with overscan, see [detector sections in Stack](docs/web.md#large-fits-stacks). Choose **No alignment** and an unweighted method. If all checked files share a camera `TRIMSEC`, the web editor can crop that section before calibration. The crop is off by default. Check the output size and save the session to replay it on Mac or with `bloodmoon session stack`. Keep the unmodified originals.
 

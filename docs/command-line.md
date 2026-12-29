@@ -175,6 +175,8 @@ A recipe contains one operation per line. Blank lines and lines beginning with `
 
 Save a `.bmoon` list in **Stack** on the Mac or in the web editor. Use `session verify` before a long run. Supply every original once, including rejected exposures and calibration frames. The files can arrive in any order. Keep the names and modification times when copying a night. A SER capture supplies all its frames.
 
+For a session from the browser, finish checking the entire list before saving. Choose **Resume checks** if interrupted. The download is named `Session.bmoon`. Substitute that name for `Night.bmoon` below and adjust the input pattern to include the original formats, such as `*.fits.fz`. [The 210-file review](../tracking/independent-nights.md#build-62-release-repeat) verified the same saved selection in the CLI with the inputs reversed.
+
 ```sh
 bloodmoon session verify Night.bmoon incoming/*.fit
 bloodmoon session stack Night.bmoon result.fit --checkpoint=night.bmresume incoming/*.fit
