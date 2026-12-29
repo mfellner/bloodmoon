@@ -104,3 +104,21 @@ done
 ```
 
 A completed driver only records measurements. Read both position and quality failures before drawing any conclusion. After checking the development run, freeze the executable, inputs, 48 local test scripts and measurement receipt before the first rp image transfer.
+
+### Matched receipt checks
+
+The [receipt reader](../tests/didymos_receipt.py) requires separate completed quality and recovery records, each referring to the original protocol and trial list. Check the original files, full and gap selections, motion reports, refusal records, warm outputs, all five pairs, interruptions and retries before writing the development receipt. An ineligible endpoint is recorded as a blocked tracked trial. A trial that refused still appears in the totals. A complete record can describe a failed measurement.
+
+Jobs 12010–12018 and 12193. [Planted receipt cases](../tests/didymos_receipt_checks.py) rejected swapped measurements, a changed warm result, a lost negative, omitted failed endpoint and incomplete refusal records. The complete planted driver repeated both full and gapped trials. Preserve Siril's planted scale and negative control failures. No astronomical result follows from these controls.
+
+Run from the same directory as the development commands above. Keep the validation directory empty until the development receipt is reviewed and the lock committed. The stamp covers all 48 workflow scripts, this reader, both binaries, the sky and source manifests and the exact development report. Use `check` again before every validation stage.
+
+```sh
+python3 -B tests/didymos_receipt_checks.py
+python3 -B tests/didymos_receipt.py development "$cli" "$siril" "$cache" \
+  "$work/w.json" "$work/w-cli.json" "$work/w-positions.json" "$work/w-results" tracking/didymos-development.json
+python3 -B tests/didymos_receipt.py freeze "$cli" "$siril" "$cache"
+python3 -B tests/didymos_receipt.py check "$cli" "$siril" "$cache"
+```
+
+For the reserved run replace `w` with `rp` in the acquisition, CLI, position and reduction calls. Repeat the receipt command with `validation` and a fresh `tracking/didymos-validation.json`. Preserve the development and validation receipts separately.

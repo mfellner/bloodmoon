@@ -876,3 +876,7 @@ Job 11157 recomputed all [five recorded position sets](m31.md#independent-check-
 ### BM-102 and BM-128 through BM-130 · Didymos metadata
 
 [Inputs fixed at `8f9401a`](didymos.md). Job 11251 found a [time and site discrepancy](didymos.md#bm-102--conflicting-clocks-and-site). On all 66 raw metadata records the shutter, DATE-OBS and PDS times agree to recorded precision but MJD-OBS is 11.603 to 13.301 seconds earlier. The resulting 0.48–0.57 px shift matters for identity. Retain the alternative prediction and no absolute clock claim. Jobs 11263, 11274, 11277, 11280 and 11284. Online and offline receipts identical. Next verify stored checksums, signed data and CLI reopen on the first w observation. Reserve rp images until development and reference lock. No gate change.
+
+### BM-102 and BM-128–130 · Didymos receipt controls
+
+Jobs 12010–12018, 12193. [Full and gap measurement checks](didymos.md#matched-receipt-checks) now bind every quality and recovery report to the protocol, selections and trials before review. Refused, blocked and produced paths tested on planted inputs. Preserve unknown scales and signed losses. The next step is to finish the 33 development integrity checks, run the signed CLI and independent positions, and evaluate all four stages before the reserved split.
