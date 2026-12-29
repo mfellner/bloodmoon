@@ -184,6 +184,8 @@ async function trial(base,page,dir){
       else await id('inspectFailure').press('Enter')
       await ready()
       assert.equal(await id('frameName').textContent(),rows[n-1][0])
+      assert.match(await id('groupLabel').textContent(),n===43?/ISO 23\b/:/ISO 200\b/)
+      assert.match(await id('stackError').textContent(),n===43?/ISO 23 differs from 500/:/ISO 200 differs from 500/)
       assert.ok(Math.abs((await width())-zoom)<1)
       await click('includeCurrent')
       await click('undoChoice')

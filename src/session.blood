@@ -557,7 +557,7 @@ pub fn selected_group(light: Vec<str>, other: Vec<str>, role: str, methods: Vec<
 pub enum GroupIssue {
     Roles, Lights, Scan, Date, Time, NoLight, Missing(u64), TooFew(u64),
     Object, Target, Camera, Gain, Geometry, Temperature, Exposure, Filter, Flat, Settings,
-    ReadCount, ReadBias, Iso
+    ReadCount, ReadBias, Iso, IsoMismatch(u64,u64)
 }
 
 @derive(Show, Eq, Copy)
@@ -578,7 +578,8 @@ pub fn group_hint(issue: GroupIssue) -> str {
         .Target => "Choose lights of the same target."
         .Camera => "Check the camera (INSTRUME)."
         .Gain => "Check the camera gain (GAIN)."
-        .Iso => "Check ISO speed (ISOSPEED) against the matching frames."
+        .Iso => "Mixed or invalid ISO. Check ISOSPEED."
+        .IsoMismatch(value,other) => "ISO $value differs from $other. Check ISOSPEED."
         .Geometry => "Check binning, detector area, readout mode and duplicate FITS keys."
         .ReadCount => "Check SUBREAD and NSUBREAD in the original FITS file."
         .ReadBias => "Add bias frames. Lights and darks use different read counts."
@@ -588,6 +589,14 @@ pub fn group_hint(issue: GroupIssue) -> str {
         .Flat => "Choose a flat with the same FILTER."
         .Settings => "Check the light and calibration settings."
     }
+}
+
+// Keep only normalized numbers in diagnostics, even for imported rows.
+priv fn iso_difference(value:str,other:str) -> GroupIssue {
+    let a=std.num.parse_u64(value) ?? { return .Iso }
+    let b=std.num.parse_u64(other) ?? { return .Iso }
+    if a==0 || b==0 || a==b { return .Iso }
+    .IsoMismatch(a,b)
 }
 
 // Diagnose a match already rejected by the normal predicates. This must
@@ -601,7 +610,7 @@ priv fn group_difference(anchor: Vec<str>, row: Vec<str>, role: str) -> GroupIss
     if anchor[6].is_empty() || row[6]!=anchor[6] { return .Geometry }
     if row[4]!=anchor[4] || (role!="L" && anchor[4].is_empty()) { return .Camera }
     if row[5]!=anchor[5] || (role!="L" && anchor[5].is_empty()) { return .Gain }
-    if !iso_compatible(anchor,row,role) { return .Iso }
+    if !iso_compatible(anchor,row,role) { return iso_difference(iso_speed(row),iso_speed(anchor)) }
     if role=="F" { return .Flat }
     if role=="D" || role=="L" {
         if row[3]!=anchor[3] || (role=="D" && anchor[3].is_empty()) { return .Exposure }
@@ -630,11 +639,15 @@ priv fn iso_problem(obs:Vec<Vec<str>>,roles:str,members:Vec<u64>,join_bias:bool)
             if iso.is_empty() { continue }
             if iso=="!" { return .Some(GroupProblem {index:i,issue:.Iso}) }
             if role==76 || role==68 || join_bias {
-                if !light.is_empty() && iso!=light { return .Some(GroupProblem {index:i,issue:.Iso}) }
+                if !light.is_empty() && iso!=light {
+                    return .Some(GroupProblem {index:i,issue:iso_difference(iso,light)})
+                }
                 light=iso.clone()
             }
             if role==70 || role==66 {
-                if !flat.is_empty() && iso!=flat { return .Some(GroupProblem {index:i,issue:.Iso}) }
+                if !flat.is_empty() && iso!=flat {
+                    return .Some(GroupProblem {index:i,issue:iso_difference(iso,flat)})
+                }
                 flat=iso.clone()
             }
         }

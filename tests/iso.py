@@ -59,6 +59,10 @@ def verify(cli, root, prior):
             assert p.returncode == 1, (cmd[1], roles, p.returncode)
             assert ('Input '+str(index)+' ').encode() in p.stderr and b'ISOSPEED' in p.stderr, p.stderr[:240]
             assert b'private' not in p.stderr and not p.stdout
+            if files[index-1] in (bias, wrong):
+                assert b'ISO 200 differs from 1600.' in p.stderr
+            if files[index-1] == high:
+                assert b'ISO 1600 differs from 200.' in p.stderr
             assert {p: sha(p) for p in root.iterdir() if p.is_file()} == before
 
     guard('LLDFB', bad, 3)

@@ -29,7 +29,7 @@ for(const ranges of [false,true]){
     for(const bad of ['wrong','duplicate','invalid3']){
       await assert.rejects(run(good.with(2,bad),'LLDFB',report),/Input 3 .*ISOSPEED/)
     }
-    await assert.rejects(run(good.with(4,'high'),'LLDFB',report),/Input 5 .*ISOSPEED/)
+    await assert.rejects(run(good.with(4,'high'),'LLDFB',report),/Input 5 .*ISO 1600 differs from 200.*ISOSPEED/)
     await assert.rejects(run(['first','second','summed','bias'],'LLDB',report),/Input 4 .*ISOSPEED/)
   }
   for(const name of ['dark','unknown']){

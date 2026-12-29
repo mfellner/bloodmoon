@@ -338,7 +338,7 @@ pub fn Editor.recap(mut s: Editor) {
     s.cmd(["attr","match","title",if locked { "Use each frame’s own preview settings" } else { "Keep the same preview stretch while browsing frames" }])
     s.press("match",s.review_settings.locked)
     let ref = s.position(run.reference)
-    let note = if s.align == "track" { "First included light fixed" } else if !s.uses_reference() { "No reference · already aligned" }
+    let note = if s.align == "track" { "First included light fixed" } else if !s.uses_reference() { "No reference · alignment off" }
         else if ref >= amount { "Reference · awaiting a valid frame" }
         else if s.pin.is_empty() { "Automatic reference · ${s.frames[ref].name}" }
         else { "Pinned reference · ${s.frames[ref].name}" }

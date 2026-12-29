@@ -138,3 +138,24 @@ Baseline `372d115d`. The 760 × 590 native status truncated a mismatched dark wa
 Keep matching, grouping, files, pin, zoom and read counts unchanged. Present the normalized pair when the two known numeric ISO values conflict. For a mixed or unusable ISO, flag the header without guessing or exposing the source value. Require one-based frame identification and a complete warning for ISO 200 vs 1600 in the compact status. Reproduce wrong dark, bias, flat, malformed source, mixed master and known-value mismatch across dates. Require no file or checkpoint change, exact retry, Undo, choice persistence and byte-identical output. Avoid any claim about prior alignment when the operation is off.
 
 Measure each active Stack select with real browser geometry, native control activation, an accessible name, no overflow, a visible disclosure mark and reachable focus. Require at least 44 × 44 CSS px for touch, 39 px height on desktop, no clipping of calibration options and no loss of image area. Match 1170 × 800 and 760 × 590 Mac renders, Chrome 1440 × 900 and 760 × 590, WebKit touch 390 × 844, 844 × 390, 320 × 568 and 568 × 272. Check an excluded conflict, Undo and saved session after relinking. Keep actual phone and VoiceOver separate.
+
+### ISO and picker results · local 126
+
+Built from `52e363e`. An ISO 200 dark on ISO 1600 lights now reports “ISO 200 differs from 1600. Check ISOSPEED.” This fits after the frame number and date on both Mac widths. A bad or mixed header produces a warning with no header text or guessed value. The comparison uses the original detector checks. An independent review questioned whether a bias at a different ISO could still work with a three-read dark on single-read lights. That dark needs a pedestal correction before subtraction. A new paired control recovered [6, −2] with the correct two-read bias, rejected the other ISO, and refused a calibration-only group. No matching condition changed.
+
+Use `tests/iso.py` with `--keep` and pass that directory and an empty destination name to [stack_pickers.cjs](../tests/stack_pickers.cjs) after building the site. The initial test counted 26 picks below 44 px on WebKit. Including the filter picker raised that count to 30. A first change left the label above the picker on the shortest screen. A second left the lower edge of four menus covered by the scroll area. A narrower row and space for the scroll indicator fixed those hit tests. Keep the system menu, show the arrow on the control and give the longest options space. Group by shows the UTC boundary. The alignment-off note no longer implies the inputs have been registered.
+
+The final run checked ten native selects per size, including a separate filter, three master settings and an error. It checked the accessible name, all option widths, vertical and horizontal bounds, and hits at the center, two corners and the arrow. All measured at least 44 px wide, with these heights. The desktop keyboard experiment initially expected ArrowDown to commit a menu choice. Plain Chrome on this Mac also left its native select unchanged. Tab traversed the four calibration menus, arrows left the selected frame alone and typing M cycled Mean, MAD and Median. An operating system picker and spoken feedback still need direct testing on a phone.
+
+| Browser and size | Photo before and after | Minimum height |
+| --- | ---: | ---: |
+| Chrome 1440 × 900 | 989 × 659 | 39 px |
+| Chrome 760 × 590 | 416 × 277 | 44 px |
+| WebKit 390 × 844 | 356 × 237 | 44 px |
+| WebKit 844 × 390 | 384 × 256 | 44 px |
+| WebKit 320 × 568 | 174 × 116 | 44 px |
+| WebKit 568 × 272 | 175 × 117 | 44 px |
+
+Compared pixels at the same bounds in three captures per browser size against `372d115d`. All 18 photos matched. A disposable Mac harness used the same six generated FITS files in order wrong, second, dark, first, flat, bias. In the headless Stack initial state it turned alignment off, pinned the fourth frame, selected the second and requested integration. At 1170 × 800 and 760 × 590, every pixel outside the footer was identical at 2× backing scale. The full message remained visible. Desktop Develop, export and recovery tests also passed at 100% and the separate Chrome zoom test passed at 200%.
+
+With all [43 Whirlpool entries](bayer.md#iso-conflicts-and-the-complete-field), both browsers identified flat ISO 23 then bias ISO 200 against ISO 500. Both preserved the pin, exclusion, view and session, matched the 1,733-byte CSV and reopened the same signed linear master. Chrome arrow p95 4.38 ms and cancellation 37.25 ms. WebKit emulated touch cancellation 39.90 ms. Retry 25.442 and 17.385 seconds, respectively. Timing includes concurrent tests.

@@ -82,7 +82,9 @@ test "Mac keeps the selected light and last result when a dark has a different I
         review_action(mut s,.Select(0))
         s.review.checkpoint="/iso.bmresume"
         action(mut s,.Integrate)?
-        assert !s.job.active && s.review.notice.contains("2") && s.review.notice.contains("ISOSPEED")
+        assert !s.job.active && s.review.notice.starts_with("Frame 2 · ")
+        assert s.review.notice.contains("ISO 200 differs from 1600. Check ISOSPEED.")
+        assert shorten(s.review.notice,78)==s.review.notice
         assert s.review.current==0 && s.review.reference==2 && s.review.rows[1].included
         assert s.frame.h==2 && s.frame.data[4]==5.0 && !std.sys.Fs.exists("/iso.bmresume")?
         review_action(mut s,.Include(1))
@@ -104,7 +106,7 @@ test "An unknown shared bias cannot bridge two incompatible ISO settings" {
     let rows:Vec<Vec<str>>=[light.clone(),light.clone(),flat.clone()]
     assert group_problem(rows,"LLF",methods).is_none()
     rows.push(bias)
-    let issue=GroupProblem {index:2,issue:.Iso}
+    let issue=GroupProblem {index:2,issue:.IsoMismatch(200,1600)}
     assert group_problem(rows,"LLFB",methods)==.Some(issue)
     rows.push(light)
     assert group_problem(rows,"LLFBD",methods).is_none()
@@ -204,4 +206,50 @@ test "Replacing the dark in Develop keeps the previous recipe and image on ISO f
         action(mut s,.Step(0,0))?
         assert s.frame.data==[-2.0,10.0]
     }
+}
+
+test "ISO conflicts show both settings without exposing invalid header text" {
+    let light=review_observation(iso_frame("'1600'",4.0,2.0))
+    let low=review_observation(iso_frame("200.0",4.0,2.0))
+    let broken=review_observation(iso_frame("'private'",4.0,2.0))
+    let methods:Vec<str>=["median","median","median"]
+    let text="ISO 200 differs from 1600. Check ISOSPEED."
+    for role in ["D","B"] {
+        let p=group_problem([low.clone(),light.clone(),light.clone()],"${role}LL",methods) ?? { assert false; return }
+        assert p.index==0 && group_hint(p.issue)==text
+        let err=explain(.Grouping(p))
+        assert err=="Input 1 · $text"
+        let msg="Frame 1 · ${group_context(p.issue,low,methods)}"
+        assert shorten(msg,78)==msg && msg.contains(text)
+        let bad=group_problem([light.clone(),broken.clone()],"L$role",methods) ?? { assert false; return }
+        let warning=group_hint(bad.issue)
+        assert !warning.contains("private") && !warning.contains("1600") && warning.contains("ISOSPEED")
+    }
+    let flat=group_problem([light.clone(),light.clone(),low.clone(),light.clone()],"LLFB",methods) ?? { assert false; return }
+    assert flat.index==2 && group_hint(flat.issue)==text
+    let other=low.clone()
+    other[1]="2026-03-12"
+    other[8]="2026-03-12"
+    methods.push("night")
+    let across=group_problem([light.clone(),other.clone()],"LL",methods) ?? { assert false; return }
+    assert across.index==1 && group_hint(across.issue)==text
+}
+
+test "A different dark read count makes the flat bias part of light correction" {
+    // At ISO 1600 the two-read bias is [2,6]. Subtract three pedestals
+    // from the raw dark and one from each light before dividing by the flat.
+    let a=iso_frame("1600",11.0,4.0)
+    let b=iso_frame("1600",15.0,8.0)
+    let dark=iso_frame("1600",12.0,15.0,3)
+    let bias=iso_frame("1600",2.0,6.0,2)
+    let flat=iso_frame("1600",3.0,9.0)
+    let low=iso_frame("200",2.0,6.0,2)
+    let independent=iso_frame("200",3.0,9.0)
+    let valid=calibrated([a.clone(),b.clone(),dark.clone(),flat,bias],"LLDFB",.Off,"mean")?
+    assert valid.data==[6.0,-2.0]
+    let conflict=try calibrated([a,b,dark,independent,low],"LLDFB",.Off,"mean")
+    assert conflict is .Err(.Grouping(_))
+    let absent=group_problem([observation(iso_frame("1600",1.0,1.0)),observation(iso_frame("200",2.0,2.0))],
+        "DD",["median","median","median"])
+    assert absent==.Some(GroupProblem {index:0,issue:.Lights})
 }

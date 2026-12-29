@@ -39,7 +39,7 @@ async function check(browser,base,viewport,touch){
     await id('align').selectOption('off')
     await id('method').selectOption('mean')
     const problem=async()=>{
-      assert.match(await id('stackError').textContent(),/Frame 1 .*ISOSPEED/)
+      assert.match(await id('stackError').textContent(),/Frame 1 .*ISO 200 differs from 1600.*ISOSPEED/)
       assert.ok(await id('integrate').isDisabled())
       assert.equal(await row('pin',3).getAttribute('aria-pressed'),'true')
       assert.ok(await row('include',0).isChecked())
