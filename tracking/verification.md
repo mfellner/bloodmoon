@@ -820,3 +820,7 @@ Job 10517. [All 63,078,912 registered detector samples](m31.md#independent-rgb-r
 ### BM-062, BM-128 through BM-130 · OIII measurements
 
 [Five OIII pairs, independent checks and interruption](ngc896.md#development-oiii-comparison). Jobs 10485, 10491, 10502, 10508, 10562, 10593. Failed reference-guide separation and SNR interval. Preserve original guide lists and all signed values. Host preparation 10530 used the verified warm master and 52/56 inputs. Job 10533 repeated SER controls, recipe comparison and editor checks. Freeze unchanged scientific criteria for H-alpha.
+
+### BM-062, BM-102 and BM-128 through BM-130 · Freeze the two independent checks
+
+Integrated job 10591 at `335eb3e` passed `make mac-test web-test`, 390/390 native tests and zero lint findings. Linked Wasm `d26cc1b92540b86cc07752c2e3013408d563517f7e3040b28f46b2f919ae404f`. Job 10600 repeated both empty primary extents, 15 refusals, active gains, motion and recovery controls, signed means and mono calibration plus receipt checks on this bundle. This is a fresh build. Use the actual [locked executable digests](field-lock.json) for validation. Job 10605 verified all 111 reserved files absent. Lock SHA-256 `a3db76fa698ab7a721aa78d81ecc67c8d682007696c5ffdc22322010d53fd53f`. Next ingest [Teide](2024-on.md#teide-validation-lock) and [H-alpha](ngc896.md#h-alpha-validation-lock) separately. No CI or publication.
