@@ -966,3 +966,7 @@ Jobs 11905, 12208, 12216, 12231, 12234, 12241, 12242, 12245, 12254 and 12264–1
 ### BM-062 · decision
 
 [Helix and the large camera](helix.md#bm-062-decision) cover the registered mono workflow and separate full-frame H-alpha browser check. Registered measurements apply to the SII camera window only. **116/131, 15 open, 0/4 final checks.** Next finish interrupted DSLR replay on the matched-width build and the complete 210-file Sutherland checks. Keep the Didymos reserve closed until its development receipt is frozen.
+
+### Hands-on candidate · 0.4.13 build 61
+
+Max's 22:20 UTC priority on 29 December 2026 supersedes further dataset searches and tuning. [Local candidate, kit paths, digests and complete smoke results](local-candidate.md#ready-for-local-use) at `c46bb1ea8058de1880a900bd3e95959b80717c0d`. Jobs 12313–12351. Verified both real background workspaces, compact and default host replay, staged CLI and browser workflow on the served kit. No installation, push, publication or CI. The earlier untoned range assumption was wrong and the new check uses an independent signed input. Installer and physical approval remain outstanding. **116/131, 15 open, 0/4 final checks.** Preserve this exact kit for Max. Next bound the BM-052 reverse-order mixed detector delay. No change to 240 s test timeout, keyboard p95, cancellation or exact output requirements.
