@@ -654,3 +654,7 @@ Preserve the [short exposure rejection](m31.md#intake--bm-037). The two interrup
 ## BM-037, BM-129 and BM-130 · geometry and recovery
 
 At `f4511f8` the [first M31 run](m31.md#m31-geometry--first-measurement) verified detector values and registration completeness, but failed independent coverage (19/43, required ≥35). No full-night astrometry or camera-color pass. Preserve the original test. Run the fixed end-to-end trials with the separate [recovery harness](m31.md#interruption-protocol--bm-130). The planted interruption and collision checks passed. To measure missing independent anchors use one bounded detector-only follow-up with the same acceptance limits. 110/131 unchanged. Continue BM-062 and the moving comparison in parallel preparation. No remote verification in this iteration.
+
+## BM-102 and the moving comparison · selection lock
+
+[2024 ON](2024-on.md) includes two more dates and a different moving target. Locked 103 development and 81 held-out originals by archive metadata and independent predicted displacement. No target pixels at lock. Check the first fa03 raw and embedded sums before the full development request. Leave the fa20 data closed until the protocol is frozen. Keep the prior Apophis and standard-star integrity failures visible. BM-128 through BM-131 still open, 110/131 unchanged. M31 timing and OIII acquisition in progress.
