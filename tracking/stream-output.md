@@ -103,3 +103,23 @@ python3 -B tests/detector_cache.py "$cli" "$m17" "$lab/base/trim" "$lab/interrup
 python3 -B tests/stack_latency.py "$sutherland" --cli "$cli" --detector
 python3 -B tests/stack_latency.py "$lco" --cli "$cli"
 ```
+
+### Saved-session verification cost protocol
+
+Before the first timing comparison, keep the same uncheckpointed v3 night and ordered controls as [the duration trial](../tests/duration.py). Use all 420 Holomon originals in reverse command-line order, including 52 excluded rows, 353 sixty-second lights, 15 calibration inputs and a later reference. Require all output bytes to match `22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf`. Reopen each master. Use one warm-up pair and five alternating measured pairs. Include launch through publication. Compare the median time and peak resident memory with the packaged local 123 CLI at `245a38a`. Allow up to 10% growth in each median as a local engineering target. Keep the additional verification even if further performance work is needed.
+
+### Saved-session substitutions
+
+Local 123 read the complete session before and after stacking. A reader could still consume changed bytes and miss the change after a writer restored the original. The [temporary-write test](../tests/session_inputs.py) paused only the child it created. After 131,072 samples had reached the unpublished stage, it changed one detector value beyond the midpoint of an 8,388,608-sample image. At a stage length of 4,325,376 samples it restored that value. Both times the inode, length and nanosecond timestamp matched. The prior build published **−66 instead of 3** for a changed light and **140 instead of 3** for a changed dark. The independent MemFs test also demonstrated a missing digest check before the first tile.
+
+A version 3 list includes the digest of each original, including FITS padding and any additional extensions. Match the digest to the file when recording its read checks. Use the same rule for a checkpoint before trusting a stored tile or writing a new manifest. The frame order comes from the previously verified list. A pinned later light changes integration order. Each path still needs its own digest from the saved row. Check excluded rows too when verifying the complete list.
+
+Both temporary changes now stopped before the altered sample could reach the unpublished stage. Both original retries reopened with 3 at all 8,388,608 locations, SHA-256 `feaf4bc50b94b753e204821f933ccf4229c1caf2b721074a3a7dfd33c0f26fba`. Forced termination after eight checkpoint tiles left an unpublished stage. A changed dark and a changed excluded non-image both stopped recovery. With those files restored the reordered retry reproduced the same digest, preserving the original tiles, list and abandoned stage. The scratch directory was discarded after the test. The MemFs test also rejected a mismatched saved digest at zero pixels with and without a checkpoint.
+
+**Performance failure.** [Trial 124](session-guard-cost.json) retained the complete historical FITS in 12 runs and passed the memory target, but missed elapsed time. Across five measured warm pairs, 5.565 → 6.861 s median (+23.3%), peak 26,869,760 → 28,770,304 bytes (+7.1%). Session relinking and block verification each read the inputs separately. Try recording the checks from exactly the same bytes as relinking, without changing either limit. Check header, file and digest mismatch, reversed order, skipped rows, multiple scan chunks, checkpoint compatibility, damaged source refusal and lossless retry.
+
+```sh
+python3 -B tests/session_inputs.py "$prior" --previous
+python3 -B tests/session_inputs.py "$cli"
+python3 -B tests/session_cost.py "$prior" "$cli" "$holomon" "$historical_mean" "$lab/times.json"
+```

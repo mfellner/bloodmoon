@@ -184,6 +184,8 @@ Apply the same detector crop and orientation to each role. To [reuse a saved med
 
 `verify` matches the complete version 3 list, including each file’s content digest. An excluded frame may be unreadable as an image. Verification does not certify metadata, alignment or calibration. `stack` applies the saved inclusion flags, roles, filters, master methods, grouping, registration and integration order. Night still requires matching metadata. A display stretch, zoom and pan never enter the linear FITS. Existing outputs are protected even if you supply `--force`. Avoid editing inputs or writing to the destination while processing.
 
+For a [tiled FITS session](../tracking/stream-output.md#saved-session-verification-cost-protocol), the CLI also checks the blocks it reads against the saved inputs. Allow time to verify the whole set, including excluded files, before the new master appears. If a changed-file warning interrupts the run, finish any pending copies and check the originals before retrying.
+
 If verification fails, reopen the originals in the editor. Older lists require manual inspection and a new save. Missing, extra, duplicate or changed files fail before reduction. When a browser exposes only whole seconds, version 3 accepts a unique match within that second with the same filename, byte count, sequence index and full digest. A changed timestamp in a different second needs a new session. Keep checkpoints and lists local. They can identify your files.
 
 ## Stack and resume

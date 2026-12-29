@@ -113,12 +113,32 @@ priv fn replace_master(target:Sidecar,temp:str,stamp:std.sys.Stat,paths:[str]) n
     std.sys.Fs.rename(temp,target.path) ?? { fail .Publish }
 }
 
+// The session was already relinked in saved order. Pin the checks used
+// while reading tiles to the very same per-file digests. A second full
+// session check at publication also includes the excluded rows.
+priv fn pin_session_tiles(mut j:StackJob,r:Review,text:str) needs {FilePublication,std.sys.Fs} fails {Problem} {
+    let saved=read_session(text,exposure_keys(r)?) ?? { fail .Mismatch }
+    if saved.digests.len()!=r.rows.len() || j.order.len()!=j.paths.len() { fail .Mismatch }
+    while j.stamps.len()<j.paths.len() { let _=advance(mut j,r)? }
+    if j.disk.layouts.len()!=j.paths.len() { fail .Mismatch }
+    for k in 0..j.order.len() {
+        let i=j.order[k]
+        if i>=saved.keys.len() || saved.keys[i]!="$i" || r.rows[i].path!=j.paths[k] { fail .Mismatch }
+        j.disk.layouts[k].direct_source=.Some(j.stamps[k])
+        j.disk.layouts[k].session_digest=saved.digests[i].clone()
+    }
+    // A checkpoint will scan these layouts itself before restoring
+    // any output or recording its manifest.
+    if j.disk.cp.path.is_empty() { let _=direct_digest(j.paths,mut j.disk.layouts)? }
+}
+
 priv fn stream_master(mut j:StackJob,path:str,replace:bool,r:Review,text:str) needs {FilePublication,std.sys.Fs} fails {Problem} {
     if !j.tiled || !fits_name(path) || (replace && !j.disk.cp.path.is_empty()) { fail .Arguments }
     let target=snapshot_target(path)?
     if target.prior.is_some()!=replace { fail .Exists }
     let before=if text.is_empty() { direct_inputs(mut j.disk,j.paths,j.mode)? } else { "" }
     j.disk.streamed=true
+    if !text.is_empty() { pin_session_tiles(mut j,r,text)? }
     // Do not open a stage until layout, source and first-tile checks pass.
     let done=false
     while j.disk.offset==0 && !done { done=stream_turn(mut j,r,!text.is_empty())? }

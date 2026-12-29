@@ -16,6 +16,7 @@ priv struct Checkpoint {
 // The manifest records a digest only. Never read a path from another session.
 priv struct InputScan {
     header: std.hash.Blake3 = std.hash.Blake3.new()
+    source: std.hash.Blake3 = std.hash.Blake3.new()
     hash: std.hash.Blake3 = std.hash.Blake3.new()
     index: u64 = 0
     at: u64 = 0
@@ -72,6 +73,15 @@ priv fn scan_inputs(mut scan: InputScan, paths: [str], mode: str, size: u64, mut
 // Per-read checks also cover the case where a file is changed and put
 // back between scans, or a stack is interrupted before the final scan.
 priv fn record_blocks(mut scan: InputScan, mut a: FitsLayout, bytes: [u8]) fails { Problem } {
+    // Include padding and other HDUs in a verified observing list,
+    // even if their bytes are beyond the last decoded detector sample.
+    if !a.session_digest.is_empty() {
+        scan.source.update(bytes)
+        if scan.at+bytes.len()==scan.length {
+            if std.enc.hex_32(scan.source.finish())!=a.session_digest { fail .ChangedInput }
+            scan.source=std.hash.Blake3.new()
+        }
+    }
     // The compressed row descriptors select the data, just like the HDU.
     let prefix = if a.rice > 0 { a.at+a.h*a.row_bytes } else { a.at }
     if scan.at < prefix {

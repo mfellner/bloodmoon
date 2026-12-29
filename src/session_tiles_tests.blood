@@ -1,0 +1,44 @@
+namespace bloodmoon
+
+test "A saved stack rejects an unverified master before creating any tile" {
+    provide {FilePublication,std.sys.MemFs,ui.desktop.Host.Memory} {
+        let s=review_fixture()
+        let paths:Vec<str>=["/one.fit","/unused.fit","/ref.fit","/dark.fit"]
+        for i in 0..paths.len() {
+            let frame=blank(550,550,1)
+            frame.data[17]=i.to_f32()+1.0
+            save(paths[i],frame,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        s.review.rows[1].included=false
+        s.review.rows[3].role="D"
+        s.review.reference=2
+        s.align=.Off
+        let text=selection_text(s)?
+        let rows=std.json.decode<Vec<Vec<str>>>(text) ?? { assert false; return }
+        // Keep the accepted file keys. Simulate a change between initial
+        // relinking and the first pass that actually binds tile reads.
+        assert rows[4][3]!=rows[4][0]
+        rows[4][3]=rows[4][0].clone()
+        let wrong=std.json.encode(rows)
+        for cp in ["","/run.bmresume"] {
+            s.review.checkpoint=cp.clone()
+            integrate_selection(mut s)?
+            let j=std.mem.replace(mut s.job,StackJob {})
+            assert j.tiled && j.order==[2,0,3]
+            assert (try stream_master(mut j,"/bad.fit",false,s.review,wrong)) is .Err(.ChangedInput)
+            assert j.disk.offset==0 && j.disk.cp.manifest.is_empty()
+            assert !(std.sys.Fs.exists("/bad.fit") ?? true)
+            assert !(std.sys.Fs.exists("/run.bmresume") ?? true)
+        }
+        for i in 0..2 {
+            integrate_selection(mut s)?
+            let j=std.mem.replace(mut s.job,StackJob {})
+            let name="/done-$i.fit"
+            stream_master(mut j,name,false,s.review,text)?
+            let f=load(name)?
+            assert f.data[17]==-2.0 && f.data.len()==302500
+            if i==1 { assert j.disk.cp.restored==f.data.len() }
+        }
+    }
+}

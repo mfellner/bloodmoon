@@ -49,6 +49,7 @@ priv struct FitsLayout {
     scale: f64, zero: f64, cards: Vec<str>
     header_digest: str = ""
     direct_source: Option<InputStamp> = .None
+    session_digest: str = ""
     blocks: Vec<u32> = []
     rice: u64 = 0
     rice_block: u64 = 32
