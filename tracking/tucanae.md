@@ -151,3 +151,28 @@ The paired Siril intervals span zero. This does not establish exact equivalence.
 | 6 | 0.05 [0.05–0.05] | 0.39 [0.39–0.40] | 25165824 / 57671680 | 1.3919 / 1.4476 | 88.893 / 90.091 |
 
 Both engines received the same two stripped images. Wall time includes process startup and output, at 0.01 s precision. Retained working files were 4,118,400 bytes here and 12,356,548–12,356,560 bytes in Siril. This is a one-machine, single-thread comparison using [the scripted Siril 1.4.6 options](../tests/field_siril.py). It does not measure a full reduction, peak scratch space or blind identification.
+
+## Local 92 · Registration memory and interpolation time
+
+The new interpolation cost is visible in an alternating comparison against the older six-tap method. Ten trials after a warm-up gave median process wall times of 82.809 → 105.150 ms for the second development pair in Omega Centauri and 59.898 → 84.831 ms for the second in 47 Tucanae. Preserve the final maps, pair lists and masters byte for byte while reducing that overhead. Use [the cost driver](../tests/field_cost.py), empty work paths and the development inputs above. Include a 512 × 512 synthetic pattern with four stars per cell.
+
+```sh
+python3 tests/field_cost.py "$FROZEN" "$OPTIMIZED" "$OMEGA" "$TUC" "$NEW" --trials 12
+```
+
+- A maximum of 400 stars × 56 patterns gives 22,400 rows per list. The one-based heads, links, counts and center IDs fit in 16 bits. Index arithmetic stays in 64 bits. In the pessimistic case of 9 bins × 64 candidates × four increments for every pattern, the sum is ≤51,609,600. Each vote fits in 32 bits. All measurements and comparisons remain double precision. Test 400 centers, index 399, both 401-center refusals, strongest and weakest vote cutoffs and both corners of the bucket grid. The last bucket touched by the highest legal coefficient has index 6,888. Zero is the first touched by the lowest. The previous large-copy lint advisory cleared.
+- Inlining the original general row lookup regressed the Omega Centauri median from 102.924 to 106.202 ms in all ten pairs. Drop that version. Borrow contiguous eight-sample slices only for full interior support. Keep the edge path, exact weight order and overflow fallback. Compute the current output row and column once per span. Inline the coefficient polynomials. Test row extrema, truncated tiles, negative values, all channels and frames without overlap.
+- Compare `c4390788` against CLI SHA-256 `7b7f89baeb52106a9a1250892518a0536b4872895fd6fae4944a9650edcb556e`. Same Mac, inputs and one process per timing. Use the high-resolution host clock around `/usr/bin/time -l` and record both max and median RSS. An unrelated public data download continued in the background. All 21 complete masters and 42 reports from both HST sets were identical, including the previously reserved cases. This is a regression rerun.
+
+| Case | Median ms before → after | Median RSS bytes | Max RSS bytes | Faster runs |
+| --- | --- | --- | --- | ---: |
+| Synthetic field CSV | 42.189 → 39.746 | 16670720 → 13582336 | 16678912 → 13598720 | 12 / 12 |
+| Synthetic mean | 60.774 → 53.274 | 17301504 → 14254080 | 17301504 → 16269312 | 12 / 12 |
+| Omega field CSV | 39.297 → 37.886 | 23396352 → 22822912 | 25296896 → 22839296 | 12 / 12 |
+| Omega mean | 106.549 → 88.333 | 26976256 → 26509312 | 27541504 → 26525696 | 12 / 12 |
+| Tucanae field CSV | 19.963 → 19.776 | 20103168 → 19562496 | 20119552 → 19562496 | 10 / 12 |
+| Tucanae mean | 86.624 → 67.996 | 25100288 → 25149440 | 28835840 → 25165824 | 12 / 12 |
+
+A separate 12-pair rerun with `--different-kernel` against the historical six-tap binary measured 52.058 → 51.903, 82.166 → 86.860 and 59.383 → 66.535 ms for the three stack cases. The new sampler remains 5.7% and 12.0% slower respectively on the two real pairs, with 196,608 bytes higher median RSS on the latter. The older method failed the four development SNR checks. Cross-kernel trials require different masters but identical reports. Retain the cost alongside the accuracy results.
+
+`make mac-test web-test` passed 301 Blood tests with no large-copy advisory. Synthetic dither, turn, reflection and flip passed, with blank, sparse, unrelated, grid, duplicated, symmetric, shuffled and truncated inputs rejected. The calibrated Mac and web replays passed again. Headless Mac cancellation took 2.40–3.40 ms during registration and 4.98–8.38 ms during combination. Browser cancellations took 36.37 and 32.57 ms. No physical touch or spoken accessibility claim.

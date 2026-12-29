@@ -456,3 +456,7 @@ A second clean output directory reproduced all four statistical summaries byte f
 **Frozen `c4390788`.** All [reused Omega Centauri controls](tucanae.md#frozen-c4390788--reused-omega-centauri-controls) met the quality thresholds, with three incomplete Siril matches. Preserve the digest of each new 47 Tucanae original. Test under the frozen measurement code independently of local speed work.
 
 **Independent `c4390788`.** [Six reserved 47 Tucanae pairs](tucanae.md#reserved-47-tucanae-results) passed sampling, including independent sky coordinates and all Siril 1.4.6 comparisons. The two affine ties failed strict geometry improvement. Neither those nor the earlier development corner regression is closed. Keep these cases frozen. A joint model needs its own independent sequences.
+
+## Local 92 · Bound the matcher
+
+[Matched timings, storage bounds, exact replay and remaining cost](tucanae.md#local-92--registration-memory-and-interpolation-time). Preserved all 21 means and 42 reports against `c4390788`. The optimized candidate completed the integrated 301-test gate. Next build a sequence graph and prove that an intermediate frame connects two images without direct reference correspondence. Keep the pairwise methods and all original field measurements available.

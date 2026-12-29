@@ -5,7 +5,8 @@ namespace bloodmoon
 // coordinates survive any nonsingular affine map, including a reflection.
 @derive(Copy)
 priv struct StarPattern {
-    root:u64,i:u64,j:u64,k:u64
+    // pattern_votes caps both catalogs at 400 measured centers.
+    root:u16,i:u16,j:u16,k:u16
     x:f64,y:f64,area:f64
     first:f64,second:f64,third:f64
 }
@@ -45,9 +46,11 @@ priv fn star_pattern(points:Vec<Point>,root:u64,i:u64,j:u64,k:u64) -> Option<Sta
     let x=-u/det
     let y=-v/det
     if x<y {
-        return .Some(StarPattern {root,i:first,j:second,k:last,x,y,area,first:e,second:f,third:g})
+        return .Some(StarPattern {root:root.to_u16(),i:first.to_u16(),j:second.to_u16(),k:last.to_u16(),
+            x,y,area,first:e,second:f,third:g})
     }
-    .Some(StarPattern {root,i:second,j:first,k:last,x:y,y:x,area,first:f,second:e,third:g})
+    .Some(StarPattern {root:root.to_u16(),i:second.to_u16(),j:first.to_u16(),k:last.to_u16(),
+        x:y,y:x,area,first:f,second:e,third:g})
 }
 
 // Keep at most eight neighbours per star. Building the two lists is
@@ -85,12 +88,12 @@ priv fn star_patterns(points:Vec<Point>) -> Vec<StarPattern> {
     move out
 }
 
-priv fn unique_vote(votes:Vec<u64>,start:u64,stride:u64,count:u64) -> Option<u64> {
+priv fn unique_vote(votes:Vec<u32>,start:u64,stride:u64,count:u64) -> Option<u64> {
     let best=0u64
     let next=0u64
     let found=0u64
     for i in 0..count {
-        let n=votes[start+i*stride]
+        let n=votes[start+i*stride].to_u64()
         if n>best { next=best;best=n;found=i }
         else if n>next { next=n }
     }
@@ -115,15 +118,18 @@ priv fn same_pattern(p:StarPattern,q:StarPattern) -> bool {
 priv fn pattern_votes(a:Vec<Point>,b:Vec<Point>) -> Vec<FieldPair> fails {Problem} {
     if a.len()<16 || b.len()<16 || a.len()>400 || b.len()>400 { fail .NoStars }
     let n=b.len()
-    let votes=Vec.filled<u64>(a.len()*n,0)
+    // At most C(8,3) shapes per center, so the one-based list ends
+    // at 22,400. Each shape probes 9 bins of at most 64 items, with
+    // four increments per match. Even all votes together fit in u32.
+    let votes=Vec.filled<u32>(a.len()*n,0)
     let rows=star_patterns(b)
-    let heads=Vec.filled<u64>(83*83,0)
-    let counts=Vec.filled<u64>(83*83,0)
-    let link=Vec.filled<u64>(rows.len(),0)
+    let heads=Vec.filled<u16>(83*83,0)
+    let counts=Vec.filled<u16>(83*83,0)
+    let link=Vec.filled<u16>(rows.len(),0)
     for j in 0..rows.len() {
         let key=pattern_bin(rows[j])
         link[j]=heads[key]
-        heads[key]=j+1
+        heads[key]=(j+1).to_u16()
         counts[key]+=1
     }
     for p in star_patterns(a) {
@@ -133,15 +139,15 @@ priv fn pattern_votes(a:Vec<Point>,b:Vec<Point>) -> Vec<FieldPair> fails {Proble
                 let key=start+y*83+x
                 // Highly repetitive skies carry no orientation evidence.
                 if counts[key]>64 { continue }
-                let index=heads[key]
+                let index=heads[key].to_u64()
                 while index>0 {
                     let q=rows[index-1]
-                    index=link[index-1]
+                    index=link[index-1].to_u64()
                     if !same_pattern(p,q) { continue }
-                    votes[p.root*n+q.root]+=1
-                    votes[p.i*n+q.i]+=1
-                    votes[p.j*n+q.j]+=1
-                    votes[p.k*n+q.k]+=1
+                    votes[p.root.to_u64()*n+q.root.to_u64()]+=1
+                    votes[p.i.to_u64()*n+q.i.to_u64()]+=1
+                    votes[p.j.to_u64()*n+q.j.to_u64()]+=1
+                    votes[p.k.to_u64()*n+q.k.to_u64()]+=1
                 }
             }
         }
@@ -151,7 +157,7 @@ priv fn pattern_votes(a:Vec<Point>,b:Vec<Point>) -> Vec<FieldPair> fails {Proble
     for i in 0..a.len() {
         let j=unique_vote(votes,i*n,1,n) ?? { continue }
         if unique_vote(votes,j,n,a.len())!=.Some(i) { continue }
-        let score=votes[i*n+j]
+        let score=votes[i*n+j].to_u64()
         let pos=weights.len()
         pairs.push(FieldPair {a:a[i],b:b[j]})
         weights.push(score)
@@ -179,9 +185,45 @@ test "four-star coordinates survive an affine detector and permutation" {
 }
 
 test "local star votes reject ties, mirrored alternatives and weak evidence" {
-    let votes:Vec<u64>=[0,5,5,40,5,2,39,1,2]
+    let votes:Vec<u32>=[0,5,5,40,5,2,39,1,2]
     assert unique_vote(votes,0,1,3).is_none()
     assert unique_vote(votes,3,1,3)==.Some(0)
     assert unique_vote(votes,0,3,3).is_none()
     assert unique_vote(votes,2,3,3).is_none()
+    let large:Vec<u32>=[12902400,8601600,0,6,4,0,5,0,0]
+    assert unique_vote(large,0,1,3)==.Some(0)
+    assert unique_vote(large,3,1,3)==.Some(0)
+    assert unique_vote(large,6,1,3).is_none()
+    large[1]+=1
+    assert unique_vote(large,0,1,3).is_none()
+}
+
+test "star pattern bins and votes stay in bounds for 400 centers" {
+    let edge=StarPattern {root:399,i:398,j:397,k:396,x:-1.0,y:-1.0,area:25.0,first:17.0,second:18.0,third:20.0}
+    assert pattern_bin(edge)==84
+    edge.x=1.0
+    edge.y=1.0
+    assert pattern_bin(edge)+84==83*83-1
+    let a:Vec<Point>=[]
+    let b:Vec<Point>=[]
+    let state=17u64
+    for i in 0..400 {
+        state=(state*16807)%2147483647
+        let x=(50*(i%20)+state%29).to_f64()
+        state=(state*16807)%2147483647
+        let y=(50*(i/20)+state%29).to_f64()
+        a.push(Point {x,y})
+        b.push(Point {x:x+2.25,y:y-1.0})
+    }
+    let pairs=pattern_votes(a,b)?
+    assert pairs.len()>=395
+    let last=false
+    for pair in pairs {
+        assert pair.a.x+2.25==pair.b.x && pair.a.y-1.0==pair.b.y
+        if pair.a.x==a[399].x && pair.a.y==a[399].y { last=true }
+    }
+    assert last
+    a.push(Point {x:201.0,y:14.5})
+    assert (try pattern_votes(a,b)) is .Err(.NoStars)
+    assert (try pattern_votes(b,a)) is .Err(.NoStars)
 }

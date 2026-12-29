@@ -9,10 +9,12 @@ namespace bloodmoon
 @derive(Copy)
 priv struct PhaseWeights { a:f64,b:f64,c:f64,d:f64,e:f64,f:f64,g:f64,h:f64 }
 
+@inline(always)
 priv fn phase_poly(x:f64,a:f64,b:f64,c:f64,d:f64,e:f64,f:f64,g:f64,h:f64) -> f64 {
     a+x*(b+x*(c+x*(d+x*(e+x*(f+x*(g+x*h))))))
 }
 
+@inline(always)
 priv fn phase_weights(t:f64) -> PhaseWeights {
     // Paired left/right taps share even and odd polynomials. Multiplying
     // by t(1-t) makes the six outer taps vanish exactly on pixel centers.
@@ -48,6 +50,15 @@ priv fn phase_weights(t:f64) -> PhaseWeights {
     PhaseWeights {a,b,c,d,e,f,g,h}
 }
 
+// A full support fits on the detector. Borrow each contiguous span so
+// the range check covers all eight pixels. Keep the sum order unchanged.
+@inline(always)
+priv fn phase_line(data:[f32],k:PhaseWeights) -> f64 {
+    k.a*data[0].to_f64()+k.b*data[1].to_f64()+k.c*data[2].to_f64()+
+        k.d*data[3].to_f64()+k.e*data[4].to_f64()+k.f*data[5].to_f64()+
+        k.g*data[6].to_f64()+k.h*data[7].to_f64()
+}
+
 priv fn phase_row(f:Frame,base:u64,x:u64,k:PhaseWeights) -> f64 {
     let last=f.w-1
     k.a*f.data[base+std.num.max(x,3)-3].to_f64()+
@@ -64,6 +75,19 @@ priv fn phase_sample(f:Frame,c:u64,x:u64,y:u64,u:f64,v:f64) -> f32 {
     let k=phase_weights(u)
     let z=phase_weights(v)
     let base=c*f.h
+    if x>=3 && y>=3 && x+4<f.w && y+4<f.h {
+        let w=f.w
+        let r=(base+y-3)*w+x-3
+        let a=phase_line(f.data[r..r+8],k)
+        let b=phase_line(f.data[r+w..r+w+8],k)
+        let left=phase_line(f.data[r+2*w..r+2*w+8],k)
+        let d=phase_line(f.data[r+3*w..r+3*w+8],k)
+        let e=phase_line(f.data[r+4*w..r+4*w+8],k)
+        let right=phase_line(f.data[r+5*w..r+5*w+8],k)
+        let g=phase_line(f.data[r+6*w..r+6*w+8],k)
+        let h=phase_line(f.data[r+7*w..r+7*w+8],k)
+        return (z.a*a+z.b*b+z.c*left+z.d*d+z.e*e+z.f*right+z.g*g+z.h*h).to_f32()
+    }
     let last=f.h-1
     let a=phase_row(f,(base+std.num.max(y,3)-3)*f.w,x,k)
     let b=phase_row(f,(base+std.num.max(y,2)-2)*f.w,x,k)
