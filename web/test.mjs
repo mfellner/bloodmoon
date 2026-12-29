@@ -743,6 +743,46 @@ const planes = layers.map(layer=>new DataView(layer.bytes))
 for(let i=2880;i<2880+289*12;i+=4) assert.ok(Math.abs(planes[0].getFloat32(i)+planes[1].getFloat32(i)-planes[2].getFloat32(i))<1e-6)
 await run([star],1,'denoise=0.3\ndeconv=2,2.1',289)
 await assert.rejects(run([star],1,'deconv=3,50',289))
+// Opposite layer values can erase faint signed input when added in float32.
+{
+  const header = fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:3,NAXIS1:17,NAXIS2:17,NAXIS3:3})
+  const data = Buffer.alloc(5760)
+  for (let c=0;c<3;c++) {
+    for (let j=0;j<289;j++) data.writeFloatBE([4,-1,-2][c],4*(289*c+j))
+    data.writeFloatBE([-1e-9,1e-9,-1e-8][c],4*(289*c+144))
+  }
+  const input = new Blob([header,data])
+  for (const amount of [1,.5,.05,0]) {
+    const [stars,rest] = await Promise.all(['stars','starless'].map(async name=>
+      new DataView((await run([input],4,name+'='+amount,289)).bytes)))
+    const round = Buffer.alloc(4)
+    for (let j=0;j<289*12;j+=4) {
+      const component = stars.getFloat32(2880+j)
+      round.writeFloatBE(component+rest.getFloat32(2880+j))
+      assert.ok(Math.abs(round.readUInt32BE()-data.readUInt32BE(j))<=2)
+      if (amount && j===4*(289+144)) assert.ok(component>0 && component<1e-7)
+    }
+  }
+  await assert.rejects(run([input],4,'deconv=3,2.5',289),/negative/i)
+}
+// Signed noise reduction conserves the sum and keeps flat planes exact.
+{
+  const header=fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:41,NAXIS2:43})
+  const data=Buffer.alloc(8640)
+  for(let i=0;i<41*43;i++) {
+    const x=i%41-20,y=Math.floor(i/41)-21
+    data.writeFloatBE(((i*43+Math.floor(i/17))%101)/101-.5+80*Math.exp(-(x*x+y*y)/4),4*i)
+  }
+  const input=new Blob([header,data])
+  const clean=new DataView((await run([input],4,'denoise=0.5',41*43)).bytes)
+  let error=0,changed=0
+  for(let i=0;i<41*43;i++){
+    const delta=clean.getFloat32(2880+4*i)-data.readFloatBE(4*i)
+    error+=delta
+    if(delta) changed++
+  }
+  assert.ok(changed>0 && Math.abs(error)<1e-4)
+}
 const ties = 'solve=8,8,359.99,0,14,8,0.01,0,8,14,359.99,0.02'
 const plate = await run([star],4,ties+'\nstarcolor=8,8,2,1.1,0.9',289)
 const position = await run([new Blob([plate.bytes])],6,'',289,'8,8,2')

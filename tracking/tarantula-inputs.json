@@ -1,0 +1,67 @@
+{
+  "proposal": 12939,
+  "query": "select top 4500 observation_id,filter,target_name,instrument_name,calibration_level,start_time_mjd,exposure_duration,proposal_id,ra,dec,stc_s,obs_type from ehst.archive where instrument_name='WFC3/IR' and filter='F160W' and proposal_id='12939'",
+  "records": 72,
+  "median": [
+    84.59363574433816,
+    -69.11397444015032
+  ],
+  "products": [
+    {
+      "id": "iby03mhrq",
+      "band": "F160W",
+      "target": "NGC-2070-4",
+      "proposal": 12939,
+      "split": "development",
+      "mjd": 56270.176938923614,
+      "seconds": 799.0,
+      "pointing": [
+        84.88492071209299,
+        -69.09429106966505
+      ],
+      "bytes": 16646400
+    },
+    {
+      "id": "iby03mhvq",
+      "band": "F160W",
+      "target": "NGC-2070-4",
+      "proposal": 12939,
+      "split": "development",
+      "mjd": 56270.18705482639,
+      "seconds": 799.0,
+      "pointing": [
+        84.88622408431766,
+        -69.09819181684122
+      ],
+      "bytes": 16646400
+    },
+    {
+      "id": "iby03cv3q",
+      "band": "F160W",
+      "target": "NGC-2070-4",
+      "proposal": 12939,
+      "split": "validation",
+      "mjd": 56273.90102445602,
+      "seconds": 799.0,
+      "pointing": [
+        84.60696290361327,
+        -69.09584799406753
+      ],
+      "bytes": 16646400
+    },
+    {
+      "id": "iby03cv7q",
+      "band": "F160W",
+      "target": "NGC-2070-4",
+      "proposal": 12939,
+      "split": "validation",
+      "mjd": 56273.94420744213,
+      "seconds": 799.0,
+      "pointing": [
+        84.60700871970127,
+        -69.09977633080507
+      ],
+      "bytes": 16646400
+    }
+  ]
+}

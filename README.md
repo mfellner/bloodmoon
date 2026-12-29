@@ -113,7 +113,9 @@ In **Process → Calibration & optics**, use **Hot & cold pixels** on individual
 
 On a nonnegative frame, choose **Deconvolution → Estimate from stars** to fit the blur width from three or more isolated stellar profiles. Enter the number of iterations, then `,auto`, or supply a width in pixels such as `3,2.5`. Start with few iterations and check for halos.
 
-Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include small nebular details. Inspect them before export.
+Start **Multiscale denoise** at 0.5 and compare the result at 100%. The filter now smooths small differences between nearby pixels while preserving sharp changes. Earlier recipes still open, but denoising can look different. Keep an unfiltered linear master for measurements.
+
+Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include compact nebular detail and leave star light in the background. For complementary layers, apply **Stars only** and **Reduce stars** separately to the same input at strength 1. Save each as a linear FITS master. Check the recombined image before making further edits.
 
 Both editors can import [eleven Siril geometry and pixel math commands](docs/command-line.md#siril-recipe-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
 

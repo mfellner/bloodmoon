@@ -37,8 +37,34 @@ priv fn range(f: Frame, amount: f32) -> Frame {
     out
 }
 
+// Near a signed zero, two large opposite float32 values can erase the
+// source sample when the stored layers are added back together. Preserve
+// the requested detail if the actual split round-trips within two steps.
+// Otherwise keep its sign and reduce its magnitude, only at this site.
+priv fn additive_detail(sample:f32, detail:f32) -> f32 {
+    let candidate = detail
+    for attempt in 0..5 {
+        let residual = sample-candidate
+        let restored = residual+candidate
+        if restored==sample { return candidate }
+        if std.f32.is_finite(restored) {
+            let a = sample.to_bits().to_u64()
+            let b = restored.to_bits().to_u64()
+            if a<=b+2 && b<=a+2 { return candidate }
+        }
+        let smaller = candidate*0.5
+        if attempt==0 {
+            let limit = std.f32.abs(sample)*4.0
+            smaller = std.num.clamp(smaller,-limit,limit)
+        }
+        candidate = smaller
+    }
+    // A finite sample at the representable limit may have no headroom.
+    0.0
+}
+
 // Additive star component: multiscale high pass gated by a star mask.
-priv fn star_component(f: Frame, amount: f32) -> Frame {
+priv fn star_component(f: Frame, amount: f32) -> Frame fails { Problem } {
     let out = blank(f.w,f.h,f.planes)
     out.cards = f.cards.clone()
     let mask = starmask(f, 0.5)
@@ -51,36 +77,63 @@ priv fn star_component(f: Frame, amount: f32) -> Frame {
             let hp = f.data[base+i]-fine.data[base+i]
             let wide = fine.data[base+i]-coarse.data[base+i]
             let m = mask.data[i]
-            out.data[base+i] = amount*m*(hp+0.5*wide)
+            let proposed = amount*m*(hp+0.5*wide)
+            if !std.f32.is_finite(proposed) { fail .NonFinite }
+            out.data[base+i] = additive_detail(f.data[base+i],proposed)
         }
     }
     out
 }
 
-// Two-scale soft threshold shrinkage. amount in 0..1 scales the threshold.
-priv fn denoise(f: Frame, amount: f32) -> Frame {
-    if amount == 0.0 { return f.clone() }
-    let out = f.clone()
-    let n = f.w*f.h
-    let fine = smooth(f,1)
-    let coarse = smooth(f,2)
+// Pairwise diffusion on the first two spatial scales. Each pair gets
+// the same weight at either end, so the two signed exchanges cancel.
+// Use the original for both scales and round once at the destination.
+@inline(always)
+priv fn noise_flow(a:f64,b:f32,limit:f64) -> f64 {
+    let d=b.to_f64()-a
+    let q=1.0-d*d/limit
+    if q>0.0 { d*q*q } else { 0.0 }
+}
+
+priv fn noise_neighbors(f:Frame,i:u64,x:u64,y:u64,step:u64,limit:f64) -> f64 {
+    let a=f.data[i].to_f64()
+    let row=step*f.w
+    let left=x>=step
+    let right=x+step<f.w
+    let flow=0.0
+    if left { flow+=noise_flow(a,f.data[i-step],limit) }
+    if right { flow+=noise_flow(a,f.data[i+step],limit) }
+    if y>=step {
+        flow+=noise_flow(a,f.data[i-row],limit)
+        if left { flow+=0.5*noise_flow(a,f.data[i-row-step],limit) }
+        if right { flow+=0.5*noise_flow(a,f.data[i-row+step],limit) }
+    }
+    if y+step<f.h {
+        flow+=noise_flow(a,f.data[i+row],limit)
+        if left { flow+=0.5*noise_flow(a,f.data[i+row-step],limit) }
+        if right { flow+=0.5*noise_flow(a,f.data[i+row+step],limit) }
+    }
+    flow
+}
+
+priv fn denoise(f:Frame,amount:f32) -> Frame {
+    let out=f.clone()
+    if amount==0.0 { return move out }
+    // Inverse squared distances give 4 + 4/2 at one pixel and
+    // 4/4 + 4/8 at two. Missing neighbors retain their center weight.
+    let strength=amount.to_f64()/7.5
     for c in 0..f.planes {
-        let base = c*n
-        let residuals: Vec<f64> = []
-        let at: u64 = 0
-        while at < n {
-            residuals.push(std.f64.abs(f.data[base+at].to_f64()-fine.data[base+at].to_f64()))
-            at += 1+n/65536
-        }
-        let sigma = (median(mut residuals)/0.67448975).to_f32()
-        let t1 = amount*sigma*1.5
-        let t2 = amount*sigma*0.75
-        for i in 0..n {
-            let d1 = f.data[base+i]-fine.data[base+i]
-            let d2 = fine.data[base+i]-coarse.data[base+i]
-            let r1 = if std.f32.abs(d1) > t1 { d1-(if d1 < 0.0 { -1.0 } else { 1.0 })*t1 } else { 0.0 }
-            let r2 = if std.f32.abs(d2) > t2 { d2-(if d2 < 0.0 { -1.0 } else { 1.0 })*t2 } else { 0.0 }
-            out.data[base+i] = coarse.data[base+i]+r2+r1
+        let (sigma,count)=noise_estimate(f,c)
+        if count==0 || sigma<=0.0 { continue }
+        // Three standard deviations of an independent pixel difference.
+        let limit=18.0*sigma*sigma
+        for y in 0..f.h {
+            for x in 0..f.w {
+                let i=(c*f.h+y)*f.w+x
+                let fine=noise_neighbors(f,i,x,y,1,limit)
+                let coarse=noise_neighbors(f,i,x,y,2,limit)
+                out.data[i]=(f.data[i].to_f64()+strength*(fine+0.25*coarse)).to_f32()
+            }
         }
     }
     out
@@ -94,14 +147,14 @@ pub fn masked(f: Frame, op: str, amount: f32) -> Frame fails { Problem } {
         "starmask" => starmask(f, amount)
         "range" => range(f, amount)
         "starless" => {
-            let comp = star_component(f, amount)
+            let comp = star_component(f, amount)?
             let out = f.clone()
             for i in 0..out.data.len() { out.data[i] -= comp.data[i] }
             out
         }
-        "stars" => star_component(f, amount)
+        "stars" => star_component(f, amount)?
         "stargain" => {
-            let components = star_component(f,1.0)
+            let components = star_component(f,1.0)?
             let out = f.clone()
             for i in 0..out.data.len() { out.data[i] += (amount-1.0)*components.data[i] }
             out
@@ -135,6 +188,55 @@ test "starless plus stars reconstructs input" {
     assert stars.data[120] > 0.0
 }
 
+test "complementary float layers keep signed faint samples near a bright contrast" {
+    let f = blank(17,17,3)
+    let n = f.w*f.h
+    for i in 0..n {
+        f.data[i] = 4.0
+        f.data[n+i] = -1.0
+        f.data[2*n+i] = -2.0
+    }
+    let p = n/2
+    f.data[p] = -1.0e-9
+    f.data[n+p] = 1.0e-9
+    f.data[2*n+p] = -1.0e-8
+    for level in [1.0f32,0.5,0.05,0.0] {
+        let light = masked(f,"stars",level)?
+        let sky = masked(f,"starless",level)?
+        for i in 0..f.data.len() {
+            let actual = sky.data[i]+light.data[i]
+            let a = actual.to_bits().to_u64()
+            let b = f.data[i].to_bits().to_u64()
+            assert actual == f.data[i] || (a<=b+2 && b<=a+2)
+        }
+        if level>0.0 {
+            assert light.data[p]<0.0 && light.data[n+p]>0.0 && light.data[2*n+p]>0.0
+        }
+    }
+}
+
+test "layer cancellation respects signed subnormals and exponent boundaries" {
+    for s in [1u32,0x007fffff,0x00800000,0x31800001,0x3f7fffff,0x3f800000,0x3f800001,0x7f7fffff] {
+        for t in [1u32,0x00800000,0x31400001,0x3f7fffff,0x40000001,0x7f7fffff] {
+            for sign in [1.0f32,-1.0] {
+                for direction in [1.0f32,-1.0] {
+                    let sample=std.f32.from_bits(s)*sign
+                    let requested=std.f32.from_bits(t)*direction
+                    let part=additive_detail(sample,requested)
+                    let restored=(sample-part)+part
+                    assert std.f32.is_finite(restored)
+                    assert std.f32.abs(part)<=std.f32.abs(requested)
+                    assert part*direction>=0.0
+                    let a=sample.to_bits().to_u64()
+                    let b=restored.to_bits().to_u64()
+                    assert a<=b+2 && b<=a+2
+                    if (sample-requested)+requested==sample { assert part==requested }
+                }
+            }
+        }
+    }
+}
+
 test "starmask highlights a bright point" {
     let f = blank(16,16,1)
     for i in 0..f.data.len() { f.data[i] = 0.01 }
@@ -166,4 +268,44 @@ test "denoise reduces noise variance" {
     let after = stats(d.data).sigma
     assert after < before
     assert masked(f,"denoise",0.0)?.data == f.data
+}
+
+test "denoise conserves integrated light on each signed detector plane" {
+    let f=blank(41,43,3)
+    let n=f.w*f.h
+    for i in 0..n {
+        let v=((i*43+i/17)%101).to_f32()/101.0-0.5
+        f.data[i]=v
+        f.data[n+i]=-v
+        f.data[2*n+i]=4.0
+    }
+    for k in 0..225 {
+        let x=(k%15).to_f64()-7.0
+        let y=(k/15).to_f64()-7.0
+        let i=(14+k/15)*f.w+13+k%15
+        f.data[i]+=(80.0*std.f64.exp(-(x*x+y*y)/4.0)).to_f32()
+        f.data[n+i]=-f.data[i]
+    }
+    let out=masked(f,"denoise",0.5)?
+    assert f.data!=out.data
+    for c in 0..3 {
+        let error=0.0
+        for i in 0..n {
+            error+=out.data[c*n+i].to_f64()-f.data[c*n+i].to_f64()
+            assert out.data[i]==-out.data[n+i] && out.data[2*n+i]==4.0
+        }
+        assert std.f64.abs(error)<0.0001
+    }
+}
+
+test "denoise keeps flat and undersampled planes and handles extreme signed ranges" {
+    let edge=blank(18,18,1)
+    for i in 0..edge.data.len() { edge.data[i]=if i%2==0 { -3.4e38 } else { 3.4e38 } }
+    let out=masked(edge,"denoise",1.0)?
+    for v in out.data { assert std.f32.is_finite(v) && std.f32.abs(v)<=3.4e38 }
+    let tiny=Frame {w:2,h:2,data:[1.0,0.0,4.0,1.0]}
+    assert masked(tiny,"denoise",0.5)?.data==tiny.data
+    let flat=blank(32,16,1)
+    flat.data[0]=-0.5
+    assert masked(flat,"denoise",0.5)?.data==flat.data
 }
