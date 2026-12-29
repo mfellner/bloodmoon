@@ -149,3 +149,9 @@ Five alternating pairs per case after one warm-up per executable. Each sample st
 | 420 original Holomon files | 3.545 (3.474–3.632) | 3.555 (3.461–3.690) | 19,791,872 | 20,299,776 |
 
 All CSV bytes agreed. On the full night the median rose 10 ms and peak RSS rose about 0.5 MB. Timing ranges overlap. The repeatable gains here are reduced cancellation delay and bounded memory for dense candidate lists. A whole FITS snapshot and decoded image are still resident for review.
+
+## Public bias pair after camera-mode preservation
+
+On the frozen local `3b87909c` web build the old whole-file digest for the mean of 100492869 and 100492871 failed. Separate Astropy decoding and NumPy float64 averaging followed by a single cast to big-endian float32 reproduced every one of the 5,760,000 samples, SHA-256 `cdc7844558ae5e3f714a2a0a439a6cf0bbcc01618af38b6925a780e9ae6ca36b`.
+
+A prior CLI reproduced `2d2b4e47c3a332fc30ab8b86a708a7f535e39c7f1ef8c9d5b95d3004ce8ff6ca`. Both a pre-solver CLI and the frozen CLI produced `4690ea26501b347941b3ade8c66cd6698d6b1c479757a24312ca43de27b8fb96`. The only difference is the shared `CONFMODE` card at byte 400. [Both browser tests](../tests/compressed.cjs) now require that exact 80-byte card in each source and the output, the original pixel digest, the earlier digest after removing only the one card and restoring header padding, and the complete current digest. Both engines passed uncompressed export, rejection, reopen and mean.

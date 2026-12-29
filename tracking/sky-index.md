@@ -103,3 +103,7 @@ node tests/blind.cjs development/field01.fit wide.bmsky pilot/field01.fit browse
 ```
 
 Repeat `tess.py` and `tess_solve.py` with `--spaced` and then `--reserved` using fresh image and report directories. Repeat the profile and Wasm checks on each. Run separation with `--spaced`, `--reserved` and finally both flags for the cross-set audit. Original development accuracy and separation commands intentionally return nonzero while these gates fail. No weakening the criteria on retry.
+
+### Frozen start
+
+Source `3b87909ccedab837009b3058b27836545c1f82a8` rebuilt byte-for-byte identical to the CLI above. Sector 15 camera 1 CCD 1 returned DQUALITY 2048 on all five listed times. The acquisition test exited nonzero with no eligible cadence. Record it as unavailable in the original denominator. Continue the other detectors in order with the same reader and cutoff. No sixth choice, no use of flagged pixels for fitting, no rounding down of the required number.

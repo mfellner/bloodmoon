@@ -744,6 +744,27 @@ footer #status.error{flex:1;padding:5px 0;font-size:12px;line-height:1.35;color:
  #scroll .control input[type=range]::-moz-range-thumb{width:18px;height:18px}
 }
 
+/* A larger label alone lets Chrome redirect touches to neighboring tabs.
+   Use the full hit area for the native checkbox and center its mark. */
+@media(pointer:coarse),(max-width:850px),(max-height:460px) and (orientation:landscape){
+ #reviewBody #rows input[type=checkbox]{
+  appearance:none;display:grid;place-items:center;cursor:pointer;
+  width:44px;height:44px;margin:0;padding:0;outline-offset:-3px;border-radius:7px
+ }
+ #rows input[type=checkbox]::before{
+  content:"";grid-area:1/1;width:18px;height:18px;border:1px solid var(--soft);border-radius:4px
+ }
+ #rows input[type=checkbox]:checked::before{background:var(--coral);border-color:var(--coral)}
+ #rows input[type=checkbox]:checked::after{
+  content:"";grid-area:1/1;width:5px;height:10px;border:solid var(--panel);border-width:0 3px 3px 0;
+  transform:translateY(-1px) rotate(45deg)
+ }
+}
+@media(forced-colors:active){
+ #reviewBody #rows input[type=checkbox]{appearance:auto}
+ #reviewBody #rows input[type=checkbox]::before,#reviewBody #rows input[type=checkbox]:checked::after{content:none}
+}
+
 /* Keep both recovery actions and at least one full frame row usable.
    On short screens the exposure summary scrolls with the settings. */
 @media(max-height:340px) and (orientation:landscape),(max-height:635px) and (orientation:portrait){

@@ -70,7 +70,18 @@ async function check(p,base,mobile,files) {
   assert.ok(cards.includes("CCDSUM  = '1 1     '"))
   assert.ok(cards.includes("DETSEC  = 'UNKNOWN '"))
   assert.equal(sha(master.subarray(2880)),'cdc7844558ae5e3f714a2a0a439a6cf0bbcc01618af38b6925a780e9ae6ca36b')
-  assert.equal(sha(master),'2d2b4e47c3a332fc30ab8b86a708a7f535e39c7f1ef8c9d5b95d3004ce8ff6ca')
+  // Preserve the shared camera readout mode. Prove that this one 80-byte
+  // card accounts for the complete difference from the previous export.
+  const mode=Buffer.from("CONFMODE= 'central30x30'       / Camera mode configuration".padEnd(80))
+  for (const input of files.slice(0,2)) {
+    const source=await readFile(input)
+    const at=source.indexOf(mode)
+    assert.ok(at>=0 && at%80===0)
+  }
+  assert.ok(master.subarray(400,480).equals(mode))
+  const prior=Buffer.concat([master.subarray(0,400),master.subarray(480,2880),Buffer.alloc(80,32),master.subarray(2880)])
+  assert.equal(sha(prior),'2d2b4e47c3a332fc30ab8b86a708a7f535e39c7f1ef8c9d5b95d3004ce8ff6ca')
+  assert.equal(sha(master),'4690ea26501b347941b3ade8c66cd6698d6b1c479757a24312ca43de27b8fb96')
 }
 
 withSite(async base=>{
