@@ -205,6 +205,25 @@ pub fn role_hint(name: str) -> str {
     "L"
 }
 
+// Session identifiers remain stable for the CLI and saved lists. Use the
+// picker wording in summaries, including the completion and review states.
+pub fn method_title(method: str) -> str {
+    match method {
+        "mean" => "Mean", "median" => "Median", "trim" => "Trimmed mean",
+        "sigma" => "Sigma clipping", "max" => "Maximum", "weighted" => "Noise weighted",
+        "rejection" => "Rejection map", "drizzle" => "Drizzle 2×",
+        "sho" => "SHO", "hoo" => "HOO", "rgb" => "RGB", _ => method.clone()
+    }
+}
+
+pub fn alignment_title(align: str) -> str {
+    match align {
+        "off" => "No alignment", "shift" => "Translation", "subpixel" => "Subpixel",
+        "correlation" => "Field correlation", "similarity" => "Rotation + scale",
+        "field" => "Solved field", "track" => "Moving target", _ => align.clone()
+    }
+}
+
 pub fn role_title(role: str) -> str {
     match role { "D" => "Dark", "F" => "Flat", "B" => "Bias", _ => "Light" }
 }

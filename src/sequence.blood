@@ -168,9 +168,7 @@ priv struct Reduction {
     models: Vec<Transform> = []
     grid: CommonGrid = CommonGrid {}
     refs: Guides = Guides {}
-    sky: SkyScan = SkyScan {}
-    levels: Vec<f64> = []
-    noise: Vec<f64> = []
+    survey: WeightSurvey = WeightSurvey {}
     area: Vec<f32> = []
     output: Frame = Frame {w:0,h:0,data:[]}
     bands: str = ""
@@ -228,14 +226,9 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             r.output = blank(2*w,2*h,planes)
             r.area = Vec.filled<f32>(4*w*h,0.0)
         } else {
-            if mode == "weighted" && r.levels.len() < frames.len()*planes {
-                let k = r.levels.len()
-                if sky_step(mut r.sky,frames[k/planes],k%planes) is .Some(pair) {
-                    let (level,scale) = pair
-                    r.levels.push(level)
-                    r.noise.push(scale)
-                    if r.levels.len() == frames.len()*planes { normalize_weights(mut r.noise) }
-                }
+            if mode == "weighted" && r.survey.levels.len()<frames.len()*planes {
+                let k=r.survey.levels.len()/planes
+                let _=survey_step(mut r.survey,frames[k],frames.len())
                 return false
             }
             r.output = blank(w,h,planes)
@@ -273,7 +266,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
     if !r.order.is_empty() {
         filter_rows(frames,r.models,r.order,r.bands,align is .Off,mut r.output,r.row,end)
     } else {
-        integrate_rows(frames,r.models,align is .Off,mode,r.levels,r.noise,mut r.output,r.row,end)
+        integrate_rows(frames,r.models,align is .Off,mode,r.survey.levels,r.survey.weights,mut r.output,r.row,end)
     }
     r.row = end
     end == h
@@ -296,11 +289,11 @@ priv fn integrate_rows(frames: Vec<Frame>, models: Vec<Transform>, aligned: bool
                         else { interpolate(frames[k],c,x,y,models[k]) ?? { continue } }
                     if mode == "weighted" {
                         let j = k*planes+c
-                        sum += (v.to_f64()-levels[j])*noise[j]
+                        sum += (v.to_f64()+(levels[c]-levels[j]))*noise[j]
                         weight += noise[j]
                     } else { values.push(v) }
                 }
-                out.data[index] = if mode == "weighted" { (levels[c]+sum/weight).to_f32() } else { reduce(mut values,mode) }
+                out.data[index] = if mode == "weighted" { (sum/weight).to_f32() } else { reduce(mut values,mode) }
             }
         }
     }

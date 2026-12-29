@@ -158,7 +158,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 rule(mut v,"line")
                 section(mut v,"combine","COMBINE PIXELS")
                 let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×","SHO · S II / Hα / O III","HOO · Hα / O III / O III","RGB · separate filters"]
-                let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match sky and weight quieter frames.","Count rejected samples per pixel.","Double resolution · 3 MP input limit.","Scan or assign S, H, O in Frames.","Scan or assign H, O in Frames.","Scan or assign R, G, B in Frames."]
+                let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match the reference sky level.","Count rejected samples per pixel.","Double resolution · 3 MP input limit.","Scan or assign S, H, O in Frames.","Scan or assign H, O in Frames.","Scan or assign R, G, B in Frames."]
                 button(mut v,"method",if s.review.choosing { "Close methods  ▴" } else { "${methods[s.mode]}  ▾" },.Review(.ChooseMethod),false)
                 if s.review.choosing {
                     for i in 0..methods.len() {
@@ -191,12 +191,10 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             if t < 0.0 { total = -1.0; break }
             total += t
         }
-        let method = match s.align {
-            .Off => "Unaligned", .Shift => "Translation", .Subpixel => "Subpixel",
-            .Correlation => "Correlation", .Similarity => "Rotation", .Field => "Solved field", .Track(_,_) | .Follow(_,_,_,_) => "Moving"
-        }
         if count > 0 {
-            label(mut v,"summary","$method · ${stack_mode(s.mode)}",12.0,INK,ui.FACE_MEDIUM)
+            let alignment = if s.align is .Track(_,_) | .Follow(_,_,_,_) { "track" } else { alignment_key(s.align) }
+            let summary = "${alignment_title(alignment)} · ${method_title(stack_mode(s.mode))}"
+            label(mut v,"summary",summary,12.0,INK,ui.FACE_MEDIUM)
             if total > 0.0 { label(mut v,"duration","Exposure · ${duration_label(total)}",11.0,MUTED,ui.FACE_MONO) }
         }
         rule(mut v,"footer")
@@ -269,7 +267,7 @@ priv fn frame_navigation(r: Review, mut v: ui.View<Msg>, width: f32) {
     label(mut v,"keys",if width<390.0 { hint } else { "↑ ↓ Browse     $hint     $detail" },12.0,MUTED,ui.FACE_MEDIUM)
 }
 
-priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracking: bool, unaligned: bool, composing: bool) {
+priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracking: bool, pins: bool, composing: bool) {
     let n = r.rows.len()
     let size = std.num.clamp(((h-240.0)/34.0).to_u64(),6,32)
     let start = r.current/size*size
@@ -298,14 +296,14 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                         v.decorative()
                     }
                     v.stack("preview",ui.Box { h:.Fill }) { v =>
-                        hit_target(mut v,"Preview frame ${frame_description(r,i,!tracking && !unaligned)}",.Review(.Select(i)))
+                        hit_target(mut v,"Preview frame ${frame_description(r,i,pins)}",.Review(.Select(i)))
                         describe_choice(mut v,i==r.current)
                         v.row("art",ui.Box { h:.Fill, align:.Center, gap:5.0 }) { v =>
                             if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,CORAL,ui.FACE_MONO) }
                             label(mut v,"name",exposure_label(row,if composing { 17 } else { 20 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
                             v.space()
                             if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
-                            else if !tracking && !unaligned && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
+                            else if pins && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
                         }
                         v.decorative()
                     }
@@ -324,7 +322,7 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
         rule(mut v,"bottom")
         v.row("manage",ui.Box { gap: 6.0 }) { v =>
             if tracking { label(mut v,"ref","First light fixed",12.0,MUTED,ui.FACE_MEDIUM) }
-            else if !unaligned && r.rows[r.current].role == "L" {
+            else if pins && r.rows[r.current].role == "L" {
                 let name = if r.rows[r.current].included { "Set reference" } else { "Include & set reference" }
                 command(mut v,"ref",name,.Review(.Reference),174.0)
             }
@@ -354,11 +352,12 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                 label(mut v,"match","Use matching dimensions and color channels.",12.0,MUTED,ui.FACE_MEDIUM)
             }
         } else {
-            exposure_list(r,mut v,count,h,s.align is .Track(_,_),s.align is .Off,s.mode >= 8)
+            let tracking = s.align is .Track(_,_) | .Follow(_,_,_,_)
+            let pins = !tracking && (!(s.align is .Off) || stack_mode(s.mode) == "weighted")
+            exposure_list(r,mut v,count,h,tracking,pins,s.mode >= 8)
             let width = w-528.0
             let current = r.rows[r.current]
             let strip = width >= 480.0 && h >= 580.0
-            let pins=!(s.align is .Off | .Track(_,_))
             v.col("viewer",ui.Box { h: .Fill, gap: 6.0, align: .Center, pad: ui.Insets.xy(8.0,10.0) }) { v =>
                 let status=if current.included { "Included" } else { "Excluded" }
                 let ref=if !pins || count==0 { "" } else if r.current==r.reference { " · Reference" } else { " · Ref ${r.reference+1}" }
@@ -373,7 +372,7 @@ priv fn stack_workspace(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                         v.image("image",ui.Size { w: r.w.to_f32()*ratio, h: r.h.to_f32()*ratio },r.preview)
                         let zoom = if r.detail { "${std.text.fmt_f32_fixed(r.detail_zoom,1)}×" } else { "Fit" }
                         let stretch = if r.locked.is_some() { "locked stretch" } else if r.stretch { "automatic stretch" } else { "linear" }
-                        let desc = frame_description(r,r.current,!(s.align is .Track(_,_) | .Off))
+                        let desc = frame_description(r,r.current,pins)
                         v.describe_image("Frame $desc, ${r.w} × ${r.h}, $zoom, $stretch")
                         if s.align is .Track(_,_) {
                             v.on_drag { ev =>

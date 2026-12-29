@@ -9,13 +9,24 @@ const path=require('node:path')
 const {execFileSync}=require('node:child_process')
 const withSite=require('./site.cjs')
 const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
-assert.ok(['ls-her','holomon','whirlpool'].includes(which))
+assert.ok(['ls-her','holomon','whirlpool','weighted'].includes(which))
+const weighted=which==='weighted',method=weighted?'weighted':'mean'
 const rgb=which==='whirlpool',hol=which==='holomon'
 const registered=align===(hol?'similarity':'shift')
 assert.ok(registered||(!rgb&&align==='off'))
-const counts=hol?(registered?/367 of 420/:/368 of 420/):rgb?/43 of 43/:/52 of 52/
+const counts=weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/43 of 43/:/52 of 52/
 const her=which==='ls-her'
-const rows=her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
+function aroundMidnight(){
+  const all=require('../tracking/holomon.json')
+  const lights=all.filter(r=>r[2]==='Light Frame'&&r[5]===60).sort((a,b)=>a[3].localeCompare(b[3]))
+  const at=lights.findIndex(r=>r[3].startsWith('2017-10-13'))
+  const masters=['Bias Frame','Dark Frame','Flat Field'].flatMap(role=>all.filter(r=>r[2]===role))
+  const list=[...lights.slice(at-50,at+50),...masters]
+  assert.equal(list.length,115)
+  assert.equal(list[17][0],'hatp16b-281.fit')
+  return list
+}
+const rows=weighted?aroundMidnight():her ? require('../tracking/ls-her.json').filter(r=>r.split!=='control')
   .map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : require('../tracking/'+which+'.json')
 const files=rows.map(([name])=>path.resolve(root,name))
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -28,7 +39,7 @@ const referenceHashes={
   'whirlpool':'b6c02a759d05e24cdb4f90eb82cfa3124eada33a6e8e076be377e28af9d1b744',
   'holomon':'d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e'
 }
-const sha=registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
+const sha=weighted?'f4d8a52d0cb8d994220eaba30a182b029eae8f23e6df1bfef3f83078847e3289':registered?referenceHashes[which]:her?'34ce7ab0fe0e1288fa4a5e2717181f4603a5f10d662e923ff6f277af23043281':
   '22a8a618cd06bfc00457d3cca6765e8d6a43977095431607d0b9c3ea7e7b66bf'
 
 async function trial(base,page,dir){
@@ -64,7 +75,7 @@ async function trial(base,page,dir){
   await page.goto(base+'/app/')
   await add(files)
   assert.doesNotMatch(await id('stackError').textContent(),/No alignment/)
-  const reference=her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
+  const reference=weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
   assert.ok(reference>=0)
   const selected=reference+1
   await press(row('pin').nth(reference))
@@ -113,8 +124,46 @@ async function trial(base,page,dir){
   }
   await click('workspace-2')
   await id('align').selectOption(align)
-  await id('method').selectOption('mean')
+  await id('method').selectOption(method)
+  if(weighted){
+    const capture=async suffix=>{
+      if(process.env.NIGHT_RENDER) await page.screenshot({path:process.env.NIGHT_RENDER+'-'+suffix+'.png'})
+    }
+    assert.equal(await id('stackSummary').getAttribute('aria-label'),'Change stack settings, No alignment, Noise weighted')
+    const summaryFits=()=>id('stackSummary').evaluate(el=>[el,...el.children].every(
+      x=>x.scrollWidth<=x.clientWidth+1&&x.scrollHeight<=x.clientHeight+1))
+    assert.ok(await summaryFits())
+    await capture('settings')
+    await click('workspace-0')
+    await row('pickframe').nth(selected).scrollIntoViewIfNeeded()
+    await capture('list')
+    if(mobile){
+      await page.setViewportSize(landscape)
+      await row('pickframe').nth(selected).scrollIntoViewIfNeeded()
+      assert.ok(await summaryFits())
+      await capture('landscape')
+      for(const size of [{width:320,height:568},{width:568,height:272}]){
+        await page.setViewportSize(size)
+        await row('pickframe').nth(selected).scrollIntoViewIfNeeded()
+        assert.ok(await summaryFits())
+        assert.ok((await id('reviewBody').boundingBox()).height>=60)
+        await capture(String(size.width))
+      }
+      await page.setViewportSize(portrait)
+    }
+    assert.equal(await id('reference').textContent(),'Pinned reference · '+rows[reference][0])
+    assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+    assert.ok(await row('pin').nth(reference).isVisible())
+    await click('workspace-2')
+    assert.ok(await id('alignmentReport').isHidden())
+    assert.ok(await id('showResiduals').isHidden())
+  }
   await id('groupByDate').selectOption(rgb?'all':'night')
+  if(weighted) {
+    assert.ok(await id('integrate').isDisabled())
+    assert.ok(await id('stackError').textContent())
+    await id('groupByDate').selectOption('all')
+  }
   if(hol){
     assert.ok(await id('integrate').isDisabled())
     assert.ok(await id('stackError').textContent())
@@ -156,7 +205,7 @@ async function trial(base,page,dir){
   await press(page.locator('summary').filter({hasText:'Session'}))
   const session=await download('saveList')
   const saved=JSON.parse(session)
-  assert.deepEqual(saved[0].slice(0,5),['Blood Moon 3',align,'mean',String(selected),String(reference)])
+  assert.deepEqual(saved[0].slice(0,5),['Blood Moon 3',align,method,String(selected),String(reference)])
   assert.equal(saved[4].length,rows.length)
   const list=path.join(dir,'list.bmoon')
   await fs.writeFile(list,session,{flag:'wx'})
@@ -201,6 +250,24 @@ async function trial(base,page,dir){
     assert.match(await id('status').textContent(),/· calibrated lights/)
     console.log('Exact calibrated report',calibrated.length,'bytes')
   }
+  if(weighted){
+    assert.equal(await id('method').inputValue(),method)
+    assert.equal(await id('reference').textContent(),'Pinned reference · '+rows[reference][0])
+    for(const phase of ['Measuring flats','Measuring sky noise']){
+      await click('integrate')
+      await page.waitForFunction(phase=>document.getElementById('status').textContent.startsWith(phase),phase,{timeout:60000})
+      const start=performance.now()
+      await click('cancel')
+      await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
+      const latency=performance.now()-start
+      console.log(phase,'cancel',latency.toFixed(2),'ms')
+      assert.ok(latency<=500)
+      assert.equal(await id('frameName').textContent(),frame)
+      assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+      assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-scale)<1)
+      assert.match(await id('stackCount').textContent(),counts)
+    }
+  }
   await click('integrate')
   await page.waitForFunction(aligned=>(aligned?/Registering · [2-9]/:/Stacking · [1-9]/)
     .test(document.getElementById('status').textContent),registered,{timeout:60000})
@@ -229,6 +296,7 @@ async function trial(base,page,dir){
   await page.waitForFunction(()=>!document.getElementById('cancel').offsetHeight && document.body.textContent.includes('download.fits'))
   if(rgb)assert.match(await id('dimensions').textContent(),/RGB/)
   assert.deepEqual(failures,[])
+  if(weighted) for(const [i,file] of files.entries()) assert.equal(hash(await fs.readFile(file)),rows[i][1])
   console.log('Fresh reopen, exact FITS',sha)
 }
 

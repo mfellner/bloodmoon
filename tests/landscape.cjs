@@ -103,6 +103,8 @@ async function check(p,base) {
     assert.equal(await control('frameName').textContent(),files[2].name)
     await control('reviewBody').evaluate(el=>{el.scrollTop=0})
     await observe('Stack')
+    const body=await control('reviewBody').boundingBox()
+    assert.ok(body.height>=60, w+'×'+h+' frame viewport '+body.height)
   }
   await resize(320,568)
   for (const label of ['Expand photo','Expand tools','Restore layout']) {

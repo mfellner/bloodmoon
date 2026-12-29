@@ -129,7 +129,9 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
     let parts: Vec<str> = if multiple { options.split(",") } else { "mean,off".split(",") }
     if parts.len() < 2 || parts.len() > 4 { fail .Arguments }
     let align=web_alignment(parts[1])?
-    if multiple && tile_mode(parts[0]) {
+    // The packed path already owns the small input. Keep its independent
+    // in-memory weighted reduction as a cross-check on range reads.
+    if multiple && parts[0]!="weighted" && tile_mode(parts[0]) {
         let plan = MasterTiles {}
         if parts.len() > 2 {
             if parts[2].is_empty() { fail .Arguments }

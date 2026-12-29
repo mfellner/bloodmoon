@@ -305,3 +305,9 @@ See [the matched local comparison](editor-controls.md#develop--local-checkpoint-
 ### Group failure at small heights
 
 See the [matched before and after results](editor-controls.md#strict-group-recovery-follow-up). In addition to button position, test text overflow, settings height, checkbox visibility, keyboard focus and the summary action during a real group error. Checking headers and handling a refusal use different footer states.
+
+### Weight a night without alignment
+
+A new [115-file check](weighted-nights.md#repeat-locally) uses real Holomon lights across UTC midnight. The previous website build from `7c294279` disabled Calibrate & stack and showed “No reference” with Noise weighted. In desktop Chrome 158 and WebKit 27.2 phone emulation, choose a later light, pin it, select the next, zoom, use No alignment and Noise weighted. Reject invalid strict groups and explicitly choose shared masters. Save the 13,299-byte list, stack with the CLI from reversed files, then reload the browser and relink in reverse. Preserve the same pin and zoom when rotating. Cancel at flat, sky and stacking progress, retry, save linear FITS, inspect outside the checkout and reopen. Check original hashes and reject external or non-GET traffic.
+
+The first paired run took 3.337 and 3.319 seconds on retry. The respective worst cancellation measurements were 39.68 and 39.59 ms. A later short-screen pass measured 41.13 ms worst. Reference `hatp16b-281.fit` produced the same bytes from the old CLI with that light first, CLI session replay and both browsers. SHA-256 `f4d8a52d0cb8d994220eaba30a182b029eae8f23e6df1bfef3f83078847e3289`. See the [control changes](editor-controls.md#sky-reference-without-alignment). These are local results. Physical phone memory and interaction still need measurement.

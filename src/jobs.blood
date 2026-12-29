@@ -52,6 +52,12 @@ priv fn progress(j: StackJob) -> str {
         if j.disk.cp.replaying { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
         if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/detector_samples(j.disk.layouts[0])}%" }
         if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/detector_samples(j.disk.layouts[0])}%" }
+        if j.mode=="weighted" && j.disk.output.w==0 { return "Preparing weighted stack" }
+        if j.mode=="weighted" && j.disk.survey.levels.len()<j.lights*j.disk.output.planes {
+            let k=j.disk.survey.levels.len()/j.disk.output.planes+1
+            if j.disk.align is .Off { return "Measuring sky noise · light $k of ${j.lights}" }
+            return "Measuring and registering light $k of ${j.lights}"
+        }
         if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
         if j.disk.output.data.is_empty() { return "Preparing output" }
         return "Combining pixels · ${100*j.disk.offset/j.disk.output.data.len()}%"
@@ -68,8 +74,8 @@ priv fn progress(j: StackJob) -> str {
         let r = j.reduction
         if r.models.len() < j.lights { return "Registering light ${r.models.len()+1} of ${j.lights}" }
         if r.output.h == 0 {
-            if j.mode == "weighted" && r.levels.len() < j.lights*j.frames[0].planes {
-                return "Measuring sky noise · light ${r.levels.len()/j.frames[0].planes+1} of ${j.lights}"
+            if j.mode == "weighted" && r.survey.levels.len() < j.lights*j.frames[0].planes {
+                return "Measuring sky noise · light ${r.survey.levels.len()/j.frames[0].planes+1} of ${j.lights}"
             }
             return "Preparing output"
         }
@@ -265,7 +271,11 @@ priv fn tick_stack(mut s: Studio) needs { FilePublication, std.sys.Fs } {
 priv fn short_phase(j: StackJob) -> u64 {
     if !j.active || j.paused || j.session.op!=0 { return 0 }
     if !j.result.is_empty() { return if j.measured.is_none() { 5 } else { 0 } }
-    if j.tiled || j.incremental || j.times.len() < j.paths.len() { return 0 }
+    if j.tiled {
+        if j.mode=="weighted" && !j.disk.measuring.is_empty() && j.disk.align is .Off { return 3 }
+        return 0
+    }
+    if j.incremental || j.times.len() < j.paths.len() { return 0 }
     if j.frames.len() > j.lights {
         if j.calibrated || j.calibration.roles.is_empty() { return 0 }
         return if j.calibration.measuring { 1 } else { 2 }
@@ -273,7 +283,7 @@ priv fn short_phase(j: StackJob) -> u64 {
     let r = j.reduction
     if r.models.len() < j.lights { return 0 }
     if r.output.h > 0 { return 4 }
-    if j.mode == "weighted" && !j.frames.is_empty() && r.levels.len() < j.lights*j.frames[0].planes { return 3 }
+    if j.mode == "weighted" && !j.frames.is_empty() && r.survey.levels.len() < j.lights*j.frames[0].planes { return 3 }
     0
 }
 
@@ -301,6 +311,9 @@ priv fn phase_fraction(j: StackJob) -> f32 {
         }
         if j.disk.cp.replaying { return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32() }
         if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/detector_samples(j.disk.layouts[0]).to_f32() }
+        if j.mode=="weighted" && j.disk.survey.levels.len()<j.lights*j.disk.output.planes {
+            return survey_fraction(j.disk.survey,j.disk.output.w*j.disk.output.h,j.lights*j.disk.output.planes)
+        }
         if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return j.disk.models.len().to_f32()/j.lights.to_f32() }
         if j.disk.output.data.is_empty() { return 0.0 }
         return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32()
@@ -314,9 +327,7 @@ priv fn phase_fraction(j: StackJob) -> f32 {
     if r.output.h == 0 {
         if j.mode != "weighted" || j.frames.is_empty() { return 0.0 }
         let plane = j.frames[0].w*j.frames[0].h
-        let pass = if r.sky.hist.is_empty() { 0u64 } else { plane }
-        let done = 2*plane*r.levels.len()+pass+r.sky.cursor
-        return done.to_f32()/(2*plane*j.lights*j.frames[0].planes).to_f32()
+        return survey_fraction(r.survey,plane,j.lights*j.frames[0].planes)
     }
     if j.mode == "drizzle" && r.source < j.lights {
         return (r.source.to_f32()+2.0*r.row.to_f32()/r.output.h.to_f32())/j.lights.to_f32()

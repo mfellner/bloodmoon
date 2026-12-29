@@ -55,6 +55,25 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
     plan.means = Vec.filled<f64>(channels*days.len(),0.0)
 }
 
+// Reserve exactly the supplied subtractors and flats. A range-driven
+// browser job has a separate limit for all maps it can retain.
+priv fn reserve_corrections(mut plan:MasterTiles,n:u64,limit:u64) fails {Problem} {
+    let total=0u64
+    for k in 0..plan.maps.len() {
+        let dark=false
+        let flat=false
+        for i in plan.groups[k] {
+            if plan.roles.byte(i)==70 { flat=true }
+            if plan.roles.byte(i)==66 || plan.roles.byte(i)==68 { dark=true }
+        }
+        if dark { total+=n }
+        if flat { total+=n }
+        if limit>0 && total>limit { fail .Size }
+        if dark { plan.maps[k].subtract=Vec.with_capacity<f32>(n) }
+        if flat { plan.maps[k].flat=Vec.with_capacity<f32>(n) }
+    }
+}
+
 priv fn needs_piece(plan: MasterTiles, i: u64) -> bool {
     if plan.measuring { return plan.roles.byte(i) == 66 || plan.roles.byte(i) == 70 }
     !plan.building || plan.roles.byte(i) != 76
@@ -71,11 +90,17 @@ priv fn finish_preparation(mut plan: MasterTiles, amount: u64, total: u64) {
 priv fn apply_map(plan: MasterTiles, i: u64, start: u64, mut data: Vec<f32>) fails { Problem } {
     if plan.maps.is_empty() { return }
     let map = plan.maps[plan.group_of[i]]
-    for j in 0..data.len() {
-        if !map.subtract.is_empty() { data[j]-=map.subtract[start+j] }
-        if !map.flat.is_empty() { data[j]/=map.flat[start+j] }
-        if !std.f32.is_finite(data[j]) { fail .NonFinite }
+    let end=start+data.len()
+    // Resolve which master is present once for this contiguous piece.
+    if !map.subtract.is_empty() {
+        let subtract=map.subtract[start..end]
+        for j in 0..data.len() { data[j]-=subtract[j] }
     }
+    if !map.flat.is_empty() {
+        let flat=map.flat[start..end]
+        for j in 0..data.len() { data[j]/=flat[j] }
+    }
+    for value in data { if !std.f32.is_finite(value) { fail .NonFinite } }
 }
 
 priv fn tile_master(move frames: Vec<Frame>, method: str) -> Vec<f32> fails { Problem } {

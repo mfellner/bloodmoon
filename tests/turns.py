@@ -63,7 +63,7 @@ def trial(binary, paths, name, size):
         digest = hashlib.sha256((root / 'result.fit').read_bytes()).hexdigest()
         print(name, digest)
         if name != 'baseline':
-            for key in ('Measuring flats', 'Calibrating lights', 'Measuring sky noise'):
+            for key in ('Measuring flats', 'Building masters', 'Measuring sky noise', 'Combining pixels'):
                 assert len(timing[key]) > 1
                 if name == 'retry':
                     assert len(timing['Cancel '+key]) == 1
@@ -84,6 +84,7 @@ if __name__ == '__main__':
     parser.add_argument('--baseline', type=Path)
     parser.add_argument('--compact', action='store_true')
     parser.add_argument('--pairs', type=int, default=1)
+    parser.add_argument('--renders', type=Path, help='Save matched weighted review views in a new directory instead of timing')
     args = parser.parse_args()
     if args.pairs < 1:
         parser.error('pairs must be positive')
@@ -96,6 +97,16 @@ if __name__ == '__main__':
         binaries['current'] = ROOT
         for name, source in binaries.items():
             build(source, Path(tmp) / name)
+        if args.renders:
+            renders = args.renders.resolve()
+            renders.mkdir()
+            for name in binaries:
+                for screen in ['compact', 'default']:
+                    image = renders/f'{name}-{screen}.png'
+                    subprocess.run([Path(tmp)/name/'measure', *paths, 'render', '--headless-render', image,
+                                    '--frames', '1', '--'+screen], cwd=tmp, timeout=30, check=True)
+                    assert image.stat().st_size > 10000
+            raise SystemExit(0)
         results = {name: [] for name in binaries}
         digests = set()
         for pair in range(-1 if args.pairs > 1 else 0, args.pairs):
@@ -105,7 +116,7 @@ if __name__ == '__main__':
                 digests.add(digest)
                 if pair >= 0:
                     results[name].append(timing)
-        # Keep the three cancelled jobs out of the elapsed-time comparison.
+        # Keep the four cancelled jobs out of the elapsed-time comparison.
         for _ in range(args.pairs):
             digest, timing = trial(Path(tmp)/'current'/'measure', paths, 'retry', size)
             digests.add(digest)

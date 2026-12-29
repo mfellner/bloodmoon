@@ -35,6 +35,8 @@ priv struct RangeStack {
     mode:str=""
     align:Alignment=.Off
     reference:RegistrationReference=RegistrationReference {}
+    survey:WeightSurvey=WeightSurvey {}
+    tile:WeightedTile=WeightedTile {}
     models:Vec<Transform>=[]
     partial:Vec<f32>=[]
     partial_index:u64=0
@@ -177,7 +179,11 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
     let a=s.layouts[i]
     if s.phase is .Register {
         apply_map(s.plan,i,0,mut piece)?
-        let f=registration_frame(a,move piece)?
+        let f=survey_frame(a,move piece,s.align)?
+        if s.mode=="weighted" {
+            while !survey_step(mut s.survey,f,s.plan.lights.len()) {}
+            if s.align is .Off { return }
+        }
         if !s.csv.is_empty() {
             let line=measured_row(mut s.reference,move f,s.align,r.slot+1)?
             s.csv.push("\n")
@@ -185,14 +191,17 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
         } else { s.models.push(register_next(mut s.reference,move f,s.align,r.slot)?) }
         return
     }
-    if !s.models.is_empty() {
+    if !s.models.is_empty() || !s.survey.levels.is_empty() {
         apply_map(s.plan,i,r.start,mut piece)?
         if r.rows>0 {
             let channel=sensor_plane(move piece,a,r.start,r.first,r.rows,s.offset)
             piece=registered_tile(move channel,a,r.first,s.offset,s.count,s.models[r.slot])
         }
     }
-    s.pieces[r.slot]=move piece
+    if !s.survey.levels.is_empty() {
+        let c=s.offset/(s.output.w*s.output.h)
+        add_weighted(mut s.tile,s.survey,s.output.planes,c,r.slot,piece,s.align is .Off)
+    } else { s.pieces[r.slot]=move piece }
 }
 
 priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
@@ -207,7 +216,7 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
         let a=s.layouts[slot]
         return RangeRequest {index:slot,at:a.at,length:if a.rice>0 { a.h*8 } else { 0 }}
     }
-    let i=if (s.phase is .Register) || !s.models.is_empty() { s.plan.lights[slot] } else { slot }
+    let i=if light_ranges(s) { s.plan.lights[slot] } else { slot }
     let a=s.layouts[i]
     let r=RangeRequest {index:i,at:0,length:0,slot,start:s.offset,total:s.count}
     if s.phase is .Register {
@@ -224,7 +233,10 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
         }
     } else if !needs_piece(s.plan,i) { return r }
     r.sample=r.start+s.partial.len()
-    r.amount=std.num.min(1048576,r.total-s.partial.len())
+    // Keep an unaligned survey within the same transfer budget as a
+    // weighted output tile, even when a whole light fits in the worker.
+    let budget=if s.mode=="weighted" { 131072u64 } else { 1048576u64 }
+    r.amount=std.num.min(budget,r.total-s.partial.len())
     if a.rice==0 {
         r.at=a.at+r.sample*a.stride
         r.length=r.amount*a.stride
@@ -237,38 +249,29 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
     r
 }
 
-// Two full correction planes per detector channel and group can be
-// expensive. Reserve only the subtractors and flats actually supplied,
-// and reject an over-budget plan before consuming any calibration pixel.
-priv fn reserve_corrections(mut plan:MasterTiles,n:u64) fails {Problem} {
-    let total=0u64
-    for k in 0..plan.maps.len() {
-        let dark=false
-        let flat=false
-        for i in plan.groups[k] {
-            if plan.roles.byte(i)==70 { flat=true }
-            if plan.roles.byte(i)==66 || plan.roles.byte(i)==68 { dark=true }
-        }
-        if dark { total+=n }
-        if flat { total+=n }
-        if total>25165824 { fail .Size }
-        if dark { plan.maps[k].subtract=Vec.with_capacity<f32>(n) }
-        if flat { plan.maps[k].flat=Vec.with_capacity<f32>(n) }
-    }
+// During calibration each slot is a detector file. The survey, registration
+// and subsequent resampling use only lights, in reference order.
+priv fn light_ranges(s:RangeStack) -> bool {
+    (s.phase is .Register) || !s.models.is_empty() || !s.survey.levels.is_empty()
 }
 
 priv fn range_slots(s:RangeStack) -> u64 {
-    if (s.phase is .Register) || !s.models.is_empty() { s.plan.lights.len() }
+    if light_ranges(s) { s.plan.lights.len() }
     else { s.sizes.len() }
 }
 
 priv fn range_tile(mut s:RangeStack) {
-    if !s.plan.measuring && !s.plan.building && !(s.align is .Off) && s.models.is_empty() {
+    let survey=s.mode=="weighted" || !(s.align is .Off)
+    if !s.plan.measuring && !s.plan.building && survey && s.models.is_empty() && s.survey.levels.is_empty() {
         s.phase=.Register
         return
     }
     s.phase=.Pixels
     let plane=s.output.w*s.output.h
+    if !s.survey.levels.is_empty() {
+        s.count=std.num.min(131072,plane-s.offset%plane)
+        return
+    }
     // At most 4M float samples across the input slots of a tile.
     let slots=range_slots(s)
     let budget=std.num.min(131072,4194304/slots)
@@ -278,6 +281,13 @@ priv fn range_tile(mut s:RangeStack) {
 
 priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
     let plane=s.output.w*s.output.h
+    if !s.survey.levels.is_empty() {
+        if s.tile.sums.len()!=s.count { fail .Truncated }
+        finish_weighted(s.tile,mut s.output,s.offset)?
+        s.tile=WeightedTile {}
+        s.offset+=s.count
+        return s.offset==s.output.data.len()
+    }
     let pieces=std.mem.replace(mut s.pieces,[])
     let corrected=if s.models.is_empty() { correct_tile(mut s.plan,move pieces,plane,s.offset,s.count)? }
         else { move pieces }
@@ -296,7 +306,10 @@ priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
         .Verify=>"Checking originals · ${s.requests[s.requests.len()-1].index+1} of ${s.sizes.len()}"
         .Headers=>"Reading headers · ${s.next} of ${s.sizes.len()}"
         .Tables=>"Checking compressed rows…"
-        .Register=>"Registering · ${s.requests[0].slot+1} of ${s.plan.lights.len()}"
+        .Register=>{
+            let label=if s.mode!="weighted" { "Registering" } else if s.align is .Off { "Measuring sky noise" } else { "Measuring and registering" }
+            "$label · ${s.requests[0].slot+1} of ${s.plan.lights.len()}"
+        }
         .Pixels=>{
             let label=if s.plan.measuring { "Measuring flats" } else if s.plan.building { "Building masters" } else { "Stacking" }
             let n=if s.plan.measuring || s.plan.building { detector_samples(s.layouts[0]) } else { s.output.data.len() }
@@ -357,12 +370,13 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
             .Verify=>{ s.phase=.Headers }
             .Headers=>{
                 let aligned=!(s.align is .Off)
+                let prepare=aligned || s.mode=="weighted"
                 if s.csv.is_empty() || !s.plan.roles.is_empty() {
-                    s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!aligned)?
-                    plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.layouts[0].planes,aligned)?
-                    reserve_corrections(mut s.plan,detector_samples(s.layouts[0]))?
+                    s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!prepare)?
+                    plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.layouts[0].planes,prepare)?
+                    reserve_corrections(mut s.plan,detector_samples(s.layouts[0]),25165824)?
                 }
-                if aligned && s.plan.roles.is_empty() {
+                if prepare && s.plan.roles.is_empty() {
                     for i in 0..s.layouts.len() { s.plan.lights.push(i) }
                 }
                 s.phase=.Tables

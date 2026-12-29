@@ -611,49 +611,55 @@ test "night matching preserves compatible references and restores culling across
 
 test "Mac yields inside one calibration group and weighted sky pass, then cancels and retries" {
     provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
-        let s = review_fixture()
-        let paths: Vec<str> = ["/one.fit","/two.fit","/dark.fit","/flat.fit"]
-        for i in 0..4 {
-            let f = blank(800,600,1)
-            let values: Vec<f32> = [10.0,14.0,2.0,3.0]
-            f.data = Vec.filled<f32>(480000,values[i])
-            save(paths[i],f,false)?
-        }
-        add_exposures(mut s.review,paths)?
-        s.review.rows[2].role = "D"
-        s.review.rows[3].role = "F"
-        s.align = .Off
-        s.mode = 5
-        s.review.reference = 1
-        s.review.current = 1
-        s.review.detail = true
-        s.review.cx = 0.3
-        let old = s.frame.data.clone()
-        for phase in ["Measuring flats","Calibrating lights","Measuring sky noise"] {
-            action(mut s,.Integrate)?
-            let found = false
-            for _ in 0..200 {
-                tick_stack(mut s)
-                if !s.job.active { break }
-                let fraction = phase_fraction(s.job)
-                if progress(s.job).starts_with(phase) && fraction > 0.0 && fraction < 1.0 {
-                    found = true
-                    let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
-                    tick_stack(mut s)
-                    assert s.job.paused && phase_fraction(s.job) == fraction
-                    let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
-                    break
-                }
-            }
-            assert found && !s.job.active && s.frame.data == old
-            assert s.review.current == 1 && s.review.reference == 1 && s.review.detail && s.review.cx == 0.3
-        }
-        action(mut s,.Integrate)?
-        while s.job.active { tick_stack(mut s) }
-        assert s.frame.w == 800 && s.frame.h == 600
-        for v in s.frame.data { assert v == 12.0 }
-        assert load(paths[0])?.data[0] == 10.0
+        for ext in ["fit","tif"] { retry_weighted(ext)? }
     }
+}
+
+priv fn retry_weighted(ext: str) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
+    let s = review_fixture()
+    let paths: Vec<str> = ["/one.$ext","/two.$ext","/dark.$ext","/flat.$ext"]
+    for i in 0..4 {
+        let f = blank(800,600,1)
+        let values: Vec<f32> = [10.0,14.0,2.0,3.0]
+        f.data = Vec.filled<f32>(480000,values[i])
+        deliver(paths[i],f,false,32,96)?
+    }
+    add_exposures(mut s.review,paths)?
+    s.review.rows[2].role = "D"
+    s.review.rows[3].role = "F"
+    s.align = .Off
+    s.mode = 5
+    s.review.reference = 1
+    s.review.current = 1
+    s.review.detail = true
+    s.review.cx = 0.3
+    let old = s.frame.data.clone()
+    let middle = if ext == "fit" { "Building masters" } else { "Calibrating lights" }
+    for phase in ["Measuring flats",middle,"Measuring sky noise","Combining pixels"] {
+        action(mut s,.Integrate)?
+        assert s.job.tiled == (ext == "fit")
+        let found = false
+        for _ in 0..200 {
+            tick_stack(mut s)
+            if !s.job.active { break }
+            let fraction = phase_fraction(s.job)
+            if progress(s.job).starts_with(phase) && fraction > 0.0 && fraction < 1.0 {
+                found = true
+                let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+                tick_stack(mut s)
+                assert s.job.paused && phase_fraction(s.job) == fraction
+                let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
+                break
+            }
+        }
+        assert found && !s.job.active && s.frame.data == old
+        assert s.review.current == 1 && s.review.reference == 1 && s.review.detail && s.review.cx == 0.3
+    }
+    action(mut s,.Integrate)?
+    while s.job.active { tick_stack(mut s) }
+    assert s.frame.w == 800 && s.frame.h == 600
+    for v in s.frame.data { assert v == 12.0 }
+    assert load(paths[0])?.data[0] == 10.0
 }
 
 test "full resolution mono preview preserves raw samples and every tone control" {
@@ -1673,5 +1679,33 @@ test "review and report retry controls fit the footer and dispatch the right act
             if report { assert s.pending is .CalibratedReport } else { assert s.pending is .Integrate }
             s.pending=.None
         }
+    }
+}
+
+test "Noise weighted keeps a sky reference without showing registration tools" {
+    for w in [760.0f32,1170.0] {
+        let s=review_fixture()
+        s.page=1
+        s.align=.Off
+        s.review=Review {w:400,h:200,preview:ui.ImageId {raw:1},current:1}
+        for i in 0..3 { s.review.rows.push(Exposure {path:"night-$i.fit"}) }
+        let scene=ui.Scene.open<Msg>(1536,w,590.0)
+        let sh=ui.FakeShell {}
+        let text=ui.OutlineText {advance:7.0}
+        let root=ui.key("root").child("stacking")
+        let ref=root.child("list").child("manage").child("ref")
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert scene.rect_of(ref).is_none()
+        s.mode=5
+        scene.invalidate()
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert scene.rect_of(ref).is_some()
+        assert scene.a11y.speak(ref).contains("Set reference")
+        scene.input_with(mut s,.Activate {id:ref},draw,change)
+        assert s.review.current==1 && s.review.reference==1
+        s.align=.Track(0.0,0.0)
+        scene.invalidate()
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert !scene.a11y.speak(ref).contains("Set reference") && s.review.reference==1
     }
 }

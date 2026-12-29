@@ -36,11 +36,14 @@ priv fn sky_step(mut scan: SkyScan, f: Frame, c: u64, budget: u64 = 262144) -> O
     let start = c*n
     let end = std.num.min(n,scan.cursor+std.num.max(1,budget))
     if scan.hist.is_empty() {
-        if scan.cursor == 0 { scan.low = f.data[start]; scan.high = scan.low }
+        let lo=if scan.cursor==0 { f.data[start] } else { scan.low }
+        let hi=if scan.cursor==0 { f.data[start] } else { scan.high }
         for x in f.data[start+scan.cursor..start+end] {
-            if x < scan.low { scan.low = x }
-            if x > scan.high { scan.high = x }
+            if x<lo { lo=x }
+            if x>hi { hi=x }
         }
+        scan.low=lo
+        scan.high=hi
         scan.cursor=end
         if end == n {
             scan.hist=Vec.filled<u64>(65536,0)
@@ -113,6 +116,32 @@ priv fn normalize_weights(mut noise: Vec<f64>) {
         let scale = if x == 0.0 { typical } else { std.num.max(x,0.1*typical) }
         x = 1.0/(scale*scale)
     }
+}
+
+// The survey always sees corrected detector data before resampling.
+// Finish a channel across as many turns as needed. Normalize once after
+// the last channel of the last light, never after an individual tile.
+priv struct WeightSurvey {
+    scan:SkyScan = SkyScan {}
+    levels:Vec<f64> = []
+    weights:Vec<f64> = []
+}
+
+priv fn survey_step(mut s:WeightSurvey,f:Frame,lights:u64) -> bool {
+    let c=s.levels.len()%f.planes
+    let .Some(pair)=sky_step(mut s.scan,f,c) else { return false }
+    let (level,scale)=pair
+    s.levels.push(level)
+    s.weights.push(scale)
+    if s.levels.len()==lights*f.planes { normalize_weights(mut s.weights) }
+    c+1==f.planes
+}
+
+priv fn survey_fraction(s:WeightSurvey,plane:u64,channels:u64) -> f32 {
+    if plane==0 || channels==0 { return 0.0 }
+    let pass=if s.scan.hist.is_empty() { 0u64 } else { plane }
+    let done=2*plane*s.levels.len()+pass+s.scan.cursor
+    done.to_f32()/(2*plane*channels).to_f32()
 }
 
 // Use axis-aligned overlaps for translations and polygon clipping for similarity.
@@ -208,4 +237,16 @@ test "noise median agrees with a full sort across repeated differences, odd coun
             assert noise_median(mut values) == median(mut copy)
         }
     }
+}
+
+test "identical noise-weighted lights reproduce exact detector zeros" {
+    let source=Frame {w:8,h:3,data:[
+        32768.0,32769.0,32767.0,32770.0,32766.0,32771.0,32765.0,32772.0,
+        0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,
+        65535.0,32767.0,65535.0,32767.0,65535.0,32767.0,65535.0,32767.0
+    ]}
+    let frames:Vec<Frame>=[]
+    for _ in 0..420 { frames.push(source.clone()) }
+    let output=stack(frames,.Off,"weighted")?
+    assert output.data==source.data
 }

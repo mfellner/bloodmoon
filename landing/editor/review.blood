@@ -28,6 +28,11 @@ pub fn Editor.frame_info(s: Editor) -> Vec<f64> {
     []
 }
 
+// The first light also sets the sky level when weighting unregistered frames.
+priv fn Editor.uses_reference(s: Editor) -> bool {
+    s.align != "track" && (s.align != "off" || s.method == "weighted")
+}
+
 // One ordered selection drives the recap, eligibility and engine input.
 priv fn Editor.selection(s: Editor) -> Selection {
     let run = Selection {}
@@ -38,12 +43,12 @@ priv fn Editor.selection(s: Editor) -> Selection {
         run.size += f.size+4
         if !f.meta.is_empty() {
             run.pixels += (f.meta[0]*f.meta[1]).to_u64()
-            if f.role == "L" && s.align != "off" && s.align != "track" && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
+            if f.role == "L" && s.uses_reference() && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
         }
     }
     run.ranges=run.files.len()>32 || run.size>160*1024*1024 || run.pixels>24000000
     if run.ranges {
-        let available:Vec<str>=["mean","median","min","max","sum","trim","sigma","rejection"]
+        let available:Vec<str>=["mean","median","min","max","sum","trim","sigma","rejection","weighted"]
         if !available.contains(s.method) {
             run.message="For a large FITS stack choose a tiled method such as Mean or Sigma clipping. Your alignment is unchanged."
             return run
@@ -203,11 +208,11 @@ pub fn Editor.recap(mut s: Editor) {
     let suffix = if total > 0.0 { " · ${duration_label(total)}" } else { "" }
     s.text("stackCount",if amount == 0 { "Add at least two matching exposures." } else { "$n of $amount included$suffix · $mp MP" })
     s.flag("stackSummary","hidden",amount == 0)
-    let alignment = match s.align {
-        "track" => "Moving target", "subpixel" => "Subpixel", "shift" => "Translation", "correlation" => "Field correlation",
-        "similarity" => "Rotation + scale", "field" => "Solved field", _ => "No alignment"
-    }
-    s.text("stackSummary","$alignment · ${s.method}  ›")
+    let alignment = alignment_title(s.align)
+    let method = method_title(s.method)
+    s.text("reviewAlignment",alignment)
+    s.text("reviewMethod",method)
+    s.cmd(["attr","stackSummary","aria-label","Change stack settings, $alignment, $method"])
     s.text("integrate",if run.lights < 2 { "Include at least 2 lights" } else if n != run.lights { "Calibrate & stack ${run.lights} lights" } else { "Stack ${run.lights} lights" })
     s.flag("bandRow","hidden",!palette(s.method) || index >= amount || s.frames[index].role != "L")
     if palette(s.method) && index < amount {
@@ -262,11 +267,11 @@ pub fn Editor.recap(mut s: Editor) {
             }
         }
     }
-    s.flag("bestRef","disabled",s.align == "track" || s.align == "off" || n < 2)
+    s.flag("bestRef","disabled",!s.uses_reference() || n < 2)
     s.plot()
     s.residuals = false
     s.cmd(["html","residuals",""])
-    let check = run.lights >= 2 && !run.reference.is_empty() && message.is_empty()
+    let check = s.align != "off" && run.lights >= 2 && !run.reference.is_empty() && message.is_empty()
     let compare = check && index < amount && s.selected != run.reference && s.frames[index].role == "L" && s.frames[index].on && s.shown == s.selected
     s.flag("showResiduals","hidden",!compare)
     s.text("showResiduals","Show residuals")
@@ -290,7 +295,7 @@ pub fn Editor.recap(mut s: Editor) {
     s.cmd(["attr","match","title",if locked { "Use each frame’s own preview settings" } else { "Keep the same preview stretch while browsing frames" }])
     s.press("match",s.review_settings.locked)
     let ref = s.position(run.reference)
-    let note = if s.align == "track" { "First included light fixes the target position." } else if s.align == "off" { "No reference · already aligned" }
+    let note = if s.align == "track" { "First included light fixes the target position." } else if !s.uses_reference() { "No reference · already aligned" }
         else if ref >= amount { "Reference · awaiting a valid frame" }
         else if s.pin.is_empty() { "Automatic reference · ${s.frames[ref].name}" }
         else { "Pinned reference · ${s.frames[ref].name}" }
@@ -304,6 +309,7 @@ pub fn Editor.recap(mut s: Editor) {
         "field" => "Correct distortion using 32 or more star pairs. Each light needs accurate TAN or TAN-SIP coordinates."
         _ => "Use matching pixel positions for aligned shots or trails."
     }
+    if s.method == "weighted" && s.uses_reference() { hint.push(" Noise weighted matches the sky level of the reference light.") }
     if palette(s.method) { hint.push(" Set each filter in Frames. Matching exposures are averaged in each channel.") }
     if s.method == "rejection" { hint.push(" Counts rejected samples per pixel. Use at least 3 lights.") }
     if run.lights == 2 && (s.method == "sigma" || s.method == "trim") { hint.push(" Two lights cannot reject outliers.") }
@@ -311,7 +317,7 @@ pub fn Editor.recap(mut s: Editor) {
     if index < amount {
         let f = s.frames[index].clone()
         let inclusion = if f.on { "Included" } else { "Excluded" }
-        let state = if s.align == "track" || s.align == "off" || ref >= amount { "" }
+        let state = if !s.uses_reference() || ref >= amount { "" }
             else if f.id == run.reference { " · Reference" } else { " · Ref ${ref+1}" }
         s.text("frameState","${index+1} / $amount · $inclusion$state")
         s.text("frameName",f.name)
@@ -330,7 +336,7 @@ pub fn Editor.recap(mut s: Editor) {
         let viewing = s.selected == id
         let status = if !f.on { "Excluded" } else if reference { "Reference" } else { "Included" }
         s.flag("include-$id","checked",f.on)
-        s.flag("pin-$id","hidden",s.align == "track" || s.align == "off" || f.role != "L")
+        s.flag("pin-$id","hidden",!s.uses_reference() || f.role != "L")
         s.flag("pin-$id","disabled",!f.on || f.meta.is_empty())
         let pin_action=if pin { "Unpin" } else { "Pin" }
         s.text("pin-$id",pin_action)
@@ -461,7 +467,12 @@ pub fn Editor.integrate(mut s: Editor) {
     }
     if !s.failed_id.is_empty() { s.recap() }
     s.name = "stack-${run.lights}.fits"
-    s.summary_text = "${run.lights} lights · ${count-run.lights} calibration · ${s.method} · ${s.align}"
+    s.summary_text = "${run.lights} lights"
+    if count > run.lights {
+        let n = count-run.lights
+        s.summary_text.push(if n == 1 { " · 1 calibration frame" } else { " · $n calibration frames" })
+    }
+    s.summary_text.push(" · ${alignment_title(s.align)} · ${method_title(s.method)}")
     let mode = s.method.clone()
     if palette(mode) {
         mode.push(":")

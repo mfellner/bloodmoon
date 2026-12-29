@@ -144,7 +144,7 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
     for(const bad of ['',expectedKey,expectedKey.repeat(3),'a'.repeat(64)+expectedKey,expectedKey+'b'.repeat(64)])
       await assert.rejects(attempt(bad),changed)
   }
-  for(const name of ['mean','median','sigma','trim','rejection','sum','min','max']) {
+  for(const name of ['mean','median','sigma','trim','rejection','sum','min','max','weighted']) {
     const settings=name+',off'
     const result=await streamed(fitsFrames,settings)
     assert.deepEqual(result.bytes,(await run(fitsFrames,4,'',6,settings)).bytes)
@@ -173,7 +173,7 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   }
   const light=points(0,0), other=points(2,-2), third=points(-2,1)
   const triple=[light,other,third], np=96*96
-  for(const opts of ['mean,shift','trim,subpixel','sum,track:0.25:-0.8','rejection,correlation','sigma,similarity']) {
+  for(const opts of ['mean,shift','trim,subpixel','sum,track:0.25:-0.8','rejection,correlation','sigma,similarity','weighted,shift','weighted,track:0.25:-0.8','weighted,similarity']) {
     assert.deepEqual((await streamed(triple,opts,np)).bytes,(await run(triple,4,'',np,opts)).bytes,opts)
   }
   const digits=Buffer.from(await light.arrayBuffer())
@@ -200,6 +200,10 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
     }
     const alteredDark=swap(set[1],3,altered(await set[1].arrayBuffer(),6000))
     await assert.rejects(streamed([set[0],alteredDark,...set.slice(2)],csvSpec,np,set,8),changed)
+    for(const settings of ['weighted,off,LDLFB','weighted,shift,LDLFB']) {
+      const survey=await streamed(set,settings,3*np)
+      assert.deepEqual(survey.bytes,(await run(set,4,'',np,settings)).bytes,settings)
+    }
     const opts='median,shift,LDLFB'
     const result=await streamed(set,opts,3*np)
     assert.deepEqual(result.bytes,(await run(set,4,'',np,opts)).bytes)
@@ -219,6 +223,13 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   await assert.rejects(streamed(triple,'mean,off,Lé',np))
   await assert.rejects(streamed(triple,'mean,shift,LLZ',np))
   await assert.rejects(streamed(triple,'mean,shift,LLF,bad',np))
+  for(const settings of ['weighted,off','weighted,shift']) {
+    assert.deepEqual((await streamed(rgb,settings,3*np)).bytes,(await run(rgb,4,'',np,settings)).bytes)
+  }
+  for(const turn of [3,4]){
+    const late=swap(light,turn,altered(digits,6000))
+    await assert.rejects(streamed([late,other,third],'weighted,off',np,triple),changed)
+  }
   const empty=[calibration(2),calibration(2)]
   await assert.rejects(streamed(empty,'mean,shift',np),/star signal/)
   assert.ok(updates.some(v=>v.includes('Registering')))
@@ -229,6 +240,8 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
   await assert.rejects(streamed([fz,fz],'mean,off,LLD,median:median:median:night'))
   await assert.rejects(streamed(Array(513).fill(fz)))
   const inputs = Array(420).fill(fz)
+  assert.deepEqual((await streamed(inputs,'weighted,off')).bytes,(await run([fz,fz],4,'',24,'weighted,off')).bytes)
+  assert.ok(updates.some(v=>v.includes('Measuring sky noise')))
   assert.deepEqual((await streamed(inputs)).bytes,(await run([fz,fz],4,'',24)).bytes)
   assert.ok(updates.length && read.length>420)
   const w=611,h=407,pixels=w*h
@@ -238,6 +251,8 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
     return new Blob([fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:w,NAXIS2:h}),bytes])
   }
   const five=[100,130,3,12,30].map(plane)
+  const weightedPlan='weighted,off,LLBDF'
+  assert.deepEqual((await streamed(five,weightedPlan,pixels)).bytes,(await run(five,4,'',pixels,weightedPlan)).bytes)
   const plan='mean,off,LLBDF'
   const corrected=await streamed(five,plan,pixels)
   assert.deepEqual(corrected.bytes,(await run(five,4,'',pixels,plan)).bytes)
@@ -1101,6 +1116,25 @@ assert.ok(event('click','cancel').some(c=>c[0]==='stop'))
 assert.equal(event('progress','stack','Stale').length,0)
 assert.equal(job(event('click','integrate'))[4],largeStack[4])
 event('done','stack','Read failed','')
+const skyPin=event('change','method','weighted')
+assert.ok(skyPin.some(c=>c[1]==='reviewAlignment' && c[2]==='No alignment'))
+assert.ok(skyPin.some(c=>c[1]==='reviewMethod' && c[2]==='Noise weighted'))
+assert.ok(skyPin.some(c=>c[1]==='stackSummary' && c[2]==='aria-label' && c[3]==='Change stack settings, No alignment, Noise weighted'))
+assert.ok(skyPin.some(c=>c[1]==='reference' && c[2]==='Pinned reference · light-400.fit'))
+for (const [id,attr,value] of [['bestRef','disabled','false'],['pin-401','hidden','false'],
+  ['showResiduals','hidden','true'],['alignmentReport','hidden','true']]) {
+  assert.ok(skyPin.some(c=>c[1]===id && c[2]===attr && c[3]===value),id)
+}
+assert.ok(skyPin.some(c=>c[1]==='residualHint' && !c[2]))
+assert.ok(skyPin.some(c=>c[1]==='settingsHint' && /reference light/.test(c[2])))
+assert.ok(event('click','pin-401').some(c=>c[1]==='reference' && c[2]==='Automatic reference · light-0.fit'))
+assert.ok(event('click','pin-401').some(c=>c[1]==='reference' && c[2]==='Pinned reference · light-400.fit'))
+const largeWeighted=job(event('click','integrate'))
+assert.equal(largeWeighted[3],'bm_ranges')
+assert.equal(largeWeighted[4],pinned[4])
+assert.equal(largeStack[4].split(',')[0],'1')
+assert.equal(largeWeighted[5],'weighted,off\nverify='+'a'.repeat(64*420))
+event('click','cancel')
 event('change','method','drizzle')
 assert.ok(!job(event('click','integrate')))
 event('change','method','mean')

@@ -51,7 +51,7 @@ test "a shifted verified read needs its original blocks including the short tail
 // Tiles are contiguous runs of planar samples. A boundary may cross a row
 // or a channel because each output sample is independent of its neighbours.
 priv fn tile_mode(mode: str) -> bool {
-    let modes: Vec<str> = ["median","mean","max","min","sum","trim","sigma","rejection"]
+    let modes: Vec<str> = ["median","mean","max","min","sum","trim","sigma","rejection","weighted"]
     modes.contains(mode)
 }
 
@@ -100,6 +100,12 @@ priv fn registration_frame(a: FitsLayout, move pixels: Vec<f32>) -> Frame fails 
     debayer(f,a.pattern)?
 }
 
+// Unaligned mosaics stay in detector space, including during the survey.
+priv fn survey_frame(a:FitsLayout,move pixels:Vec<f32>,align:Alignment) -> Frame fails {Problem} {
+    if align is .Off { return Frame {w:a.w,h:a.h,planes:a.planes,data:move pixels} }
+    registration_frame(a,move pixels)?
+}
+
 // A registered RGB plane needs one extra detector row on each side before
 // interpolation. Apply darks and flats to those rows in raw coordinates.
 priv fn sensor_window(a: FitsLayout, first: u64, rows: u64, offset: u64) -> (u64,u64) {
@@ -117,6 +123,51 @@ priv fn sensor_plane(move pixels: Vec<f32>, a: FitsLayout, start: u64, first: u6
         for x in 0..a.w { out.push(bayer_value(f,a.pattern,start/a.w,x,y-start/a.w,color)) }
     }
     out
+}
+
+// Input order determines floating-point addition order. Missing footprint
+// samples contribute neither signal nor weight. Each tile stays in one
+// channel so different skies never share a reference or denominator.
+priv struct WeightedTile {
+    common:f64 = 0.0
+    sums:Vec<f64> = []
+    totals:Vec<f64> = []
+}
+
+priv fn add_weighted(mut tile:WeightedTile,s:WeightSurvey,planes:u64,c:u64,k:u64,pixels:[f32],full:bool) {
+    if tile.sums.is_empty() {
+        tile.sums=Vec.filled<f64>(pixels.len(),0.0)
+        if !full { tile.totals=Vec.filled<f64>(pixels.len(),0.0) }
+    }
+    let j=k*planes+c
+    // Apply the sky difference first. Subtracting a large common sky
+    // and adding it back after division can move detector zeros.
+    let shift=s.levels[c]-s.levels[j]
+    let weight=s.weights[j]
+    // Unregistered detector samples have already passed the finite
+    // checks. Every pixel has exactly the same set of contributors.
+    if full {
+        for i in 0..pixels.len() { tile.sums[i]+=(pixels[i].to_f64()+shift)*weight }
+        tile.common+=weight
+        return
+    }
+    for i in 0..pixels.len() {
+        let v=pixels[i]
+        if std.f32.is_finite(v) {
+            tile.sums[i]+=(v.to_f64()+shift)*weight
+            tile.totals[i]+=weight
+        }
+    }
+}
+
+priv fn finish_weighted(tile:WeightedTile,mut output:Frame,offset:u64) fails {Problem} {
+    for i in 0..tile.sums.len() {
+        let total=if tile.totals.is_empty() { tile.common } else { tile.totals[i] }
+        if total<=0.0 { fail .Empty }
+        let value=(tile.sums[i]/total).to_f32()
+        if !std.f32.is_finite(value) { fail .NonFinite }
+        output.data[offset+i]=value
+    }
 }
 
 priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str) {

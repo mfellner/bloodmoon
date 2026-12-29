@@ -125,6 +125,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] Stream plain mean stacks and tile unregistered and translation-aligned FITS reductions from disk
 - [x] [Rotation, scale and coverage-aware mean](m13.md#rotated-m13) in tiles with checkpoint support
 - [x] [Calibrate and register in one tiled pass](m13.md#calibrated-rotation) after preparing per-group maps
+- [x] [Tile Noise weighted, reuse completed tiles and keep the selected sky reference](weighted-nights.md) on a single calibrated night
 - [ ] Stream output and bound retained maps for large numbers of nights
 - [ ] Profile native and GPU paths and validate numerical agreement
 
