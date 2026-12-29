@@ -836,3 +836,7 @@ Jobs 10612, 10624 and 10654. [OIII export, reopen and reverse relink](ngc896.md#
 ### BM-052, BM-062, BM-102 and BM-120 · Large night and withheld endpoints
 
 Jobs 10663 and 10680 reproduced [all 61,018,176 signed pixels on desktop](large-web.md#ngc-1365--full-detector-from-disk-to-a-reopened-fits). Jobs 10608, 10755 and 10764 confirmed [both Teide marks failed](2024-on.md#teide-detector-and-positions). Keep BM-102 and BM-128 through BM-130 open. Check the original unregistered mean, retry and timing. Job 10697 passed H-alpha intake and controls. Next complete the locked H-alpha and Teide stages separately, then repeat the browser checks in phone emulation and through the Mac Metal host.
+
+### BM-062, BM-128 through BM-130 · H-alpha validation
+
+[H-alpha verification and failed SNR test](ngc896.md#h-alpha-held-out-result). All required paired trials, masks, independent samples and interruption runs completed. Job 10773 exited zero on the checks implemented in the quality stage. The separate interval check in 10786 explicitly failed. No claim of parity. Keep the two filter trials and their different failures. Next finish cross-host handoff, the Teide unaligned controls and a distinct moving object under the separate public input lock.
