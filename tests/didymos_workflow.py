@@ -158,6 +158,19 @@ def pairs(cli, siril, files, folder, protocol_sha, create):
     return evidence
 
 
+def stage_files(root, action):
+    assert action in ('quality','recovery')
+    records = {}
+    for name in ('full','gap'):
+        folder = root/name
+        files = [folder/'quality.json'] if action == 'quality' else sorted((folder/'recovery').rglob('*.json'))
+        assert files
+        for p in files:
+            assert p.is_file() and not p.is_symlink()
+            records[str(p.relative_to(root))] = sha(p)
+    return dict(protocol=sha(root/'protocol.json'), trials=sha(root/'trials.json'), records=records)
+
+
 def execute(action, cli, siril, files, positions, receipts, root):
     assert action in ('reports','paired','quality','recovery')
     def stamp():
@@ -189,6 +202,8 @@ def execute(action, cli, siril, files, positions, receipts, root):
             from didymos_recovery import check
             check(cli,siril,sources,folder)
     assert fixed == stamp()
+    if action in ('quality','recovery'):
+        locked(root/(action+'.json'), stage_files(root, action), True)
 
 
 if __name__ == '__main__':

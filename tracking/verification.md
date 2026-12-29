@@ -950,3 +950,7 @@ Jobs 12057–12062, 12190, 12192. [Symmetric empirical template](tucanae.md#bm-0
 ### BM-087 · registered reference limit
 
 Jobs 11963, 12169, 12194, 12199 and 12249. The [SWEEPS geometry](joint-sequences.md#bm-087--sweeps-decision) passed on all five rotated exposures with and without coordinates. All five pairs completed. The reference export exceeded the original absolute tolerance even at the nearest representable scaled float32 value. No matched SNR, width or aperture result on that field. BM-087 stays open. Do not retry on these samples or alter the limit.
+
+### BM-102 and BM-128–130 · Didymos receipt controls
+
+Jobs 12010–12018, 12193. [Full and gap measurement checks](didymos.md#matched-receipt-checks) now bind every quality and recovery report to the protocol, selections and trials before review. Refused, blocked and produced paths tested on planted inputs. Preserve unknown scales and signed losses. The next step is to finish the 33 development integrity checks, run the signed CLI and independent positions, and evaluate all four stages before the reserved split.
