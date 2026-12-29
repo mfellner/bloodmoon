@@ -113,3 +113,18 @@ All 48 processes matched the CLI. All four CLI files agreed with signed NumPy to
 ```sh
 python3 -B tests/interactive_memory.py "$cli" "$fresh"
 ```
+
+## Ten-night retention limit
+
+`9484190`. With more than eight calibration groups and eight projection slots, a complete pass evicts the old group's interval before the next pass. Retain just the current band in that case, including its lazily loaded pieces. Smaller sets retain the original limit of eight. A ten-group aligned test first produced eight slots instead of one (10958). With the change, the calibrated mean, tails, cancellation, read counts, replay and eight-slot tests all passed (10960, 10963). No change to weights, registration or the accumulation order.
+
+Job 11035 repeated the same [driver](../tests/interactive_memory.py) with new temporary files, no concurrent benchmark or compiler job and the same Mac. Job 11048 compared both sets of receipts. The test scripts, original input hashes and all four reference hashes are identical. The [full sample table](interactive-bands.json) includes the warm-up first in each array. All 48 results agree with the corresponding CLI file, negative masks and one-step signed NumPy limits. CLI SHA-256 `d3083da5c90d4a5a11d3f136dd163440d4b974b41ae8c5d90e9590fcb25e8305`.
+
+| Method and window | 1 night median / max MB | 10 nights median / max MB | Ratios | Worst turn ms including warm-up |
+| --- | ---: | ---: | ---: | ---: |
+| Weighted 760 × 590 | 103.65 / 103.69 | 99.89 / 110.13 | 0.964 / 1.062 | 57.950 |
+| Weighted 1170 × 800 | 119.37 / 119.42 | 114.11 / 125.88 | 0.956 / 1.054 | 52.126 |
+| Shift mean 760 × 590 | 104.71 / 104.81 | 98.50 / 98.58 | 0.941 / 0.941 | 55.483 |
+| Shift mean 1170 × 800 | 120.49 / 120.52 | 119.95 / 122.24 | 0.996 / 1.014 | 47.630 |
+
+All medians and maxima below 1.10. Worst cancellation 18.54 ms. All per-phase p95 values ≤57.95 ms. Individual process peaks vary with allocation and presentation. Ratios below one do not imply that adding data saves memory. Weighted processing does not take the aligned projection path. Do not attribute the previous final-render miss to that cache. Stop tuning this test. Physical slower media remain open under BM-120.
