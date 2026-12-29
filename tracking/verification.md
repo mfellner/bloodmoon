@@ -764,3 +764,7 @@ Job 10211 hit a fixture setup error, 10212 reached the timing callback after a p
 ### BM-128 and BM-130 · DSLR receipt controls
 
 [Original timing checks](m31.md#check-five-pairs--bm-128-and-bm-130) on the frozen trial. Fault injections failed correctly (10223). Nine warm and measured arms had complete stage records as of 10224. After job 9283 finishes, verify the entire lab, preserve its original recipe digest, then test the integrated application with a separate lab.
+
+### BM-087 · Rotated holdout incomplete
+
+[Measured positions and coverage](joint-sequences.md#rotated-holdout-result--corner-coverage-failed). Protocol `7c60205`, jobs 10082 and 10239. Identical solved and unsolved reports. Five positional passes, one of four corners absent throughout. No tuning on this field. Retain the planned quality controls separately. Continue the three primary comparisons and the BM-120 compressed-row check. No change to 110/131.

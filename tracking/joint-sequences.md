@@ -351,3 +351,17 @@ python3 tests/joint_trial.py "$cli" "$siril" "$cache" "$paired" --split rotated
 ```
 
 On the original five-image development control the revised harness reproduced the four passes and 192 positive common stars. On the original six-image holdout it reproduced three failing lights and only 93 common stars. The solved and coordinate-free reports matched on both sets. Both wrong-proposal and wrong-prefix controls failed before scoring. The measurement harness now terminates the measured process group on timeout, with the original 60 s cap and no change to the command.
+
+### Rotated holdout result · corner coverage failed
+
+With the selection at `7c60205`, job 10082 obtained the seven [source digests](joint-rotated-sha256.json) from MAST. No embedded CHECKSUM or DATASUM was available. Job 10239 ran the geometry stage on these hashes. The solved and stripped reports matched exactly. The six-light network linked 15 edges with 2,031 ties on 240 tracks. The witness yielded 1,321 reference checks and 231 common positive stars.
+
+| F160W light | Independent stars | Linear controls RMS, px | Optical cubic RMS, px [95%] | Center | Corner counts in test order | Worst populated p95 change, px |
+| --- | ---: | --- | --- | ---: | --- | ---: |
+| ibbw08muq | 872 | 4.147525 / 4.191711 | 0.103169 [0.090841, 0.115985] | 255 | 30 / 0 / 90 / 21 | −3.393592 |
+| ibbw08mwq | 867 | 4.016309 / 4.063448 | 0.105035 [0.092409, 0.119029] | 274 | 37 / 0 / 89 / 14 | −3.392905 |
+| ibbw08n1q | 869 | 4.091682 / 4.159380 | 0.101567 [0.088388, 0.116395] | 266 | 40 / 0 / 83 / 15 | −3.469334 |
+| ibbw09mtq | 788 | 3.977290 / 4.008388 | 0.092664 [0.085405, 0.100044] | 282 | 36 / 0 / 22 / 10 | −4.096327 |
+| ibbw09mvq | 741 | 4.016741 / 4.005699 | 0.095202 [0.084701, 0.108187] | 263 | 30 / 0 / 23 / 17 | −3.997415 |
+
+Each light passed its position gates. Across all five, none had a witness in the `x > 760, y < 253` corner after matching and exclusions. The process exited 1 on the required four-corner check. Retain the exclusion masks, reference and all five failures of coverage. Keep the prior failed field. Use the same frozen comparison for the paired quality measurements after the M31 run. It cannot certify this field. A full pass still needs a disjoint sequence with independent anchors in every required region.
