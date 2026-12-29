@@ -47,6 +47,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Keep one light duration without changing calibration roles or earlier exclusions](holomon.md#filter-lights-by-duration)
 - [x] [Keep the selected exposure, reference and view while rotating a phone in emulation](web-ux.md#landscape-review-and-pinch-zoom)
 
+- [x] [Recover a 16th DSLR light when the brightest stars change and reject a repeated field](m17.md#when-different-stars-stand-out)
+- [ ] Verify DSLR positions on stars excluded from matching, check additive ISO pairs before calibration and run the [separate night](m17.md#prospective-independent-dslr-night) against Siril.
 - [x] [Keep calibrated Bayer FITS in sensor coordinates until registration](bayer.md)
 
 - [x] [Retry a failed worker or engine load and cancel during compilation](web-ux.md#worker-startup-and-recovery)

@@ -1,0 +1,192 @@
+namespace bloodmoon
+
+// A few co-located bright stars can predict a poor angle on a wide
+// detector. A second search needs substantial coverage on both axes.
+// Use the principal dispersions, so a diagonal line cannot pass.
+priv fn guide_extent(points:Vec<Point>) -> f64 {
+    let a=points[0]
+    let b=a
+    for p in points {
+        a.x=std.num.min(a.x,p.x)
+        a.y=std.num.min(a.y,p.y)
+        b.x=std.num.max(b.x,p.x)
+        b.y=std.num.max(b.y,p.y)
+    }
+    field_distance(a,b)
+}
+
+priv fn distributed_guides(points:Vec<Point>,span2:f64) -> bool {
+    if points.len()<12 || span2<36.0 { return false }
+    let n=points.len().to_f64()
+    let x=0.0
+    let y=0.0
+    for p in points { x+=p.x; y+=p.y }
+    x/=n
+    y/=n
+    let xx=0.0
+    let xy=0.0
+    let yy=0.0
+    for p in points {
+        let u=p.x-x
+        let v=p.y-y
+        xx+=u*u
+        xy+=u*v
+        yy+=v*v
+    }
+    let trace=xx+yy
+    let split=std.f64.sqrt((xx-yy)*(xx-yy)+4.0*xy*xy)
+    trace-split>=0.005*n*span2 && trace+split>=0.045*n*span2
+}
+
+priv fn distributed_model(t:Transform,refs:Vec<Point>,src:Vec<Point>,required:u64) -> bool {
+    let scale=t.a*t.a+t.b*t.b
+    if scale<0.81 || scale>1.21 { return false }
+    let a:Vec<Point>=[]
+    let b:Vec<Point>=[]
+    let used=0u64
+    let error=0.0
+    for p in refs {
+        let (j,e)=nearest_star(src,project(t,p),used,1.0)
+        if j==src.len() { continue }
+        used=used | (1u64<<j)
+        a.push(p)
+        b.push(src[j])
+        error+=e
+    }
+    a.len()>=required && error<=0.25*a.len().to_f64() &&
+        distributed_guides(a,guide_extent(refs)) && distributed_guides(b,guide_extent(src))
+}
+
+priv fn different_model(t:Transform,u:Transform,refs:Vec<Point>) -> bool {
+    for p in refs { if field_distance(project(t,p),project(u,p))>9.0 { return true } }
+    false
+}
+
+// A trial cannot gain a match outside these cells. Each cell spans at
+// least four pixels. Mark neighboring cells too, covering the full 1.5
+// pixel search radius even when a source lies on a cell boundary.
+priv struct GuideCells {
+    left:f64
+    top:f64
+    sx:f64
+    sy:f64
+    rows:Vec<u64>
+}
+
+priv fn guide_cells(src:Vec<Point>) -> GuideCells {
+    let low=src[0]
+    let high=low
+    for p in src {
+        low.x=std.num.min(low.x,p.x)
+        low.y=std.num.min(low.y,p.y)
+        high.x=std.num.max(high.x,p.x)
+        high.y=std.num.max(high.y,p.y)
+    }
+    let sx=std.num.min(0.25,63.0/(high.x-low.x+8.0))
+    let sy=std.num.min(0.25,63.0/(high.y-low.y+8.0))
+    let left=low.x-4.0
+    let top=low.y-4.0
+    let rows=Vec.filled<u64>(64,0)
+    for p in src {
+        let x=((p.x-left)*sx).to_u64()
+        let y=((p.y-top)*sy).to_u64()
+        let bit=1u64<<x
+        let bits=bit | (bit<<1) | (bit>>1)
+        for k in std.num.max(y,1)-1..std.num.min(y+2,64) { rows[k]=rows[k] | bits }
+    }
+    GuideCells {left,top,sx,sy,rows:move rows}
+}
+
+// This is an upper bound only. Always recheck possible matches with
+// the exact distance, one-to-one assignment, and original ordering.
+priv fn possible_pairs(cells:GuideCells,refs:Vec<Point>,t:Transform,needed:u64) -> bool {
+    let left=refs.len()
+    let hits=0u64
+    for p in refs {
+        let x=(t.a*p.x-t.b*p.y+t.dx-cells.left)*cells.sx
+        let y=(t.b*p.x+t.a*p.y+t.dy-cells.top)*cells.sy
+        if x>=0.0 && y>=0.0 && x<64.0 && y<64.0 && (cells.rows[y.to_u64()] & (1u64<<x.to_u64()))!=0 {
+            hits+=1
+            if hits>=needed { return true }
+        }
+        left-=1
+        if hits+left<needed { return false }
+    }
+    false
+}
+
+// Match each unpaired reference to the farthest unused one, testing
+// both orientations against all source stars. At most 24 disjoint pairs
+// for a weak seed. For a strong fit, three checks only challenge its
+// uniqueness. A repeated pattern can extend beyond the brightest stars.
+priv fn long_pairs(refs:Vec<Point>,src:Vec<Point>,prior:Option<Transform>=.None) -> Transform fails {Problem} {
+    let size=std.num.min(refs.len(),src.len())
+    if size<12 || refs.len()>48 || src.len()>48 { fail .NoStars }
+    let required=std.num.max(12,(size+2)/3)
+    let span2=guide_extent(refs)
+    let cells=guide_cells(src)
+    let paired=0u64
+    let verifying=prior.is_some()
+    let best=prior ?? Transform {}
+    let votes=0u64
+    if verifying {
+        let (count,_,_)=fit(best,refs,src,1.0)
+        if count<12 { return move best }
+        votes=count
+        required=std.num.min(required,count)
+    }
+    let trials=0u64
+    let other=0u64
+    let residual=0.0
+    for i in 0..refs.len() {
+        if verifying && trials==3 { break }
+        if (paired & (1u64<<i))!=0 { continue }
+        paired=paired | (1u64<<i)
+        let j=i
+        let den=0.0
+        for k in i+1..refs.len() {
+            if (paired & (1u64<<k))!=0 { continue }
+            let d=field_distance(refs[i],refs[k])
+            if d>den { den=d; j=k }
+        }
+        if den<std.num.max(36.0,span2/16.0) { continue }
+        paired=paired | (1u64<<j)
+        trials+=1
+        let x=refs[j].x-refs[i].x
+        let y=refs[j].y-refs[i].y
+        for k in 0..src.len() {
+            for l in 0..src.len() {
+                if k==l { continue }
+                let u=src[l].x-src[k].x
+                let v=src[l].y-src[k].y
+                let ratio=(u*u+v*v)/den
+                if ratio<0.81 || ratio>1.21 { continue }
+                let a=(u*x+v*y)/den
+                let b=(v*x-u*y)/den
+                let seed=Transform {a,b,dx:src[k].x-a*refs[i].x+b*refs[i].y,dy:src[k].y-b*refs[i].x-a*refs[i].y}
+                if !possible_pairs(cells,refs,seed,required-1) { continue }
+                let (hits,_,model)=fit(seed,refs,src,1.5)
+                if hits+1<required { continue }
+                let (n,err,final)=fit(model,refs,src,1.0)
+                if n+1<required || n+1<votes { continue }
+                if verifying {
+                    if different_model(best,final,refs) { fail .NoStars }
+                    continue
+                }
+                if votes>0 && different_model(best,final,refs) {
+                    other=std.num.max(other,std.num.min(votes,n))
+                }
+                if n>votes || (n==votes && err<residual) {
+                    votes=n
+                    residual=err
+                    best=move final
+                }
+            }
+        }
+    }
+    if verifying { return move best }
+    if votes<required || other+1>=votes { fail .NoStars }
+    let final=fixed_pairs(move best,refs,src,votes)
+    if !distributed_model(final,refs,src,required) { fail .NoStars }
+    move final
+}

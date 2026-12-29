@@ -172,3 +172,112 @@ test "a cached report keeps sparse votes, rejects the wrong sensor and resets on
     assert r.image is .Some(_) && r.list.points.is_empty()
     assert (try measured_row(mut r,move b,.Field,2)) is .Err(.Mismatch)
 }
+
+// The only common bright triangle occupies a tiny fraction of the field.
+// Fainter guides with wide separations still constrain all four corners.
+priv fn clustered_guides(turn:bool,common:u64=20,line:bool=false) -> (Vec<Point>,Vec<Point>,Transform) {
+    let sign=if turn { -1.0 } else { 1.0 }
+    let t=Transform {a:sign*0.99992,b:sign*0.00018,dx:if turn { 5100.0 } else { 13.8 },dy:if turn { 3450.0 } else { 16.4 }}
+    let refs:Vec<Point>=[]
+    let src:Vec<Point>=[]
+    for i in 0..3 {
+        let p=Point {x:38.0+i.to_f64()*23.0,y:47.0+(i*i%3).to_f64()*19.0}
+        let q=project(t,p)
+        q.y+=if i==0 { -0.15 } else if i==1 { 0.18 } else { 0.11 }
+        q.x+=if i==1 { 0.05 } else { -0.13 }
+        refs.push(p)
+        src.push(q)
+    }
+    for k in 0..9 {
+        refs.push(Point {x:100.0+(k*1127%3703).to_f64(),y:240.0+(k*k*367%3001).to_f64()})
+        src.push(Point {x:503.0+(k*k*397%4349).to_f64(),y:357.0+(k*733%2731).to_f64()})
+    }
+    for i in 0..common {
+        let p=Point {x:233.0+((i*i*73+i*1577)%4643).to_f64(),y:if line { 55.0 } else { 89.0+((i*i*617+i*237)%3211).to_f64() }}
+        refs.push(p)
+        src.push(project(t,p))
+    }
+    (move refs,move src,move t)
+}
+
+test "A switch in guide brightness still finds the distant stars behind a bright cluster" {
+    for turn in [false,true] {
+        let (refs,src,truth)=clustered_guides(turn)
+        let model=pair_similarity(refs,src)?
+        for p in [Point {x:0.0,y:0.0},Point {x:5000.0,y:3400.0},Point {x:5000.0,y:0.0},Point {x:0.0,y:3400.0}] {
+            assert field_distance(project(model,p),project(truth,p))<0.01
+        }
+        let (count,_,_)=fit(model,refs,src,1.0)
+        assert count==23
+    }
+}
+
+test "Faint guides recover a missing bright pair in a turned field" {
+    let (a,b,truth)=clustered_guides(true)
+    for i in 0..3 {
+        b[i].x+=20.0*i.to_f64()
+        b[i].y+=33.0
+    }
+    let model=pair_similarity(a,b)?
+    let (n,_,_)=fit(model,a,b,1.0)
+    assert n==20
+    for p in a { assert field_distance(project(model,p),project(truth,p))<1.0e-8 }
+}
+
+test "Long pairs need distributed support and a unique orientation" {
+    let (a,b,_)=clustered_guides(true,7)
+    assert (try long_pairs(a,b)) is .Err(.NoStars)
+    let (r,s,_)=clustered_guides(false,20,true)
+    assert (try long_pairs(r,s)) is .Err(.NoStars)
+    let grid:Vec<Point>=[]
+    let diagonal:Vec<Point>=[]
+    for i in 0..36 {
+        grid.push(Point {x:23.0*(i%6).to_f64(),y:31.0*(i/6).to_f64()})
+        diagonal.push(Point {x:23.0*i.to_f64(),y:31.0*i.to_f64()})
+    }
+    assert (try long_pairs(grid,grid)) is .Err(.NoStars)
+    assert (try pair_similarity(grid,grid)) is .Err(.NoStars)
+    assert !distributed_guides(diagonal,guide_extent(diagonal))
+    let small:Vec<Point>=[]
+    for p in grid { small.push(Point {x:p.x/30.0,y:p.y/30.0}) }
+    assert !distributed_guides(small,guide_extent(grid))
+}
+
+test "An almost complete second field blocks a faint pair solution" {
+    let refs:Vec<Point>=[]
+    let src:Vec<Point>=[]
+    for i in 0..16 {
+        let p=Point {x:71.0+((i*i*113+i*139)%1709).to_f64(),y:220.0+((i*i*79+i*607)%1193).to_f64()}
+        refs.push(p)
+        src.push(p)
+    }
+    let complete=long_pairs(refs,src)?
+    assert !different_model(complete,Transform {},refs)
+    for i in 0..16 {
+        if i==15 {
+            assert (try long_pairs(refs,src)) is .Err(.NoStars)
+            assert (try pair_similarity(refs,src)) is .Err(.NoStars)
+        }
+        src.push(Point {x:2055.0-refs[i].x,y:1680.0-refs[i].y})
+    }
+    assert (try long_pairs(refs,src)) is .Err(.NoStars)
+}
+
+test "Pair screening keeps edge candidates and every exact assignment" {
+    let a:Vec<Point>=[]
+    for i in 0..48 { a.push(Point {x:(i*17%48).to_f64()*4.0,y:(i*11%48).to_f64()*4.0}) }
+    for scale in [1.0f64,41.25] {
+        let b:Vec<Point>=[]
+        for p in a { b.push(Point {x:p.x*scale-17.5,y:p.y*scale+0.125}) }
+        let cells=guide_cells(b)
+        for dx in [-1.499999999f64,-1.0,0.0,1.499999999,4.0,16.0,203.0] {
+            for dy in [-1.49f64,0.0,0.4,1.49,11.0] {
+                let t=Transform {dx,dy}
+                let (n,_,_)=fit(t,b,b,1.5)
+                if n>0 { assert possible_pairs(cells,b,t,n) }
+                if dx*dx+dy*dy<2.25 { assert n==48 }
+            }
+        }
+        assert !possible_pairs(cells,b,Transform {dx:100000.0},1)
+    }
+}

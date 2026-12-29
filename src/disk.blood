@@ -277,7 +277,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         if weighted && detector_samples(d.layouts[0])>DETECTOR_BATCH { return false }
     }
     if !d.plan.reads.is_empty() { key.push("/subreads1") }
-    if uses_guides(d.align) { key.push("/guides2") }
+    if uses_guides(d.align) { key.push("/guides3") }
     if checkpoints {
         if d.cp.manifest.is_empty() {
             if !checkpoint_start(mut d.cp,paths,key,size,mut d.layouts)? { return false }

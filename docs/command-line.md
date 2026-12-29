@@ -258,6 +258,10 @@ Choose a fresh CSV name. The shell opens it before the command starts. The CLI w
 
 For exposures on both sides of a meridian flip use `--similarity`. A `rotation` row means the star positions disagree with a simple shift. Inspect a frame reported as `unmatched` before changing your input list. Failed integration reports the one-based light number in processing order, with the reference first. Calibration exposures do not count toward that number. The command leaves the destination untouched. To inspect the candidate stars in zero-based coordinates, run `bloodmoon stars light02.fit --guides`. A `sparse` profile can include unresolved detector artifacts.
 
+The three star methods (`shift`, `subpixel` and `similarity`) check fainter, widely spaced pairs when bright stars provide too few matches. Recovery requires at least 12 distinct matches across the field, at least a third of the smaller guide list and RMS at most 0.5 pixel. Repeating shapes can make the orientation uncertain. Try a different reference with distinctive stars near the edges. Keep the original inputs and previous outputs.
+
+Use a new checkpoint path for those methods after upgrading from an earlier matcher. The command refuses to combine previously aligned tiles with a new fit. Keep the matching version of the program if you need to finish an older checkpoint.
+
 `matched` counts unique pairs from at most 48 guide stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. Measure independent stars to estimate accuracy.
 
 ### Check distortion without sky coordinates
