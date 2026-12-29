@@ -919,7 +919,7 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Stack → Add frames")
             }
-            v.text(" or drop several files. Click a name to preview it. With a name focused, use the arrows to step through frames and Space to include or exclude. Use Lock stretch to compare brightness at the same display settings. Remove a row with ×. The original files stay intact.")
+            v.text(" or drop several files. Click a name to preview it. With a name focused, use the arrows to step through frames and Space to include or exclude. Use Lock stretch to compare brightness at the same display settings. If you cancel a preview or file check, choose Resume checks. Finish checking excluded files too before saving the session. Remove a row with ×. The original files stay intact.")
         }
         v.el("p") { v =>
             v.text("The first included light with a valid preview is the automatic alignment reference. Selecting a row changes the preview. Pin another light to change the reference. On a focused frame row, use the arrows to browse and Space to include or exclude the frame. The caption shows the selected file and whether its preview is linear, stretched automatically or locked. The Stack button counts lights separately from calibration files. Excluding a pinned frame chooses a replacement. Undo exclusion restores it. Exclude mismatched frames before starting. Return to Develop to see the current image without losing your list.")

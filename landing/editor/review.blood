@@ -286,9 +286,15 @@ pub fn Editor.recap(mut s: Editor) {
         s.text("masterName$i","${names[i]} master · $total")
         s.value("master$i",s.masters[i])
     }
-    s.cmd(["attr","stackError","aria-busy","${run.checking}"])
-    s.text("stackError",message)
-    if !run.problem_id.is_empty() && run.problem_id!=s.selected {
+    let paused = !s.paused_check.is_empty()
+    let scanning = run.checking && !paused
+    s.cmd(["attr","stackError","aria-busy","$scanning"])
+    if paused {
+        s.text("stackError","Checks paused at frame ${s.position(s.checking)+1}.")
+        s.text("inspectFailure","Resume checks")
+        s.flag("inspectFailure","hidden",false)
+    } else { s.text("stackError",message) }
+    if !paused && !run.problem_id.is_empty() && run.problem_id!=s.selected {
         s.failed_id=run.problem_id.clone()
         s.text("inspectFailure","Review frame ${s.position(run.problem_id)+1}")
         s.flag("inspectFailure","hidden",false)
@@ -493,6 +499,7 @@ pub fn Editor.review(mut s: Editor) {
 
 priv fn Editor.preview_frame(mut s: Editor) {
     if !s.task.is_empty() { s.cancel() }
+    s.paused_check = ""
     s.shown = ""
     s.flag("preview","hidden",true)
     let i = s.position(s.selected)
@@ -516,6 +523,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     let i = s.position(s.checking)
     if !s.reviewing || i >= s.frames.len() { return }
     let meta = std.json.decode<Vec<f64>>(field(header.lines(),0)) ?? []
+    s.frames[i].identity_pending = false
     if key=="sourceKey" {
         if error.is_empty() && header.len()==64 { s.frames[i].digest=header.clone() }
     } else if meta.len() >= 10 && error.is_empty() {
@@ -543,13 +551,24 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         s.frames[i].meta.clear()
         s.frames[i].digest=""
         if s.frames[i].id == s.pin { s.pin = "" }
-        // An unsupported exposure can still be excluded and saved. Do
-        // one bounded, decode-free read. Never retry a failed hash here.
-        s.recap()
-        s.job("sourceKey","Checking file identity…",[s.frames[i].clone()],0,"","source-key")
+        s.check_identity(i)
         return
     }
+    s.next_check(key)
+}
+
+// An unreadable exposure still needs a digest before saving its exclusion.
+// Only cancellation leaves a read pending. A failed hash must not loop.
+priv fn Editor.check_identity(mut s:Editor,i:u64) {
+    s.frames[i].identity_pending=true
+    s.checking=s.frames[i].id.clone()
+    s.recap()
+    s.job("sourceKey","Checking file identity…",[s.frames[i].clone()],0,"","source-key")
+}
+
+priv fn Editor.next_check(mut s:Editor,key:str) {
     for j in 0..s.frames.len() {
+        if s.frames[j].identity_pending { s.check_identity(j); return }
         if s.frames[j].meta.is_empty() && s.frames[j].error.is_empty() {
             // A validation pass can contain hundreds of files. Refresh
             // the plot in groups while still reporting each checked file.
@@ -654,6 +673,18 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     let action = id.clone()
     if kind=="click" && id=="integrate" && s.retry_report {
         action=if s.corrected_report { "calibratedReport" } else { "alignmentReport" }
+    }
+    // A failed stack can name an included light while a skipped
+    // file still needs an identity check. Honor the visible action.
+    if kind=="click" && id=="inspectFailure" && s.failed_id.is_empty() && !s.paused_check.is_empty() {
+        if !s.task.is_empty() { return true }
+        if s.paused_check=="review" { s.preview_frame() }
+        else {
+            // Keep the selected preview, zoom and reference in place.
+            s.paused_check=""
+            s.next_check("resume")
+        }
+        return true
     }
     if kind == "click" && (key == "workspace" || id == "stackSummary" || id=="inspectFailure") {
         let pane = if id == "stackSummary" { 2u64 } else { std.num.parse_u64(field(parts,1)) ?? 0 }

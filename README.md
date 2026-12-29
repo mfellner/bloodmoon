@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.11 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.13 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -42,7 +42,7 @@ The web app needs JavaScript and WebAssembly. Mixed formats and other methods ta
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-This checkout targets the [local test candidate](tracking/local-candidate.md) for Blood Moon 0.4.13 (build 61). The download below installs [preview 0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) (build 41) from source. Both builds use local signatures. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+[Blood Moon 0.4.13](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) (build 62) is a source preview. Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -60,13 +60,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.11 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.11.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.13 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.13.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.11" &&
+cd "$HOME/Downloads/bloodmoon-0.4.13" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -234,6 +234,8 @@ To remove poor exposures from the current selection, choose a metric and enter a
 Select an exposure to see its star count, median sky, estimated major-axis FWHM and eccentricity. These measurements use the mono plane or the green channel of RGB. The display stretch has no effect on the scores. A dash means insufficient signal. On Mac, click **Stars ›** beside the filmstrip to cycle through measurements for five neighboring frames. In the web editor, use **Compare frames** and select a bar to inspect its image.
 
 Check each role before stacking. Filenames with separate **dark**, **flat** or **bias** tokens get suggested roles. Combine matching raw darks with your lights. A dark already includes bias. When no dark is included, the bias is subtracted from the lights instead. Flats are bias-corrected if possible and normalized per channel. Leave already calibrated exposures as lights and omit calibration files.
+
+In the web editor, **Cancel** pauses frame checks. **Resume checks** continues from the paused frame. You can also select another frame to preview it and continue checking the list. Finish the checks before saving a session, including for files you excluded.
 
 On Mac or the web, open **Stack** and add files or a folder. **Save** in Session downloads or writes a small `.bmoon` file with the list order, selection, exclusions, reference, integration settings, zoom, position and any locked preview stretch. Older sessions open at Fit. In the web editor, change **Preview stretch** in **Session & folder import** to release the lock and switch between automatic and linear previews. To resume, add the same exposures and choose **Restore**. New sessions verify file contents as well as filename, size, modification time and frame index. Include the excluded files too. If an older session opens by name and date, check the originals and save again. On Mac you can pause or cancel the file checks. Keep the originals and save developed images and recipes separately.
 

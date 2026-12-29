@@ -23,6 +23,10 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
+## Source preview · 0.4.13 build 62
+
+Max requested publication of the hands-on candidate after [BM-052 recovery](web-ux.md#bm-052--resume-frame-checks). Use the [release checklist](../docs/releasing.md) for this checkpoint. Retain the [earlier local kit](local-candidate.md), the installed build for rollback and all failed evidence. No unsigned or ad-hoc binary distribution. The [frozen register](v1-acceptance.md) remains at 116/131 with 15 open, including all four final gates.
+
 ## Hands-on testing · 0.4.13 build 61
 
 Max prioritized a [local test candidate](local-candidate.md) on 29 December 2026. Preserve the [frozen register](v1-acceptance.md) and all previous measurements. Start from the integrated `8aab96b` source. Test a separate bundle, its exact CLI and local site. Keep the installation, remote repository and production site unchanged. Prioritize issues that block safe use before returning to field work.
@@ -45,7 +49,7 @@ Local checks also include [three editor passes](editor-controls.md), [cross-midn
 
 [Canon CR2 and M17](m17.md) cover full-size raw detector counts, calibrated means and a held-out split. Next register independent stars, measure photometric and color residuals and repeat the complete workflow five times.
 
-## Last verified preview · 0.4.11 build 41
+## Prior preview · 0.4.11 build 41
 
 The [31-frame trial](holomon.md#pause-during-calibration-and-noise-estimation) covers cancellation within calibration and noise estimation. The [mobile Cancel check](web-ux.md#keep-cancel-in-one-place) covers a ten-file stack, retry and byte-identical download. Measure the complete night, real registration and 61 MP browsing before closing the responsiveness target.
 

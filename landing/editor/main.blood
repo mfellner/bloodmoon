@@ -6,6 +6,7 @@ pub struct File {
     size: u64 = 0
     modified: str = ""
     digest: str = ""
+    identity_pending: bool = false
     bayer: bool = false
     overview: bool = false
     section: Vec<u64> = []
@@ -72,6 +73,7 @@ pub struct Editor {
     failed_id: str = ""
     reviewing: bool = false
     checking: str = ""
+    paused_check: str = ""
     shown: str = ""
     pin: str = ""
     align: str = "shift"

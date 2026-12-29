@@ -36,7 +36,11 @@ pub fn Editor.session_action(mut s: Editor, id: str) {
     }
     let text=session_text(saved)
     for digest in saved.digests {
-        if digest.is_empty() { s.status("Wait for previews to finish. Retry or remove unreadable frames before saving.",true); return }
+        if digest.is_empty() {
+            if !s.paused_check.is_empty() { s.status("Resume checks before saving the session.",true) }
+            else { s.status("Wait for previews to finish. Retry or remove unreadable frames before saving.",true) }
+            return
+        }
     }
     if relink(text,saved.keys,saved.digests,true).is_none() {
         s.status("Check the selected frame, reference and file identities before saving.",true)

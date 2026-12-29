@@ -156,7 +156,6 @@ priv fn Editor.recover(mut s: Editor, key: str) {
         s.cmd(["release",move id])
         s.opening = File {}
     }
-    if s.reviewing && key=="review" { s.text("stackError","Preview cancelled. Select a frame to try again.") }
 }
 
 pub fn Editor.cancel(mut s: Editor) {
@@ -169,7 +168,10 @@ pub fn Editor.cancel(mut s: Editor) {
     s.task = ""
     s.lock(false)
     s.flag("cancel","hidden",true)
-    if key=="validate" || key=="sourceKey" || (s.reviewing && (key=="report" || key=="stack")) { s.recap() }
+    if s.reviewing && (key=="review" || key=="validate" || key=="sourceKey") {
+        s.paused_check=key.clone()
+        s.recap()
+    } else if s.reviewing && (key=="report" || key=="stack") { s.recap() }
     s.status("Cancelled")
 }
 

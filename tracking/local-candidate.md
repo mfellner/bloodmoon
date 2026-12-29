@@ -1,5 +1,9 @@
 # Local test candidate · 0.4.13 build 61
 
+## Superseding publication request
+
+At 22:38 UTC on 29 December 2026 Max requested a public source prerelease after a [frame check recovery correction](web-ux.md#bm-052--resume-frame-checks). Use 0.4.13 build 62 and the [release process](../docs/releasing.md). The path and fingerprints below describe the unchanged build 61 kit. In that earlier kit, selecting another frame will restart a cancelled check even if the message still says “Checking”. Select a damaged file again or remove it from the list if its missing identity blocks Save. Build 62 offers **Resume checks**.
+
 ## Handoff priority
 
 Max requested hands-on testing on 29 December 2026 at 22:20 UTC. Prepare the separate local app, headless tool and web editor from `8aab96bf745ede92594ff8c308a23e4220377b2c` before new dataset searches or tuning. Build 61 distinguishes this app from installed build 60. No installation, publishing, pushes or CI. Preserve unsaved windows and user edits. Keep the [frozen count](v1-acceptance.md), failed evidence, scientific thresholds and [release requirements](../docs/releasing.md) intact. This is a local preview. It carries no stable approval.
