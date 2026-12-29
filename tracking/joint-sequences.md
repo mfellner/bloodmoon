@@ -337,3 +337,17 @@ Repeat `node tests/field.cjs INPUT CLI joint-METHOD` for each 60-light method. C
 | `trim` | 29.46 / 7.357 | 43.89 / 6.849 |
 | `max` | 30.84 / 7.351 | 43.59 / 6.846 |
 | `rejection` | 29.32 / 7.857 | 41.32 / 7.350 |
+
+## BM-087 · Separate rotated field
+
+**Freeze before retrieval, 29 December 2026.** [The seven positions and identifiers](joint-rotated.json) are from [ESA Hubble TAP](https://hst.esac.esa.int/tap-server/tap/) `ehst.archive`, `obs_type='HST'`, WFC3/IR. The [WFC3 distortion guide](https://hst-docs.stsci.edu/wfc3dhb/chapter-4-wfc3-images-distortion-correction-and-astrodrizzle/4-1-wfc3-geometric-distortion) describes using 47 Tuc as a calibration field. These HST pointings are centered about 0.1° from the earlier close group. Use individual [MAST](https://mast.stsci.edu/) `_flt.fits` products. Do not fetch a drizzled mosaic. Use the first 1, 3 and 2 F160W exposures longer than 350 s in visits 04, 08 and 09 of 11931, ordered by start time then ID. Visit 04 supplies the reference. Choose the closest F110W exposure over 100 s from 11453 to (5.616°, −72.068°) in the tangent plane, earliest on ties. The fields are centered within a few arcseconds across the three visits. This tests substantial rotation with more common area than in local 97. Proper motions, crowding and guide-star pointing error can still limit cross-identification. No new parameter fitting on these observations.
+
+Keep local 97 [geometry, alignment, sampling, quality, timing and comparison rules](#local-97--independent-visits-frozen-before-retrieval) intact. Use CLI `ae3b848e464a99b830a8e2b335f2ad5fc814b96d3f0d8d803c48ec9aed8a771c`. The [joint test](../tests/joint_trial.py) verifies the corrected header and the coordinate-free copy have identical pixels and compares both complete reports. Only the coordinate-free copies go to either engine for stacking. Mask the potential patterns and ties in every detector for geometry and common photometry. Keep the same arrays for the affine and spline controls. Check the original file hashes before and after each stage. The optional geometry screen does not replace the five paired trials.
+
+```sh
+python3 tests/joint_trial.py "$cli" "$siril" "$cache" "$receipts" --split rotated --stage sources --fetch
+python3 tests/joint_trial.py "$cli" "$siril" "$cache" "$geometry" --split rotated --stage geometry
+python3 tests/joint_trial.py "$cli" "$siril" "$cache" "$paired" --split rotated
+```
+
+On the original five-image development control the revised harness reproduced the four passes and 192 positive common stars. On the original six-image holdout it reproduced three failing lights and only 93 common stars. The solved and coordinate-free reports matched on both sets. Both wrong-proposal and wrong-prefix controls failed before scoring. The measurement harness now terminates the measured process group on timeout, with the original 60 s cap and no change to the command.

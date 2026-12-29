@@ -26,6 +26,18 @@ def products(split):
         rows,pairs=tucanae.manifest(split)
         ids=[pairs[0][0]]+[item[1] for item in pairs]+[pairs[0][2]]
         return [next(r for r in rows if r['id']==name) for name in ids]
+    if split=='rotated':
+        path=tucanae.BASE/'joint-rotated.json'
+        assert omega.sha(path)=='77b9393a4168be43b445829d24e8d0c6c31e526a77eb8e053e8c5f21790d311c'
+        rows=json.loads(path.read_text())
+        prior={r['id'] for s in ('development','validation') for r in tucanae.manifest(s)[0]}
+        prior.update(r['id'] for r in products('validation'))
+        assert len(rows)==len(set(r['id'] for r in rows))==7
+        assert prior.isdisjoint(r['id'] for r in rows)
+        assert [r['proposal'] for r in rows]==[11931]*6+[11453]
+        assert [r['band'] for r in rows]==['F160W']*6+['F110W']
+        assert np.all(np.diff([r['mjd'] for r in rows[:-1]])>0)
+        return rows
     path=tucanae.BASE/'joint-holdout.json'
     assert omega.sha(path)==LOCK
     rows=json.loads(path.read_text())
@@ -206,16 +218,35 @@ def experiment(cli,siril,dets,root,n):
     return checks
 
 
+def geometry(cli,dets):
+    # The joint estimator is coordinate free. With a solved input the
+    # fitted model, chosen identities and residuals should be identical.
+    plain=[folder/'input.fit' for folder,*_ in dets]
+    solved=[folder/'solved.fit' for folder,*_ in dets]
+    before=list(map(omega.sha,plain+solved))
+    for mode in ('joint-field','joint-pairs'):
+        assert js.report(cli,mode,plain)==js.report(cli,mode,solved),mode
+    print('Solved and unsolved reports identical',flush=True)
+    corners=set()
+    tests=joint_fields.assess(cli,dets,corners)
+    ties=js.report(cli,'joint-pairs',plain)
+    stars,_=common(dets,ties)
+    assert before==list(map(omega.sha,plain+solved))
+    return dict(geometry=all(tests),corners=len(corners)==4,common_stars=len(stars)>=100)
+
+
 def main():
     if not __debug__:raise RuntimeError('Assertions required')
     arg=argparse.ArgumentParser(description=__doc__)
     for key in ('cli','siril','cache','out'):
         arg.add_argument(key,type=Path)
-    arg.add_argument('--split',choices=['development','validation'],default='development')
+    arg.add_argument('--split',choices=['development','validation','rotated'],default='development')
+    arg.add_argument('--stage',choices=['sources','geometry','paired'],default='paired')
     arg.add_argument('--fetch',action='store_true')
     a=arg.parse_args()
     rows=products(a.split)
-    known=tucanae.BASE/('tucanae-sha256.json' if a.split=='development' else 'joint-holdout-sha256.json')
+    table={'development':'tucanae','validation':'joint-holdout','rotated':'joint-rotated'}
+    known=tucanae.BASE/(table[a.split]+'-sha256.json')
     cli,siril,cache,root=(p.resolve() for p in (a.cli,a.siril,a.cache,a.out))
     print('CLI',omega.sha(cli),'Siril',omega.sha(siril),'group',a.split,flush=True)
     root.mkdir()
@@ -224,8 +255,13 @@ def main():
         hashes=tucanae.fetch_products(cache,rows,a.fetch,known)
         (root/'hashes.json').write_text(json.dumps(hashes,indent=2)+'\n')
         try:
+            if a.stage=='sources':
+                return
             detectors=extract(cache,rows,root/'sources')
-            checks=experiment(cli,siril,detectors,root,5 if a.split=='validation' else 1)
+            if a.stage=='geometry':
+                checks=geometry(cli,detectors)
+            else:
+                checks=experiment(cli,siril,detectors,root,1 if a.split=='development' else 5)
             (root/'checks.json').write_text(json.dumps(checks,indent=2)+'\n')
             print('Failed checks',[k for k,v in checks.items() if not v],flush=True)
             assert all(checks.values())

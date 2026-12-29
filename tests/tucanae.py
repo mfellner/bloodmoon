@@ -38,7 +38,7 @@ def verify(p,r):
     with fits.open(p,memmap=False) as hd:
         hd.verify('exception')
         h=hd[0].header
-        assert h['ROOTNAME'].lower()==r['id'] and h['PROPOSID']==11677
+        assert h['ROOTNAME'].lower()==r['id'] and h['PROPOSID']==r.get('proposal',11677)
         assert h['INSTRUME']=='WFC3' and h['DETECTOR']=='IR' and h['FILTER']==r['band']
         assert abs(h['EXPTIME']-r['seconds'])<1.1 and abs(h['EXPSTART']-r['mjd'])<.0001
         for ext in hd:
@@ -64,7 +64,8 @@ def fetch_products(cache,rows,fetch,known):
     receipts={}
     for r in rows:
         key=r['id']
-        assert len(key)==9 and key.isascii() and key.isalnum() and key.startswith('ib6v')
+        prefix={11677:'ib6v',11931:'ibbw',11453:'iabf'}[r.get('proposal',11677)]
+        assert len(key)==9 and key.isascii() and key.isalnum() and key.startswith(prefix)
         p=cache/(key+'_flt.fits')
         if fetch and not p.exists():
             if shutil.disk_usage(cache).free<9*1024**3:

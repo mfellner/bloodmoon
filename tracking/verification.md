@@ -728,3 +728,7 @@ The [six nonpositive sites](m31.md#signed-samples-at-the-lower-edge--bm-037-and-
 ### BM-081 · Stop after failed development screen
 
 At `1c6955a` the [two development candidates](tucanae.md#bm-081--development-decision) both failed (job 10048). Kept source, inputs, verdict and raw metrics. The incumbent is unchanged. Current count stays 110/131. While the fourth and fifth matched M31 pairs run, check BM-087 against the [failed six-visit holdout](joint-sequences.md#local-97--reserved-visit-outcome). No further M17 or pair-profile exploration.
+
+### BM-087 · Lock the rotated field
+
+Jobs 10075–10080 on `ac9e979` added the [rotated-field receipt and geometry checks](joint-sequences.md#bm-087--separate-rotated-field). Preserved the failed six-image case. The four development lights still pass. Next verify native FLT downloads for the disjoint field, then geometry. Keep timed comparisons separate from the M31 jobs.

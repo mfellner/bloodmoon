@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import warnings
 
 from astropy.io import fits
@@ -15,6 +14,7 @@ from scipy import ndimage
 
 import field
 import field_stack
+from lco import timed_group
 import omega
 
 SCRIPT="""requires 1.4.0
@@ -28,13 +28,14 @@ stack r_field rej 3 3 -nonorm -out=average
 
 
 def measure(cmd,folder):
-    p=subprocess.run(['/usr/bin/time','-l',*cmd],cwd=folder,capture_output=True,timeout=60)
-    log=p.stdout.decode(errors='replace')+p.stderr.decode(errors='replace')
-    (folder/'trial.log').write_text(log)
+    path=folder/'trial.log'
+    with path.open('xb') as f:
+        code=timed_group(cmd,folder,f,60)
+    log=path.read_text(errors='replace')
     seconds=float(re.findall(r'([.0-9]+) real',log)[-1])
     rss=int(re.findall(r'(\d+)\s+maximum resident set size',log)[-1])
-    if p.returncode:
-        if 'Light 2 · No reliable star signal.' in log and not (folder/'blood.fit').exists():
+    if code:
+        if re.search(r'Light \d+ · No reliable star signal\.',log) and not (folder/'blood.fit').exists():
             return dict(success=False,seconds=seconds,bytes=rss,reason='No registration')
         if 'Cannot perform star matching' in log and 'No image was registered' in log:
             return dict(success=False,seconds=seconds,bytes=rss,reason='No registration')
