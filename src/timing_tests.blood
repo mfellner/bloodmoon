@@ -1,0 +1,156 @@
+namespace bloodmoon
+
+test "UTC exposure midpoints retain nanoseconds across leap days and actual leap seconds" {
+    for pair in [
+        ["2023-12-31","2024-01-01"],["2024-01-31","2024-02-01"],
+        ["2024-02-28","2024-02-29"],["2024-02-29","2024-03-01"],
+        ["2100-02-28","2100-03-01"],["2000-02-28","2000-02-29"]
+    ] {
+        let .Some(a)=utc_start("${pair[0]}T23:59:59.999999999") else { assert false; return }
+        let .Some(b)=utc_start("${pair[1]}T00:00:00Z") else { assert false; return }
+        let dt=elapsed_minutes(a,b) ?? { assert false; return }
+        assert std.f64.abs(dt*60.0-0.000000001)<0.000000000000001
+        assert elapsed_minutes(b,a).is_none() && elapsed_minutes(a,a).is_none()
+    }
+    let a=utc_start("2016-12-31T23:59:59Z") ?? { assert false; return }
+    let b=utc_start("2016-12-31T23:59:60Z") ?? { assert false; return }
+    let c=utc_start("2017-01-01T00:00:00Z") ?? { assert false; return }
+    assert b.seconds==a.seconds+1 && c.seconds==a.seconds+2 && c.seconds==57754*86400+27
+    assert utc_start("2024-01-01T23:59:60").is_none()
+    assert utc_start("2016-12-31T23:58:60").is_none()
+    assert utc_start("2024-02-29T01:02:03.1234567894").is_none()
+    assert utc_start("1971-12-31T23:59:59").is_none()
+    let file=blank(1,1,1)
+    file.cards=[sky_card("DATE-OBS","'2016-12-31T23:59:59.5'"),sky_card("EXPTIME","3.000000001")]
+    let clock=motion_clock(file) ?? { assert false; return }
+    assert clock.seconds==c.seconds && clock.ticks==1
+    assert review_clock(review_observation(file))==.Some(clock)
+    file.cards.push(sky_card("TIME-OBS","'23:59:59.500Z'"))
+    assert motion_clock(file)==.Some(clock)
+    file.cards.push(sky_card("EXPOSURE","3.0"))
+    assert motion_clock(file).is_none()
+    assert review_clock(review_observation(file)).is_none()
+}
+
+priv fn target_sample(stamp:str,seconds:str,x:u64,y:u64) -> Frame {
+    let frame=blank(128,112,1)
+    frame.cards=[sky_card("DATE-OBS","'$stamp'"),sky_card("EXPTIME",seconds)]
+    for j in y-1..=y+1 {
+        for i in x-1..=x+1 { frame.data[j*frame.w+i]=if i==x && j==y { 40.0 } else { 10.0 } }
+    }
+    move frame
+}
+
+test "UTC marks and retry keep the original frame order through a pinned reference and a gap" {
+    provide { FilePublication,std.sys.MemFs,ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let paths:Vec<str>=["/one.fit","/bad.fit","/three.fit","/four.fit"]
+        save(paths[0],target_sample("2024-02-29T23:59:37.125","5.75",35,70),false)?
+        save(paths[1],target_sample("2024-02-30T00:00:00","10",52,60),false)?
+        save(paths[2],target_sample("2024-03-01T00:01:07.75","4.5",53,61),false)?
+        save(paths[3],target_sample("2024-03-01T00:02:09","2",65,55),false)?
+        add_exposures(mut s.review,paths)?
+        s.review.w=128
+        s.review.h=112
+        s.review.motion="10,-5"
+        s.review.reference=2
+        s.review.rows[1].included=false
+        s.align=.Track(0.0,0.0)
+        s.mode=0
+        edit_selection(mut s.review,.RateUnit(true))
+        assert s.review.motion=="0,0" && s.review.other_motion=="10,-5"
+        edit_selection(mut s.review,.Target(35.5/128.0,70.5/112.0))
+        assert s.review.anchor=="35,70"
+        s.review.current=3
+        edit_selection(mut s.review,.Target(65.5/128.0,55.5/112.0))
+        let dx=s.review.motion.clone()
+        assert mark_step(s.review,2)==.Some(1.5)
+        let q=frame_request(s.review,s.align,.Preview,2)
+        assert q.target==.Some((53.0,61.0))
+        edit_selection(mut s.review,.RateUnit(false))
+        assert s.review.motion=="10,-5"
+        edit_selection(mut s.review,.RateUnit(true))
+        assert s.review.motion==dx
+        let text=selection_text(s)?
+        assert text.contains("track-utc:")
+        s.review=Review {}
+        add_exposures(mut s.review,[paths[3].clone(),paths[2].clone(),paths[1].clone(),paths[0].clone()])?
+        resume_session(mut s,text)?
+        assert s.review.timed && s.review.anchor=="35,70" && s.review.motion==dx
+        assert s.review.current==3 && s.review.reference==2 && !s.review.rows[1].included
+        assert (try resume_session(mut s,text.replace("track-utc:","track-hour:"))) is .Err(.Mismatch)
+        edit_selection(mut s.review,.Include(1))
+        action(mut s,.Integrate)?
+        assert s.job.order==[0,1,2,3]
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data==old && s.review.suspect==.Some(1) && s.review.notice.contains("UTC")
+        assert s.review.current==3 && s.review.reference==2
+        edit_selection(mut s.review,.Include(1))
+        action(mut s,.Integrate)?
+        assert s.job.order==[0,2,3]
+        tick_stack(mut s)
+        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+        assert s.job.paused
+        let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+        assert !s.job.active && s.frame.data==old
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.w==128 && s.frame.data[70*128+35]==40.0
+        assert s.review.reference==2 && s.review.current==3
+    }
+}
+
+test "Direct reductions and streaming agree across timing failures and retries" {
+    let a=target_sample("2024-02-29T23:59:37.125","5.75",35,70)
+    let b=target_sample("2024-03-01T00:01:07.75","4.5",53,61)
+    let c=target_sample("2024-03-01T00:02:09","2",65,55)
+    for spec in ["12,-6","12,-6,35,70"] {
+        let mode=timed_motion(spec)?
+        let stream=RunningMean {alignment:mode}
+        stream.add(a.clone())?
+        assert stream.reference.image.is_none()
+        assert (try stream.add(blank(128,112,1))) is .Err(.Timing(2))
+        stream.add(b.clone())?
+        assert (try stream.add(b.clone())) is .Err(.ClockOrder(3))
+        assert (try stream.add(a.clone())) is .Err(.ClockOrder(3))
+        if mode is .Timed(_,_,.Some(_)) {
+            let lost=blank(128,112,1)
+            lost.cards=c.cards.clone()
+            assert (try stream.add(move lost)) is .Err(.LostTarget(3))
+        }
+        stream.add(c.clone())?
+        let expected=stack([a.clone(),b.clone(),c.clone()],mode,"mean")?
+        let actual=stream.finish()?
+        assert actual.data==expected.data && actual.data[70*128+35]==40.0
+        assert (try stack([a.clone(),b.clone(),b.clone()],mode,"mean")) is .Err(.ClockOrder(3))
+    }
+}
+
+test "Fractional target displacement uses exposure midpoints, including the 2016 UTC insertion" {
+    let a=target_sample("2016-12-31T23:59:58.123456789","1.000000001",30,65)
+    let b=target_sample("2017-01-01T00:00:00.234567890","2.125",30,65)
+    let c=target_sample("2017-01-01T00:03:00.375","0.625",50,55)
+    let track=start_track(a,.None)?
+    // 1.876543211 s to the leap second + 1 leap + .234567890 s,
+    // then the difference of the two half exposures.
+    let dt=3.6736111005/60.0
+    let shift=next_track(mut track,b,12.875,-8.1875,.None,2)?
+    assert std.f64.abs(shift.dx-12.875*dt)<0.000000001
+    assert std.f64.abs(shift.dy+8.1875*dt)<0.000000001
+    let first=review_observation(a)
+    let mid=motion_step(true,1,first,review_observation(b)) ?? { assert false; return }
+    let end=motion_step(true,2,first,review_observation(c)) ?? { assert false; return }
+    let rate=target_rate("30,65",end,50,55,true) ?? { assert false; return }
+    let (x,y)=prediction(rate,"30,65",mid) ?? { assert false; return }
+    let ratio=3.6736111005/183.0640432105
+    assert std.f64.abs(x-30.0-20.0*ratio)<0.000001 && std.f64.abs(y-65.0+10.0*ratio)<0.000001
+    for invalid in ["2017-01-01T00:00:60Z","2017-01-01T00:00:00.","2017-01-01T00:00:00.Z"] {
+        assert utc_start(invalid).is_none()
+    }
+    let f=blank(1,1,1)
+    for seconds in ["NaN","-1","1E999","inf","0.0"] {
+        f.cards=[sky_card("DATE-OBS","'2024-06-03T20:01:02'"),sky_card("EXPTIME",seconds)]
+        assert motion_clock(f).is_none()
+    }
+}

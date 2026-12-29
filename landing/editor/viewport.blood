@@ -181,16 +181,15 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
             if m.len() < 2 { return }
             let px = std.num.clamp(num(e,5)*m[0],0.0,m[0]-1.0).to_u64()
             let py = std.num.clamp(num(e,6)*m[1],0.0,m[1]-1.0).to_u64()
-            let k: u64 = 0
-            for i in 0..at { if s.frames[i].on && s.frames[i].role == "L" { k+=1 } }
-            if k == 0 {
+            let step=s.motion_interval(at) ?? { s.status("Check UTC times and exposure order.",true); return }
+            if step == 0.0 {
                 s.anchor = "$px,$py"
                 s.value("startTarget",s.anchor)
                 s.status("Start at $px,$py · mark the same object on a later light.")
             } else {
-                s.motion = target_rate(s.anchor,k,px,py) ?? { s.status("Mark the first included light first.",true); return }
+                s.motion = target_rate(s.anchor,step,px,py,s.timed) ?? { s.status("Mark the first included light first.",true); return }
                 s.value("motion",s.motion)
-                s.status("Motion · ${s.motion} px per light.")
+                s.status("Motion · ${s.motion} ${motion_label(s.timed)}.")
             }
             s.recap()
         } else if s.reviewing || s.tab != "measure" {

@@ -113,6 +113,6 @@ priv fn mapped_sky(f:Frame,op:str,left:u64,top:u64,w:u64,h:u64) -> Vec<str> {
 // Only registration on fixed stars establishes the reference sky grid.
 // The combined image cannot claim a single exposure time or UTC date.
 priv fn stacked_sky(f:Frame,align:Alignment,mode:str) -> Vec<str> {
-    if (align is .Off) || (align is .Track(_,_)) || (align is .Follow(_,_,_,_)) { return [] }
+    if (align is .Off) || moving(align) { return [] }
     mapped_sky(f,if mode=="drizzle" { "drizzle" } else { "crop" },0,0,f.w,f.h)
 }

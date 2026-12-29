@@ -15,7 +15,7 @@ priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.
     if s.job.active || n<2 || first>=s.review.rows.len() { fail .Empty }
     if (s.align is .JointField) && n<3 { fail .Arguments }
     if !s.review.rows[first].included || s.review.rows[first].role!="L" { fail .Mismatch }
-    if (s.align is .Off) || (s.align is .Track(_,_)) || (s.align is .Follow(_,_,_,_)) { fail .Arguments }
+    if (s.align is .Off) || moving(s.align) { fail .Arguments }
     let j=StackJob {active:true,mode:"Alignment report",lights:n,stream:RunningMean {alignment:s.align}}
     j.report.target=sidecar_target(s,path)?
     for k in 0..s.review.rows.len() {

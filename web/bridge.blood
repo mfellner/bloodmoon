@@ -105,6 +105,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
 
 priv fn web_alignment(name: str) -> Alignment fails { Problem } {
     if name=="off" { return .Off }
+    if name.starts_with("track-utc:") { return timed_motion(name[10..name.len()].clone().replace(":",","))? }
     if name.starts_with("track:") { return motion(name[6..name.len()].clone().replace(":",","))? }
     report_method(name)?
 }
@@ -143,7 +144,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         if tiled is .Some(f) { return f }
     }
     let incremental = multiple && parts.len()==2 && stream_mean(parts[0],align) &&
-        !(align is .Track(_,_)) && !(align is .Follow(_,_,_,_))
+        !moving(align)
     stream.alignment=align
     while pos < data.len() {
         if pos+4 > data.len() || frames.len()+stream.count >= 32 { fail .Size }
@@ -360,7 +361,7 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
     if lines[0] == "inspect" {
         let q = measure_quality(f,.Some(m))
         let flat = flat_metrics(f)
-        let obs = std.json.encode(observation(f))
+        let obs = std.json.encode(review_observation(f))
         let digest=source_digest(data)?
         info = "${info[0..info.len()-1].clone()},${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(f)}\n$digest"
         if !(sensor_pattern(f) ?? "").is_empty() { info.push("\nbayer") }
@@ -406,6 +407,8 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
 priv fn web_error(err:Problem) -> str {
     if err == .Arguments { return "Check the operation, values and units." }
     if err == .Rotation { return "Rotation or scale changed. Choose Rotation + scale." }
+    let motion=motion_failure(err)
+    if motion!=0 { return "registration=$motion\n${explain(err)}" }
     if err is .Registration(number,turned) {
         let reason=if turned { "Choose Rotation + scale." } else { "No reliable star signal. Check this light or exclude it and retry." }
         return "registration=$number\n$reason"

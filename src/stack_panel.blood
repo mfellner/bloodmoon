@@ -183,14 +183,18 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     }
                 }
                 if s.align is .Track(_,_) {
-                    label(mut v,"rateTitle","Shift per light · X,Y",11.0,MUTED,ui.FACE_MEDIUM)
+                    v.row("rateUnit",ui.Box { h:.Fixed(30.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+                        segment(mut v,"perLight","Per light",.Review(.RateUnit(false)),!s.review.timed)
+                        segment(mut v,"perMinute","Per min (UTC)",.Review(.RateUnit(true)),s.review.timed)
+                    }
+                    label(mut v,"rateTitle","Shift X,Y in pixels",11.0,MUTED,ui.FACE_MEDIUM)
                     field(mut v,"Motion X,Y",s.review.motion,4)
-                    label(mut v,"anchorTitle","First position · optional",11.0,MUTED,ui.FACE_MEDIUM)
+                    label(mut v,"anchorTitle","First position X,Y · optional",11.0,MUTED,ui.FACE_MEDIUM)
                     field(mut v,"Start X,Y",s.review.anchor,6)
                     if !s.review.anchor.is_empty() { button(mut v,"clearTarget","Use constant drift",.Field(6,""),false) }
                 }
                 let hint = match s.align {
-                    .Track(_,_) | .Follow(_,_,_,_) => "Click target on first and last light."
+                    .Track(_,_) | .Follow(_,_,_,_) | .Timed(_,_,_) => "Mark the first and last positions."
                     .Subpixel => "Refine shifts with star centroids."
                     .Shift => "Match stars shifted between frames."
                     .Correlation => "Faint fields · shifts up to 64 px."
@@ -253,7 +257,8 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
         v.rect("summaryInset",ui.Box {h:.Fixed(8.0)})
         if count > 0 {
             let alignment = stack_alignment(s.align)
-            let summary = "${alignment_title(alignment)} · ${method_title(stack_mode(s.mode))}"
+            let title=if alignment=="track" && s.review.timed { "Target · UTC" } else { alignment_title(alignment) }
+            let summary = "$title · ${method_title(stack_mode(s.mode))}"
             label(mut v,"summary",summary,12.0,INK,ui.FACE_MEDIUM)
             if total > 0.0 { label(mut v,"duration","Exposure · ${duration_label(total)}",11.0,MUTED,ui.FACE_MONO) }
         }

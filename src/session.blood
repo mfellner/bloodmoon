@@ -121,7 +121,7 @@ priv fn read_session(text: str, keys: Vec<str>) -> Option<Session> {
     if verified && rows[4].len()!=n { return .None }
     if !methods.contains(h[2]) { return .None }
     if !aligns.contains(h[1]) {
-        if !h[1].starts_with("track:") || !valid_motion(h[1][6..h[1].len()].clone()) { return .None }
+        if !track_header(h[1]) || !valid_motion(track_values(h[1])) { return .None }
     }
     let at = std.num.parse_u64(h[3]) ?? n
     let pin = std.num.parse_u64(h[4]) ?? n+1
@@ -726,6 +726,68 @@ test "strict date groups require matching metadata and complete per-date sets" {
     assert q.masters == m
 }
 
+// Keep the integral clock separate from subsecond ticks. Subtract the
+// two times before converting to minutes, even across a UTC day boundary.
+@derive(Copy, Eq)
+pub struct MotionClock {
+    seconds:u64=0
+    ticks:u64=0
+}
+
+pub fn elapsed_minutes(a:MotionClock,b:MotionClock) -> Option<f64> {
+    if b.seconds<a.seconds || (b.seconds==a.seconds && b.ticks<=a.ticks) { return .None }
+    let fraction=(b.ticks.to_f64()-a.ticks.to_f64())/2000000000.0
+    .Some(((b.seconds-a.seconds).to_f64()+fraction)/60.0)
+}
+
+// Review metadata is ephemeral. Never serialize a computed instant
+// into the project or use it as a substitute for the source fingerprint.
+pub fn review_clock(obs:Vec<str>) -> Option<MotionClock> {
+    if obs.len()!=12 { return .None }
+    let seconds=std.num.parse_u64(obs[10]) ?? { return .None }
+    let ticks=std.num.parse_u64(obs[11]) ?? { return .None }
+    if ticks>=2000000000 { return .None }
+    .Some(MotionClock {seconds,ticks})
+}
+
+pub fn motion_step(timed:bool,k:u64,first:Vec<str>,current:Vec<str>) -> Option<f64> {
+    if !timed { return .Some(k.to_f64()) }
+    let origin=review_clock(first) ?? { return .None }
+    let now=review_clock(current) ?? { return .None }
+    if k==0 { return .Some(0.0) }
+    elapsed_minutes(origin,now)
+}
+
+pub fn clock_issue(order:bool) -> str {
+    if order { "UTC midpoints must increase. Check order and duplicates." }
+    else { "Check UTC DATE-OBS and exposure in seconds, or use motion per light." }
+}
+
+pub fn track_name(timed:bool) -> str {
+    if timed { "track-utc" } else { "track" }
+}
+
+pub fn track_header(value:str) -> bool {
+    value.starts_with("track:") || value.starts_with("track-utc:")
+}
+
+pub fn track_values(value:str) -> str {
+    let n=if value.starts_with("track-utc:") { 10u64 } else { 6u64 }
+    if !track_header(value) { return "" }
+    value[n..value.len()].clone()
+}
+
+// Keep a separate draft for each rate. The reference pixel has the same
+// meaning in either mode, so switching units never changes the anchor.
+pub fn swap_rate(mut active:str,mut other:str) {
+    let old=std.mem.replace(mut active,std.mem.replace(mut other,""))
+    other=move old
+}
+
+pub fn motion_label(timed:bool) -> str {
+    if timed { "px per UTC minute" } else { "px per included light" }
+}
+
 pub fn track_settings(rate: str, anchor: str) -> str {
     if rate.split(",").len() != 2 || (!anchor.is_empty() && anchor.split(",").len() != 2) { return "" }
     if anchor.is_empty() { return rate.clone() }
@@ -738,22 +800,27 @@ pub fn track_fields(spec: str) -> (str,str) {
     ("${a[0]},${a[1]}","${a[2]},${a[3]}")
 }
 
-pub fn target_rate(anchor: str, ordinal: u64, x: u64, y: u64) -> Option<str> {
+pub fn target_rate(anchor: str, interval:f64, x:u64, y:u64, timed:bool=false) -> Option<str> {
     let pair = anchor.split(",")
-    if pair.len() != 2 || ordinal == 0 || !valid_motion(anchor) { return .None }
+    if pair.len() != 2 || !std.f64.is_finite(interval) || interval <= 0.0 || !valid_motion(anchor) { return .None }
     let x0 = std.num.parse_f64(pair[0]) ?? { return .None }
     let y0 = std.num.parse_f64(pair[1]) ?? { return .None }
-    let dx = (x.to_f64()-x0)/ordinal.to_f64()
-    let dy = (y.to_f64()-y0)/ordinal.to_f64()
+    let dx = (x.to_f64()-x0)/interval
+    let dy = (y.to_f64()-y0)/interval
+    if timed {
+        let rate="$dx,$dy"
+        if !valid_motion(rate) { return .None }
+        return .Some(move rate)
+    }
     .Some("${std.text.fmt_f64_fixed(dx,5)},${std.text.fmt_f64_fixed(dy,5)}")
 }
 
-pub fn prediction(rate: str, anchor: str, k: u64) -> Option<(f64,f64)> {
-    if anchor.is_empty() || !valid_motion(track_settings(rate,anchor)) { return .None }
+pub fn prediction(rate: str, anchor: str, interval:f64) -> Option<(f64,f64)> {
+    if !std.f64.is_finite(interval) || interval<0.0 || anchor.is_empty() || !valid_motion(track_settings(rate,anchor)) { return .None }
     let a = anchor.split(",")
     let d = rate.split(",")
-    let x = (std.num.parse_f64(a[0]) ?? 0.0)+k.to_f64()*(std.num.parse_f64(d[0]) ?? 0.0)
-    let y = (std.num.parse_f64(a[1]) ?? 0.0)+k.to_f64()*(std.num.parse_f64(d[1]) ?? 0.0)
+    let x = (std.num.parse_f64(a[0]) ?? 0.0)+interval*(std.num.parse_f64(d[0]) ?? 0.0)
+    let y = (std.num.parse_f64(a[1]) ?? 0.0)+interval*(std.num.parse_f64(d[1]) ?? 0.0)
     .Some((x,y))
 }
 

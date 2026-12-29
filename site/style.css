@@ -348,9 +348,10 @@ dialog .primary{width:100%;padding:11px}
 #workspacePane2>.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
 #workspacePane2>.pair label:has(select){position:relative}
 #workspacePane2>.pair label:has(select)::after{content:"";position:absolute;right:11px;bottom:18px;pointer-events:none;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#motionBox input{width:100%;min-width:0;height:39px}
 #workspacePane2>.pair select{appearance:none;height:39px;padding-right:24px;text-overflow:ellipsis}
 @media(max-width:850px),(pointer:coarse){
- #workspacePane2>.pair select,#workspacePane2 button{min-height:44px}
+ #workspacePane2>.pair select,#workspacePane2 button,#motionBox input,#startTarget{min-height:44px}
  #workspacePane2>.pair label:has(select)::after{bottom:20px}
 }
 @media(max-height:320px){
@@ -408,7 +409,7 @@ dialog .primary{width:100%;padding:11px}
  #main[style*="--split"]{grid-template-rows:min(var(--split),100% - 185px) minmax(0,1fr)!important}
  #main.stacking[style*="--split"]{grid-template-rows:min(var(--split),100% - 245px) minmax(0,1fr)!important}
 }
-#prediction{position:absolute;width:24px;height:24px;border:1.5px solid #6affdb;border-radius:50%;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;transform:translate(-50%,-50%);pointer-events:none}
+#prediction{position:absolute;left:var(--predicted-x);top:var(--predicted-y);width:24px;height:24px;border:1.5px solid #6affdb;border-radius:50%;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0009;transform:translate(-50%,-50%);pointer-events:none}
 #main:not(.stacking) #prediction{display:none}
 
 /* With the browser bars visible, a landscape phone can have less than

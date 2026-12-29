@@ -1,0 +1,146 @@
+namespace bloodmoon
+
+// FITS DATE-OBS is the start, EXPTIME is elapsed seconds. The layout
+// keeps half-nanoseconds so an odd number of nanoseconds has a midpoint.
+// Leap steps from IERS Bulletin C 72, MJD of the following midnight.
+priv fn utc_start(stamp:str) -> Option<MotionClock> {
+    let extra=stamp.len()>=19 && stamp.byte(17)==54 && stamp.byte(18)==48
+    let check=if extra { "${stamp[0..17].clone()}59${stamp[19..stamp.len()].clone()}" } else { stamp.clone() }
+    if observing_date(check,0).is_empty() { return .None }
+    let y=std.num.parse_u64(stamp[0..4].clone()) ?? 0
+    let m=std.num.parse_u64(stamp[5..7].clone()) ?? 0
+    let day=std.num.parse_u64(stamp[8..10].clone()) ?? 0
+    if y<1972 { return .None }
+    let yy=y-1
+    let mjd=365*yy+yy/4-yy/100+yy/400+day-678576
+    for i in 1..m { mjd+=month_days(y,i) }
+    let insertions:Vec<u64>=[41499,41683,42048,42413,42778,43144,43509,43874,44239,
+        44786,45151,45516,46247,47161,47892,48257,48804,49169,49534,50083,50630,
+        51179,53736,54832,56109,57204,57754]
+    let leap=0u64
+    for change in insertions { if change<=mjd { leap+=1 } }
+    let hh=std.num.parse_u64(stamp[11..13].clone()) ?? 0
+    let mm=std.num.parse_u64(stamp[14..16].clone()) ?? 0
+    let ss=std.num.parse_u64(stamp[17..19].clone()) ?? 0
+    if extra && (hh!=23 || mm!=59 || !insertions.contains(mjd+1)) { return .None }
+    let seconds=mjd*86400+hh*3600+mm*60+ss+leap
+    let ticks=0u64
+    if stamp.len()>19 && stamp.byte(19)==46 {
+        let factor=200000000u64
+        for i in 20..stamp.len() {
+            if stamp.byte(i)==90 { break }
+            let digit=stamp.byte(i).to_u64()-48
+            if factor==0 && digit!=0 { return .None }
+            ticks+=digit*factor
+            factor/=10
+        }
+    }
+    .Some(MotionClock {seconds,ticks})
+}
+
+priv fn time_field(key:str) -> bool {
+    match key {
+        "DATE-OBS" | "TIME-OBS" | "TIMESYS" | "EXPTIME" | "EXPOSURE" | "TIMEUNIT" => true
+        _ => false
+    }
+}
+
+priv fn motion_clock(f:Frame) -> Option<MotionClock> {
+    let fields=Map.new<str,str>()
+    for c in f.cards {
+        if c.len()!=80 { continue }
+        let k=c[0..8].clone().trim()
+        if !time_field(k) { continue }
+        if fields.contains(k) || c[8..10].clone()!="= " { return .None }
+        let raw=c[10..80].clone().split("/")[0].clone().trim()
+        if raw.starts_with("'") && raw.ends_with("'") && raw.len()>=2 {
+            raw=raw[1..raw.len()-1].clone().trim()
+        }
+        if raw.is_empty() || raw.contains("'") { return .None }
+        fields.insert(k.clone(),move raw)
+    }
+    if std.text.lower(fields.lookup("TIMESYS") ?? "UTC")!="utc" { return .None }
+    if (fields.lookup("TIMEUNIT") ?? "s")!="s" { return .None }
+    let stamp=fields.lookup("DATE-OBS") ?? { return .None }
+    let time=fields.lookup("TIME-OBS") ?? ""
+    let date=if valid_date(stamp) { "${stamp}T$time" } else { stamp.clone() }
+    let start=utc_start(date) ?? { return .None }
+    if !time.is_empty() && utc_start("${date[0..10].clone()}T$time")!=.Some(start) { return .None }
+    let duration:f64=0.0
+    for key in ["EXPTIME","EXPOSURE"] {
+        if fields.lookup(key) is .Some(v) {
+            let value=number(v) ?? { return .None }
+            if value<=0.0 || value>8640000.0 || (duration>0.0 && duration!=value) { return .None }
+            duration=value
+        }
+    }
+    let ns=std.f64.round(duration*1000000000.0).to_u64()
+    if ns==0 { return .None }
+    let ticks=start.ticks+ns
+    .Some(MotionClock {seconds:start.seconds+ticks/2000000000,ticks:ticks%2000000000})
+}
+
+priv fn review_observation(f:Frame) -> Vec<str> {
+    let values=observation(f)
+    if motion_clock(f) is .Some(t) {
+        if values.len()==9 { values.push("1") }
+        values.push("${t.seconds}")
+        values.push("${t.ticks}")
+    }
+    move values
+}
+
+// Elapsed mode is explicit. Legacy rates continue to count included
+// lights even when every input happens to have a usable FITS timestamp.
+pub fn timed_motion(raw:str) -> Alignment fails {Problem} {
+    let a=motion(raw)?
+    if a is .Track(dx,dy) { return .Timed(dx,dy,.None) }
+    if a is .Follow(dx,dy,x,y) { return .Timed(dx,dy,.Some(Point {x,y})) }
+    fail .Arguments
+}
+
+priv fn moving(align:Alignment) -> bool {
+    align is .Track(_,_) | .Follow(_,_,_,_) | .Timed(_,_,_)
+}
+
+@derive(Copy)
+priv struct TimedTrack {
+    origin:MotionClock=MotionClock {}
+    last:MotionClock=MotionClock {}
+    start:Point=Point {x:0.0,y:0.0}
+}
+
+priv fn start_track(f:Frame,anchor:Option<Point>) -> TimedTrack fails {Problem} {
+    let t=motion_clock(f) ?? { fail .Timing(1) }
+    let track=TimedTrack {origin:t,last:t}
+    if anchor is .Some(a) {
+        track.start=target_center(f,a.x,a.y) ?? { fail .LostTarget(1) }
+    }
+    track
+}
+
+priv fn next_track(mut track:TimedTrack,f:Frame,dx:f64,dy:f64,anchor:Option<Point>,index:u64) -> Transform fails {Problem} {
+    let clock=motion_clock(f) ?? { fail .Timing(index) }
+    if elapsed_minutes(track.last,clock).is_none() { fail .ClockOrder(index) }
+    let t=elapsed_minutes(track.origin,clock) ?? { fail .ClockOrder(index) }
+    let model=Transform {dx:t*dx,dy:t*dy}
+    if !std.f64.is_finite(model.dx) || !std.f64.is_finite(model.dy) ||
+        std.f64.abs(model.dx)>=f.w.to_f64() || std.f64.abs(model.dy)>=f.h.to_f64() { fail .Size }
+    if anchor is .Some(a) {
+        let p=target_center(f,a.x+model.dx,a.y+model.dy) ?? { fail .LostTarget(index) }
+        model.dx=p.x-track.start.x
+        model.dy=p.y-track.start.y
+    }
+    // A failed attempt must leave the preceding accepted time intact.
+    track.last=clock
+    model
+}
+
+priv fn motion_failure(err:Problem) -> u64 {
+    match err {
+        .Timing(i)=>i
+        .ClockOrder(i)=>i
+        .LostTarget(i)=>i
+        _=>0
+    }
+}

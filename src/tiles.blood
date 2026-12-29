@@ -68,6 +68,18 @@ priv fn retain_phase(mut a: FitsLayout, index:u64, roles:str, align:Alignment, m
     a.reads = subreads(f)
     a.reported_reads = wcs_card(f,"NSUBREAD").is_some()
     if !a.grid.is_empty() { a.cards = footprint(f) }
+    if (align is .Timed(_,_,_)) && (roles.is_empty() || (index<roles.len() && roles.byte(index)==76)) {
+        // Keep at most six distinct fields plus one duplicate for the
+        // clock validator. Do not retain arbitrary headers across a night.
+        let count=0u64
+        for c in f.cards {
+            if c.len()==80 && time_field(c[0..8].clone().trim()) {
+                a.cards.push(c.clone())
+                count+=1
+                if count==7 { break }
+            }
+        }
+    }
     if (align is .Field) && (roles.is_empty() || (index<roles.len() && roles.byte(index)==76)) {
         for card in reorient_sky(f,"crop",0,0,f.w,f.h)? { a.cards.push(card.clone()) }
     }

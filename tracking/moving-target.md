@@ -27,7 +27,7 @@ In Setup, choose Moving target, mark (178,701) on the first light and (214,730) 
 
 All three methods match byte for byte between the CLI and browser engine. A 134-pixel-wide WebKit phone preview gave approximate taps at (177,694) and (207,724). Refinement recovered the exact same FITS master as the CLI using the integer peak positions. In a separate unregistered integration, multiplying the Siril 1.4.6 normalized mean by 65535 gave a maximum absolute difference of 0.000027 input units. No Siril motion comparison is implied.
 
-The search assumes nearly equal intervals, isolated compact sources, and a prediction at least 14 pixels inside the image. Use constant drift for diffuse or crowded targets. Inspect the result. Motion tracking does not identify a physical object or infer its orbit.
+This exercise uses the original per-light mode and assumes nearly equal intervals. [UTC tracking](apophis.md#utc-motion-through-gaps) also permits unequal intervals. For local refinement choose an isolated compact source and keep the prediction at least 14 pixels inside the image. Use constant drift for diffuse or crowded targets. Inspect the result. Motion tracking does not identify a physical object or infer its orbit.
 
 ## Sky contribution to aperture error
 

@@ -15,7 +15,7 @@ priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } 
 }
 
 priv fn verified_text(s:Studio, digests:Vec<str>) -> str needs { std.sys.Fs } fails { Problem } {
-    let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Field => "field", .StarField => "star-field", .JointField => "joint-field", .Track(_,_) | .Follow(_,_,_,_) => "track:${track_settings(s.review.motion,s.review.anchor)}" }
+    let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Field => "field", .StarField => "star-field", .JointField => "joint-field", .Track(_,_) | .Follow(_,_,_,_) | .Timed(_,_,_) => "${track_name(s.review.timed)}:${track_settings(s.review.motion,s.review.anchor)}" }
     let p = Session { digests:digests.clone(),keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,masters:s.review.masters.clone(),method:stack_mode(s.mode) }
     for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role,row.band)) }
@@ -63,7 +63,7 @@ priv fn apply_selection(mut s:Studio,p:Session) fails { Problem } {
     }
     s.review.stretch=p.view.auto
     s.review.vectors=false
-    s.review.detail=p.view.zoom>1.0 && !p.align.starts_with("track:")
+    s.review.detail=p.view.zoom>1.0 && !track_header(p.align)
     s.review.detail_zoom=std.num.max(1.0,p.view.zoom).to_f32()
     s.review.cx=p.view.x.to_f32()
     s.review.cy=p.view.y.to_f32()
@@ -72,8 +72,10 @@ priv fn apply_selection(mut s:Studio,p:Session) fails { Problem } {
     s.review.reference = p.reference
     s.review.masters = p.masters.clone()
     s.mode = match p.method { "mean" => 0,"median" => 1,"trim" => 2,"sigma" => 3,"weighted" => 5,"rejection" => 6,"drizzle" => 7,"sho" => 8,"hoo" => 9,"rgb" => 10,_ => 4 }
-    if p.align.starts_with("track:") {
-        let (rate,anchor) = track_fields(p.align[6..p.align.len()].clone())
+    if track_header(p.align) {
+        s.review.timed=p.align.starts_with("track-utc:")
+        s.review.other_motion="0,0"
+        let (rate,anchor) = track_fields(track_values(p.align))
         s.review.motion = rate
         s.review.anchor = anchor
         s.align = .Track(0.0,0.0)

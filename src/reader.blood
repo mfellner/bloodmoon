@@ -49,9 +49,7 @@ priv fn frame_request(r: Review, align: Alignment, kind: ReadKind, pos: u64) -> 
         }
     }
     if (align is .Track(_,_)) && row.included && row.role == "L" {
-        let k: u64 = 0
-        for i in 0..pos { if r.rows[i].included && r.rows[i].role == "L" { k+=1 } }
-        request.target = prediction(r.motion,r.anchor,k)
+        if mark_step(r,pos) is .Some(step) { request.target = prediction(r.motion,r.anchor,step) }
     }
     request
 }
@@ -100,7 +98,7 @@ priv fn read_selected(row:Exposure,stopped:() -> bool) -> Frame needs {std.sys.F
 priv fn read_requested(q: FrameRequest, stop: std.sync.Atomic<bool>) -> FrameReply needs { std.sys.Fs } {
     let f = review_frame(q.row,stop) ?? { return FrameReply {} }
     if stop.load(.Acquire) { return FrameReply {} }
-    let reply = FrameReply {w:f.w,h:f.h,channels:f.planes,obs:observation(f)}
+    let reply = FrameReply {w:f.w,h:f.h,channels:f.planes,obs:review_observation(f)}
     if q.kind is .Quality {
         reply.metrics=quality_until(f,.None,{ => stop.load(.Acquire) })
         if reply.metrics.is_empty() || stop.load(.Acquire) { return FrameReply {} }

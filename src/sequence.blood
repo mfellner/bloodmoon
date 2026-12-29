@@ -143,7 +143,7 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Subpixel, Similarity, Field, StarField, JointField, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64) }
+pub enum Alignment { Off, Shift, Subpixel, Similarity, Field, StarField, JointField, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64), Timed(f64,f64,Option<Point>) }
 
 priv fn field_alignment(mode:Alignment) -> bool {
     (mode is .Field) || (mode is .StarField) || (mode is .JointField)
@@ -169,6 +169,7 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
 // The interactive host yields between steps. CLI and Wasm drain the same
 // state machine in a tight loop so boundaries never change sample order.
 priv struct Reduction {
+    track:TimedTrack=TimedTrack {}
     joint:JointRun=JointRun {}
     models: Vec<Transform> = []
     grid: CommonGrid = CommonGrid {}
@@ -199,7 +200,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         let spec = mode.split(":")
         let compose = !spec.is_empty() && palette(spec[0])
         if !modes.contains(mode) && !compose { fail .Arguments }
-        if compose && (spec.len() > 2 || (align is .Track(_,_)) || (align is .Follow(_,_,_,_))) { fail .Arguments }
+        if compose && (spec.len() > 2 || moving(align)) { fail .Arguments }
         if compose { r.order = std.text.upper(spec[0]) }
         if mode == "drizzle" && field_alignment(align) { fail .Unsupported }
         if mode == "drizzle" && w*h > 3000000 { fail .Size }
@@ -210,6 +211,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             else { let _=joint_models(mut r.joint,mut r.models)? }
             return false
         }
+        if align is .Timed(_,_,anchor) { r.track=start_track(frames[0],anchor)? }
         if uses_guides(align) { r.refs = guides(frames[0]) }
         if align is .Off { collect_grid(mut r.grid,frames[0]) }
         r.models.push(Transform {})
@@ -219,6 +221,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
     if i < frames.len() {
         if !compatible(frames[0], frames[i]) { fail .Mismatch }
         let t = match align {
+            .Timed(dx,dy,anchor) => next_track(mut r.track,frames[i],dx,dy,anchor,i+1)?
             .Track(_,_) | .Follow(_,_,_,_) => tile_transform(frames[0],frames[i],align,i)?
             .Off => Transform {}
             .Correlation => correlate(frames[0],frames[i])?
@@ -404,7 +407,7 @@ test "refining a moving source tolerates camera shift and rejects empty or ambig
 }
 
 test "derive a rate and carry an optional anchor with the session" {
-    let rate = target_rate("178,701",3,214,730) ?? { assert false; return }
+    let rate = target_rate("178,701",3.0,214,730) ?? { assert false; return }
     assert rate == "12.00000,9.66667"
     let raw = track_settings(rate,"178,701")
     let (a,b) = track_fields(raw)

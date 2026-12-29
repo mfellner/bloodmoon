@@ -14,7 +14,7 @@ priv fn Editor.manifest(s: Editor) -> Session {
         p.view.x=std.num.clamp(0.5-s.viewport.x/(meta[0]*s.viewport.scale),0.0,1.0)
         p.view.y=std.num.clamp(0.5-s.viewport.y/(meta[1]*s.viewport.scale),0.0,1.0)
     }
-    if s.align == "track" { p.align = "track:${track_settings(s.motion,s.anchor)}" }
+    if s.align == "track" { p.align = "${track_name(s.timed)}:${track_settings(s.motion,s.anchor)}" }
     for f in s.frames {
         p.keys.push(identity(f.name,f.size,f.modified,0))
         p.digests.push(f.digest.clone())
@@ -65,9 +65,12 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     s.align = p.align.clone()
     s.masters = p.masters.clone()
     s.method = p.method.clone()
-    if p.align.starts_with("track:") {
+    if track_header(p.align) {
         s.align = "track"
-        let (rate,anchor) = track_fields(p.align[6..p.align.len()].clone())
+        s.timed=p.align.starts_with("track-utc:")
+        s.other_motion="0,0"
+        s.value("motionUnit",if s.timed { "utc" } else { "light" })
+        let (rate,anchor) = track_fields(track_values(p.align))
         s.motion = rate
         s.anchor = anchor
         s.value("startTarget",s.anchor)

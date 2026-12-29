@@ -50,7 +50,7 @@ priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> s
 
 priv fn measured_row(mut r:RegistrationReference,move f:Frame,mode:Alignment,index:u64) -> str fails {Problem} {
     if index==1 {
-        r=registration_reference(move f,mode)
+        r=registration_reference(move f,mode)?
         if r.image is .Some(ref) { return registration_row(ref,ref,mode,1)? }
         return guide_row(r.list,r.list,mode,1)?
     }

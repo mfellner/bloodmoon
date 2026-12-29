@@ -71,3 +71,23 @@ node tests/apophis_wasm.mjs "$work/raw"
 ```
 
 Next verify the elapsed-time model on a generated sequence spanning midnight. Establish an independent positional reference on kb88. Keep all other cameras unopened.
+
+### UTC motion through gaps
+
+Local 107, after `6fb85d3`. The [generated test](../tests/timed.py) spans 29 February to 1 March. Midpoints are 0, 20, 90 and 150 s from the first exposure, with different durations and split and combined time cards. The first run rejected the new option. With equal increments between endpoints the peak at the reference pixel fell from 123.5 to 65.9607086. The original ordinal output still has SHA-256 `4e1e4a1bd89b0af36da8985ae3ce768526b46ee172b38ca99efc5cd8f3490cf1`. The elapsed mean recovered 123.5 and matched the reference interior exactly, also after omission and with centroid refinement. A nonzero bias between lights was subtracted without advancing the clock.
+
+Native CLI, in-memory and range-based Wasm produced identical FITS. Timing tests also cover 2000, 2100, the 2016 UTC insertion, nanosecond fractions and an independent fractional displacement within 10⁻⁶ pixel. The first tiled attempt lost the clock when discarding unrelated metadata. Retain only timing cards on the timed path. The validator rejects duplicate or conflicting clocks, absent or invalid exposure, bad scale, reversed and repeated midpoints. Reusing the checkpoint with changed units or input failed. Unchanged retry matched the prior output. A lost peak stopped the job without publishing a master.
+
+Mac and web offer a separate UTC rate and preserve the existing per-light rate while switching. A non-first pin did not reorder the timed job. The native test cancelled after pausing, preserved the previous image and retried. Chrome and WebKit selected the endpoints by click or tap, saved a verified session, reopened it with reversed file selection and matched the CLI session and exported master. A bad UTC scale led to the correct source row. Exclusion, undo and retry passed with the gapped master. CSS originally serialized the last marker as (65.000032,55.000032). Preserve both input percentages as custom properties. Test at 10⁻⁶ detector pixel before layout and within half a CSS pixel after layout.
+
+For the matched renders the changed area was confined to Setup at 1170 × 800 and 760 × 590 on Mac and desktop web, and in WebKit at 390 × 844, 844 × 390, 320 × 568 and 568 × 320. Offscreen Mac and emulated phones only. The Mac render harness set the same alignment, coordinates, rate and panel on a temporary copy. Neither the review canvas nor the photo controls changed. Physical devices and spoken accessibility remain open.
+
+The local integrated `make mac-test web-test` ran 345 tests. The fractional test brought `make test` to 346 with checking and zero lint findings. Packaged executable SHA-256 `5b2821ee93707532a266b8e43f4b4e09b7381b13aeea26e8b206ec24e35a131b`. Run from the checkout after building. Set `bin` to the packaged executable and use fresh output directories.
+
+```sh
+python3 tests/timed.py "$bin" --keep "$work/timing"
+node tests/timed.mjs "$work/timing"
+node tests/timed.cjs "$bin" "$work/timing" "$work/screens"
+```
+
+**Development field failure.** On the 28 kb88 SCI images and the prescribed gap of 18 retained images, use detector marks (1130,217) and (1125,219) over 937.963 s. Both constant-rate modes completed. Both refined modes stopped on each run. The new timed error identifies light 9. In its 25 × 25 search patch the brightest pixel at (1129,216) is 7.86 robust sky deviations above background. A second pixel at (1128,221) has 87% of the excess, triggering the 75% ambiguity guard. Smoothing at σ 1.6 produced one maximum above one original sky deviation. This is diagnostic only. Next test an estimator that distinguishes extended single peaks from two stars and independently verifies the track. Preserve ordinal output, the failed field result and the 0.5-pixel limit.

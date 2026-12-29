@@ -15,7 +15,7 @@ pub struct Frame {
 pub enum Problem {
     Read, Write, Header, Unsupported, Truncated, NonFinite, Precision, Size, Format,
     CatalogOverlap(u64), Photometry(u64,StarIssue), ComparisonSet, Observation, ErrorPlane,
-    ChangedInput, Mismatch, PlateMismatch, SkyFile, SkyTable, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
+    ChangedInput, Mismatch, PlateMismatch, SkyFile, SkyTable, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Timing(u64), ClockOrder(u64), LostTarget(u64), Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
 }
 
 @derive(Show, Eq, Copy)

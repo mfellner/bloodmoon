@@ -493,6 +493,7 @@ priv fn alignment_key(align: Alignment) -> str {
         .Off => "off",.Shift => "shift",.Subpixel => "subpixel",.Correlation => "correlation",
         .Similarity => "similarity",.Field => "field",.StarField => "star-field",.JointField => "joint-field",.Track(x,y) => "track:$x:$y"
         .Follow(dx,dy,x,y) => "follow:$dx:$dy:$x:$y"
+        .Timed(dx,dy,anchor) => if anchor is .Some(p) { "follow-utc:$dx:$dy:${p.x}:${p.y}" } else { "track-utc:$dx:$dy" }
     }
 }
 

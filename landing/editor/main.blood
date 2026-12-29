@@ -73,6 +73,8 @@ pub struct Editor {
     pin: str = ""
     align: str = "shift"
     corrected_report:bool = false
+    timed: bool = false
+    other_motion: str = "0,0"
     motion: str = "0,0"
     anchor: str = ""
     method: str = "mean"
