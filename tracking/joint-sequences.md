@@ -222,6 +222,31 @@ python3 tests/joint_trial.py "$cli" "$siril" "$new_cache" "$new_out" --split val
 
 **Development dry run.** Both engines completed the five previously used lights. All four geometric checks passed. There were 192 common positive stars and 128 paired widths. The Blood flux ratio was 1.007263, FWHM 1.43554 px against 1.47690 for WCSLIB and 1.51275 for Siril. All three paired sky SNR intervals included zero. Two of 1,028,196 samples differed from the independent calculation by one rounding step. All 3,421 single-contributor samples matched exactly. Recomputing a mean omitting zeros from Siril's own registered intermediates gave 1,001 negative means. Flooring those at zero reproduced its entire output. Blood retained 2,443 negative samples on its own different maps. This describes the tested command and data. Two separate single trials with extra log checks on the second are insufficient for a speed claim.
 
+### Local 97 · Reserved visit outcome
+
+**Failed.** The [frozen protocol](#local-97--independent-visits-frozen-before-retrieval) was committed at `06a11a613d658dfbee1bb9cff6da5cf86f9aea83`. [Seven receipts](joint-holdout-sha256.json) match the downloaded files after use. None supplied FITS CHECKSUM or DATASUM cards. The test stopped with `geometry` and `common_stars` false. A lower RMS did not prevent individual corner regressions. Keep both requirements open. Do not select or tune a model on these results.
+
+All 15 links connected, with 1,315 measured pairs in 186 tracks. The 1,620 external reference candidates remained disjoint from seeds and links. Every relative map used shared quadratic optics. The entries below give RMS in pixels, 95% resampling intervals and the change in each corner's p95 against the better affine comparator, in the order returned by `omega.regions`. Positive means worse. An empty region contributes no comparison.
+
+| Exposure | External / center | Global / direct affine | Joint [95%] | Four p95 changes, px (sample count) |
+| --- | ---: | ---: | ---: | --- |
+| ib6v15daq | 979 / 295 | 0.075253 / 0.065286 | 0.064126 [0.062193, 0.066124] | +0.000372 (60), **+0.008665 (40)**, +0.005706 (54), −0.006250 (35) |
+| ib6v16hjq | 1047 / 292 | 0.062126 / 0.057076 | 0.056438 [0.054357, 0.058557] | +0.000951 (44), +0.000540 (64), −0.001612 (54), −0.000675 (50) |
+| ib6v20ddq | 979 / 289 | 0.067264 / 0.062729 | 0.060152 [0.057297, 0.063952] | +0.000056 (38), +0.003603 (69), +0.000705 (36), −0.008444 (50) |
+| ib6v21f4q | 545 / 163 | 0.195716 / 0.194481 | 0.086830 [0.075835, 0.098036] | empty, −0.248246 (49), empty, −0.350893 (52) |
+| ib6v21hnq | 715 / 246 | 0.289363 / 0.277270 | 0.089362 [0.079935, 0.100958] | empty, −0.308913 (52), empty, −0.417113 (48) |
+
+The independent sampler matched all 1,028,196 output samples exactly, including the 392 with reference support alone. Only 93 positive stars remained inside all six lights. The minimum is 100. No inference about flux, SNR or FWHM from this sequence. Both products were deterministic across [five alternating pairs](joint-holdout-cost.json). Pixel hashes in that file use big-endian float32 from each output in its stored units.
+
+| Engine | Time, median [range] | Peak RSS, bytes [range] | Retained result and working files, bytes |
+| --- | ---: | ---: | ---: |
+| Blood Moon | 0.23 s [0.23, 0.24] | 19,644,416 [19,628,032, 19,709,952] | 4,118,400 |
+| Siril 1.4.6 | 1.00 s [0.99, 1.03] | 74,809,344 [74,629,120, 75,284,480] | 28,831,909 |
+
+The exported Siril reference differed from the native input by 0.000015 at p99.9 and 0.001939 at maximum after unit conversion. Its registered planes had 1,097,999 zero samples. A nonzero mean reproduced the final file exactly when its 720 negative means were floored at zero. Blood retained 2,097 negative samples under its own transformations. This comparison covers these commands on a single Mac. Faster processing cannot close a failed science check.
+
+**Next experiment.** Return to the original development visits only. Test whether camera and pointing parameters can be estimated with less centroid noise using spatially distributed joint tracks. Keep the existing affine comparators. Require a disjoint field with enough footprint overlap for the common-aperture and corner checks. Freeze source, parameters, inputs and test before retrieving its reserved observations.
+
 ### Local 98 · Combination failures before repair
 
 On `c7474c3` the 60-light compact test failed the existing 100 ms p95 gate for Median (169.87 ms), Sigma clipping (167.75 ms) and Trimmed mean (144.42 ms). They had 30 combination turns each. Maximum turn times were 170.40, 168.10 and 146.32 ms and cancellation was 107.76, 111.01 and 102.49 ms respectively. The corresponding CLIs took 5.76, 5.90 and 5.46 seconds and peaked at 38,125,568, 38,223,872 and 27,820,032 bytes. Preserve sample order, use bounded gathering and reduction, recover after a missing input or cancellation and match the original files exactly. Include rejection maps and Maximum. Keep every original threshold, including the independent memory scaling check.

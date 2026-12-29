@@ -1,0 +1,112 @@
+[
+  {
+    "blood": {
+      "success": true,
+      "seconds": 0.23,
+      "bytes": 19628032,
+      "retained_bytes": 4118400,
+      "pixels": "4e924f5ef5f9c76df7b7567a3b7a4cd0c1289029b2c60fc57ccbbb52c93599c8",
+      "low": -830.3795776367188,
+      "high": 43147.6640625,
+      "zeros": 0
+    },
+    "siril": {
+      "success": true,
+      "seconds": 1.03,
+      "bytes": 74629120,
+      "retained_bytes": 28831909,
+      "pixels": "5354bddcbff7b853ff0de28b70a46ffdbc20df3dc88fc16c76e7a62c23ce2f6b",
+      "low": 0.0,
+      "high": 0.6766795516014099,
+      "zeros": 720
+    }
+  },
+  {
+    "siril": {
+      "success": true,
+      "seconds": 1.0,
+      "bytes": 75284480,
+      "retained_bytes": 28831909,
+      "pixels": "5354bddcbff7b853ff0de28b70a46ffdbc20df3dc88fc16c76e7a62c23ce2f6b",
+      "low": 0.0,
+      "high": 0.6766795516014099,
+      "zeros": 720
+    },
+    "blood": {
+      "success": true,
+      "seconds": 0.23,
+      "bytes": 19644416,
+      "retained_bytes": 4118400,
+      "pixels": "4e924f5ef5f9c76df7b7567a3b7a4cd0c1289029b2c60fc57ccbbb52c93599c8",
+      "low": -830.3795776367188,
+      "high": 43147.6640625,
+      "zeros": 0
+    }
+  },
+  {
+    "blood": {
+      "success": true,
+      "seconds": 0.23,
+      "bytes": 19644416,
+      "retained_bytes": 4118400,
+      "pixels": "4e924f5ef5f9c76df7b7567a3b7a4cd0c1289029b2c60fc57ccbbb52c93599c8",
+      "low": -830.3795776367188,
+      "high": 43147.6640625,
+      "zeros": 0
+    },
+    "siril": {
+      "success": true,
+      "seconds": 0.99,
+      "bytes": 74891264,
+      "retained_bytes": 28831909,
+      "pixels": "5354bddcbff7b853ff0de28b70a46ffdbc20df3dc88fc16c76e7a62c23ce2f6b",
+      "low": 0.0,
+      "high": 0.6766795516014099,
+      "zeros": 720
+    }
+  },
+  {
+    "siril": {
+      "success": true,
+      "seconds": 1.0,
+      "bytes": 74809344,
+      "retained_bytes": 28831909,
+      "pixels": "5354bddcbff7b853ff0de28b70a46ffdbc20df3dc88fc16c76e7a62c23ce2f6b",
+      "low": 0.0,
+      "high": 0.6766795516014099,
+      "zeros": 720
+    },
+    "blood": {
+      "success": true,
+      "seconds": 0.23,
+      "bytes": 19644416,
+      "retained_bytes": 4118400,
+      "pixels": "4e924f5ef5f9c76df7b7567a3b7a4cd0c1289029b2c60fc57ccbbb52c93599c8",
+      "low": -830.3795776367188,
+      "high": 43147.6640625,
+      "zeros": 0
+    }
+  },
+  {
+    "blood": {
+      "success": true,
+      "seconds": 0.24,
+      "bytes": 19709952,
+      "retained_bytes": 4118400,
+      "pixels": "4e924f5ef5f9c76df7b7567a3b7a4cd0c1289029b2c60fc57ccbbb52c93599c8",
+      "low": -830.3795776367188,
+      "high": 43147.6640625,
+      "zeros": 0
+    },
+    "siril": {
+      "success": true,
+      "seconds": 1.0,
+      "bytes": 74661888,
+      "retained_bytes": 28831909,
+      "pixels": "5354bddcbff7b853ff0de28b70a46ffdbc20df3dc88fc16c76e7a62c23ce2f6b",
+      "low": 0.0,
+      "high": 0.6766795516014099,
+      "zeros": 720
+    }
+  }
+]

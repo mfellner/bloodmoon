@@ -484,3 +484,5 @@ Local 94 clean `a42751fd` passed the [integrated rerun](joint-sequences.md#local
 ## Local 97 · Independent comparison
 
 Freeze [the seven-product comparison](joint-sequences.md#local-97--independent-visits-frozen-before-retrieval) at `c7474c3`. The development script and Siril controls pass. Retrieve the held-out products only after committing this plan and record their hashes. Separately, [three compact failures](joint-sequences.md#local-98--combination-failures-before-repair) require gathering and yielding within an output tile. Synthetic or repeated tests cannot replace validation on new observations.
+
+[Reserved visit result](joint-sequences.md#local-97--reserved-visit-outcome) for `c7474c3` using `06a11a6`. The sample oracle was exact but three of five lights regressed in at least one populated corner. Only 93 common independent stars qualified. Retain the 100-star and original corner requirements. Five paired timed trials completed for both engines. Report the scope in the [compatibility matrix](../docs/compatibility.md). Resume development on separate observations and require a new freeze.
