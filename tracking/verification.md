@@ -776,3 +776,7 @@ Job 10266 on `db4df7e` found two entry points because the Blood package reads `*
 ### BM-120 · Native compressed-row scheduling
 
 [Reproduction, failed checkpoint regression and corrected counts](many-nights.md#compressed-row-checks--29-december-2026). Jobs 10271, 10286, 10294, 10297 and 10303 on the revision over `2f673f0`. Compressed and mixed synthetic means use one decode per row per file. Old checkpoint reopen, independent values and damage controls passed. Measure development NGC 896 direct and registered rows after the DSLR timing. Keep real interactive memory and slower storage open.
+
+### BM-126 · Expand script coverage
+
+Over `0948014`. [Siril evidence and limitations](release-plan.md#bm-126--siril-recipe-interchange). Jobs 10313–10322 established the command behavior. Job 10328 had a fixture syntax error. Job 10330 reproduced both unsupported cases. Job 10332 exposed a duplicate Open in the test history. Job 10335 passed the corrected four tests. Job 10341 rejected stale generated revision text as intended, 10342 rebuilt and passed the editor test. Jobs 10339, 10351 and 10355 passed signed arrays, explicit refusals, both browsers and exact exports. Broader RAW and sequence interoperability remain open. No change to 110/131.

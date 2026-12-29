@@ -14,13 +14,29 @@ pub fn migrate_ssf(source: str) -> Option<str> {
         }
         if parts.is_empty() { continue }
         let name = std.text.lower(parts[0])
-        if name == "requires" && parts.len() == 2 && parts[1] == "1.4.0" { continue }
+        if name == "requires" && parts.len() == 2 && (parts[1] == "1.4.0" || parts[1] == "1.4.6") { continue }
         if name == "set32bits" && parts.len() == 1 { continue }
         if output.len() >= 64 { return .None }
         if name == "mirrorx" && parts.len() == 1 { output.push("flip") }
         else if name == "mirrory" && parts.len() == 1 { output.push("mirror") }
-        else if name == "rotate" && parts.len() == 2 && parts[1] == "180" { output.push("rotate=180") }
-        else if name == "fmul" && parts.len() == 2 {
+        else if name == "neg" && parts.len() == 1 { output.push("invert") }
+        else if name == "rotate" {
+            let full = parts.len() == 3 && parts[2] == "-nocrop"
+            if !full && parts.len() != 2 { return .None }
+            // Siril crops a plain quarter turn back to the original bounds.
+            // The two editors use opposite angles in FITS storage order.
+            if parts[1] == "180" { output.push("rotate=180") }
+            else if full && parts[1] == "90" { output.push("rotate=270") }
+            else if full && parts[1] == "270" { output.push("rotate=90") }
+            else { return .None }
+        } else if name == "thresh" && parts.len() == 3 {
+            if output.len() > 62 { return .None }
+            let low = std.num.parse_u64(parts[1]) ?? { return .None }
+            let high = std.num.parse_u64(parts[2]) ?? { return .None }
+            if low >= high || high > 65535 { return .None }
+            output.push("threshlo=$low")
+            output.push("threshhi=$high")
+        } else if name == "fmul" && parts.len() == 2 {
             let gain = (std.num.parse_f64(parts[1]) ?? { return .None }).to_f32()
             if !std.f32.is_finite(gain) || gain <= 0.0 { return .None }
             output.push("fmul=${parts[1]}")
@@ -57,5 +73,23 @@ test "Siril 32-bit sample arithmetic migration is explicit about clipping" {
     assert migrate_ssf("fmul 1.25\noffset -655\nthreshlo 0\nthreshhi 60000") == .Some("fmul=1.25\noffset=-655\nthreshlo=0\nthreshhi=60000")
     for bad in ["fmul -1","fmul 0","fmul NaN","offset 65536","threshlo -1","threshhi 0.8","offset 3\nload bad.fit"] {
         assert migrate_ssf(bad).is_none()
+    }
+}
+
+test "Siril imports exact turns and signed inversion without partial thresholds" {
+    assert migrate_ssf("requires 1.4.6\nset32bits\nNEG\nthresh 4096 49152") ==
+        .Some("invert\nthreshlo=4096\nthreshhi=49152")
+    // In storage order these quarter turns go in opposite directions.
+    assert migrate_ssf("rotate 90 -nocrop\nrotate 180 -nocrop\nrotate 270 -nocrop") ==
+        .Some("rotate=270\nrotate=180\nrotate=90")
+    let pair="thresh 0 65535\n"
+    let many=std.text.repeat(pair,32)
+    assert migrate_ssf(many)==.Some(std.text.repeat("threshlo=0\nthreshhi=65535\n",32).trim())
+    assert migrate_ssf("neg\n$many").is_none()
+    assert migrate_ssf("${many}neg").is_none()
+    for bad in ["neg 1","thresh 1","thresh 2 2","thresh 6 5","thresh -1 65535","thresh 0 65536",
+        "thresh 0.1 3","thresh 0 2 extra","rotate 90","rotate -90 -nocrop","rotate 45 -nocrop",
+        "rotate 270 -noclamp","rotate 270 -nocrop -interp=linear","requires 1.5.0","nozero 321","save file.fit"] {
+        assert migrate_ssf("neg\n$bad").is_none()
     }
 }

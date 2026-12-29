@@ -115,7 +115,7 @@ On a nonnegative frame, choose **Deconvolution → Estimate from stars** to fit 
 
 Use **Stars & masks** on Mac or select a tool in **Process** online. **Star brightness** changes the estimated stellar layer without changing the background layer. **Star mask** and **Range mask** produce grayscale images. Undo or bypass the step to return to the image. These estimates can include small nebular details. Inspect them before export.
 
-Both editors can import [nine Siril geometry and pixel math commands](docs/command-line.md#siril-recipe-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
+Both editors can import [eleven Siril geometry and pixel math commands](docs/command-line.md#siril-recipe-import) through **Load recipe**. The importer rejects unsupported scripts as a whole.
 
 **Use a calibrated linear master for photometry.** Sharpening or removing stars changes the light inside a small aperture. In one [62-star check](tracking/feder.md#check-aperture-flux), three deconvolution iterations raised the median measured flux inside a six-pixel radius by 27%. Measure warns when an enabled adjustment can affect flux. Display stretch and Light controls leave these readings alone.
 

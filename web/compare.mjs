@@ -9,16 +9,16 @@ import {execute} from '../build/site/host/task.mjs'
 
 const corpus = JSON.parse(readFileSync(new URL('./corpus-v1.json',import.meta.url)))
 const filesFor = key => corpus.fields.find(field=>field.variable===key).files
-const cli = resolve('build/BloodMoon.app/Contents/MacOS/bloodmoon')
+const cli = resolve(process.env.BLOODMOON_CLI || 'build/BloodMoon.app/Contents/MacOS/bloodmoon')
 const siril = process.env.SIRIL_CLI || 'siril-cli'
 const engine = await WebAssembly.compile(readFileSync('build/site/engine.wasm'))
 const root = mkdtempSync(join(tmpdir(),'bloodmoon-check-'))
 function run(cwd,program,...args) {
   return execFileSync(program,args,{cwd,encoding:'utf8',timeout:90000,stdio:'pipe'}).trim()
 }
-function reference(dir,body) {
+function reference(dir,body,version='1.4.0') {
   const script=join(dir,'check.ssf'), config=join(dir,'check.cfg')
-  writeFileSync(script,'requires 1.4.0\nset32bits\n'+body+'\n')
+  writeFileSync(script,'requires '+version+'\nset32bits\n'+body+'\n')
   writeFileSync(config,'')
   const log = run(dir,siril,'-d',dir,'-i',config,'-s',script)
   assert.match(log,/Script execution finished successfully/i)
@@ -41,9 +41,9 @@ function decode(b) {
   offset=Math.ceil(offset/2880)*2880
   const samples=Array.from({length:shape[0]*shape[1]*shape[2]},(_,i)=>b.readFloatBE(offset+i*4))
   assert.ok(samples.length>0)
-  return {shape,samples}
+  return {shape,samples,offset}
 }
-async function compare(dir,name,files,argument) {
+async function compare(dir,name,files,argument,exact=false) {
   const target=decode(readFileSync(join(dir,'ref'+name+'.fit')))
   const native=decode(readFileSync(join(dir,'bm'+name+'.fit')))
   const {bytes}=await execute(engine,{files:files.map(path=>new Blob([readFileSync(join(dir,path))])),
@@ -57,7 +57,8 @@ async function compare(dir,name,files,argument) {
     web=Math.max(web,Math.abs(native.samples[i]-browser.samples[i]))
   }
   console.log(name,target.shape.join('×'),'Siril max error',delta,'Wasm max error',web)
-  assert.ok(delta<1e-6 && web<1e-6)
+  if(exact) assert.equal(Math.max(delta,web),0)
+  else assert.ok(delta<1e-6 && web<1e-6)
 }
 
 try {
@@ -73,6 +74,37 @@ try {
     const recipe=run(root,cli,'migrate','geometry.ssf')
     run(root,cli,'process','pattern.fit','bm'+name+'.fit','@geometry.ssf')
     await compare(root,name,['pattern.fit'],'mean,off\n'+recipe)
+  }
+  // A square would hide the crop difference. Use signed, non-square data
+  // with samples on both sides of the thresholds and above display white.
+  const turns = [
+    ['neg','neg'], ['thresh','thresh 123 57899'],
+    ['quarter','rotate 90 -nocrop'], ['half','rotate 180 -nocrop'],
+    ['threequarter','rotate 270 -nocrop'],
+    ['signed','rotate 90 -nocrop\nneg\nthresh 0 65535\ncrop 1 2 5 7']
+  ]
+  for (const planes of [1,3]) {
+    const dir=join(root,'signed-'+planes)
+    mkdirSync(dir)
+    run(root,cli,'process','pattern.fit',join(dir,'input.fit'),'crop=1,2,11,7',...(planes===1?['mono']:[]))
+    const src=readFileSync(join(dir,'input.fit'))
+    const {shape,offset}=decode(src)
+    assert.deepEqual(shape,[11,7,planes])
+    assert.ok(offset>0 && src.length>=offset+11*7*planes*4)
+    for (let i=0;i<11*7*planes;i++) src.writeFloatBE(((i*97)%271-63)/128,offset+4*i)
+    writeFileSync(join(dir,'input.fit'),src)
+    reference(dir,turns.map(([name,op])=>'load input.fit\n'+op+'\nsave ref'+name).join('\n'),'1.4.6')
+    for (const [name,op] of turns) {
+      writeFileSync(join(dir,'steps.ssf'),'requires 1.4.6\nset32bits\n'+op+'\n')
+      const recipe=run(dir,cli,'migrate','steps.ssf')
+      run(dir,cli,'process','input.fit','bm'+name+'.fit','@steps.ssf')
+      await compare(dir,name,['input.fit'],'mean,off\n'+recipe,true)
+    }
+    writeFileSync(join(dir,'steps.ssf'),'neg\nthresh 0 65535\nsave different.fit\n')
+    const prior=readFileSync(join(dir,'bmsigned.fit'))
+    assert.throws(()=>run(dir,cli,'process','input.fit','bmsigned.fit','@steps.ssf','--force'))
+    assert.deepEqual(readFileSync(join(dir,'bmsigned.fit')),prior)
+    assert.deepEqual(readFileSync(join(dir,'input.fit')),src)
   }
   // Controlled fixtures test sample ordering and integration only.
   for(const scene of ['rgb','mono','moving']){

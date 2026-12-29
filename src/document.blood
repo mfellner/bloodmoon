@@ -401,3 +401,30 @@ test "settings migrate, persist and stop remembering files" {
         assert s.recent.is_empty() && s.prefs.remember_files
     }
 }
+
+test "Load Recipe keeps the Mac image and history on an unsupported Siril line" {
+    provide {FilePublication,std.sys.MemFs,ui.desktop.Host.Memory} {
+        let f=Frame {w:3,h:2,data:[-0.5,0.0,0.25,0.5,0.75,2.0]}
+        let s=Studio {frame:f.clone(),name:"Signed",measurements:stats(f.data),tex:ui.ImageId.none()}
+        write_settings("/turn.SSF","rotate 90 -nocrop\nneg\nthresh 0 65535")?
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/turn.SSF"]))
+        action(mut s,.LoadPreset)?
+        let expected:Vec<f32>=[0.75,0.0,1.0,0.25,1.0,0.5]
+        assert s.frame.w==2 && s.frame.h==3 && s.frame.data==expected
+        assert s.steps==["rotate=270","invert","threshlo=0","threshhi=65535"]
+        let prior=preset(s)
+        write_settings("/bad.ssf","neg\nthresh 0 65535\nload another.fit")?
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/bad.ssf"]))
+        assert (try action(mut s,.LoadPreset)) is .Err(.Arguments)
+        assert s.frame.data==expected && preset(s)==prior && s.history.len()==2
+        modify_step(mut s,2,0)?
+        assert s.frame.data[1]==-1.0 && s.frame.data[4]==1.0
+        restore(mut s,0)?
+        assert s.frame.data==f.data && s.steps.is_empty()
+        restore(mut s,1)?
+        assert preset(s)==prior && s.frame.data==expected
+        let t=Studio {frame:f.clone(),name:"Reopened",measurements:stats(f.data),tex:ui.ImageId.none()}
+        apply_preset(mut t,prior)?
+        assert t.frame.data==expected
+    }
+}

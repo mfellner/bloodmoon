@@ -1194,6 +1194,27 @@ event('files','recipe','51','crop.ssf','30','0')
 const imported = event('read','51','crop 1 2 6 6\nmirrory\nbinxy 2')
 assert.match(job(imported)[5],/cropbottom=1,2,6,6\nmirror\nbin=2/)
 assert.equal((await complete(imported)).bytes.byteLength,36)
+{
+  const saved = () => event('click','save').find(c=>c[0]==='download')[2]
+  const before = saved()
+  const load = (id,source) => {
+    event('files','recipe',id,'signed.SSF',String(source.length),'0')
+    return event('read',id,source)
+  }
+  const ops = load('52','requires 1.4.6\nrotate 90 -nocrop\nneg\nthresh 0 65535')
+  assert.match(job(ops)[5],/rotate=270\ninvert\nthreshlo=0\nthreshhi=65535/)
+  await complete(ops)
+  const after = saved()
+  for (const [id,bad] of [['53','neg\nsave result'],['54','rotate 90'],['55','neg\nthresh 6 6']]) {
+    const refusal = load(id,bad)
+    assert.ok(!job(refusal) && refusal.some(c=>c[1]==='status' && c[2].includes('Unsupported')))
+    assert.equal(saved(),after)
+  }
+  await complete(event('click','undo'))
+  assert.equal(saved(),before)
+  await complete(event('click','redo'))
+  assert.equal(saved(),after)
+}
 // A reversible night match must preserve both a compatible pin and a prior exclusion.
 handle = w.ui_open()
 event('init')

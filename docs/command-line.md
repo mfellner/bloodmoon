@@ -486,12 +486,17 @@ Only the following lines are recognized. Blank lines and full-line comments are 
 | --- | --- |
 | `mirrorx` | `flip` |
 | `mirrory` | `mirror` |
-| `rotate 180` | `rotate=180` |
+| `rotate 180` | `rotate=180` with or without `-nocrop` |
+| `rotate 90 -nocrop`, `rotate 270 -nocrop` | `rotate=270`, `rotate=90` in FITS storage order. Both swap width and height. Siril crops a quarter turn without `-nocrop`, so import refuses that form. |
+| `neg` | `invert` computes 1 − value, including signed inputs. |
+| `thresh lo hi` | Adds two editable steps, `threshlo=lo` and `threshhi=hi`. Use integers with 0 ≤ lo < hi ≤ 65535. |
 | `crop x y w h` | `cropbottom=x,y,w,h` using the input height at this step |
 | `binxy n` | `bin=n` for integer factors 2–16 |
 | `fmul k` | `fmul=k` for a positive factor. Retains finite out-of-range values. |
 | `offset n` | `offset=n` adds n / 65535 then clips to 0–1. Use integers from −65535 to 65535. |
 | `threshlo n`, `threshhi n` | `threshlo=n` sets a floor and `threshhi=n` sets a ceiling at n / 65535. Use integers 0–65535. |
-| `requires 1.4.0`, `set32bits` | Accepted as declarations |
+| `requires 1.4.0`, `requires 1.4.6`, `set32bits` | Accepted as declarations |
+
+The import limit is 32 KiB and 64 resulting steps. Both bounds of `thresh` must fit. If a line fails, your current edit stays in place.
 
 Use the ADU operations on normalized images only. Offset can destroy physical counts. On the web use Process → Pixel math. On Mac enter the recipe token in Advanced. See the [Siril 1.4.6 command reference](https://siril.readthedocs.io/en/stable/Commands.html). These conversions were tested with plain float FITS in storage order. Check orientation on files with special row-order conventions. Use even dimensions divisible by the bin factor.

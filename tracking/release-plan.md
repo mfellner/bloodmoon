@@ -246,3 +246,18 @@ The test sent SIGKILL only to its own writer while a temporary file was present.
 These are disk images on one Mac. Physical disconnects, power loss, network volumes and hostile concurrent pathname changes remain unverified. A forced exit can leave a hidden staging file. A crash in the short reservation interval can leave a zero-length destination on filesystems without exclusive rename or hard links. Choose a new name and verify the result after retry. The tests do not guarantee durable writes after a power cut.
 
 A second disk-image run repeated FITS recovery and all nine simultaneous FITS trials. For each of the three filesystems, the CSV and session harnesses also tested ordinary replacement, same-length edits with restored modification time, a held lock, a new late arrival and both sets of four competing writers. There was exactly one success per four writers with no additional staging files. The session reopened in the CLI with source order reversed. The CSV matched `registration field`.
+
+### BM-126 · Siril recipe interchange
+
+Compare scripts on the reference engine before accepting an operation. On 29 December 2026 Siril 1.4.6 rejected the negative angle and equal thresholds. A bare 90° or 270° turn preserved the input extent, losing part of a rectangular image. No-crop versions exchanged width and height and matched NumPy rotations in storage order for 11 × 7 mono, 16 × 12 RGB and 10 × 7 RGB. Marking TOP-DOWN and BOTTOM-UP did not change those arrays. Negative inversion and valid paired thresholds matched float32 subtraction and clipping. The `nozero` command disagreed with a floor on small positive values, so it remains unsupported.
+
+[The importer](../src/migration.blood) still refuses any unsupported line and never executes input commands. It now supports eleven command names including `neg` and `thresh`. The latter creates two independently editable steps. Enforce the full 64-step limit after expansion. A single invalid line, file operation, unverified rotation or threshold pair leaves the prior history intact. [Detailed mapping](../docs/command-line.md#siril-recipe-import).
+
+Run `make mac-test web-test`, then run these controls with the same build and a local Playwright installation.
+
+```sh
+BLOODMOON_CLI="$cli" SIRIL_CLI="$siril" node web/compare.mjs
+node tests/recipe_browser.cjs "$cli"
+```
+
+CLI `2e43011761dfef2edfa7a575d94aa58d25d82fb80d2d1b4dfdbf3fbc10c3dfbc`. [The comparison](../web/compare.mjs) tested all eleven commands including signed 11 × 7 mono and RGB inputs. The 12 new reductions included both channel counts, all three full-frame rotations, both math operations, and a chain ending in a crop. Maximum difference was zero for all twelve against both Siril and Wasm. The earlier binxy difference was 5.960464477539063 × 10⁻⁸ against Siril. All other control samples were exact. An invalid script could not replace a prior result. Four native controls included memory-host undo, bypass, failed replacement and preset reopen. [Chrome at 1170 × 800 then 760 × 590 and touch WebKit at 390 × 844 then 844 × 390](../tests/recipe_browser.cjs) exercised the file pickers, failed replacement, undo, redo, export and reopen of a 77 × 53 signed pattern. Both 20,160-byte files were identical to the CLI. No requests left the local site. No physical input claim.
