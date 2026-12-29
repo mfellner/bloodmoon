@@ -926,3 +926,7 @@ Jobs 11937–11961. [SWEEPS plan](joint-sequences.md#bm-087--sweeps-coverage-loc
 ### BM-100 · Reserved input limit
 
 Job 12041 at `6a3670b` reproduced all 40 file digests from the freeze and independently compared all 20 excluded headers with the [public mirror](sky-index.md#bm-100--frozen-eligibility-check). Every permitted sector 15 camera 1 cadence still has `DQUALITY=2048`. The 23/24 requirement exceeds the 20 eligible fields. No exclusions changed, no flagged fit, no tuning. Leave BM-100 open pending a change to the underlying archive. Continue the matched comparisons and the predeclared detail check.
+
+### BM-012 and BM-120 · Hardware availability
+
+Jobs 12114–12115 at `23ac21e`. The first disk listing had the options in the wrong order. The corrected physical-device query found no external physical device. No SMB, NFS, WebDAV or AFP filesystem was mounted. No disk was attached, filled, disconnected or modified. Keep both hardware rows open. [Setup and repetition steps](../docs/stable-setup.md#storage-and-interruption-checks) now specify the data, target volume and independent evidence. Existing disk-image, live-process and internal storage results remain separate.

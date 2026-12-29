@@ -44,7 +44,7 @@ These are parts of the rows above. Simulators, headless renders, scripted inputs
 
 | Existing IDs | Evidence still needed |
 | --- | --- |
-| BM-012, BM-120 | Physical removable media, network filesystems, power interruption and slower storage. Use expendable test data and a safe isolated environment. |
+| BM-012, BM-120 | [Physical removable media, network filesystems, power interruption and slower storage](../docs/stable-setup.md#storage-and-interruption-checks). Use expendable test data and a safe isolated environment. |
 | BM-018, BM-021, BM-022 | Physical display, pointer, trackpad, Finder and accessible alternative at both Mac sizes. Verify actual VoiceOver speech. |
 | BM-052, BM-130, BM-131 | Complete observing session, keyboard and first-time human observations, interventions, real touch in both orientations, physical phones and accessibility. |
 | BM-131 | Signed, notarized clean installation on the available Mac following [one-Mac setup](../docs/stable-setup.md). Record the clean environment type. |
