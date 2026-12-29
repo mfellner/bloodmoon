@@ -129,3 +129,22 @@ Source `3b87909ccedab837009b3058b27836545c1f82a8` rebuilt byte-for-byte identica
 A single grid position was off by 0.77539 px. RMS is not a bound on individual errors. Over **all 20** CLI launches elapsed time ranged from 62.5 to 114.6 ms with a 102.0 ms median. Peak RSS ranged from 73,891,840 to 91,308,032 bytes with a 91,258,880 median. One run each, background downloads active. Wasm timers cover identification inside the test harness, excluding export and browser interaction. All 18 Wasm FITS streams matched their CLI bytes. The independent profile diagnostic kept 1,025 stars. Across fields its median RMS was 0.09080 px against archive coordinates and 0.10583 px against solved coordinates, maxima 0.38744 and 0.39141 px.
 
 Preserve these assessments for regression checks. For future search improvements use new development cases and a separately declared untouched challenge. No parameter tuning against these outcomes.
+
+### Original reservation · frozen run
+
+**Failed on 29 December 2026.** The original 23-of-24 gate has **16 accurate solutions, two inaccurate acceptances, two no-matches and four unavailable fields**. Frozen CLI and Wasm from `3b87909c`. The reporting changes at `a8ffef81` allowed the run to continue after recording unavailable detectors. An independent run through the updated inventory reproduced every receipt and stripped file. The acquisition, solve and two separation commands all exited nonzero.
+
+[Forty archive receipts](tess-reserved.json) cover 1,421,930,880 bytes. Sector 15 camera 1 CCDs 1 through 4 were flagged 2048 on each of five consecutive attempts. None were used for fitting. The other 20 fields needed no masking. There was no transport failure. [The full results](tess-reserved-results.json) retain the original denominator and all failures.
+
+| Field in stripped order | Sector, camera, detector | Outcome | External RMS px | Grid RMS px | Worst corner RMS px |
+| --- | --- | --- | ---: | ---: | ---: |
+| 05 | 19, 1, 1 | No match, 80 witnesses | — | — | — |
+| 06 | 19, 1, 2 | Accepted, failed grid | 0.36028 | 0.64659 | 2.28834 |
+| 07 | 19, 1, 3 | No match, 67 witnesses | — | — | — |
+| 18 | 23, 2, 2 | Accepted, failed both | 1.19322 | 1.59859 | 5.84063 |
+
+All 18 accepted products matched between CLI and Wasm and both refusals agreed. Over the accepted fields, 1,443 external positions were tested. Median / maximum RMS in pixels was 0.08800 / 1.19322 for witnesses, 0.09320 / 1.59859 on the grid, 0.07392 / 0.16965 at center and 0.09738 / 5.84063 across the 72 corners. The largest grid offset was 24.50487 px. CLI time over 20 attempted fields was 74.7 / 115.9 / 135.9 ms minimum, median and maximum. Peak RSS was 74,432,512 / 91,283,456 / 91,963,392 bytes. Wasm identification on the accepted fields took 73.53 / 83.79 / 148.84 ms. Single samples, concurrent background work.
+
+The separate intensity check selected 1,171 profiles. In field 06 it kept 56/72 stars and measured 0.52304 px against the archive and 0.32448 px against the fitted sky. In field 18 it kept 77/88 and measured 0.60072 and 0.12846 px. This diagnostic shares measured stars with the external comparison, loses coverage and cannot overturn either failure.
+
+Only 506/510 available pairs in the reservation and against development were certified. Four camera edges conflict, one external star shared. Comparing the separated challenge internally and against all available other fields certified 910/910 pairs. Neither number certifies the missing detectors. Leave the 0.6 gate open. Seek independent development evidence for completeness and edge behavior, check external reference errors and predeclare a new untouched sample before future evaluation. Do not optimize the solver on this sample or revise the thresholds.
