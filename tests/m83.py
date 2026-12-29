@@ -98,16 +98,26 @@ def group(rows,band):
 
 
 def inventory(cache,rows,fetch):
-    index=ROOT/'m83-files.json'
-    known={i:dict(id=i,filename=name,size=size,sha256=sha)
-           for i,name,size,sha in (json.loads(index.read_text()) if index.exists() else [])}
+    known={}
+    for filename,count,digest in [
+        ('m83-files.json',78,'fe66bcb50ca3a0eb6aa333e09bb719399b0ea5a4d86c64022b160597c1744c5f'),
+        ('m83-reserved.json',35,'866043e58796636bd5ba7deb07669186fd5aa6681316362f1aab8db0e2ab1ef5'),
+    ]:
+        index=ROOT/filename
+        assert sha256(index)==digest
+        entries=json.loads(index.read_text())
+        assert len(entries)==count
+        for key,name,size,sha in entries:
+            assert key not in known
+            known[key]=dict(id=key,filename=name,size=size,sha256=sha)
+    assert len({i['filename'] for i in known.values()})==113
     paths={}
     hashes={}
     for row in rows:
         key=row[0]
         if key in paths:continue
+        assert key in known
         if fetch:
-            assert key in known
             if shutil.disk_usage(cache).free<9*1024**3:raise RuntimeError('Insufficient free space')
             obtain(cache,known[key])
         p=source(cache,dict(id=key))
@@ -115,8 +125,7 @@ def inventory(cache,rows,fetch):
         with p.open('rb') as f:
             assert hashlib.file_digest(f,'md5').hexdigest()==row[-1],key
         hashes[p]=sha256(p)
-        if key in known:
-            assert p.stat().st_size==known[key]['size'] and hashes[p]==known[key]['sha256'],key
+        assert p.stat().st_size==known[key]['size'] and hashes[p]==known[key]['sha256'],key
         check_header(p,row)
         paths[key]=p
     print('Input files',len(paths),'bytes',sum(p.stat().st_size for p in paths.values()),flush=True)

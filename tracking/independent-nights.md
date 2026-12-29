@@ -180,3 +180,23 @@ Timing covers one detector run per band, excluding conversion, sessions, exports
 - rp `48ab6954800e6510d04ac777f2acda4ce6b8949131561b6dc829727cf94ccef2`
 
 Next retrieve the 35 reserved lights and record their hashes against the original plan. Use a separate clean checkout of the frozen source, `--split validation --band all --mac` followed by `--split combined --band all --mac`. Do not select another region or new thresholds. H-Alpha remains a control only. Keep the 1 ULP limit, exact restart, zero role errors, p95 ≤100 ms, cancellation ≤500 ms and unmodified input requirement.
+
+### M83 validation on reserved lights
+
+On 29 December 2026 the full set of 35 [reserved light receipts](m83-reserved.json) matched the [planned IDs and MD5s](m83-plan.json). Total 1,902,533,760 bytes, receipt SHA-256 `866043e58796636bd5ba7deb07669186fd5aa6681316362f1aab8db0e2ab1ef5`. The two disjoint receipt lists cover 113 files and 6,239,534,400 bytes. The local downloader now requires both pinned lists and verifies every SHA-256, including when using the cache.
+
+A clean checkout of `858cf7d52e21ccea81ae87ae90ea320d834a4f96` ran the original harness and frozen CLI with `--split validation --band all --mac`. The 77 files used included the 35 reserved lights, the same full-frame calibration groups and two negative controls. Original hashes matched before and after the run. Each eligible band used nine previously unseen lights (one before and eight after UTC midnight), 15 biases, five darks and five flats. The eight 600 s H-Alpha lights remain ineligible without a corresponding dark. This tests unseen exposures at the **same site, camera and night** with shared masters.
+
+| Band | Saturated light samples | Negative results | CLI seconds | CLI peak bytes | Mac seconds compact / default | Max phase p95, ms | Max turn, ms | Max cancel, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 19,724 | 13,754 | 10.884 | 33,046,528 | 12.812 / 13.342 | 53.07 | 53.07 | 8.58 |
+| V | 36,765 | 7,094 | 11.151 | 32,260,096 | 12.450 / 15.090 | 57.35 | 57.35 | 9.76 |
+| rp | 42,531 | 7,738 | 10.958 | 32,210,944 | 12.546 / 14.704 | 52.14 | 96.49 | 8.23 |
+
+Single-run timings with other local work in progress, same boundaries as development. Per band every integer matched over the original, camera and science grids (2,096,140,800, 2,079,830,592 and 2,074,617,984 samples). The two larger grids refused the invalid border. All 183,054,528 output samples across the three science masters matched exactly with no role or rejection-control failures. Six Mac exports and reopen checks, interrupted and repeated CLI recovery matched. All changed-file, changed-setting, changed-tile, changed-order and collision tests refused the invalid requests.
+
+- B `f09ebd0063f6fa6b916507723409c08f11afa40d1435c7b327c198e9b5f01efb`
+- V `1ab73333ee3519337e914d63283c1511a7dbd5419f9254c49d23fa166850b4eb`
+- rp `9aca1da2cd30880e30a3fb32654b4262c83f73eda3c18b6d295fcd8009afd42e`
+
+Next use the same frozen revision and `--split combined --band all --mac`. Continue to treat this as a detector arithmetic and recovery test. Registration, final image quality, Siril comparison and live native interaction have separate evidence requirements.
