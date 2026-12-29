@@ -64,6 +64,38 @@ def trial(cli,root):
             assert result==path.read_bytes()
             run('info',path)
             print(k,len(result),sha256(result).hexdigest())
+    # Accepted version 1 is the FITS default. Keep checks valid on the
+    # compressed tables. The ordinary image path must still refuse them.
+    versioned=root/'versioned.fits.fz'
+    versioned.write_bytes(raw)
+    with fits.open(versioned,mode='update',disable_image_compression=True) as hdus:
+        for i in [1,3,4]:
+            hdus[i].header['EXTVER']=1
+            hdus[i].add_checksum()
+    before=versioned.read_bytes()
+    for k in ('SCI','BPM','ERR'):
+        dest=root/('versioned-'+k+'.fits')
+        assert b'PASS' in run('plane',versioned,k,dest)
+        assert dest.read_bytes()==(root/(k+'.fits')).read_bytes()
+        assert 'EXTVER' not in fits.getheader(dest)
+    run('process',versioned,'ignored.fit',expected=1)
+    assert not (root/'ignored.fit').exists()
+    assert before==versioned.read_bytes()
+    with fits.open(versioned,disable_image_compression=True) as hdus:
+        for key in ('SCI','BPM','ERR','CAT'):
+            for value in (0,-1,2,1.0,'1','1/2'):
+                invalid=root/'bad-version.fz'
+                invalid.write_bytes(replace(before,hdus[key],{'EXTVER':value}))
+                run('plane',invalid,'SCI','ambiguous.fit',expected=1)
+                assert not (root/'ambiguous.fit').exists()
+            header=hdus[key].header.copy()
+            header.append(('EXTVER',1))
+            if key=='CAT':header.append(('EXTVER',1))
+            info=hdus[key].fileinfo()
+            invalid.write_bytes(before[:info['hdrLoc']]+header.tostring().encode('ascii')+before[info['datLoc']:])
+            run('plane',invalid,'ERR','ambiguous.fit',expected=1)
+            assert not (root/'ambiguous.fit').exists()
+    print('Explicit version 1 identical to omitted versions. Ambiguous extensions refused.')
     # No ambiguous default selection, accidental replacement or auto-scaling.
     run('plane',source,'SCI',source,'--force',expected=1)
     run('process',source,'bad.fit',expected=1)

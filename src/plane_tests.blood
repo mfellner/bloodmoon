@@ -104,3 +104,28 @@ test "An interrupted write cleans its private FITS stage before the worker repli
         assert !(std.sys.Fs.exists("/output.fit")?)
     }
 }
+
+test "Observation accepts only a single first version of each extension" {
+    for version in ["","1","01","+1","0","2","-1","'1'","1.0","1E0","repeat"] {
+        let b=std.bytes.Bytes.with_capacity(2880)
+        card(mut b,"XTENSION","'BINTABLE'")
+        card(mut b,"BITPIX","8")
+        card(mut b,"NAXIS","2")
+        card(mut b,"NAXIS1","8")
+        card(mut b,"NAXIS2","0")
+        card(mut b,"PCOUNT","0")
+        card(mut b,"GCOUNT","1")
+        card(mut b,"TFIELDS","1")
+        card(mut b,"TFORM1","'1D'")
+        card(mut b,"EXTNAME","'CAT'")
+        if version=="repeat" {
+            card(mut b,"EXTVER","1")
+            card(mut b,"EXTVER","1")
+        } else if !version.is_empty() { card(mut b,"EXTVER",version) }
+        b.push_str("END")
+        while b.len()%2880!=0 { b.push_byte(32) }
+        let result=try plane_header(b.view_of(),0,"CAT")
+        let acceptable=version=="" || version=="1" || version=="01" || version=="+1"
+        assert (result is .Ok(_))==acceptable
+    }
+}

@@ -20,6 +20,12 @@ async function backend(){
     symbol:'bm_run',argument,a,b:0,header:8192,capacity:a===11?0:4*631*579+1048576})
   const [signature,w,h,...states]=JSON.parse((await task(good,11,'check')).message)
   assert.deepEqual([w,h,...states],['631','579','PASS','PASS','PASS'])
+  const versioned=join(root,'versioned.fits.fz')
+  const [stamp,...metadata]=JSON.parse((await task(versioned,11,'check')).message)
+  assert.deepEqual(metadata,[w,h,...states])
+  assert.notEqual(stamp,signature)
+  await assert.rejects(task(join(root,'bad-version.fz'),11,'check'))
+  await assert.rejects(task(versioned,12,'SCI\n'+signature),/changed/i)
   await assert.rejects(task(corrupt,11,'check'))
   await assert.rejects(task(warning,12,'SCI\n'+signature),/changed/i)
   await assert.rejects(task(good,12,'CAT\n'+signature))
@@ -27,6 +33,9 @@ async function backend(){
     const {bytes,message}=await task(good,12,key+'\n'+signature)
     assert.equal(message,'PASS')
     assert.equal(hash(Buffer.from(bytes)),hash(await readFile(join(root,key+'.fits'))))
+    const explicit=await task(versioned,12,key+'\n'+stamp)
+    assert.equal(explicit.message,'PASS')
+    assert.equal(hash(Buffer.from(explicit.bytes)),hash(Buffer.from(bytes)))
   }
   console.log('Worker matched three CLI outputs, rejected malformed, changed and invalid inputs')
 }
@@ -81,7 +90,7 @@ async function editor(p,base,mobile) {
   await chosen(warning)
   await save('SCI','warning',join(root,'warning.fit'),/failed/)
   if(actual){
-    const file=join(actual,'cpt1m013-fa01-20241213-0241-s91.fits.fz')
+    const file=join(actual,process.argv[5]||'cpt1m013-fa01-20241213-0241-s91.fits.fz')
     await chosen(file)
     assert.equal(await p.evaluate(()=>document.activeElement.id),'planeChoice')
     await tap('planeSave')

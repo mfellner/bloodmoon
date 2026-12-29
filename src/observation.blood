@@ -30,15 +30,19 @@ priv fn plane_header(bytes:[u8],start:u64,name:str) -> PlaneHeader fails {Proble
             break
         }
         if key.is_empty() || key=="COMMENT" || key=="HISTORY" { continue }
-        if key=="BMPLANE" || key=="BMCKSUM" || key=="EXTVER" || key=="THEAP" && catalog { fail .Unsupported }
+        if key=="BMPLANE" || key=="BMCKSUM" || key=="THEAP" && catalog { fail .Unsupported }
         if (key.starts_with("NAXIS") && key!="NAXIS" && key!="NAXIS1" && key!="NAXIS2") ||
             (key.starts_with("ZNAXIS") && key!="ZNAXIS" && key!="ZNAXIS1" && key!="ZNAXIS2") ||
             (key.starts_with("ZTILE") && key!="ZTILE1" && key!="ZTILE2") { fail .Unsupported }
         if key=="SIMPLE" || key=="XTENSION" || key=="BITPIX" || key.starts_with("NAXIS") ||
             key=="GCOUNT" || key=="PCOUNT" || key=="EXTNAME" || key=="ZIMAGE" ||
-            key=="DATASUM" || key=="CHECKSUM" || key=="TFIELDS" || (catalog && key.starts_with("TFORM")) {
+            key=="DATASUM" || key=="CHECKSUM" || key=="EXTVER" || key=="TFIELDS" || (catalog && key.starts_with("TFORM")) {
             if fields.contains(key) || line[8..10].clone()!="= " { fail .Header }
             let v=line[10..80].clone().split("/")[0].clone().trim()
+            // The supported layout has exactly one HDU of each name.
+            // FITS defaults an absent EXTVER to integer 1. Never silently
+            // select among alternative versions, even on an unused plane.
+            if key=="EXTVER" && (primary || (std.num.parse_u64(v) ?? 0)!=1) { fail .Unsupported }
             if v.contains("'") && (!v.starts_with("'") || !v.ends_with("'") || v.len()<2) { fail .Header }
             if (key=="SIMPLE" || key=="ZIMAGE") && v!="T" { fail .Unsupported }
             if (key=="XTENSION" || key=="EXTNAME") && !v.starts_with("'") { fail .Header }

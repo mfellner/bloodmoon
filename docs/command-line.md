@@ -50,7 +50,7 @@ bloodmoon plane observation.fits.fz ERR uncertainty.fits
 bloodmoon header field.fits
 ```
 
-`SCI` saves the recorded science values. `BPM` saves the numerical mask codes without applying them. `ERR` saves the supplied uncertainties. Consult the data provider for units and mask definitions. Each output is a single uncompressed float32 primary image. This operation does not apply the mask, propagate uncertainties, extract the `CAT` table or run the current edit. `--force` is refused. The Mac app and CLI accept at most 256 MiB and 67,000,000 pixels per image in this path.
+`SCI` saves the recorded science values. `BPM` saves the numerical mask codes without applying them. `ERR` saves the supplied uncertainties. Consult the data provider for units and mask definitions. Each output is a single uncompressed float32 primary image. This operation does not apply the mask, propagate uncertainties, extract the `CAT` table or run the current edit. `--force` is refused. Each extension must have a unique name in that order. `EXTVER` may be omitted or set to integer 1. The Mac app and CLI accept at most 256 MiB and 67,000,000 pixels per image in this path.
 
 Check `BMPLANE` and `BMCKSUM` in the output. `PASS` means both embedded checks on the selected input extension passed. `MISSING` means one or both checks were absent with no detected mismatch. `FAILED` means an embedded check failed. The last two states allow diagnostic extraction with a warning. Verify the archive bytes independently before using the values. A successful command confirms that the image was saved. It makes no claim about the rest of the observation or the accuracy of the instrument.
 

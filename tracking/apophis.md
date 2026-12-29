@@ -22,3 +22,35 @@ A photographer can register a moving target after omitting a bad exposure or pau
 3. Exercise the matched [Siril comet workflow](https://siril.org/tutorials/comet/) or record exactly which components are scriptable. Siril 1.4.6 command help here lists register, seqapplyreg and seqpsf. A sequence with externally supplied transforms must be labeled as such. It cannot certify the native GUI workflow. Repeat the matched portions five times per validation sequence with identical crops and inputs, report failures and manual steps, peak RSS, storage, wall time, RMS and p95 motion error, width, flux, sky and SNR. Check unregistered means separately. Preserve the [release criteria](verification.md) and do not infer an end-to-end advantage from a partial comparison.
 
 Next retrieve only the development request, check archive hashes and detector products, identify the object independently and predeclare the exact reference estimator and tolerance before downloading any validation exposure. Record all externally prepared inputs.
+
+## First development exposure and extension versions
+
+The original kb88 frame 38847798, SHA-256 `b21b1143caa21361e62dd66bbe87982cc0d056f07061f99e5cc43fb477671123`, failed explicit SCI selection on `46611055`. The image extensions in this product have EXTVER 1. The 2024 standards omit that keyword. Under the [FITS standard](https://fits.gsfc.nasa.gov/standard40/fits_standard40aa-le.pdf#page=21) both describe version 1. Only a single version-1 instance of each named extension is supported, in the original order. Text values, duplicate version cards and alternative versions are refused, including on an unselected extension. Ordinary conversion continues to reject multiple images.
+
+The independent test checked all 6,236,268 samples of each image against Astropy. All were exact, including SCI −6976.201 to 77703.48 and BPM 0 to 3. Geometry, WCS, date, limits and exposure survived. The archived bytes matched the inventory MD5. **The observation still fails internal integrity checks.** Astropy and Blood Moon agreed on failed CHECKSUM and DATASUM in SCI and missing checks in BPM and ERR. Keep this failure visible when using this observation for diagnostics.
+
+| Output | SHA-256 |
+| --- | --- |
+| SCI | `d0c1239ec3a2d9c27aefe993ac48928f385f3051ffdeb45f97ac172b37c6bdde` |
+| BPM | `ab92c45833e2ee3fcb6e0afe88e2099ae8e2e47bf9024735601bc2292fa6259d` |
+| ERR | `b284f73ee7888db29a00d7c999529c6db0ab447101611854f2c86e5ad04e5d5e` |
+
+The offscreen Mac tests at 760 × 590 and 1170 × 800 matched those outputs after cancellation, changed input, retry and reopen. Paint p95 12.68 and 13.51 ms, maximum 42.98 and 37.68 ms. Cancel took 1.86 and 2.56 ms. The two desktop Chrome and four phone WebKit layouts passed with the same original, a bad file, retry, checksum messages, no cancelled download and no change to the open image. The ordinary and explicitly versioned generated observations returned identical FITS bytes. All four earlier standard reports still matched their frozen CSVs.
+
+For the first frame run these commands from the checkout with Python 3.11+, NumPy, SciPy, Astropy, Playwright and a built site. Set `bin` to the absolute path of the CLI. Keep generated files in a new scratch directory outside the repository. The last line should return nonzero with the two recorded embedded failures after all three exact comparisons.
+
+```sh
+work=$(mktemp -d)
+python3 tests/apophis.py "$work/raw" "$work/first" --first --fetch
+file=coj0m405-kb88-20210315-0103-e91.fits.fz
+python3 tests/planes.py "$bin" --keep "$work/generated"
+for key in SCI BPM ERR
+do
+  "$bin" plane "$work/raw/$file" "$key" "$work/generated/real-$key.fit"
+done
+python3 tests/planes_ui.py "$bin" "$work/native" --source "$work/raw/$file"
+node tests/planes.cjs "$work/generated" "$work/web" "$work/raw" "$file"
+python3 tests/apophis_images.py "$bin" "$work/raw" "$work/first/receipts.json" "$work/audit" --first
+```
+
+Omit `--first` on both Python archive steps and use fresh output directories for the full development group. Never count an exact decoding test as a tracking accuracy result.
