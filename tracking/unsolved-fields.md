@@ -48,3 +48,18 @@ python3 tests/star_field.py "$cli" "$hst" "$controls" --split synthetic
 python3 tests/star_field.py "$cli" "$hst" "$development" --split development --fetch
 python3 tests/star_field.py "$cli" "$hst" "$evaluation" --split validation --fetch
 ```
+
+## First evaluation of the frozen star-only model
+
+Local revision `2c63a02208bb9ecf4bd2387b21f63c05673e6d98`. All six pairs passed on the first run with the three recorded hashes. The exposures had been used for the earlier solved-field evaluation. This run withheld them from development of the star-only model. No plate information was supplied. The external seed mask is stricter than the original plate-guided assessment, so its counts and error distributions differ. Keep the same-contributor image quality comparison separate.
+
+| Reference to source | Pairs | External | Affine RMS | Field RMS | 95% resampling interval | Corners | Center | Max corner p95 |
+| --- | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: |
+| ibcj03k7q → ibcj03kdq | 301 | 660 | 0.075181 | 0.052160 | 0.050063–0.054183 | 0, 0, 50, 56 | 232 | 0.101798 |
+| ibcj03k7q → ibcj07efq | 331 | 729 | 4.035475 | 0.107466 | 0.096840–0.119167 | 41, 11, 12, 9 | 235 | 0.209055 |
+| ibcj03k7q → ibcj06z9q | 313 | 682 | 2.540820 | 0.093985 | 0.082669–0.106178 | 2, 37, 3, 51 | 234 | 0.141559 |
+| ibcj03kdq → ibcj08j0q | 331 | 716 | 4.116475 | 0.099487 | 0.091263–0.108866 | 19, 0, 29, 26 | 226 | 0.258215 |
+| ibcj01u3q → ibcj06zpq | 339 | 724 | 2.882760 | 0.095818 | 0.085540–0.109527 | 14, 7, 23, 50 | 230 | 0.181616 |
+| ibcj06zjq → ibcj08j0q | 346 | 788 | 5.144174 | 0.115829 | 0.105626–0.126219 | 30, 45, 25, 35 | 231 | 0.240540 |
+
+These are 4,299 external comparisons. Low-x low-y, high-x low-y, low-x high-y and high-x high-y counts total 106, 100, 142 and 227. A single star can recur across pairs. No case showed worse p95 in any populated corner. Empty corners and the partly shared corpus limit generalization. The CSV describes relative coordinates only. The first implementation neither connects a sequence through intermediate frames nor supplies an absolute sky solution.

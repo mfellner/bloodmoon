@@ -420,3 +420,5 @@ Base `eebd31dd`. [Protocol, paired data and hashes](many-nights.md). Prior code 
 ## Local 86 · Relative maps without sky coordinates · 29 December 2026
 
 [Protocol and development freeze](unsolved-fields.md). Local base `d0acb11`. CLI `star-field` and `star-pairs` recovered all five development pairs without sky metadata. External RMS 0.057602–0.090301 pixels after excluding all possible seed peaks. Fixed two false acceptances before freezing. Added both new Blood units to the web build after the first integrated check failed to resolve the shared seed. Repeated `make mac-test web-test` passed 294 native tests, checks, lint, Mac and web suites. Next score the frozen reports on the six validation pairs, then integrate applications of the map in the editors.
+
+[First evaluation](unsolved-fields.md#first-evaluation-of-the-frozen-star-only-model) on `2c63a02` passed all six prior WCS test pairs with the sky metadata removed. External RMS 0.052160–0.115829 pixels and no worse populated corner p95. Next expose the choice to the Mac, CLI stack operations and browser. Keep the existing Solved field command strict.
