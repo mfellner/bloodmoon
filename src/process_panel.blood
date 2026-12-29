@@ -36,16 +36,10 @@ priv fn orientation(s: Studio, mut v: ui.View<Msg>) {
     let i = tool_index(s,"rotate")
     let token = if i < s.steps.len() { s.steps[i].clone() } else { "" }
     let current: u64 = match token { "rotate" | "rotate=90" => 90, "rotate=180" => 180, "rotate=270" => 270, _ => 0 }
-    section(mut v,"transform","TRANSFORM")
-    let st = v.style(ui.Style { bg: .Some(rgb(WELL)), radius: 7.0, pad: ui.Insets.all(3.0) })
-    v.row("angles",ui.Box { gap: 2.0, style: st }) { v =>
+    section(mut v,"transform","Transform")
+    v.row("angles",ui.Box { h:.Fixed(34.0), align:.Center,gap:2.0,style:well(mut v) }) { v =>
         for angle in [0u64,90,180,270] {
-            let on = angle == current
-            let cell = v.style(ui.Style { bg: .Some(rgb(if on { 0x414249 } else { WELL })), radius: 5.0, hover_bg: .Some(rgb(EDGE)) })
-            v.row("$angle",ui.Box { h: .Fixed(25.0), align: .Center, justify: .Center, style: cell }) { v =>
-                v.on_click(.Rotate(angle))
-                label(mut v,"angle","$angle°",12.0,if on { INK } else { MUTED },ui.FACE_SEMIBOLD)
-            }
+            segment(mut v,"$angle","$angle°",.Rotate(angle),angle == current)
         }
     }
     v.row("mirrors",ui.Box { gap: 6.0 }) { v =>
@@ -56,12 +50,16 @@ priv fn orientation(s: Studio, mut v: ui.View<Msg>) {
 
 priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools: [u64]) {
     let open = s.group == group
-    let st = v.style(ui.Style { hover_bg: .Some(rgb(EDGE)), radius: 5.0 })
+    let st = control_style(mut v,ui.Color.clear(),ui.Color.clear(),false,true)
     v.col(name,ui.Box { gap: 3.0 }) { v =>
-        v.row("header",ui.Box { h: .Fixed(26.0), align: .Center, gap: 10.0, style: st }) { v =>
-            v.on_click(.Group(group))
-            label(mut v,"chevron",if open { "⌄" } else { "›" },16.0,MUTED,ui.FACE_SEMIBOLD)
-            label(mut v,"title",name,13.0,INK,ui.FACE_SEMIBOLD)
+        v.stack("header",ui.Box { h:.Fixed(30.0) }) { v =>
+            v.button_box("input",name,.Fill,.Fill,st,.Group(group))
+            v.describe(if open { ui.EXPANDED } else { 0 },if open { "Expanded" } else { "Collapsed" })
+            v.row("art",ui.Box { h:.Fill, align:.Center, gap:10.0, pad:ui.Insets.xy(6.0,0.0) }) { v =>
+                label(mut v,"chevron",if open { "⌄" } else { "›" },16.0,MUTED,ui.FACE_SEMIBOLD)
+                label(mut v,"title",name,13.0,INK,ui.FACE_SEMIBOLD)
+            }
+            v.decorative()
         }
         if open {
             for i in tools {
@@ -69,12 +67,22 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
                 let index = tool_index(s,step_key(op))
                 let exists = index < s.steps.len()
                 let file = (i >= 8 && i <= 10) || i == 22
-                v.row_ix(i,ui.Box { h: .Fixed(28.0), align: .Center, gap: 8.0, style: st, pad: ui.Insets.xy(15.0,0.0) }) { v =>
-                    v.on_click(if exists && !file { .Step(index,0) } else { .Apply(i) })
-                    if !file { tick(mut v,tool_active(s,step_key(op)),false) }
-                    label(mut v,"title",tool_title(op),12.0,INK,ui.FACE_MEDIUM)
-                    if file { v.space()
-                        label(mut v,"pick",if exists { "Replace…" } else { "Choose…" },12.0,CORAL,ui.FACE_MEDIUM) }
+                let choice = if exists { "Replace…" } else { "Choose…" }
+                let title = tool_title(op)
+                let active = tool_active(s,step_key(op))
+                v.stack("$i",ui.Box { h:.Fixed(30.0) }) { v =>
+                    let msg: Msg = if exists && !file { .Step(index,0) } else { .Apply(i) }
+                    v.button_box("input",if file { "$title · $choice" } else { title.clone() },.Fill,.Fill,st,move msg)
+                    if !file { v.describe_switch(active) }
+                    v.row("art",ui.Box { h:.Fill, align:.Center, gap:8.0, pad:ui.Insets.xy(15.0,0.0) }) { v =>
+                        if !file { tick(mut v,active,false) }
+                        label(mut v,"title",title,13.0,INK,ui.FACE_MEDIUM)
+                        if file {
+                            v.space()
+                            label(mut v,"pick",choice,12.0,0xc3c5ce,ui.FACE_MEDIUM)
+                        }
+                    }
+                    v.decorative()
                 }
             }
             if group == 4 && s.editing == 64 {
@@ -83,7 +91,7 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
                 label(mut v,"hint","Recipe operation, e.g. crop=0,0,512,512",11.0,MUTED,ui.FACE_MEDIUM)
                 v.row("command",ui.Box { gap: 6.0 }) { v =>
                     field(mut v,"Operation",s.command,3)
-                    button(mut v,"add","Add",.Apply(64),true)
+                    command(mut v,"add","Add",.Apply(64),54.0)
                 }
             }
         }
@@ -105,49 +113,49 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
         _ => "Recipe operation"
     }
     if key == "debayer" {
-        section(mut v,"pattern","SENSOR PATTERN")
+        section(mut v,"pattern","Sensor pattern")
         v.row("patterns",ui.Box { gap: 4.0 }) { v =>
-            button(mut v,"sensorAuto","Use file pattern",.Field(3,"auto"),s.command == "auto")
+            segment(mut v,"sensorAuto","Use file pattern",.Field(3,"auto"),s.command == "auto")
         }
         v.row("manualPattern",ui.Box {gap:4.0}) { v =>
             for pattern in ["RGGB","BGGR","GRBG","GBRG"] {
-                button(mut v,pattern,pattern,.Field(3,pattern.clone()),s.command == pattern)
+                segment(mut v,pattern,pattern,.Field(3,pattern.clone()),s.command == pattern)
             }
         }
-        button(mut v,"update","Update",.Step(i,3),true)
+        command(mut v,"update","Update",.Step(i,3),82.0)
     } else if key == "bias" || key == "dark" || key == "flat" {
         let path = raw_step(s.steps[i])
         let name = if path.len() > key.len() { std.path.file_name(path[key.len()+1..path.len()].clone()) ?? "" } else { "" }
         label(mut v,"file",shorten(name,33),12.0,MUTED,ui.FACE_MEDIUM)
-        button(mut v,"replace","Choose master…",.Apply(if key == "bias" { 8 } else if key == "dark" { 9 } else { 10 }),false)
+        command(mut v,"replace","Choose master…",.Apply(if key == "bias" { 8 } else if key == "dark" { 9 } else { 10 }),146.0)
     } else if key == "rotate" {
         label(mut v,"angle","Set the angle in Transform above.",12.0,MUTED,ui.FACE_MEDIUM)
     } else if s.steps[i].contains("=") || key == "wavelet" || key == "deconv" || key == "crop" || tool_title(key) == key {
         if key == "deconv" {
             v.row("psf",ui.Box {gap:4.0}) { v =>
                 let steps = s.command.split(",")[0].clone()
-                button(mut v,"fit","Estimate from stars",.Field(3,"$steps,auto"),s.command.ends_with(",auto"))
-                button(mut v,"default","Default",.Field(3,steps.clone()),!s.command.contains(","))
+                segment(mut v,"fit","Estimate from stars",.Field(3,"$steps,auto"),s.command.ends_with(",auto"),169.0)
+                segment(mut v,"default","Default",.Field(3,steps.clone()),!s.command.contains(","))
             }
         }
         label(mut v,"help",help,11.0,MUTED,ui.FACE_MEDIUM)
         v.row("command",ui.Box { gap: 6.0 }) { v =>
             field(mut v,"Edit",s.command,3)
-            button(mut v,"update","Update",.Step(i,3),true)
+            command(mut v,"update","Update",.Step(i,3),77.0)
         }
     }
     v.row("actions",ui.Box { gap: 6.0 }) { v =>
-        if i > 0 { button(mut v,"up","Move up",.Step(i,1),false) }
-        if i+1 < s.steps.len() { button(mut v,"down","Move down",.Step(i,5),false) }
+        if i > 0 { command(mut v,"up","Move up",.Step(i,1),76.0) }
+        if i+1 < s.steps.len() { command(mut v,"down","Move down",.Step(i,5),94.0) }
         v.space()
-        button(mut v,"remove","Remove",.Step(i,2),false)
+        command(mut v,"remove","Remove",.Step(i,2),74.0)
     }
 }
 
 priv fn tools(s: Studio, mut v: ui.View<Msg>) {
     orientation(s,mut v)
     rule(mut v,"tline")
-    section(mut v,"list","ADJUSTMENTS   ·   ${s.steps.len()}")
+    section(mut v,"list","Adjustments · ${s.steps.len()}")
     if s.steps.is_empty() {
         label(mut v,"empty","Choose a tool below to start editing.",12.0,MUTED,ui.FACE_MEDIUM)
     } else {
@@ -159,29 +167,35 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
                 let st = v.style(ui.Style { bg: .Some(rgb(if editing { EDGE } else { 0x25262b })), radius: 6.0, pad: ui.Insets.xy(8.0,5.0) })
                 v.col("$i",ui.Box { gap: 6.0, style: st }) { v =>
                     v.row("row",ui.Box { align: .Center, gap: 6.0 }) { v =>
-                        v.stack("enable",ui.Box { w: .Fixed(24.0), h: .Fixed(25.0) }) { v =>
+                        v.stack("enable",ui.Box { w: .Fixed(28.0), h: .Fixed(30.0) }) { v =>
                             hit_target(mut v,"Apply ${tool_title(op)}",.Step(i,0))
                             v.describe_switch(enabled)
                             v.row("art",ui.Box { h:.Fill, align:.Center }) { v => tick(mut v,enabled,false) }
                             v.decorative()
                         }
-                        v.row("edit",ui.Box { align: .Center, h: .Fixed(26.0) }) { v =>
-                            v.on_click(.Step(i,4))
-                            label(mut v,"title",tool_title(op),12.0,if enabled { INK } else { MUTED },ui.FACE_MEDIUM)
-                            v.space()
+                        v.stack("edit",ui.Box { h:.Fixed(30.0) }) { v =>
+                            let title = tool_title(op)
                             let detail = match raw_step(op) {
                                 "rotate" | "rotate=90" => "90°", "rotate=180" => "180°", "rotate=270" => "270°"
                                 _ => if op.contains("=") { shorten(std.path.file_name(op.split("=")[1]) ?? "",10) } else { "" }
                             }
-                            label(mut v,"detail",detail,11.0,MUTED,ui.FACE_MONO)
-                            label(mut v,"chevron",if editing { "  ⌄" } else { "  ›" },15.0,CORAL,ui.FACE_SEMIBOLD)
+                            let st = control_style(mut v,ui.Color.clear(),ui.Color.clear(),false,true)
+                            v.button_box("input","Edit $title $detail",.Fill,.Fill,st,.Step(i,4))
+                            v.describe(if editing { ui.EXPANDED } else { 0 },if editing { "Expanded" } else { "Collapsed" })
+                            v.row("art",ui.Box { h:.Fill,align:.Center,gap:6.0 }) { v =>
+                                label(mut v,"title",shorten(title,if detail.is_empty() { 27 } else { 18 }),13.0,if enabled { INK } else { MUTED },ui.FACE_MEDIUM)
+                                v.space()
+                                label(mut v,"detail",detail,12.0,MUTED,ui.FACE_MONO)
+                                label(mut v,"chevron",if editing { "⌄" } else { "›" },15.0,MUTED,ui.FACE_SEMIBOLD)
+                            }
+                            v.decorative()
                         }
                     }
                     if editing { step_editor(s,mut v,i) }
                 }
             }
         }
-        label(mut v,"help","Click a name to edit. Uncheck to bypass.",11.0,MUTED,ui.FACE_MEDIUM)
+        label(mut v,"help","Select a name to edit. Uncheck to bypass.",12.0,MUTED,ui.FACE_MEDIUM)
     }
     rule(mut v,"split")
     tool_group(s,mut v,1,"Detail & noise",[14,2,3,11,12])
@@ -191,7 +205,7 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
     tool_group(s,mut v,4,"Advanced",[])
     rule(mut v,"recipes")
     v.row("presets",ui.Box { gap: 6.0 }) { v =>
-        button(mut v,"load","Load recipe…",.LoadPreset,false)
-        button(mut v,"save","Save recipe…",.SavePreset,false)
+        command(mut v,"load","Load recipe…",.LoadPreset,136.0)
+        command(mut v,"save","Save recipe…",.SavePreset,136.0)
     }
 }

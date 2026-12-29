@@ -697,6 +697,15 @@ assert.ok(!event('change','source','screen').some(c=>c[1]==='filename'))
 event('change','source','pipeline')
 const linear = job(event('submit','exportForm','','true','master','4','pipeline','93'))
 assert.doesNotMatch(linear[5],/develop=|auto/)
+// Inject the worker error at the editor boundary. A retry should retain the
+// form and source, without scheduling another run or a download on failure.
+const denied=event('done','export','Memory limit reached.')
+assert.ok(denied.some(c=>c[0]==='show' && c[1]==='output'))
+assert.ok(denied.some(c=>c[0]==='text' && c[1]==='exportError' && c[2].includes('Memory limit')))
+assert.ok(!denied.some(c=>['binary','download','run'].includes(c[0]) ||
+  (['prop','html'].includes(c[0]) && ['filename','source','format'].includes(c[1]))))
+assert.ok(denied.some(c=>c[0]==='focus' && c[1]==='source'))
+assert.equal(job(event('submit','exportForm','','true','master','4','pipeline','93'))[5],linear[5])
 event('click','cancel')
 const input = Buffer.from(fits.bytes)
 input.writeFloatBE(-2,2880)

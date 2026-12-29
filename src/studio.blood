@@ -1,5 +1,6 @@
 namespace bloodmoon
 
+@derive(Copy)
 pub enum Chooser { Closed, Compare, View }
 
 pub enum Msg {
@@ -7,7 +8,7 @@ pub enum Msg {
     Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, CalibratedReport, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, FitSip, FieldColor, History(bool), Recovery(bool),
-    Page(u64), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
+    Page(u64), SettingsPage(f32), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
     Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof
 }
 
@@ -68,6 +69,8 @@ pub struct Studio {
     drag_y: f32 = 0.5
     page: u64 = 2
     tab: u64 = 0
+    export_from: u64 = 0
+    settings_page: f32 = 0.0
     sidebar: bool = false
     inspector: bool = true
     film: bool = false
@@ -81,6 +84,7 @@ pub struct Studio {
     align: Alignment = .Shift
     mode: u64 = 0
     status: str = "Ready"
+    failed_name: str = ""
 }
 
 priv fn initial(s: Stats) -> Tune {
@@ -290,7 +294,9 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
                 s.pan_y = 0.5 }
             s.dirty = true
         }
+        .SettingsPage(dir) => s.settings_page = dir
         .Tab(tab) => {
+            if s.tab == 4 { cmds.focus(ui.key("root").child("top").child("commands").child("export")) }
             s.tab = tab
             s.inspector = true
             s.proof = false
@@ -305,14 +311,18 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             s.dirty = true
         }
         .Export => {
+            if s.tab < 4 { s.export_from = s.tab }
             s.page = 2
             s.tab = 4
             s.before = false
             s.inspector = true
             s.dirty = true
         }
-        .Type(k) => { s.numeric = k
-            s.digits = "${value(s.tune,k)}" }
+        .Type(k) => {
+            s.numeric = k
+            s.digits = "${value(s.tune,k)}"
+            cmds.focus(ui.key("root").child("workspace").child("inspector").child("settings${s.tab}").child(control(k)).child("manual").child("Amount"))
+        }
         .Commit => {
             if s.numeric < 13 {
                 if (try scalar(s.digits)) is .Ok(x) { adjust_value(mut s,s.numeric,x,true) }
@@ -406,13 +416,53 @@ priv fn tool_name(i: u64) -> str {
 }
 
 priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fails { Problem } {
-    let f = load(path)?
+    let f = match try load(path) {
+        .Ok(image) => move image
+        .Err(e) => { s.failed_name = std.path.file_name(path) ?? "image"; fail e }
+    }
     replace_frame(mut s,move f,if demo { "M42 · Orion Nebula" } else { std.path.file_name(path) ?? "Image" })
     s.path = path.clone()
     s.sample = demo
     s.screen = fits_preview(path,s.prefs)
     resume_edit(mut s)
     if !demo { recent(mut s,path) }
+}
+
+// Keep CLI diagnostics in explain(). In the editor, put the next action
+// inside the visible status line, including on the compact window.
+priv fn editor_problem(s: Studio, msg: Msg, e: Problem) -> str {
+    if !s.failed_name.is_empty() {
+        let name = shorten(s.failed_name,22)
+        return match e {
+            .Truncated => "$name is incomplete. Choose a complete file."
+            .Header => "$name has an invalid header. Check the FITS file."
+            .Unsupported => "$name has an unsupported layout. Try mono or RGB."
+            .NonFinite => "$name has non-finite pixels. Check the data."
+            .Size => "$name has invalid dimensions. Check the file."
+            _ => "Could not open $name. Choose another file."
+        }
+    }
+    if msg is .Save || msg is .SaveMaster || msg is .Batch {
+        if e == .Exists && !(msg is .Batch) { return "Cannot replace an input. Choose a new name." }
+        if e == .Size || e == .Arguments { return "Check crop bounds and output size. Retry export." }
+        if e == .Mismatch { return "Check channels and image dimensions. Retry export." }
+        if e == .Format { return "Check the output format and file extension." }
+        if e == .Publish { return "Cannot save safely here. Try another local folder." }
+    }
+    if e == .Arguments { return "Check the operation, values and units." }
+    if e == .Rotation { return "Rotation or scale changed. Choose Rotation + scale." }
+    if e == .Mismatch { return "Check dimensions, channels and matching input files." }
+    explain(e)
+}
+
+priv fn perform(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.desktop.Host } {
+    s.failed_name = ""
+    if (try action(mut s,msg)) is .Err(e) {
+        let detail = editor_problem(s,msg,e)
+        if s.page == 1 { s.review.notice = detail.clone() }
+        else { s.status = detail.clone() }
+    }
+    s.failed_name = ""
 }
 
 priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
@@ -670,6 +720,21 @@ priv fn refresh(mut s: Studio, mut sh: ui.Window) needs { ui.WindowHost } {
     s.dirty = false
 }
 
+// The host's Tab order covers visible controls. Page Up / Down move
+// the same settings viewport as a wheel, without zooming the photograph.
+priv fn scroll_inspector(mut s: Studio, mut scene: ui.Scene<Msg>) {
+    let dir = std.mem.replace(mut s.settings_page,0.0)
+    if dir == 0.0 || s.job.active || s.night || s.page != 2 || !s.inspector { return }
+    let area = ui.key("root").child("workspace")
+    let id = if s.tab == 4 { area.child("exportPanel").child("options") }
+        else { area.child("inspector").child("settings${s.tab}") }
+    if scene.rect_of(id) is .Some(r) && r.h > 0.0 && r.w > 0.0 {
+        // Leave at least one full row for orientation at a page boundary.
+        let step = std.num.max(32.0f32,r.h-64.0)
+        scene.input_with(mut s,.Wheel { x:r.x+8.0, y:r.y+r.h*0.5, dy:dir*step },draw,change)
+    }
+}
+
 pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublication, std.tasks.Tasks, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, AppKit, ui.WindowHost, ui.desktop.Host } {
     {
         let path = if paths.is_empty() || panel == "stack" { "" } else { paths[0].clone() }
@@ -733,10 +798,7 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
                     }
                     if !(s.pending is .None) {
                         let job = std.mem.replace(mut s.pending,.None)
-                        if (try action(mut s,job)) is .Err(e) {
-                            if s.page == 1 { s.review.notice = explain(e) }
-                            else { s.status = explain(e) }
-                        }
+                        perform(mut s,job)
                         if !s.to_open.is_empty() {
                             let cmd = std.sys.command("/usr/bin/open")
                             std.sys.arg(mut cmd,s.to_open)
@@ -777,6 +839,7 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
                         else if s.job.active && !s.job.paused { 0u64 }
                         else if waiting { 4u64 } else { 32u64 }
                     if !sh.poll_inputs_with(wait,mut into,mut scene,mut s,text,draw,change) { break }
+                    if s.settings_page != 0.0 { scroll_inspector(mut s,mut scene) }
                 }
                 interrupt.store(true,.Release)
                 cancel.store(true,.Release)

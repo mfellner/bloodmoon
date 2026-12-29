@@ -199,7 +199,7 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
                 s.anchored_zoom(2.0,x,y)
             } else { s.zoom(0.0) }
         } else if s.history.view == "original" {
-            s.status("Turn off Before to measure the processed frame.",true)
+            s.status("Turn off Original to measure the processed frame.",true)
         } else if s.task.is_empty() {
             s.viewport.point = true
             s.viewport.px = std.num.clamp(num(e,5)*s.info[0],0.0,s.info[0]-1.0).to_u64()
@@ -265,7 +265,7 @@ pub fn Editor.measure(mut s: Editor) {
 }
 
 pub fn Editor.aim(mut s: Editor, e: Vec<str>) {
-    if s.history.view == "original" { s.text("measureHint","Turn off Before to measure."); return }
+    if s.history.view == "original" { s.text("measureHint","Turn off Original to measure."); return }
     if !s.task.is_empty() { return }
     let x = std.num.parse_u64(field(e,4)) ?? 99999
     let y = std.num.parse_u64(field(e,5)) ?? 99999

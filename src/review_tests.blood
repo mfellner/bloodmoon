@@ -206,6 +206,38 @@ test "compact and normal review clicks route to the selected exposure" {
     }
 }
 
+test "Process reaches rotations, adjustment actions and tool groups by keyboard" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        s.tab = 1
+        s.group = 0
+        let scene = ui.Scene.open<Msg>(1536,760.0,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance: 7.0 }
+        let panel = ui.key("root").child("workspace").child("inspector").child("settings1")
+        let row = panel.child("edits").child("0")
+        for id in [panel.child("angles").child("90").child("input"),row.child("row").child("edit").child("input"),row.child("actions").child("remove"),panel.child("Detail & noise").child("header").child("input")] {
+            scene.invalidate()
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(box) = scene.rect_of(id) else { assert false; return }
+            assert box.h >= 28.0 && box.y+box.h < 560.0
+            scene.input_with(mut s,.Focus { id },draw,change)
+            assert scene.focused() == id
+            scene.input_with(mut s,.Key { key:.Enter },draw,change)
+            let job = std.mem.replace(mut s.pending,.None)
+            action(mut s,job)?
+            if id == panel.child("angles").child("90").child("input") { assert s.steps == ["rotate"] && s.frame.w == 2 }
+        }
+        assert s.steps.is_empty() && s.frame.w == 3 && s.group == 1
+        scene.invalidate()
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let tool = panel.child("Detail & noise").child("14").child("input")
+        assert scene.a11y.speak(tool).contains(tool_title(tool_name(14)))
+        scene.input_with(mut s,.Activate {id:tool},draw,change)
+        assert s.pending is .Apply(14)
+    }
+}
+
 test "Process clicks set an angle and open an adjustment in both layouts" {
     provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         for width in [760.0f32,1170.0] {
@@ -214,7 +246,7 @@ test "Process clicks set an angle and open an adjustment in both layouts" {
             let scene = ui.Scene.open<Msg>(1536,width,590.0)
             let sh = ui.FakeShell {}
             let text = ui.OutlineText { advance: 7.0 }
-            let panel = ui.key("root").child("workspace").child("inspector")
+            let panel = ui.key("root").child("workspace").child("inspector").child("settings1")
             let row = panel.child("edits").child("0")
             for id in [panel.child("angles").child("270"),row.child("row").child("edit"),row.child("actions").child("remove")] {
                 scene.invalidate()

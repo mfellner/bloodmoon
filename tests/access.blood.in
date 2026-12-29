@@ -96,6 +96,29 @@ priv fn bridge(width:f32,height:f32) -> u8 needs {AppKit,Probe,std.mem.Arena} {
             if s.at!=1 { return 27 }
         }
     }
+    for i in 0..4 {
+        let _=scene.step_with(s,mut sh,ui.OutlineText {advance:7.0},draw)
+        let _=scene.a11y.pack_update(mut nodes,mut removed,mut bytes)
+        if !Probe.update(host,nodes,removed,bytes,0,false) { return 28 }
+        let items=Probe.children(host)
+        let title=match i { 0=>"Edit Exposure",1=>"Export…",2=>"Archive",_=>"Close export" }
+        let button=element(items,ns(title)) ?? { return 30+i.to_u8() }
+        if !AppKit.equal(Probe.role(button),ns("AXButton")) { return 35+i.to_u8() }
+        if i>=2 {
+            let processed=element(items,ns("Processed master")) ?? { return 40 }
+            let fits=element(items,ns("FITS 32f")) ?? { return 41 }
+            let edited=element(items,ns("Edited image")) ?? { return 42 }
+            if Probe.selected(processed)!=(i==3) || Probe.selected(fits)!=(i==3) || Probe.selected(edited)!=(i==2) { return 43 }
+            let save=element(items,ns("Export as…")) ?? { return 44 }
+            if !Probe.enabled(save) { return 45 }
+        }
+        AppKit.set_tag(sink,0)
+        if !Probe.press(button) { return 46 }
+        scene.input_with(mut s,.Activate {id:ui.Id {bits:AppKit.tag(sink)}},draw,change)
+        if i==0 && s.numeric!=0 { return 47 }
+        if i==2 && (s.output.source!=2 || s.output.format!=4) { return 48 }
+        if i==3 && (s.tab!=0 || s.at!=1) { return 49 }
+    }
     0
 }
 

@@ -84,7 +84,7 @@ def trial(args):
         began = time.monotonic()
         observed = []
         markers = ('Loading Orion', 'Processing', 'Cancel', 'Cannot load', 'Failed',
-                   'Could not', 'Ready', 'Automatic display stretch', 'offline')
+                   'Could not', 'Ready', 'Preview only · automatic stretch', 'offline')
         for _ in range(16):
             tree = control('ax','--refs','--text')
             # Log only known states of the test app, never a full screen tree.
@@ -109,13 +109,13 @@ def trial(args):
         start = time.monotonic()
         subprocess.run([*cmd,'openurl',args.device,url],check=True,capture_output=True,timeout=15)
         tree = wait_for('text "Ready"', 'Orion.jpg', 'switch "Measure"',
-                        'switch "Screen stretch" = "0"', args.revision)
+                        'switch "Preview stretch" = "0"', args.revision)
         elapsed = time.monotonic()-start
         # Wait until Safari's opening animation has finished moving the
         # button. Tap once. A pending navigation can leave stale AX nodes.
         prior = None
         for _ in range(6):
-            ref = re.search(r'(@e\d+) switch "Screen stretch" = "0" (\([^\n]+\))',tree)
+            ref = re.search(r'(@e\d+) switch "Preview stretch" = "0" (\([^\n]+\))',tree)
             if ref and ref[2] == prior:
                 break
             prior = ref[2] if ref else None
@@ -133,7 +133,7 @@ def trial(args):
         if not (0 < tx < 1 and 0 < ty < 1 and w > 0 and h > 0):
             raise RuntimeError('Preview control outside the screen')
         control('tap',str(tx),str(ty))
-        wait_for('switch "Screen stretch" = "1"', 'Automatic display stretch',args.revision)
+        wait_for('switch "Preview stretch" = "1"', 'Preview only · automatic stretch',args.revision)
         if not args.live and (calls.count('/app/')!=1 or calls.count('/engine.wasm')!=1):
             raise RuntimeError(f"Document requests {calls.count('/app/')}, engine requests {calls.count('/engine.wasm')}")
         return elapsed

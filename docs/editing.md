@@ -10,7 +10,7 @@ Use **Blood Moon → About Blood Moon** to check your version. The [release hist
 
 **Blood Moon → About Blood Moon** shows the app icon, version, build and credits, with links to [mfellner](https://github.com/mfellner) and the [repository](https://github.com/mfellner/bloodmoon).
 
-**Blood Moon → Settings…** (⌘,) changes startup workspace, history visibility, automatic display stretch for FITS and Finder reveal after export. Changes save immediately. Turning off recent files clears the list and stops recording new paths. Clearing the list leaves your originals on disk.
+**Blood Moon → Settings…** (⌘,) changes startup workspace, history visibility, automatic preview stretch for FITS and Finder reveal after export. Changes save immediately. Turning off recent files clears the list and stops recording new paths. Clearing the list leaves your originals on disk.
 
 **File** opens images, stacks frames, loads and saves recipes and starts single or batch exports. **View** switches workspaces with ⌘1, ⌘2 and ⌘3. Use ⌘= and ⌘− to zoom, ⌘0 to fit and ⌘I to toggle the inspector.
 
@@ -19,15 +19,15 @@ Use **Blood Moon → About Blood Moon** to check your version. The [release hist
 1. **Library** opens recent images, files copied in Finder or the bundled Orion sample. Use ⌘O to open one or more files. Multiple selections show a filmstrip. The app remembers up to eight paths and shows up to six on the welcome screen.
 2. **Stack** opens a [frame list](#review-a-stack) where you can compare exposures before combining them.
 3. **Develop → Process** keeps an [ordered list of adjustments](#edit-a-processing-recipe) that runs before the final Light and Curves controls.
-4. **Light** has linked levels, exposure in stops, midtones, asinh, saturation and warmth. Drag the white dots under the histogram to set black, midpoint and white. Click a value to enter a number. Double-click a slider or press Home to reset it. Shift + left/right arrows make fine adjustments. **Curves** offers three draggable points and a generalized hyperbolic stretch.
-5. **Inspect** with the wheel or trackpad scroll, drag to pan, and press ⌘0 to fit. Compare using B, Split or Pair. Screen stretch temporarily replaces tone adjustments with an automatic stretch. Clipping highlights all-black pixels in blue and any saturated channel in red. The moon button opens a red viewing mode. Click to return.
+4. **Light** has linked levels, exposure in stops, midtones, asinh, saturation and warmth. **Auto tone** changes the edit and can be undone. **Reset tone** restores the starting values. Drag the white dots under the histogram to set black, midpoint and white. Click a value to enter a number. Double-click a slider or press Home to reset it. Shift + left/right arrows make fine adjustments. **Curves** offers three draggable points and a generalized hyperbolic stretch. Page Up and Page Down scroll the settings while the inspector tabs stay in place.
+5. **Inspect** with the wheel or trackpad scroll, drag to pan and press ⌘0 to fit. Compare using **Original** (B), **Split view** or **Side by side**. Original uses the opening tone. **Preview stretch** reveals faint signal without changing your edits. The histogram describes the rendered preview before clipping and night overlays. Split view includes both sides, and Side by side uses the right preview. **Clipping** highlights all-black pixels in blue and any saturated channel in red. Choose **View → Night view** to use the red display. Click or press Escape to return.
 6. **Save history…** keeps the undo and redo list in a `.bmedits` file. Open the same original or unmodified FITS master before **Restore history…**. This replaces the current edit list. Keep a separate copy before restoring. Use a trusted recipe for steps that read calibration files.
 
 7. **Auto-save edits** is opt-in for the current image. Each completed change updates one local slot. Open the matching original in a fresh app and use **Recover last**. Choose **Stop & erase** to clear it. External-file edits pause automatic recovery.
 
 8. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
-7. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
-8. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
+9. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The CLI reports all channels.
+10. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
 
 ## Bring files in from Finder
 
@@ -50,9 +50,9 @@ For multiple nights, scan in **Quality** on Mac, then open **Frames → Calibrat
 Click **Add frames…** to select matching exposures. Add more files later with **Add…** or ⌘O. **Use open file** starts the list with the current source, without its Develop edits. Selecting a SER capture adds individual frames, numbered from 1 in the gallery. The CLI uses zero-based frame indices. A single stacked image cannot be separated into its original exposures.
 
 - In a wide window, click a thumbnail to select a nearby exposure. Cycle through **Stars**, **Sky**, **FWHM** and **Eccentricity** with the button beside the strip. The scale changes with the five visible frames. Tiny ticks mark unavailable estimates.
-- Click a filename or use ↑ and ↓ to review frames. **Screen stretch** helps reveal faint detail and only affects the preview. **Lock stretch** freezes the current display levels for the viewer and thumbnails. Click a star to enlarge the same region 4× across frames, then click again to fit. In Moving target mode clicks mark the object instead. Hide residuals to use the magnifier.
-- Toggle the checkbox or press Space to include or exclude the previewed shot. **All** and **None** change the whole list. **Remove** drops the highlighted row and **Clear list** empties the list. Both leave the files on disk.
-- **Set reference** includes the selected frame and uses its coordinates for alignment. Excluding the reference promotes the first remaining included frame.
+- Click a filename or use ↑ and ↓ to review frames. **Preview stretch** helps reveal faint detail and only affects the preview. **Lock stretch** freezes the current display levels for the viewer and thumbnails. Click a star to enlarge the same region 4× across frames, then click again to fit. In Moving target mode clicks mark the object instead. Hide residuals to use the magnifier.
+- Toggle the checkbox or press Space to include or exclude the previewed shot. **Include all** and **Exclude all** change the whole list. **Remove** drops the highlighted row and **Clear list** empties the list. Both leave the files on disk.
+- **Set reference** uses the selected light for alignment. If the light is excluded, **Include & set reference** also puts it back into the stack. Excluding the reference promotes the first remaining included frame.
 - Choose **Translation** for whole-pixel shifts or **Rotation + scale** when the field rotates. Both need detectable stars. Use **No alignment** for registered frames, calibration masters or trails.
 - With calibration frames included, compare **Raw alignment report** with **Calibrated report** in Setup. Both use the pinned light first. The calibrated report runs the same detector corrections as integration. Pause with **P** and cancel with **Escape**. Choose a new CSV name to keep both.
 - For already solved TAN or TAN-SIP lights, choose **Solved field** to correct relative distortion. Each light needs at least 32 common stars spread across the image. Select another light, choose **Show residuals** and inspect the check stars before integrating. The overlay samples up to 60 check stars. The CSV includes all check stars in its RMS.
@@ -81,24 +81,26 @@ Use **Advanced** to enter a recipe operation such as `crop=0,0,512,512`. Save a 
 
 | Source | Pixels written before output crop, channel and scaling |
 | --- | --- |
-| Edited | Enabled processing steps and final tone controls |
-| Original | Input samples before processing |
-| Pipeline | Enabled steps without final tone adjustments |
-| Screen | Automatic display stretch if active, otherwise Edited |
+| Edited image | Enabled Process steps and Light adjustments |
+| Input samples | Before processing. For a stack this is the integrated frame. |
+| Processed master | Enabled Process steps before Light |
+| Preview stretch | Automatic stretch if active. Otherwise the Mac writes Edited image. |
 
-Zoom, comparison, night view, aperture rings and clipping overlays never enter an export. For linear masters use Original or Pipeline with float FITS or TIFF. Integer formats clamp samples to 0–1. Scale settings average 2×2 or 4×4 blocks and omit partial edge blocks. Crop uses zero-based pixels in the selected source.
+The summary above **Export as…** follows your source, format, channel, crop and scale. For a scientific master, use **Input samples** or **Processed master** with float FITS or TIFF. Check **Include FITS headers** for observation metadata. Integer formats clamp samples to 0–1. Edited image also limits values to this range in a float file. Scale settings average 2×2 or 4×4 blocks and omit partial edge blocks. Crop uses zero-based pixels in the selected source. Zoom, comparison, night view, aperture rings and clipping overlays stay out of exports.
+
+**Close export** or Escape returns to the previous inspector. If a crop is invalid, check the selected source dimensions, adjust the bounds and retry. If you select one of your inputs as the destination, choose a new name. After a batch error check the destination for copies from earlier in the run.
 
 A filename can include `{name}`, `{object}`, `{date}`, `{filter}` and `{version}`. Missing FITS values fall back to the file stem, undated and clear. The editor suggests the first available version in the initial destination. The native picker handles replacements after manual renaming or folder changes. Batch always chooses new names. Format, JPEG quality, destination and recent file paths are stored locally in `~/Library/Preferences/at.mfellner.bloodmoon.settings`.
 
-**Share** selects a half-size JPEG at quality 92. **Print** selects a full-size 16-bit TIFF. **Archive** selects Pipeline with 32-bit FITS. Choose a preset first, then customize the other options.
+**Share** selects a half-size JPEG at quality 92. **Print** selects a full-size 16-bit TIFF. **Archive** selects Processed master with 32-bit FITS. A preset only changes settings. Choose a preset first, then customize the other options.
 
 For JPEG, turn on **Preview JPEG compression** to inspect a preview at the selected quality. The size estimate is for uncompressed pixels. Assigning an sRGB or Display P3 profile labels the existing RGB samples without converting them. See [the format notes](../tracking/NOTES.md) for metadata and precision limits.
 
 ## Measure a field
 
-Use **Measure** on the linear master. Click a star to find its local peak. Keep the sky ring clear of nearby stars and the frame edge. The flux error and signal-to-noise estimate include sky uncertainty only. Review enabled processing steps if a warning appears. Use screen stretch to see a faint source without changing the measurements.
+Use **Measure** on the linear master. Click a star to find its local peak. Keep the sky ring clear of nearby stars and the frame edge. The flux error and signal-to-noise estimate include sky uncertainty only. Review enabled processing steps if a warning appears. Use Preview stretch to see a faint source without changing the measurements.
 
-**Identify field from CSV** uses 5–24 bright stars already known to be in the field. For measured pixel and catalog pairs, choose **Fit distortion from CSV** and supply 16–64 stars. **Check RMS** shows the linear and quadratic errors on the reserved stars in pixels. Use **Measure catalog CSV** to export photometry and **Calibrate color from CSV** for linear RGB standards. See [CSV formats and limits](command-line.md#catalog-photometry). Save a Pipeline FITS master to retain the coordinates.
+**Identify field from CSV** uses 5–24 bright stars already known to be in the field. For measured pixel and catalog pairs, choose **Fit distortion from CSV** and supply 16–64 stars. **Check RMS** shows the linear and quadratic errors on the reserved stars in pixels. Use **Measure catalog CSV** to export photometry and **Calibrate color from CSV** for linear RGB standards. See [CSV formats and limits](command-line.md#catalog-photometry). Save a Processed master as FITS with headers to retain the coordinates.
 
 ## Follow a compact moving target
 

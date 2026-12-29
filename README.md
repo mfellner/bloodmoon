@@ -18,7 +18,7 @@ Once **Open** and **Stack** become available you can start immediately, even whi
 
 1. Visit [bloodmoonastro.com](https://bloodmoonastro.com/) and select **Open editor** to work on the Orion Nebula. On a phone, pinch around a star to zoom. Scroll the tools below the photo in portrait or beside it in landscape. Choose **Open** for a local image, or drop multiple exposures to review a stack.
 2. Try **Auto tone** and adjust **Exposure**. Use **Original** or **B** to compare. Press again to return to the previous view. For linear FITS, **Preview stretch** reveals faint signal without changing your edits. Look for **Preview only** in the caption.
-3. Choose **Export** and decide what to keep. **Share picture** uses Light. **Save processed master** keeps enabled Process steps and skips Light and Screen stretch. **Save input samples** keeps the original values. **Save screen stretch** makes the preview a picture. **Save recipe** preserves settings without pixels. Choose the file type and a name, then download.
+3. Choose **Export**. For a photo, choose **Edited image**. For a scientific master, choose **Processed master** and FITS. Read the source, format and range beside **Download** before saving. [Compare all sources](#choose-what-to-export).
 
 During processing, use **Cancel** in the footer to stop and return to the last result. The web editor asks before replacing edits or a new stack. **Keep current** preserves your undo history. Save important files before leaving the tab.
 
@@ -217,12 +217,14 @@ The result opens in **Develop**. Return to **Stack** to refine the selection dur
 
 | What you want | Source | Format |
 | --- | --- | --- |
-| A finished image with your edits | Edited | JPEG for sharing or 16-bit PNG for a lossless copy |
-| A master with processing steps applied, before the final tone controls | Pipeline | 32-bit float FITS or TIFF |
-| The input samples before processing | Original | 32-bit float FITS or TIFF |
-| The temporary automatic stretch you're viewing | Screen | PNG or JPEG |
+| A finished image with your edits | Edited image | JPEG or 16-bit PNG. For float on the web choose **Edited image · float**. |
+| Enabled Process steps before Light | Processed master | 32-bit float FITS or TIFF |
+| The input before processing | Input samples | 32-bit float FITS or TIFF |
+| An automatic stretch in place of Light | Preview stretch | PNG or JPEG |
 
-For a full master, keep **All** channels, **Full size** and an empty crop. Integer formats clip values outside 0–1. Comparison views, clipping warnings and measurement rings never appear in the export.
+**Preview stretch** in the viewer only changes how you see the photo. Selecting it as the export source applies an automatic stretch on the web even when you turned it off in the viewer. On Mac, turning it off gives **Edited image** instead. The summary beside the final command identifies the actual output.
+
+For a full master on Mac, choose **Archive**, keep **All** channels, **Full size** and an empty crop, then check **Include FITS headers**. Float output preserves the range at the selected step. Prior processing may already have changed it. Tone and integer output limit values to 0–1. Comparison views, clipping warnings and measurement rings stay out of exports. For a new stack, **Input samples** refers to the integrated frame. Keep the individual exposures separately.
 
 Use a new name for each export. A Mac session or alignment report can replace a file you chose in the save dialog if the file is unchanged and available. After a disk error, free space or choose another folder and retry. If a save was interrupted, verify the result before deleting any working files. [Storage checks and limits](tracking/release-plan.md#alignment-reports-and-storage).
 

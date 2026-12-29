@@ -63,7 +63,7 @@ priv fn describe_choice(mut v: ui.View<Msg>, selected: bool) {
 }
 
 priv fn section(mut v: ui.View<Msg>, key: str, text: str) {
-    label(mut v,key,text,11.0,MUTED,ui.FACE_SEMIBOLD)
+    label(mut v,key,text,12.0,MUTED,ui.FACE_SEMIBOLD)
 }
 
 priv fn histogram(s: Studio, mut v: ui.View<Msg>) {
@@ -132,26 +132,33 @@ priv fn slider(s: Studio, mut v: ui.View<Msg>, k: u64) {
     let x = if k == 13 { s.radius.to_f32() } else if k == 14 { s.output.quality.to_f32() } else { value(s.tune,k) }
     let digits = std.text.fmt_f32_fixed(x,if k == 1 || k == 2 { 4 } else if k > 12 { 0 } else { 3 })
     v.col(title,ui.Box { gap: 0.0 }) { v =>
-        v.row("value",ui.Box { h: .Fixed(21.0), justify: .SpaceBetween, align: .Center }) { v =>
-            label(mut v,"title",if k == 0 { "Exposure   EV" } else { title },12.0,INK,ui.FACE_MEDIUM)
+        v.row("value",ui.Box { h: .Fixed(28.0), justify: .SpaceBetween, align: .Center }) { v =>
+            label(mut v,"title",if k == 0 { "Exposure (EV)" } else if k == 13 { "Radius (px)" } else { title },13.0,INK,ui.FACE_MEDIUM)
             if k < 13 {
-                v.row("digits",ui.Box { w: .Hug, pad: ui.Insets.xy(6.0,2.0), style: v.style(ui.Style { radius: 4.0, bg: .Some(rgb(EDGE)), hover_bg: .Some(rgb(0x47474b)) }) }) { v =>
-                    v.on_click(.Type(k))
-                    label(mut v,"text",digits,11.0,CORAL,ui.FACE_MONO)
+                let st = control_style(mut v,rgb(EDGE),ui.Color.clear(),false,true)
+                v.stack("digits",ui.Box { w:.Fixed(116.0),h:.Fixed(28.0) }) { v =>
+                    v.button_box("input","Edit $title",.Fill,.Fill,st,.Type(k))
+                    v.describe(0,if k == 0 { "$digits EV" } else { digits.clone() })
+                    v.row("art",ui.Box { h:.Fill,align:.Center,pad:ui.Insets.xy(6.0,0.0) }) { v =>
+                        v.space()
+                        label(mut v,"number",digits,12.0,INK,ui.FACE_MONO)
+                    }
+                    v.decorative()
                 }
-            } else { label(mut v,"digits",digits,11.0,CORAL,ui.FACE_MONO) }
+            } else { label(mut v,"digits",digits,12.0,INK,ui.FACE_MONO) }
         }
         if s.numeric == k {
-            v.row("manual",ui.Box { gap: 5.0 }) { v =>
+            v.row("manual",ui.Box { gap: 4.0 }) { v =>
                 field(mut v,"Amount",s.digits,0)
                 v.on_key(.Enter,ui.Mods {},.Commit)
-                button(mut v,"apply","Set",.Commit,true)
-                button(mut v,"cancel","×",.Option(11,0),false)
+                v.on_key(.Escape,ui.Mods {},.Option(11,0))
+                command(mut v,"apply","Set",.Commit,46.0)
+                command(mut v,"cancel","Cancel",.Option(11,0),68.0)
             }
         }
         let spec = ui.kit.SliderSpec { min: lo, max: hi, width: 278.0, step: (hi-lo)/200.0 }
         let amount = ui.kit.slider_ratio(x,spec)
-        v.stack("range",ui.Box { h: .Fixed(18.0) }) { v =>
+        v.stack("range",ui.Box { h: .Fixed(24.0) }) { v =>
             let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), font: ui.Font.sized(0.0,0), pad: ui.Insets.zero() })
             v.button_box("input",title,.Fill,.Fill,st,.None)
             v.describe_u64(0,(amount*100.0).to_u64())
@@ -170,11 +177,11 @@ priv fn slider(s: Studio, mut v: ui.View<Msg>, k: u64) {
             v.on_key(.Left,ui.Mods { shift: true },.Adjust(k,x-(hi-lo)/2000.0,true))
             v.on_key(.Right,ui.Mods { shift: true },.Adjust(k,x+(hi-lo)/2000.0,true))
             v.on_key(.Home,ui.Mods {},.Revert(k))
-            v.canvas_static("rail",ui.Size { w: 278.0, h: 18.0 }) { mut c =>
-                let start = ui.canvas.Pt.new(6.0,9.0)
-                let knob = ui.canvas.Pt.new(6.0+266.0*amount,9.0)
-                c.line(start,ui.canvas.Pt.new(272.0,9.0),ui.canvas.StrokeStyle { width: 2.5, ink: rgb(0x45464c), caps: ui.CAP_ROUND })
-                c.line(start,knob,ui.canvas.StrokeStyle { width: 2.5, ink: rgb(CORAL), caps: ui.CAP_ROUND })
+            v.canvas_static("rail",ui.Size { w: 278.0, h: 24.0 }) { mut c =>
+                let start = ui.canvas.Pt.new(6.0,12.0)
+                let knob = ui.canvas.Pt.new(6.0+266.0*amount,12.0)
+                c.line(start,ui.canvas.Pt.new(272.0,12.0),ui.canvas.StrokeStyle { width: 2.5, ink: rgb(0x747682), caps: ui.CAP_ROUND })
+                c.line(start,knob,ui.canvas.StrokeStyle { width: 2.5, ink: rgb(0xaaadb9), caps: ui.CAP_ROUND })
                 c.ring(knob,3.0,0.0,6.283185,1.0,ui.canvas.StrokeStyle { width: 6.0, ink: rgb(INK) })
             }
             v.decorative()
@@ -193,7 +200,7 @@ priv fn adjust(s: Studio, mut v: ui.View<Msg>) {
     if s.frame.planes == 3 {
         for k in 5..7 { slider(s,mut v,k) }
         v.row("modes",ui.Box { gap: 6.0, align: .Center }) { v =>
-            section(mut v,"title","CHANNEL")
+            section(mut v,"title","Channel")
             v.space()
             for i in 0..4 {
                 let names = ["RGB","R","G","B"]
@@ -223,9 +230,9 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
             break
         }
     }
-    button(mut v,"solveField","Identify field from CSV…",.Identify,false)
+    command(mut v,"solveField","Identify field from CSV…",.Identify,220.0)
     label(mut v,"starsHint","5–24 bright stars · brightest first",11.0,MUTED,ui.FACE_MEDIUM)
-    button(mut v,"fitSip","Fit distortion from CSV…",.FitSip,false)
+    command(mut v,"fitSip","Fit distortion from CSV…",.FitSip,220.0)
     label(mut v,"sipHint","16–64 matches · x,y,ra,dec",11.0,MUTED,ui.FACE_MEDIUM)
     if (try wcs_num(s.frame,"BMVRMS")) is .Ok(check) {
         if (try wcs_num(s.frame,"BMLRMS")) is .Ok(base) {
@@ -237,9 +244,9 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
             reading(mut v,"Matched stars",matches)
             if (try wcs_num(s.frame,"BMRMS")) is .Ok(rms) { reading(mut v,"Fit RMS","${std.text.fmt_f64_fixed(rms,3)}″") }
         }
-        button(mut v,"catalog","Measure catalog CSV…",.Catalog,false)
+        command(mut v,"catalog","Measure catalog CSV…",.Catalog,220.0)
         if c == 1 {
-            button(mut v,"fieldcolor","Calibrate color from CSV…",.FieldColor,false)
+            command(mut v,"fieldcolor","Calibrate color from CSV…",.FieldColor,220.0)
             label(mut v,"colorHint","3–32 standards · linear R/G and B/G",11.0,MUTED,ui.FACE_MEDIUM)
             let fit = s.frame.color_fit
             if fit.len() == 4 {
@@ -282,60 +289,58 @@ priv fn shorten(name: str, max: u64) -> str {
 }
 
 priv fn choices(mut v: ui.View<Msg>, key: str, names: [str], k: u64, index: u64, start: u64) {
-    v.row(key,ui.Box { gap: 5.0 }) { v =>
+    v.row(key,ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
         for i in 0..names.len() {
-            button(mut v,names[i],names[i],.Option(k,start+i),index == start+i)
+            segment(mut v,names[i],names[i],.Option(k,start+i),index == start+i)
         }
     }
 }
 
 priv fn delivery(s: Studio, mut v: ui.View<Msg>) {
     let o = s.output
-    v.row("title",ui.Box { justify: .SpaceBetween, align: .Center }) { v =>
-        label(mut v,"title","Export image",18.0,INK,ui.FACE_SEMIBOLD)
-        button(mut v,"close","Done",.Tab(0),false)
-    }
-    v.row("presets",ui.Box { gap: 6.0 }) { v =>
-        button(mut v,"web","Share",.Option(7,0),false)
-        button(mut v,"print","Print",.Option(8,0),false)
-        button(mut v,"master","Archive",.Option(9,0),false)
+    section(mut v,"presetsTitle","Presets")
+    v.row("presets",ui.Box { gap: 4.0 }) { v =>
+        command(mut v,"web","Share",.Option(7,0),90.0)
+        command(mut v,"print","Print",.Option(8,0),90.0)
+        command(mut v,"master","Archive",.Option(9,0),90.0)
     }
     rule(mut v,"sep")
-    section(mut v,"name","FILE NAME")
-    field(mut v,"Name",o.name,1)
-    v.row("naming",ui.Box { gap: 6.0 }) { v =>
-        button(mut v,"stem","Use name",.Option(10,0),false)
-        button(mut v,"fits","Object + date + filter",.Option(6,0),false)
-    }
-    label(mut v,"example",shorten(filename(o,s.frame,s.name,1),35),12.0,CORAL,ui.FACE_MONO)
-    section(mut v,"format","FORMAT   /   BIT DEPTH")
-    choices(mut v,"fmt",["PNG 16","JPEG","TIFF 16","TIFF 32f"],0,o.format,0)
-    choices(mut v,"more",["FITS 32f","PNG 8","WebP"],0,o.format,4)
-    if o.format == 0 { button(mut v,"compress","High compression",.Option(14,0),o.compact) }
+    section(mut v,"source","Source")
+    choices(mut v,"src",["Edited image","Input samples"],1,o.source,0)
+    choices(mut v,"src2",["Processed master","Preview stretch"],1,o.source,2)
+    section(mut v,"format","Format and bit depth")
+    choices(mut v,"fmt",["PNG 16","JPEG 8","TIFF 16","TIFF 32f"],0,o.format,0)
+    choices(mut v,"more",["FITS 32f","PNG 8","WebP 8"],0,o.format,4)
+    if o.format == 0 { choice_row(mut v,"compress","High compression",.Option(14,0),o.compact,false) }
     if o.format == 1 {
         slider(s,mut v,14)
-        button(mut v,"jpeg","Preview JPEG compression",.Proof,s.proof)
+        choice_row(mut v,"jpeg","Preview JPEG compression",.Proof,s.proof,false)
     }
-    section(mut v,"source","PIXELS")
-    choices(mut v,"src",["Edited","Original","Pipeline","Screen"],1,o.source,0)
-    if o.source == 3 { label(mut v,"info",if s.screen { "Includes temporary auto stretch" } else { "Same as Edited · screen stretch off" },12.0,MUTED,ui.FACE_MEDIUM) }
-    if o.source == 1 || o.source == 2 {
-        label(mut v,"linear",if o.format == 3 || o.format == 4 { "Float output preserves the sample range." } else { "Integer output clips values outside 0–1." },12.0,CORAL,ui.FACE_MEDIUM)
+    if o.format == 4 { choice_row(mut v,"metadata","Include FITS headers",.Option(4,0),o.metadata,false) }
+    rule(mut v,"nameLine")
+    section(mut v,"name","File name")
+    field(mut v,"Name",o.name,1)
+    v.row("naming",ui.Box { gap: 4.0 }) { v =>
+        command(mut v,"stem","Input name",.Option(10,0),102.0)
+        command(mut v,"fits","Object + date + filter",.Option(6,0),172.0)
     }
+    label(mut v,"example",shorten(filename(o,s.frame,s.name,1),35),12.0,INK,ui.FACE_MONO)
     let channels = if o.source == 1 && !s.original.is_empty() { s.original[0].planes } else { s.frame.planes }
     if channels == 3 {
+        section(mut v,"channels","Channels")
         choices(mut v,"channel",["All","R","G","B","Mono"],2,o.channel,0)
         if o.channel == 0 && o.format != 4 && o.format != 6 {
-            section(mut v,"profile","ASSIGN RGB PROFILE")
+            section(mut v,"profile","Assign RGB profile")
             choices(mut v,"icc",["Untagged","sRGB","Display P3"],12,o.profile,0)
         }
     }
-    section(mut v,"frame","CROP   /   X, Y, WIDTH, HEIGHT   ·   OPTIONAL")
+    rule(mut v,"sizeLine")
+    section(mut v,"frame","Crop · x, y, width, height (optional)")
     field(mut v,"Crop",o.crop,2)
-    v.row("scale",ui.Box { gap: 6.0 }) { v =>
-        button(mut v,"full","Full size",.Option(3,1),o.bin == 1)
-        button(mut v,"half","50%",.Option(3,2),o.bin == 2)
-        button(mut v,"quarter","25%",.Option(3,4),o.bin == 4)
+    v.row("scale",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+        segment(mut v,"full","Full size",.Option(3,1),o.bin == 1)
+        segment(mut v,"half","50%",.Option(3,2),o.bin == 2)
+        segment(mut v,"quarter","25%",.Option(3,4),o.bin == 4)
     }
     let p = if o.channel == 0 { s.frame.planes } else { 1u64 }
     let bytes: u64 = match o.format { 0 | 2 => 2, 3 | 4 => 4, _ => 1 }
@@ -343,12 +348,26 @@ priv fn delivery(s: Studio, mut v: ui.View<Msg>) {
     if o.crop.is_empty() && o.source != 1 {
         reading(mut v,"Uncompressed","${std.text.fmt_f64_fixed(size.to_f64()/1000000.0,2)} MB")
     }
-    v.row("opts",ui.Box { gap: 6.0 }) { v =>
-        if o.format == 4 { button(mut v,"metadata","FITS headers",.Option(4,0),o.metadata) }
-        button(mut v,"reveal","Finder",.Option(5,0),o.reveal)
-        button(mut v,"open","Open after",.Option(13,0),o.open)
+    v.row("openAfter",ui.Box { gap: 4.0 }) { v =>
+        choice_row(mut v,"reveal","Show in Finder",.Option(5,0),o.reveal,false)
+        choice_row(mut v,"open","Open after",.Option(13,0),o.open,false)
     }
+}
 
+priv fn delivery_intent(s: Studio, mut v: ui.View<Msg>) {
+    let o = s.output
+    let note = export_description(s)
+    let channels = ["All channels","Red","Green","Blue","Mono"]
+    let size = if o.bin == 2 { "50%" } else if o.bin == 4 { "25%" } else { "Full size" }
+    let crop = if o.crop.trim().is_empty() { "" } else { " · crop" }
+    let meta = if o.format != 4 { "" } else if o.metadata { " · headers" } else { " · no headers" }
+    v.col("intent",ui.Box { gap:3.0,pad:ui.Insets.xy(20.0,8.0) }) { v =>
+        label(mut v,"source","${note.title} · ${export_format(o)}",14.0,INK,ui.FACE_SEMIBOLD)
+        label(mut v,"steps",note.steps,13.0,0xc3c5ce,ui.FACE_REGULAR)
+        label(mut v,"range",note.range,13.0,INK,ui.FACE_MEDIUM)
+        label(mut v,"options","$size$crop · ${channels[o.channel]}$meta",12.0,MUTED,ui.FACE_REGULAR)
+    }
+    v.describe_live_polite()
 }
 
 priv fn library(s: Studio, mut v: ui.View<Msg>, width: f32, height: f32) {
@@ -415,14 +434,15 @@ priv fn inspector(s: Studio, mut v: ui.View<Msg>) {
                 delivery(s,mut v)
             }
             rule(mut v,"divider")
-            v.row("actions",ui.Box { h: .Fixed(54.0), gap: 8.0, align: .Center, pad: ui.Insets.xy(20.0,0.0) }) { v =>
-                button(mut v,"write","Export as…",.Save,true)
-                button(mut v,"batch","Batch export…",.Batch,false)
+            delivery_intent(s,mut v)
+            v.row("actions",ui.Box { h: .Fixed(46.0), gap: 8.0, align: .Center, pad: ui.Insets.xy(20.0,0.0) }) { v =>
+                command(mut v,"batch","Batch export…",.Batch,135.0)
+                command(mut v,"write","Export as…",.Save,135.0,true)
             }
         }
         return
     }
-    v.scroll("inspector",ui.Box { w: .Fixed(318.0), h: .Fill, gap: 10.0, style: fill(mut v,PANEL,20.0,16.0) }) { v =>
+    v.col("inspector",ui.Box { w: .Fixed(318.0), h: .Fill, gap: 10.0, style: fill(mut v,PANEL,20.0,16.0) }) { v =>
         v.row("tabs",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
             segment(mut v,"adjust","Light",.Tab(0),s.tab == 0,54.0)
             segment(mut v,"curve","Curves",.Tab(3),s.tab == 3,62.0)
@@ -430,22 +450,26 @@ priv fn inspector(s: Studio, mut v: ui.View<Msg>) {
             segment(mut v,"measure","Measure",.Tab(2),s.tab == 2,80.0)
         }
         rule(mut v,"tabline")
-        if s.tab == 0 || s.tab == 3 {
-            v.row("histTitle",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
-                section(mut v,"title",if s.tab == 3 { "POINT CURVE" } else { "RGB HISTOGRAM" })
-                toggle(mut v,"clip","Clipping",.Clip,s.clipping,90.0)
+        v.scroll("settings${s.tab}",ui.Box { h:.Fill,gap:if s.tab == 0 { 4.0 } else { 10.0 } }) { v =>
+            if s.tab == 0 || s.tab == 3 {
+                v.row("histTitle",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
+                    section(mut v,"title",if s.tab == 3 { "Point curve · preview" } else if s.pair { "Right preview histogram" } else { "Preview histogram" })
+                    v.row("clipping",ui.Box { w:.Fixed(88.0) }) { v =>
+                        choice_row(mut v,"clip","Clipping",.Clip,s.clipping,false)
+                    }
+                }
+                histogram(s,mut v)
             }
-            histogram(s,mut v)
+            if s.tab == 1 { tools(s,mut v) }
+            else if s.tab == 2 { inspect(s,mut v) }
+            else if s.tab == 3 {
+                for k in 10..13 { slider(s,mut v,k) }
+                rule(mut v,"split")
+                section(mut v,"ghs","Generalized hyperbolic stretch")
+                for k in 7..10 { slider(s,mut v,k) }
+                command(mut v,"reset","Reset tone",.Reset,94.0)
+            } else { adjust(s,mut v) }
         }
-        if s.tab == 1 { tools(s,mut v) }
-        else if s.tab == 2 { inspect(s,mut v) }
-        else if s.tab == 3 {
-            for k in 10..13 { slider(s,mut v,k) }
-            rule(mut v,"split")
-            section(mut v,"ghs","GENERALIZED HYPERBOLIC STRETCH")
-            for k in 7..10 { slider(s,mut v,k) }
-            button(mut v,"reset","Reset tone",.Reset,false)
-        } else { adjust(s,mut v) }
     }
 }
 
@@ -562,6 +586,11 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             v.key(.Char { ch: '0' },ui.Mods { cmd: true },.Actual(1.0))
             v.key(.Char { ch: 'b' },ui.Mods {},.Compare)
             if !(s.chooser is .Closed) { v.key(.Escape,ui.Mods {},.Choose(.Closed)) }
+            else if s.page == 2 && s.tab == 4 && s.inspector { v.key(.Escape,ui.Mods {},.Tab(s.export_from)) }
+            if s.page == 2 && s.inspector {
+                v.key(.PageUp,ui.Mods {},.SettingsPage(-1.0))
+                v.key(.PageDown,ui.Mods {},.SettingsPage(1.0))
+            }
         }
         v.key(.Char { ch: 'f' },ui.Mods { cmd: true, shift: true },.Full)
         v.row("top",ui.Box {
@@ -587,7 +616,9 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
                 } else {
                     icon_button(mut v,"undo","Undo","arrow.uturn.backward",.Undo,false,s.at > 0 && s.at < s.history.len(),false)
                     icon_button(mut v,"redo","Redo","arrow.uturn.forward",.Redo,false,s.at+1 < s.history.len(),false)
-                    command(mut v,"export","Export…",.Export,82.0,true)
+                    if s.page == 2 && s.tab == 4 && s.inspector {
+                        command(mut v,"export","Close export",.Tab(s.export_from),104.0)
+                    } else { command(mut v,"export","Export…",.Export,82.0,!ready) }
                 }
             }
         }
@@ -597,9 +628,9 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
                 label(mut v,"ready","Master ready",14.0,CORAL,ui.FACE_SEMIBOLD)
                 label(mut v,"detail",shorten(s.receipt,if compact { 16 } else { 34 }),12.0,MUTED,ui.FACE_MEDIUM)
                 v.space()
-                button(mut v,"review","Review frames",.Page(1),false)
-                button(mut v,"develop","Develop result",.DevelopResult,false)
-                button(mut v,"save","Save master…",.SaveMaster,true)
+                command(mut v,"review","Review frames",.Page(1),116.0)
+                command(mut v,"develop","Develop result",.DevelopResult,120.0)
+                command(mut v,"save","Save master…",.SaveMaster,122.0,s.tab != 4 || !s.inspector)
             }
         }
         if s.page == 1 { stack_workspace(s,mut v,vw,h) }
@@ -614,7 +645,10 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         rule(mut v,"baseline")
         v.row("bottom",ui.Box { h: .Fixed(31.0), align: .Center, gap: 12.0, style: fill(mut v,PANEL,18.0,0.0) }) { v =>
             let mode = if s.page != 2 { "" } else if s.split { "Split view · Drag the divider" } else if s.pair { "Side by side" } else if s.tab == 2 { "Pick a star" } else if s.fast || s.pinch.is_some() { "Preview" } else { "" }
-            label(mut v,"status",if s.page == 1 { shorten(s.review.notice,68) } else { shorten(s.status,42) },12.0,INK,ui.FACE_MEDIUM)
+            let message = if s.page == 1 { s.review.notice.clone() } else { s.status.clone() }
+            let limit: u64 = if compact && !mode.is_empty() { 60 } else { 78 }
+            label(mut v,"status",shorten(message,limit),12.0,INK,ui.FACE_MEDIUM)
+            v.describe_live_polite()
             if !mode.is_empty() { label(mut v,"mode",mode,11.0,CORAL,ui.FACE_SEMIBOLD) }
             v.space()
             if !compact && s.page == 2 {

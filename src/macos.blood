@@ -183,7 +183,7 @@ priv fn settings_panel(target: Native, action: Native, p: Preferences) -> Integr
     option_row(view,target,action,11,"Start in Develop with the Orion sample",p.develop,316.0)
     option_row(view,target,action,12,"Show history when Blood Moon opens",p.history,289.0)
     caption(view,"Preview",24.0,246.0,true)
-    option_row(view,target,action,13,"Automatically stretch FITS images on screen",p.stretch,217.0)
+    option_row(view,target,action,13,"Use preview stretch when opening FITS",p.stretch,217.0)
     caption(view,"Brightens faint detail without changing the original pixels.",46.0,195.0,false)
     caption(view,"Export",24.0,155.0,true)
     option_row(view,target,action,14,"Show exported images in Finder by default",p.reveal,126.0)

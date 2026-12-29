@@ -6,6 +6,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 
 ## 0.4 · Sessions and quality
 
+- [x] [Verify Develop, Stack and export controls locally on both hosts](editor-controls.md). Physical interaction and spoken accessibility remain separate checks.
+
 - [x] [Reject equal-size crops from different sensor positions before calibration](detector-window.md)
 - [x] [Preserve the detector footprint of a separately integrated master through reuse](detector-window.md#reuse-a-saved-dark)
 

@@ -13,7 +13,7 @@ test "editor input routes sliders, comparison, zoom and export fields" {
     let _ = scene.step_with(s,mut sh,text,draw)
     let root = ui.key("root")
     let inspector = root.child("workspace").child("inspector")
-    let input = inspector.child("Exposure").child("range").child("input")
+    let input = inspector.child("settings0").child("Exposure").child("range").child("input")
     let .Some(box) = scene.rect_of(input) else { assert false
         return }
     let x = box.x+box.w*0.6
@@ -125,8 +125,8 @@ test "draggable black point and curve anchors commit on release" {
     let scene = ui.Scene.open<Msg>(1536,1170.0,800.0)
     let sh = ui.FakeShell {}
     let text = ui.OutlineText { advance: 7.0 }
-    let plot = ui.key("root").child("workspace").child("inspector").child("plot").child("density")
     for tab in [0u64,3] {
+        let plot = ui.key("root").child("workspace").child("inspector").child("settings$tab").child("plot").child("density")
         s.tab = tab
         scene.invalidate()
         let _ = scene.step_with(s,mut sh,text,draw)
@@ -289,7 +289,7 @@ test "Develop declares its workspace and the real availability of history" {
             assert scene.a11y.speak(workspaces.child("develop").child("input")).contains("Develop, button, selected")
             assert !scene.a11y.speak(workspaces.child("stack").child("input")).contains("selected")
             assert scene.a11y.speak(undo).contains("dimmed") && scene.a11y.speak(redo).contains("dimmed")
-            let auto=ui.key("root").child("workspace").child("inspector").child("levels").child("auto")
+            let auto=ui.key("root").child("workspace").child("inspector").child("settings0").child("levels").child("auto")
             scene.input_with(mut s,.Activate {id:auto},draw,change)
             assert s.at==1
             let _=scene.step_with(s,mut sh,text,draw)
@@ -411,5 +411,161 @@ test "Develop choices remain reachable and return focus at compact and wide widt
             scene.input_with(mut s,.Activate {id:modes.child("panel").child("input")},draw,change)
             assert s.inspector
         }
+    }
+}
+
+test "inspector keeps navigation and output intent visible while scrolling" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        for w in [760.0f32,1170.0] {
+            let h = if w == 760.0 { 590.0f32 } else { 800.0f32 }
+            let s = review_fixture()
+            s.frame = blank(32,32,3)
+            s.hist = Vec.filled<u64>(192,0)
+            s.page = 2
+            s.tab = 0
+            s.zoom = 2.0
+            let scene = ui.Scene.open<Msg>(2048,w,h)
+            let sh = ui.FakeShell {}
+            let text = ui.OutlineText { advance: 7.0 }
+            let work = ui.key("root").child("workspace")
+            let panel = work.child("inspector")
+            let tabs = panel.child("tabs")
+            let settings = panel.child("settings0")
+            let exposure = settings.child("Exposure").child("value").child("digits").child("input")
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(a) = scene.rect_of(tabs) else { assert false; return }
+            let .Some(b) = scene.rect_of(settings) else { assert false; return }
+            assert b.y >= a.y+a.h && b.y+b.h <= h
+            let .Some(channel) = scene.rect_of(settings.child("modes").child("RGB").child("input")) else { assert false; return }
+            if w > 760.0 { assert channel.y+channel.h <= b.y+b.h }
+            assert scene.a11y.speak(exposure).contains("Exposure")
+            scene.input_with(mut s,.Activate { id: exposure },draw,change)
+            assert s.numeric == 0
+            scene.invalidate()
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(start) = scene.rect_of(exposure) else { assert false; return }
+            scene.input_with(mut s,.Wheel { x:b.x+12.0, y:b.y+12.0, dy:320.0 },draw,change)
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let .Some(end) = scene.rect_of(exposure) else { assert false; return }
+            let .Some(top) = scene.rect_of(tabs) else { assert false; return }
+            assert top.y == a.y && end.y < start.y
+            scene.input_with(mut s,.Activate { id: tabs.child("curve").child("input") },draw,change)
+            assert s.tab == 3
+            let _ = change(mut s,.Export,ui.Cmds.new<Msg>())
+            scene.invalidate()
+            let _ = scene.step_with(s,mut sh,text,draw)
+            let output = work.child("exportPanel")
+            let .Some(options) = scene.rect_of(output.child("options")) else { assert false; return }
+            let .Some(intent) = scene.rect_of(output.child("intent")) else { assert false; return }
+            let .Some(save) = scene.rect_of(output.child("actions").child("write")) else { assert false; return }
+            assert options.h > 160.0 && options.y+options.h <= intent.y && intent.y+intent.h <= save.y && save.y+save.h <= h
+            let lower = output.child("options").child("openAfter")
+            scene.input_with(mut s,.Key { key:.PageDown },draw,change)
+            scroll_inspector(mut s,mut scene)
+            let _ = scene.step_with(s,mut sh,text,draw)
+            assert scene.scroll_of(output.child("options")) > 0.0
+            for i in 0..5 {
+                scene.input_with(mut s,.Key { key:.PageDown },draw,change)
+                scroll_inspector(mut s,mut scene)
+                let _ = scene.step_with(s,mut sh,text,draw)
+            }
+            let .Some(last) = scene.rect_of(lower) else { assert false; return }
+            assert last.y >= options.y && last.y+last.h <= intent.y
+            let end_control = lower.child("open").child("input")
+            scene.input_with(mut s,.Focus { id:end_control },draw,change)
+            scene.input_with(mut s,.Key { key:.Space },draw,change)
+            assert s.output.open && s.zoom == 2.0
+            for i in 0..5 {
+                scene.input_with(mut s,.Key { key:.PageUp },draw,change)
+                scroll_inspector(mut s,mut scene)
+                let _ = scene.step_with(s,mut sh,text,draw)
+            }
+            assert scene.scroll_of(output.child("options")) == 0.0
+            let .Some(note) = scene.rect_of(output.child("intent")) else { assert false; return }
+            assert note.y == intent.y
+            scene.input_with(mut s,.Key { key:.Escape },draw,change)
+            assert s.page == 2 && s.tab == 3 && s.zoom == 2.0
+        }
+    }
+}
+
+test "export options preserve signed RGB intent, metadata and preview fallback" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = Frame { w: 2,h: 1,planes: 3,data: [-2.0,4.0,0.0,1.0,2.0,3.0],cards: [sky_card("OBJECT","'RGB_RANGE'"),sky_card("FILTER","'TEST'")] }
+        let m = stats(f.data)
+        let s = Studio { frame:move f,name:"RGB.fit",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m) }
+        action(mut s,.Apply(1))?
+        adjust_value(mut s,0,-1.0,true)
+        s.screen = true
+        let _ = change(mut s,.Option(9,0),ui.Cmds.new<Msg>())
+        assert s.output.source == 2 && s.output.format == 4 && ui.desktop.MemoryDesktopCtrl.save_calls().is_empty()
+        for source in [1u64,2,0,3] {
+            let _ = change(mut s,.Option(1,source),ui.Cmds.new<Msg>())
+            let path = "/$source.fits"
+            write_output(path,export_image(s),s.output,false)?
+            let result = load(path)?
+            assert result.planes == 3 && keyword(result,"OBJECT","") == "RGB_RANGE" && keyword(result,"FILTER","") == "TEST"
+            let expected: Vec<f32> = if source == 1 { [-2.0,4.0,0.0,1.0,2.0,3.0] } else { [4.0,-2.0,1.0,0.0,3.0,2.0] }
+            for i in 0..6 {
+                let x = if source == 1 || source == 2 { expected[i] } else { (expected[i]+2.0)/(if source == 3 { 6.0f32 } else { 12.0f32 }) }
+                assert std.f32.abs(result.data[i]-x) <= 0.000001
+            }
+        }
+        s.screen = false
+        assert export_image(s).data == load("/0.fits")?.data
+        let _ = change(mut s,.Option(1,2),ui.Cmds.new<Msg>())
+        let _ = change(mut s,.Option(0,0),ui.Cmds.new<Msg>())
+        write_output("/integer.png",export_image(s),s.output,false)?
+        assert load("/integer.png")?.data == [1.0,0.0,1.0,0.0,1.0,1.0]
+        assert s.tune.exposure == -1.0
+    }
+}
+
+test "failed Open and Save give a recovery action and keep the last good frame" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        let original = s.frame.data.clone()
+        adjust_value(mut s,0,-1.0,true)
+        s.zoom = 3.0
+        let history = s.at
+        save("/original.fits",s.frame,false)?
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/lost-027.fits"]))
+        perform(mut s,.Open)
+        assert s.status.contains("lost-027.fits") && s.status.contains("Choose") && s.status.len() <= 72
+        assert s.frame.data == original && s.at == history && s.zoom == 3.0
+        s.output = Output {format:4,source:2,crop:"2,1,80,30"}
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/cropped.fits"))
+        perform(mut s,.Save)
+        assert s.status.contains("crop") && s.status.contains("Check") && !(std.sys.Fs.exists("/cropped.fits")?)
+        assert s.frame.data == original && s.at == history && s.zoom == 3.0 && s.output.crop == "2,1,80,30"
+        s.output.crop = ""
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/original.fits"))
+        perform(mut s,.Save)
+        assert s.status.contains("input") && s.status.contains("new name")
+        assert load("/original.fits")?.data == original
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/saved.fits"))
+        perform(mut s,.Save)
+        assert load("/saved.fits")?.data == original && s.tune.exposure == -1.0
+    }
+}
+
+test "native destination pickers identify actual output and batch clipping" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        s.output = Output {format:4,source:3}
+        action(mut s,.Save)?
+        s.screen = true
+        action(mut s,.Save)?
+        let names = ui.desktop.MemoryDesktopCtrl.save_calls()
+        assert (names[0].title ?? "").contains("Edited image") && (names[0].title ?? "").contains("FITS 32f")
+        assert (names[1].title ?? "").contains("Preview stretch")
+        s.output = Output {format:0,source:2}
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/input.fits"]))
+        action(mut s,.Batch)?
+        let instructions = ui.desktop.MemoryDesktopCtrl.open_calls()
+        assert instructions.len() == 2
+        let final = instructions[1].title ?? ""
+        assert final.contains("Processed master") && final.contains("PNG 16") && final.contains("clip")
+        assert !(std.sys.Fs.exists("/input.png")?)
     }
 }

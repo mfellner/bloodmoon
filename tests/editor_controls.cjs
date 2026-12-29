@@ -148,7 +148,31 @@ async function exercise(page,width,height){
   assert.ok(Math.abs((await button('photo').boundingBox()).width-fit.width)<1)
   if(compact)await click('zoomDone')
   assert.deepEqual(await pixels(),edit)
-  console.log('History, display pixels, Help, B, Measure and zoom passed',width,height)
+  const targets=await page.evaluate(()=>{
+    const touch=matchMedia('(pointer:coarse)').matches
+    const minimum=touch?44:28
+    const problems=[]
+    for(const id of ['auto','reset','range-2','number-2','tab-light','tab-process','tab-measure']){
+      const el=document.getElementById(id)
+      const r=el.getBoundingClientRect()
+      if(r.width<minimum||r.height<minimum||r.left<0||r.right>innerWidth+1)
+        problems.push([id,r.width,r.height])
+    }
+    return problems
+  })
+  assert.deepEqual(targets,[])
+  const tabs=await button('tabs').boundingBox()
+  await button('range-5').scrollIntoViewIfNeeded()
+  assert.deepEqual(await button('tabs').boundingBox(),tabs)
+  await click('tab-measure')
+  await click('before')
+  assert.deepEqual(await pixels(),original)
+  assert.match(await button('measureContext').innerText(),/Original.*processed/)
+  await page.keyboard.press('b')
+  assert.deepEqual(await pixels(),edit)
+  await click('tab-light')
+  assert.equal(await button('scroll').evaluate(el=>el.scrollTop),0)
+  console.log('History, display pixels, Help, B, Measure, inspector targets and zoom passed',width,height)
 }
 
 

@@ -23,6 +23,7 @@ sed 's/^namespace bloodmoon$/namespace astro_editor/' src/chart.blood > build/la
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/session.blood > build/landing/editor/session.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/migration.blood > build/landing/editor/migration.blood
 sed 's/^namespace bloodmoon$/namespace astro_editor/' src/bands.blood > build/landing/editor/bands.blood
+sed 's/^namespace bloodmoon$/namespace astro_editor/' src/export_intent.blood > build/landing/editor/export_intent.blood
 mkdir -p build/site/host
 cp browser-host/dom.mjs browser-host/task.mjs build/site/host/
 cd build/landing

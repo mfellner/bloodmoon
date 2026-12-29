@@ -312,12 +312,13 @@ priv fn app_page() -> web.Document {
                             v.text("Preview histogram")
                         }
                         v.el("small") { v =>
-                            v.text("RGB · Preview")
+                            v.text("RGB")
                         }
                     }
                     v.el("div") { v =>
                         v.id("hist")
-                        v.attr("aria-label","RGB preview histogram")
+                        v.attr("role","img")
+                        v.attr("aria-label","Sampled RGB preview histogram")
                     }
                     v.p { v => v.id("previewHint"); v.bool_attr("hidden",true) }
                     v.el("div") { v =>
@@ -588,7 +589,7 @@ priv fn app_page() -> web.Document {
                         v.attr("type","checkbox")
                         v.bool_attr("checked",true)
                     }
-                    v.text(" Screen stretch when opening FITS")
+                    v.text(" Preview stretch when opening FITS")
                 }
                 v.el("div") { v =>
                     v.class("footlinks")
@@ -644,13 +645,15 @@ priv fn app_page() -> web.Document {
     }
     v.el("dialog") { v =>
         v.id("output")
+        v.attr("aria-labelledby","exportTitle")
         v.el("form") { v =>
             v.id("exportForm")
             v.attr("data-read","filename format source quality")
             v.el("div") { v =>
                 v.class("heading")
                 v.el("h2") { v =>
-                    v.text("Export image")
+                    v.id("exportTitle")
+                    v.text("Export")
                 }
                 v.el("button") { v =>
                     v.attr("type","button")
@@ -660,52 +663,61 @@ priv fn app_page() -> web.Document {
                     v.text("×")
                 }
             }
-            v.el("label") { v =>
-                v.text("What do you want to save?")
-                v.el("select") { v =>
-                    v.id("source")
-                    v.el("option") { v => v.attr("value","edited"); v.text("Share picture · edited") }
-                    v.el("option") { v => v.attr("value","pipeline"); v.text("Save processed master · before Light") }
-                    v.el("option") { v => v.attr("value","original"); v.text("Save input samples") }
-                    v.el("option") { v => v.attr("value","screen"); v.text("Save screen stretch") }
-                    v.el("option") { v => v.attr("value","recipe"); v.text("Save recipe · settings only") }
-                    v.el("option") { v => v.attr("value","toned"); v.text("Processed picture · float with Light") }
+            v.el("div") { v =>
+                v.id("exportSettings")
+                v.p { v => v.id("exportError"); v.attr("role","alert"); v.bool_attr("hidden",true) }
+                v.el("label") { v =>
+                    v.text("Source")
+                    v.el("select") { v =>
+                        v.id("source")
+                        v.attr("aria-describedby","exportHint exportRange")
+                        v.el("option") { v => v.attr("value","edited"); v.text("Edited image") }
+                        v.el("option") { v => v.attr("value","pipeline"); v.text("Processed master") }
+                        v.el("option") { v => v.attr("value","original"); v.text("Input samples") }
+                        v.el("option") { v => v.attr("value","screen"); v.text("Preview stretch") }
+                        v.el("option") { v => v.attr("value","recipe"); v.text("Recipe · settings only") }
+                        v.el("option") { v => v.attr("value","toned"); v.text("Edited image · float") }
+                    }
+                }
+                v.el("label") { v =>
+                    v.text("Format")
+                    v.el("select") { v => v.id("format") }
+                }
+                v.el("label") { v =>
+                    v.text("File name")
+                    v.el("input") { v =>
+                        v.id("filename")
+                        v.attr("data-live","")
+                        v.bool_attr("required",true)
+                        v.attr("maxlength","160")
+                        v.attr("autocomplete","off")
+                    }
+                }
+                v.el("label") { v =>
+                    v.id("qualityBox")
+                    v.bool_attr("hidden",true)
+                    v.text("JPEG quality")
+                    v.el("input") { v =>
+                        v.id("quality")
+                        v.attr("type","number")
+                        v.attr("min","1")
+                        v.attr("max","100")
+                        v.attr("value","93")
+                    }
                 }
             }
-            v.el("label") { v =>
-                v.text("Format")
-                v.el("select") { v => v.id("format") }
-            }
-            v.el("label") { v =>
-                v.text("File name")
-                v.el("input") { v =>
-                    v.id("filename")
-                    v.attr("data-live","")
-                    v.bool_attr("required",true)
-                    v.attr("maxlength","160")
-                    v.attr("autocomplete","off")
-                }
-            }
-            v.el("label") { v =>
-                v.id("qualityBox")
-                v.bool_attr("hidden",true)
-                v.text("JPEG quality")
-                v.el("input") { v =>
-                    v.id("quality")
-                    v.attr("type","number")
-                    v.attr("min","1")
-                    v.attr("max","100")
-                    v.attr("value","93")
-                }
-            }
-            v.el("strong") { v => v.id("exportType") }
-            v.el("p") { v =>
-                v.id("exportHint")
-                v.text("Samples outside 0–1 are clipped. Use Edited image or Screen stretch for a display copy.")
+            v.el("div") { v =>
+                v.id("exportSummary")
+                v.attr("aria-live","polite")
+                v.attr("aria-atomic","true")
+                v.el("strong") { v => v.id("exportType") }
+                v.el("p") { v => v.id("exportHint") }
+                v.el("p") { v => v.id("exportRange") }
             }
             v.el("button") { v =>
                 v.class("primary")
                 v.id("download")
+                v.attr("aria-describedby","exportSummary")
                 v.text("Download")
             }
         }
@@ -794,7 +806,7 @@ priv fn docs_page() -> web.Document {
                 v.el("strong") { v =>
                     v.text("Preview stretch")
                 }
-                v.text(" changes only the preview. Click ")
+                v.text(" changes only the preview. The histogram samples the displayed RGB preview. Click ")
                 v.el("strong") { v =>
                     v.text("Use stretch as edit")
                 }
@@ -878,7 +890,13 @@ priv fn docs_page() -> web.Document {
             v.el("strong") { v =>
                 v.text("Export")
             }
-            v.text(", choose what to save, then pick the format and file name. Share picture applies Process and Light. Save processed master skips Light and Preview stretch. Save input samples preserves the original values, including those of a new stack. Select Save screen stretch explicitly for an automatic display copy. PNG and JPEG clip values outside 0–1. Save recipe downloads settings without pixels. Original comparison, zoom and overlays stay out of exports.")
+            v.text(" and read the source, format and range beside Download. Input samples keeps the original values of this image or integrated frame. Processed master includes enabled Process steps before Light. Choose FITS for a float master with observation metadata.")
+        }
+        v.p { v =>
+            v.text("Edited image applies Light. Its float option also limits the result to 0–1. Preview stretch on the export form applies an automatic stretch in place of Light, even with the viewer switch off. PNG and JPEG clip values outside 0–1. Comparison, zoom and overlays stay out of exports.")
+        }
+        v.p { v =>
+            v.text("Recipe downloads settings without pixels. Keep your image separately. If a replacement cannot open, check the file and try again. A failed export lets you correct the settings and retry.")
         }
         v.el("h2") { v =>
             v.text("Mac app and CLI")

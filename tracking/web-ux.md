@@ -295,3 +295,7 @@ See [the matched local comparison](editor-controls.md#develop--local-checkpoint-
 ### Frame review toolbar · 29 December 2026
 
 [Frame review evidence](editor-controls.md#stack--local-checkpoint-2) supersedes the older Stack footer and header measurements. The portrait split is now 44/56 by default in Stack. Keep validation, failure and cancellation in the footer and retain the named preview mapping in the caption. The measured 320 px preview with three Orion copies is 116 px square. The short landscape rails remain in place.
+
+### Inspector and export · 29 December 2026
+
+[Local comparison and thresholds](editor-controls.md#inspector-export-and-recovery--local-checkpoint-3) include actual 200% Chrome page zoom and the seven-layout signed RGB export and replacement test. The browser always runs automatic stretch for the explicit Preview stretch download. Check `tests/editor_controls.cjs`, `tests/editor_zoom.cjs` and `tests/export_sources.cjs` after rebuilding. Native Safari on a simulator, WebKit touch emulation and a physical phone are separate evidence.

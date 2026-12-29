@@ -367,6 +367,8 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
 // Return a light ordinal, never a path. Only the editor knows how the
 // current reference and exclusions map to original review rows.
 priv fn web_error(err:Problem) -> str {
+    if err == .Arguments { return "Check the operation, values and units." }
+    if err == .Rotation { return "Rotation or scale changed. Choose Rotation + scale." }
     if err is .Registration(number,turned) {
         let reason=if turned { "Choose Rotation + scale." } else { "No reliable star signal. Check this light or exclude it and retry." }
         return "registration=$number\n$reason"

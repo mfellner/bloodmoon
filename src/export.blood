@@ -112,13 +112,37 @@ priv fn source_path(s: Studio, path: str) -> bool needs { std.sys.Fs } {
     false
 }
 
+priv fn export_format(o: Output) -> str {
+    let formats = ["PNG 16","JPEG 8","TIFF 16","TIFF 32f","FITS 32f","PNG 8","WebP 8"]
+    formats[o.format].clone()
+}
+
+// A batch starts from the files chosen for the run, even when the
+// current canvas is an integrated frame.
+priv fn export_description(s: Studio, batch: bool = false) -> OutputIntent {
+    let o = s.output
+    let source: PixelSource = match o.source {
+        1 => .Input(!batch && !s.stack_sources.is_empty())
+        2 => .Processed
+        3 => .Preview(s.screen)
+        _ => .Edited
+    }
+    output_intent(source,o.format == 3 || o.format == 4)
+}
+
+priv fn destination_title(s: Studio, batch: bool) -> str {
+    let intent = export_description(s,batch)
+    let target = if batch { "Export copies" } else { "Export" }
+    "$target · ${intent.title} · ${export_format(s.output)} · ${intent.range}"
+}
+
 priv fn export_one(mut s: Studio, master: bool = false) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let o = if master { Output { format:4, source:1, directory:s.output.directory.clone(), name:"Master_v{version}" } } else { s.output.clone() }
     let dir = if o.directory.is_empty() { std.path.parent(s.path) ?? "" } else { o.directory.clone() }
     let leaf = available(o,s.frame,s.name,dir)?
     let ext = suffix(o.format)
     let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {
-        title: .Some(if master { "Save integrated master · 32-bit FITS" } else { "Export image" }), default_name: .Some(leaf), allowed_extensions: [ext.clone()]
+        title: .Some(if master { "Save integrated master · 32-bit FITS" } else { destination_title(s,false) }), default_name: .Some(leaf), allowed_extensions: [ext.clone()]
         directory: if dir.is_empty() { .None } else { .Some(dir) }
     }) ?? { fail .Write }
     let .Some(path) = result else { return }
@@ -135,9 +159,9 @@ priv fn export_one(mut s: Studio, master: bool = false) needs { FilePublication,
 }
 
 priv fn export_batch(mut s: Studio) needs { FilePublication, std.sys.Fs, ui.desktop.Host } fails { Problem } {
-    let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Choose images for this recipe"), allows_multiple: true }) ?? { fail .Read }
+    let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Choose images for batch export"), allows_multiple: true }) ?? { fail .Read }
     let .Some(paths) = files else { return }
-    let folders = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some("Export new copies to folder"), can_choose_files: false, can_choose_directories: true }) ?? { fail .Write }
+    let folders = ui.desktop.open_files(ui.desktop.OpenFileOptions { title: .Some(destination_title(s,true)), can_choose_files: false, can_choose_directories: true }) ?? { fail .Write }
     let .Some(dirs) = folders else { return }
     if dirs.is_empty() { return }
     let o = s.output.clone()
@@ -166,5 +190,11 @@ test "delivery templates avoid collisions and preserve float data" {
         write_output("/M42_v01.fits",f.clone(),o,false)?
         assert available(o,f,"x.fit","/")? == "M42_v02.fits"
         assert load("/M42_v01.fits")?.data == f.data
+        let custom = Output {format:4,source:1,name:"Final"}
+        for path in ["/Final.fits","/Final_v02.fits","/Final_v03.fits"] {
+            write_output(path,f.clone(),custom,false)?
+        }
+        assert available(custom,f,"x.fit","/")? == "Final_v04.fits"
+        assert load("/Final.fits")?.data == f.data
     }
 }

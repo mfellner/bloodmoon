@@ -149,7 +149,7 @@ pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
         if light!=number { continue }
         let row=s.position(f.id)+1
         s.failed_id=f.id.clone()
-        s.text("stackError","${f.name} · ${parts[1]}")
+        s.text("stackError","Couldn’t align ${f.name}. ${parts[1]}")
         s.status("Frame $row · ${parts[1]}",true)
         s.text("inspectFailure","Review frame $row")
         s.flag("inspectFailure","hidden",false)

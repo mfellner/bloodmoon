@@ -77,6 +77,16 @@ pub fn Editor.render(mut s: Editor) {
     s.job("preview","Developing…",[move file],1,recipe,"mean,off",pixels)
 }
 
+// Capture the failed name before recover releases the pending File.
+// Keep enough of a long local name to identify the exposure without
+// pushing the image out of a short phone window.
+priv fn failed_open(name: str, reason: str) -> str {
+    let n=std.num.min(name.len(),36u64)
+    while n > 0 && n < name.len() && name.byte(n) >= 128 && name.byte(n) < 192 { n-=1 }
+    let file=if name.is_empty() { "file" } else if n < name.len() { "${name[0..n].clone()}…" } else { name.clone() }
+    "Could not open $file. $reason Choose another file."
+}
+
 priv fn Editor.recover(mut s: Editor, key: str) {
     if key == "preview" && !s.displayed.saved.is_empty() {
         s.history = s.displayed.clone()
@@ -209,7 +219,21 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     s.flag("cancel","hidden",true)
     if key == "review" || key == "validate" || key=="sourceKey" { s.checked(key,error,header); return }
     if !error.is_empty() {
+        let opening = s.opening.name.clone()
         s.recover(key)
+        if key == "read" || key == "open" {
+            s.status(failed_open(opening,error),true)
+            return
+        }
+        if key == "export" {
+            // Keep the populated form and selected source for correction.
+            s.status("Export failed. Check the settings and retry.",true)
+            s.text("exportError","Could not prepare the download. $error")
+            s.flag("exportError","hidden",false)
+            s.cmd(["show","output"])
+            s.cmd(["focus","source"])
+            return
+        }
         if key=="stack" && s.reviewing && s.stack_problem(error) { return }
         if key == "vectors" {
             s.text("residualHint",if error.contains("changed after review") { error.clone() } else { "No reliable match. Try another light or alignment method." })
@@ -329,7 +353,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let plane = if meta[2] == 3.0 { "Green" } else { "Mono" }
         let demo = if s.current.name == "Orion.jpg" && s.sample { " · JPEG demonstration" } else { "" }
         let before = s.history.view == "original"
-        let context = if before { "Before · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" }
+        let context = if before { "Original · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" }
         if !before {
             for step in s.history.edit.steps {
                 if step.on && affects_flux(step.op) {
@@ -371,6 +395,6 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.flag("export","disabled",false)
         s.layout()
         if s.history.view == "original" { s.status("Original image") }
-        if s.history.view == "screen" { s.status("Automatic display stretch") }
+        if s.history.view == "screen" { s.status("Preview only · automatic stretch") }
     }
 }

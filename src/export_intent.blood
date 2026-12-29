@@ -1,0 +1,32 @@
+namespace bloodmoon
+
+// Describe the chosen pixel path, independent of the current comparison,
+// proof, overlays, zoom or night palette. Hosts keep their original wire IDs.
+@derive(Copy)
+pub enum PixelSource { Input(bool), Processed, Edited, Preview(bool), Recipe }
+
+pub struct OutputIntent {
+    title: str
+    steps: str
+    range: str
+}
+
+pub fn output_intent(source: PixelSource, floating: bool) -> OutputIntent {
+    let samples = if floating { "Float keeps the sample range." } else { "Values outside 0–1 clip." }
+    let tone = "Tone is limited to 0–1."
+    match source {
+        .Input(integrated) => OutputIntent {
+            title: "Input samples"
+            steps: if integrated { "Before processing · integrated frame" } else { "Before processing · no Light" }
+            range: samples
+        }
+        .Processed => OutputIntent { title: "Processed master", steps: "Before Light · enabled steps only", range: samples }
+        .Edited => OutputIntent { title: "Edited image", steps: "Includes Light · no preview stretch", range: tone }
+        .Preview(automatic) => if automatic {
+            OutputIntent { title: "Preview stretch", steps: "Automatic stretch replaces Light.", range: tone }
+        } else {
+            OutputIntent { title: "Edited image", steps: "Stretch off · includes Light", range: tone }
+        }
+        .Recipe => OutputIntent { title: "Recipe", steps: "Process and Light settings only.", range: "No pixels, frames or undo history." }
+    }
+}

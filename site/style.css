@@ -55,10 +55,10 @@ small{letter-spacing:.3px}
 #hist svg{display:block;width:100%;height:100%;stroke:none;fill:none}
 .control{margin:12px 0}
 .control label{display:flex;align-items:center;justify-content:space-between;font-size:13px}
-.control input[type=number]{background:transparent;text-align:right;color:#ffa18f;font:12px var(--mono);padding:3px;width:106px;appearance:textfield}
+.control input[type=number]{background:transparent;text-align:right;color:var(--ink);font:12px var(--mono);font-variant-numeric:tabular-nums;padding:3px;width:106px;appearance:textfield}
 .control input[type=number]:hover,.control input[type=number]:focus{background:var(--sky)}
 input::-webkit-inner-spin-button{appearance:none}
-input[type=range]{appearance:none;display:block;width:100%;margin:1px 0;height:21px;cursor:pointer;background:linear-gradient(to right,var(--coral) var(--pct),#414654 var(--pct)) center / 100% 3px no-repeat}
+input[type=range]{appearance:none;display:block;width:100%;margin:1px 0;height:21px;cursor:pointer;background:linear-gradient(to right,#aaadb9 var(--pct),#747682 var(--pct)) center / 100% 3px no-repeat}
 input[type=range]::-webkit-slider-thumb{appearance:none;background:var(--ink);width:13px;height:13px;border-radius:100%;box-shadow:0 1px 5px #0007}
 input[type=range]::-moz-range-thumb{background:var(--ink);width:13px;height:13px;border-radius:100%;border:0}
 input[type=checkbox]{accent-color:var(--coral);width:16px;height:16px;flex:none}
@@ -152,8 +152,6 @@ dialog .primary{width:100%;padding:11px}
 
 #displayMode{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffab98;font:11px/1.35 var(--mono);letter-spacing:.015em}
 .caption{gap:8px}.caption strong{font-size:14px}
-#exportType{display:block;color:#ffab98;font:12px var(--mono);margin-top:20px}
-#exportHint{min-height:44px;margin:6px 0 16px}
 #confirm h2{margin-top:0}#confirm p{overflow-wrap:anywhere}#keep{background:#ff806d;color:#230f10}
 #output select,#output input,#confirm button{min-height:42px}
 #auto{white-space:normal}
@@ -163,7 +161,6 @@ dialog .primary{width:100%;padding:11px}
  .stage{grid-template-rows:40px minmax(0,1fr) 40px}
  .toolbar{padding:0 6px}.toolbar button,.toolbar #fit{font-size:11px;padding:4px;min-width:24px}
  .toolbar .divider{margin:0 3px}
- #output{padding:19px}
 }
 
 /* The stage stays in place while the inspector changes workspace. */
@@ -656,3 +653,65 @@ button:enabled:active{background:#53565f}
  #fileCount{display:none}
 }
 @media(max-width:366px){#bar :is(#open,#choose){width:84px}}
+
+/* Keep the selected pixel path next to the only writing action. At
+   short heights the controls scroll on their own beside the summary. */
+#output{padding:0;overflow:hidden}
+#exportForm{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:14px;max-height:calc(92dvh - 2px);padding:18px}
+#exportForm>.heading{margin:0}
+#close-output{width:44px;height:44px;font-size:22px;background:transparent}
+#close-output:hover{background:var(--line)}
+#exportSettings{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3px;min-width:0}
+#exportSettings label{margin:0 0 12px;color:#c3c5ce}
+#exportSettings label:last-of-type,#exportSettings label:has(+ [hidden]){margin-bottom:0}
+#exportSettings :is(select,input){min-height:44px;color:var(--ink);background:var(--line);border:1px solid #676a75}
+#exportSettings :is(select,input):focus-visible,#close-output:focus-visible{outline:2px solid white;outline-offset:1px}
+#exportSummary{border-top:1px solid #45464c;padding-top:12px;line-height:1.4;font-size:13px;overflow-wrap:anywhere}
+#exportType{display:block;color:var(--ink);font-weight:620;font-size:14px}
+#exportSummary p{font-size:13px;margin:3px 0 0;color:#c3c5ce}
+#exportSummary #exportRange{color:var(--ink)}
+#download{min-height:44px;font-size:14px;color:var(--sky)}
+#download:focus-visible{outline:2px solid var(--sky);outline-offset:-5px}
+@media(max-height:620px),(max-width:355px){
+ #exportForm{gap:9px;padding:12px}
+ #exportSummary{padding-top:8px}
+}
+@media(min-width:510px) and (max-height:470px){
+ #output{width:min(710px,96vw)}
+ #exportForm{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto;column-gap:18px}
+ #exportForm>.heading{grid-area:1/1/2/3}
+ #exportSettings{grid-area:2/1/4/2}
+ #exportSummary{grid-area:2/2/3/3;border-top:0;padding:0;align-self:center}
+ #download{grid-area:3/2/4/3}
+}
+@media(max-height:260px),(max-height:360px) and (max-width:509px){
+ #output{overflow:auto}
+ #exportForm{max-height:none;grid-template-rows:auto}
+}
+/* Safari can resolve native menu lists to 23px even with min-height. */
+#exportSettings label:has(select){position:relative}
+#exportSettings label:has(select)::after{content:"";position:absolute;right:16px;bottom:20px;pointer-events:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#exportSettings select{appearance:none;height:44px;padding-right:34px;text-overflow:ellipsis}
+#exportError{font-size:13px;margin:0 0 10px;color:#ffab98;overflow-wrap:anywhere}
+footer:has(#status.error) .live,footer:has(#status.error) .spacer,footer:has(#status.error) #privacy{display:none}
+footer #status.error{flex:1;padding:5px 0;font-size:12px;line-height:1.35;color:#ffab98;max-height:30dvh;overflow:auto}
+
+/* The histogram and fields describe the preview. Keep the primary action
+   distinct from editable values and the focus outline distinct from both. */
+#scroll .control{margin:8px 0}
+#scroll .control input[type=number]{padding-inline:7px;background:var(--line);border:1px solid #7d808d;min-height:28px}
+#scroll .control input[type=number]:is(:focus,:hover){background:var(--sky)}
+#scroll .control input[type=range]{height:28px;margin:0}
+#scroll .heading button,#scroll .segments button{min-height:30px}
+#scroll :is(button,input,select,summary):focus-visible{outline:2px solid white;outline-offset:1px}
+#scroll :is(button,input,select,summary){scroll-margin-block:6px}
+#scroll .segments button:focus-visible{outline-offset:-3px}
+#hist+.heading,#light .heading:has(#auto){padding-top:12px;border-top:1px solid #41434b}
+@media(pointer:coarse){
+ #scroll .control input[type=number],#scroll .control input[type=range],
+ #scroll .heading button,#scroll .segments button,#scroll .pref,#scroll .footlinks a{min-height:44px}
+ #scroll .segments button{min-width:44px}
+ #scroll .control{margin:4px 0}
+ #scroll .control input[type=range]::-webkit-slider-thumb{width:18px;height:18px}
+ #scroll .control input[type=range]::-moz-range-thumb{width:18px;height:18px}
+}
