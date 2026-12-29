@@ -90,10 +90,10 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
             } else {
                 let t = models[k]
                 let (first,rows) = row_window(a,offset,n,t)
-                let (start,length) = sensor_window(a,first,rows,offset)
+                let (start,length) = sensor_window(a,first,rows,offset,align)
                 let piece = fits_range(data,a,start,length)?
                 apply_map(plan,i,start,mut piece)?
-                let channel = sensor_plane(move piece,a,start,first,rows,offset)
+                let channel = sensor_plane(move piece,a,start,first,rows,offset,align)
                 samples.push(registered_tile(move channel,a,first,offset,n,t))
             }
         }
@@ -157,7 +157,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         let f = decode_frame(data[pos..pos+size],std.num.min(12000000,24000000-pixels))?
         pixels += f.w*f.h
         if pixels > 24000000 || f.w > 32768 || f.h > 32768 { fail .Size }
-        if multiple && options.split(",").len() == 2 { prepare_light(mut f,moves_samples(align,parts[0]))? }
+        if multiple && options.split(",").len() == 2 { prepare_stack_light(mut f,align,parts[0])? }
         if !frames.is_empty() && !compatible(frames[0],f) { fail .Mismatch }
         if incremental { stream.add(move f)? } else { frames.push(move f) }
         pos += size

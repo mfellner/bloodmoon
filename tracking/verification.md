@@ -906,3 +906,11 @@ Jobs 11517, 11540, 11543, 11545–11546, 11549, 11559, 11566. [All 39 compressed
 ### BM-102 · signed motion driver
 
 Jobs 11304, 11586–11598, 11602, 11607 and 11612 at `06759b1`. [Full and gapped comparison](didymos.md#paired-development-protocol) on nine and six planted lights, spanning UTC midnight. Preserved the failed sequence-matrix test. Both 48-attempt repeats finished with identical pixels within each arm and unchanged source files. Blood Moon met signed sampling and negative preservation. Siril met synthetic position, width and flux limits, lost negative samples and failed signed sampling. Timing summaries require a warm result and five identical measured pixel digests. Both programs recovered after interruption. One public PDS transfer stalled. Job 11590 resumes after checking seven complete downloads. Next finish the 33 development detector and position checks and both paired trials. Reserve rp through the code freeze. BM-102 and all final gates remain open.
+
+### BM-129 · Bayer sampling
+
+[Planted, previously measured M31 and executable controls](registered-color.md). The constrained half-phase reconstruction passed five fixed checks on known M31 positions. The CLI, native editor and both Wasm builds agree on the planted field, including signed output and independent recovery. Keep the failed geometric filter, original field comparison and incomplete validation visible. Next check the 44-light CLI mean at every sample and rerun the matched trials without changing any input or threshold. BM-129 stays open.
+
+### BM-129 · Signed projection
+
+[One three-step error and corrected 44-light rerun](registered-color.md#one-signed-rounding-failure--bm-129). Jobs 11722, 11790, 11795, 11798, 11803, 11804, 11806 and 11812. At `def85fc` every sample passed the one-step limit. Keep the M31 performance and interruption work open pending all five pairs. BM-128 through BM-131 remain open.

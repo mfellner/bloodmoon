@@ -251,10 +251,17 @@ priv fn uses_guides(mode:Alignment) -> bool {
     (mode is .Shift) || (mode is .Subpixel) || (mode is .Similarity)
 }
 
+priv fn stack_guides(f:Frame,align:Alignment) -> Guides {
+    if (align is .Similarity) && f.mosaic_guides is .Some(points) {
+        return Guides {points:points.clone()}
+    }
+    guides(f)
+}
+
 priv fn registration_reference(move frame:Frame,mode:Alignment) -> RegistrationReference fails {Problem} {
     let r=RegistrationReference {w:frame.w,h:frame.h,planes:frame.planes,mode}
     if mode is .Timed(_,_,anchor) { r.track=start_track(frame,anchor)? }
-    else if uses_guides(mode) { r.list=guides(frame) }
+    else if uses_guides(mode) { r.list=stack_guides(frame,mode) }
     else if !(mode is .Track(_,_)) { r.image=.Some(move frame) }
     r
 }
@@ -268,7 +275,7 @@ priv fn reference_transform(mut r:RegistrationReference,f:Frame,k:u64) -> Transf
     if r.mode is .Timed(dx,dy,anchor) { return next_track(mut r.track,f,dx,dy,anchor,k+1)? }
     if r.mode is .Track(x,y) { return target_shift(x,y,k,f.w,f.h)? }
     if r.image is .Some(ref) { return tile_transform(ref,f,r.mode,k)? }
-    guide_light(r.list,guides(f),r.mode,k+1)?
+    guide_light(r.list,stack_guides(f,r.mode),r.mode,k+1)?
 }
 
 priv fn register_next(mut r:RegistrationReference,move f:Frame,align:Alignment,k:u64) -> Transform fails {Problem} {

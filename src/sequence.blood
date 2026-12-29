@@ -213,7 +213,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             return false
         }
         if align is .Timed(_,_,anchor) { r.track=start_track(frames[0],anchor)? }
-        if uses_guides(align) { r.refs = guides(frames[0]) }
+        if uses_guides(align) { r.refs = stack_guides(frames[0],align) }
         if align is .Off { collect_grid(mut r.grid,frames[0]) }
         r.models.push(Transform {})
         return false
@@ -228,7 +228,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             .Correlation => correlate(frames[0],frames[i])?
             .JointField => { fail .Mismatch }
             .Field | .StarField => star_model(frames[0],frames[i],align,i+1)?
-            .Shift | .Subpixel | .Similarity => guide_light(r.refs,guides(frames[i]),align,i+1)?
+            .Shift | .Subpixel | .Similarity => guide_light(r.refs,stack_guides(frames[i],align),align,i+1)?
         }
         if align is .Off { collect_grid(mut r.grid,frames[i]) }
         r.models.push(t)

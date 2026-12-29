@@ -209,7 +209,7 @@ priv fn pair_similarity(refs:Vec<Point>,src:Vec<Point>) -> Transform fails {Prob
 }
 
 pub fn interpolate(f: Frame, c: u64, x: u64, y: u64, t: Transform) -> Option<f32> {
-    let p = project(t,Point { x: x.to_f64(), y: y.to_f64() })
+    let p = detector_point(t,Point { x: x.to_f64(), y: y.to_f64() },f.mosaic_guides.is_some())
     sample_at(f,c,p,sampling(t))
 }
 

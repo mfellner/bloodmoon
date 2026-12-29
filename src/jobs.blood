@@ -114,7 +114,7 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
             if guarded_stack(j) { j.disk.layouts[k].direct_source=.Some(input_stamp(stat)) }
         } else {
             let f = exposure_frame(r.rows[j.order[k]])?
-            if j.lights == j.paths.len() { prepare_light(mut f,moves_samples(j.stream.alignment,j.mode))? }
+            if j.lights == j.paths.len() { prepare_stack_light(mut f,j.stream.alignment,j.mode)? }
             if j.incremental { j.stream.add(move f)? }
             else {
                 if !j.frames.is_empty() && !compatible(j.frames[0],f) { fail .Mismatch }
@@ -137,7 +137,7 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
                 j.prepared+=1
                 if j.roles.byte(index) != 76 { continue }
                 let light = std.mem.replace(mut j.frames[index],blank(1,1,1))
-                prepare_light(mut light,moves_samples(j.stream.alignment,j.mode))?
+                prepare_stack_light(mut light,j.stream.alignment,j.mode)?
                 if stream_mean(j.mode,j.stream.alignment) { j.stream.add(move light)? }
                 else { j.calibrated_lights.push(move light) }
                 return false

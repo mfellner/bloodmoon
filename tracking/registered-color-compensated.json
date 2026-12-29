@@ -1,0 +1,29 @@
+{
+  "inputs": [
+    "832692869a7981b3da158cb46e5e326fd6d6ad77cd6df07641a0dea4aab24f18",
+    "76881234a406f7d9670f59a6f71a6ecb3eb271e3a3ea360bdaf4ee15ca5a3fa1",
+    "3002ea8d7b83bb92fe19e0a8e628b593d35e9452402cb8578651090e12e05419",
+    "5ae55deeef3268fd681c9a8a4c9ce307aa9f0ed2970856c249a395fd67b9ecfb"
+  ],
+  "registration": "1494b2da29b795e9364e425504b17d70c74c4ae7333f0c297b492cbe56765088",
+  "versions": [
+    {
+      "cli": "eaa40fe1192c2bfe9f7a562fffe4baaec2c097aaa77bd9f7f0fdb25f7e7e9fa7",
+      "direct": "aecfb17aaa3a5f6e015ff1789b5ab72429a3292a09d780fe3efbdf65ce102901",
+      "manual": "23cee1a48a90e6569970d226228819f54b51966035f6121af0938f17a1de7514",
+      "samples": 1769472,
+      "worst_ulp": 0,
+      "tiles": 15,
+      "negatives": 0
+    },
+    {
+      "cli": "28872c532bca6cf1e2991717377d563dc9e2de3da48e98ec3dbe47eca4abadb4",
+      "direct": "b5ff1f0982d684632dcf9a230a549e4671e76a7c51197463a01968555fe1035e",
+      "manual": "23cee1a48a90e6569970d226228819f54b51966035f6121af0938f17a1de7514",
+      "samples": 1769472,
+      "worst_ulp": 0,
+      "tiles": 15,
+      "negatives": 13
+    }
+  ]
+}

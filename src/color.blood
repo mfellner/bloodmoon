@@ -18,6 +18,10 @@ priv fn bayer_value(f: Frame, pattern: str, first: u64, x: u64, y: u64, color: u
 }
 
 pub fn debayer(f: Frame, pattern: str) -> Frame fails { Problem } {
+    color_frame(f,pattern,false)?
+}
+
+priv fn color_frame(f:Frame,pattern:str,precise:bool) -> Frame fails {Problem} {
     if f.planes != 1 || f.w < 2 || f.h < 2 { fail .Mismatch }
     if pattern != "RGGB" && pattern != "BGGR" && pattern != "GRBG" && pattern != "GBRG" { fail .Arguments }
     let out = blank(f.w,f.h,3)
@@ -30,10 +34,20 @@ pub fn debayer(f: Frame, pattern: str) -> Frame fails { Problem } {
             _ => out.cards.push(c.clone())
         }
     }
+    if precise {
+        // Keep the registration CSV and the chosen transform identical
+        // to the bilinear guide pass. Reuse the green plane as scratch.
+        let base=f.w*f.h
+        for y in 0..f.h {
+            for x in 0..f.w { out.data[base+y*f.w+x]=bayer_value(f,pattern,0,x,y,71) }
+        }
+        let g=guides(out)
+        out.mosaic_guides=.Some(move g.points)
+    }
     for c in 0..3 {
         for y in 0..f.h {
             for x in 0..f.w {
-                out.data[c*f.w*f.h+y*f.w+x] = bayer_value(f,pattern,0,x,y,"RGB".byte(c))
+                out.data[c*f.w*f.h+y*f.w+x] = sensor_value(f,pattern,0,x,y,"RGB".byte(c),precise)
             }
         }
     }

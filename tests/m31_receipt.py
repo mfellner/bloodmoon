@@ -64,9 +64,8 @@ def ratios(b, s):
     return result
 
 
-def verify(lab, candidate=None):
+def matched(lab, recipe):
     roots = lab/'pairs'
-    recipe = sha(HERE/'dslr_night.py') if candidate else BASELINE
     inventory = HERE.parent/'tracking/m31-inputs.json'
     rows = read(inventory)
     assert read(lab/'inputs.json') == rows
@@ -75,8 +74,6 @@ def verify(lab, candidate=None):
     lock = read(roots/'inputs.json')
     assert lock['siril'] == SIRIL and lock['recipe'] == recipe and lock['inputs'] == inputs
     assert read(lab/'setup.json') == dict(cli=lock['cli'], siril=SIRIL, incompatible=[])
-    if not candidate:
-        assert lock['cli'] == FROZEN
     runs = read(roots/'paired.json')
     report = dict(inventory=sha(inventory), recipe=recipe, cli=lock['cli'], siril_cli=SIRIL,
                   paired=sha(roots/'paired.json'), label_order=['warm','1','2','3','4','5'])
@@ -97,6 +94,14 @@ def verify(lab, candidate=None):
             assert observed[::2] == stats['startup_to_reopen' if key == 'seconds' else key]
         report[engine] = dict(**ref, warm=verified[0], trials=verified[1:])
     report['blood_over_siril'] = ratios(report['blood']['trials'], report['siril']['trials'])
+    return report
+
+
+def verify(lab, candidate=None):
+    recipe = sha(HERE/'dslr_night.py') if candidate else BASELINE
+    report = matched(lab,recipe)
+    if not candidate:
+        assert report['cli'] == FROZEN
     if candidate:
         prior = read(candidate)
         assert prior['cli'] == FROZEN and prior['recipe'] == BASELINE

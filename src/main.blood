@@ -156,14 +156,14 @@ priv fn prepare_stack(a:Vec<str>,first:u64,end:u64,align:Alignment,mode:str,ops:
         for i in at..at+count {
             let f = read_ser(a[first+1],seq,i)?
             for op in ops { operation(mut f,op)? }
-            prepare_light(mut f,moves_samples(align,mode))?
+            prepare_stack_light(mut f,align,mode)?
             if incremental { stream.add(move f)? } else { frames.push(move f) }
         }
     } else {
         for i in first..end {
             let f = load(a[i])?
             for op in ops { operation(mut f,op)? }
-            prepare_light(mut f,moves_samples(align,mode))?
+            prepare_stack_light(mut f,align,mode)?
             if incremental { stream.add(move f)? } else { frames.push(move f) }
         }
     }

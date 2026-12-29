@@ -9,6 +9,9 @@ pub struct Frame {
     cards: Vec<str> = []
     mosaic: bool = false
     color_fit: Vec<f64> = []
+    // Private to stack preparation. Only the original green guide
+    // positions survive interpolation. Never copied to a result or FITS.
+    mosaic_guides: Option<Vec<Point>> = .None
 }
 
 @derive(Show, Eq, Copy)
