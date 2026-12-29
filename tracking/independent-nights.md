@@ -120,3 +120,18 @@ After scoring the reserved lights, the same engine combined all 46 target exposu
 Uninterrupted, resumed, replayed and reopened native and browser means shared SHA-256 `884b1029dda12160856fb3c3b92ab7f3800877fb5894a49a9c273560fb7a3326`. The pinned weighted Mac and CLI result was `9ee91e16467b3788f6600c3ff7c129e8123678649a715f6c91cc6cee92dabf73`. Original digests were checked again at completion. Local runs used shared development hardware. Timing is descriptive and includes normal concurrent activity.
 
 The result establishes cross-midnight acquisition, grouping, rejection, numerical and recovery behavior on this camera. It is an unaligned detector mean, so field registration, photometry, motion and color must pass their own independent tests. Physical interaction, spoken accessibility, remote deployment and signed installation are also open. Next survey the unreserved M83 headers for grid and noon-boundary exclusions before downloading their pixels.
+
+## M83 development headers · 29 December 2026
+
+Before downloading full images the [frozen plan](m83-plan.json) yielded 191 non-reserved headers. All share gain 0.77, detector set point 5 °C and 1 × 1 binning. The additional 35 lights remain reserved. Group by `DATE-OBS` from 23 May 12:00 UTC inclusive to 24 May 12:00 exclusive. All development target lights use `full_frame`, 9600 × 6422 at 16 bits with one read. Full-frame `TRIMSEC=[1:9576,35:6422]` identifies the common science area independently of the results. Require that card on all full-frame members before using it. First try the original grid, report any failure from the overscan and use the exact camera rectangle on every frame for the science test. Never alter the original.
+
+| Role | Within the night | Exclude or diagnose |
+| --- | --- | --- |
+| Lights | 9 each of B, V, rp at 300 s, 9 H-Alpha at 600 s | The 10 s central-window rp control |
+| Bias | 15 full-frame | 15 after noon and 34 central windows |
+| Dark | Five 300 s full-frame for B, V and rp | Five after noon and 10 central windows. No 600 s dark for H-Alpha. |
+| Flat | Five per target filter | Twenty other-band full frames and 30 central windows |
+
+Start with the 76 development lights and candidate masters in the admitted grid and time range. Check all remaining exclusions by headers. Distinguish files actually opened by the application from the independent header survey. Keep enough free space for the host. Include a wrong grid, wrong filter, wrong time, wrong dark duration and missing group as negative controls. H-Alpha cannot qualify as a complete matched-dark workflow on this acquisition. Do not double the 300 s dark, silently omit it or count this as an independent narrowband success.
+
+For each eligible filter use the same median and float64 mean protocol as Sutherland, with one read. Freeze the software and tests before retrieving any reserved lights. Require exact decoded integers, no false inclusions or exclusions, at most one float32 rounding step on all calibrated samples, exact resumed output and an unchanged input roster. Measure timing and memory independently of the 2400 × 2400 camera. The browser's 12 MP limit precludes these originals. Keep the platform gap visible.
