@@ -51,7 +51,8 @@ def main(cli, session, raw, case, work):
     rows = receipt['rows']
     paths = [raw/name for name, *_ in reversed(rows)]
     roles = ''.join(role if selected else role.lower() for _, _, role, selected in rows)
-    assert digest(case/'reference.fit') == receipt['sha256']
+    registered = receipt.get('registered', False)
+    assert digest(case/('master.fit' if registered else 'reference.fit')) == receipt['sha256']
     assert [digest(p) for p in paths] == [r[1] for r in reversed(rows)]
     build(work/'code', template='camera_ui.blood.in')
     for size in ('compact', 'default'):
@@ -59,15 +60,21 @@ def main(cli, session, raw, case, work):
         trial.mkdir()
         args = [work/'code/trial', roles, *map(str, receipt['shape']), session, *paths,
                 '--headless-render', 'view.png', '--frames', '8192', '--'+size]
+        if registered:
+            args.append('--registered')
         with (trial/'run.log').open('x') as log:
             subprocess.run(args, cwd=trial, stdout=log, check=True, timeout=1800)
         assert (trial/'view.png').stat().st_size
     saved = json.loads((trial/'saved.bmoon').read_text())
     original = json.loads(session.read_text())
-    for i in (0, 2, 3, 4, 5):
+    assert len(saved) == len(original) == (5 if registered else 6)
+    for i in (0, *range(2, len(original))):
         assert saved[i] == original[i], i
     cancelled = [line.rsplit(',', 1) for line in (trial/'run.log').read_text().splitlines() if line.startswith('Cancel ')]
-    assert [s for s, _ in cancelled] == ['Cancel Measuring flats', 'Cancel Combining pixels']
+    phases = ['Measuring flats', 'Combining pixels']
+    if registered:
+        phases[1:1] = ['Building masters', 'Registering light']
+    assert [s for s, _ in cancelled] == ['Cancel '+phase for phase in phases]
     for label, ns in cancelled:
         print(label, round(int(ns)/1e6, 2), 'ms')
         assert int(ns) <= 500_000_000
@@ -75,10 +82,10 @@ def main(cli, session, raw, case, work):
     subprocess.run([cli, 'session', 'stack', 'saved.bmoon', 'replay.fit', *paths],
                    cwd=trial, timeout=1500, check=True)
     assert digest(trial/'replay.fit') == receipt['sha256']
-    if not receipt['field']:
+    if not registered and not receipt['field']:
         checkpoint(cli, paths, trial, receipt['sha256'])
     assert [digest(p) for p in paths] == [r[1] for r in reversed(rows)]
-    print('Mac restore, toggle, pause, cancel, export, reopen and CLI replay', receipt['sha256'])
+    print('Mac restore, pause, cancel, export, reopen and CLI replay', receipt['sha256'])
 
 
 if __name__ == '__main__':

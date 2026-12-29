@@ -712,3 +712,7 @@ On `4bf1e02` plus the [explicit detector section changes](large-web.md#cross-mid
 ## BM-052 and BM-062 · Mac progress on a selected section
 
 At `87cb101` the [trimmed detector test](../src/review_tests.blood) measured seven active flat samples out of 21. Job 9969 displayed 11%, seven of the 63 original detector samples. The label and bar now use the same sample count as the calibration pass. Job 9972 passed the exact 33% label and 7/21 fraction plus checkpoint, relink, interrupted publication and replay regressions. Uncropped work continues to use the acquired planes. This corrects feedback only. Keep the 111-file and physical checks open.
+
+## BM-052 and BM-062 · registered cross-host control
+
+On `0e3888a` the [NGC 896 synthetic sequence](ngc896.md#registered-session-controls) matched the declared roles and exclusions and exported exactly matching reports and linear data (9981, 9986). Retain the emulation and synthetic labels. Next run the development field stages on locked originals when the matched DSLR run is clear. No held-out images or scientific thresholds changed.

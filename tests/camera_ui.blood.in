@@ -2,18 +2,21 @@ namespace bloodmoon
 
 // Exercise a saved browser session in the real Mac host with private
 // scratch paths. Use the same actions for the signed control and field.
-priv fn camera_selection(s:Studio,roles:str,pin:u64) fails {Problem} {
+priv fn camera_selection(s:Studio,roles:str,pin:u64,registered:bool) fails {Problem} {
     let r=s.review
     if r.rows.len()!=roles.len() || r.reference!=pin || r.current!=pin+1 { fail .Mismatch }
-    if !r.detail || r.detail_zoom!=1.5 || !(s.align is .Off) || stack_mode(s.mode)!="mean" { fail .Mismatch }
-    if !r.trim_section || r.margins!="24,0,0,0" || r.masters!=["median","median","median","night"] { fail .Mismatch }
+    if !r.detail || r.detail_zoom!=1.5 || stack_mode(s.mode)!="mean" { fail .Mismatch }
+    if r.masters!=["median","median","median","night"] { fail .Mismatch }
+    if registered {
+        if !(s.align is .Similarity) || r.trim_section || !r.margins.is_empty() { fail .Mismatch }
+    } else if !(s.align is .Off) || !r.trim_section || r.margins!="24,0,0,0" { fail .Mismatch }
     for i in 0..roles.len() {
         let c=roles[i..i+1].clone()
         if r.rows[i].role!=std.text.upper(c) || r.rows[i].included!=(c==std.text.upper(c)) { fail .Mismatch }
     }
 }
 
-priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,registered:bool) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
     let pin=roles.find("L") ?? { fail .Mismatch }
     let width=if compact {760.0f32} else {1170.0f32}
     let height=if compact {590.0f32} else {800.0f32}
@@ -27,7 +30,7 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64) ne
     add_exposures(mut s.review,paths)?
     begin_session(mut s,2,"camera.bmoon",text)?
     while s.job.active { stack_turn(mut s) }
-    camera_selection(s,roles,pin)?
+    camera_selection(s,roles,pin,registered)?
     for i in 0..paths.len() { if s.review.rows[i].path!=paths[paths.len()-1-i] { fail .Mismatch } }
     s.review.pane=2
     review_preview(mut s.review,s.align,mut sh)
@@ -36,20 +39,25 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64) ne
     let _=sh.present(mut scene,kind,scene.wants_frame())
     if compact { sh.close(); return }
     let old=s.frame.data.clone()
-    let _=change(mut s,.Review(.TrimSection),ui.Cmds.new<Msg>())
-    if s.review.trim_section { fail .Mismatch }
-    integrate_selection(mut s)?
-    if !s.job.active { fail .Mismatch }
-    while s.job.active { stack_turn(mut s) }
-    print_line(s.review.notice)?
-    if !s.review.notice.contains("flat") || s.frame.data!=old { fail .Mismatch }
-    let _=change(mut s,.Review(.TrimSection),ui.Cmds.new<Msg>())
-    camera_selection(s,roles,pin)?
+    if !registered {
+        let _=change(mut s,.Review(.TrimSection),ui.Cmds.new<Msg>())
+        if s.review.trim_section { fail .Mismatch }
+        integrate_selection(mut s)?
+        if !s.job.active { fail .Mismatch }
+        while s.job.active { stack_turn(mut s) }
+        print_line(s.review.notice)?
+        if !s.review.notice.contains("flat") || s.frame.data!=old { fail .Mismatch }
+        let _=change(mut s,.Review(.TrimSection),ui.Cmds.new<Msg>())
+        camera_selection(s,roles,pin,registered)?
+    }
     begin_session(mut s,1,"saved.bmoon","")?
     while s.job.active { stack_turn(mut s) }
-    for phase in ["Measuring flats","Combining pixels","Complete"] {
+    let phases:Vec<str>=if registered {
+        ["Measuring flats","Building masters","Registering light","Combining pixels","Complete"]
+    } else { ["Measuring flats","Combining pixels","Complete"] }
+    for phase in phases {
         integrate_selection(mut s)?
-        if !s.job.active || !s.job.tiled || s.job.disk.trim.margins!="24,0,0,0" { fail .Mismatch }
+        if !s.job.active || !s.job.tiled || s.job.disk.trim.margins!=s.review.margins { fail .Mismatch }
         let stopped=false
         while s.job.active {
             let label=progress(s.job)
@@ -70,7 +78,7 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64) ne
                 break
             }
         }
-        camera_selection(s,roles,pin)?
+        camera_selection(s,roles,pin,registered)?
         if phase!="Complete" && !stopped { fail .Mismatch }
     }
     if s.frame.w!=w || s.frame.h!=h || s.frame.data==old { fail .Mismatch }
@@ -90,7 +98,7 @@ pub fn main() -> u8 {
         let w=positive(a[1]) ?? { return 1 }
         let h=positive(a[2]) ?? { return 1 }
         let text=std.sys.Fs.read_text(a[3]) ?? { return 1 }
-        if (try camera_trial(a[4..4+a[0].len()],a[0],text,a.contains("--compact"),w,h)) is .Err(e) {
+        if (try camera_trial(a[4..4+a[0].len()],a[0],text,a.contains("--compact"),w,h,a.contains("--registered"))) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
             return 1
         }

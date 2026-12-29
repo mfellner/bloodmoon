@@ -9,13 +9,15 @@ const path=require('node:path')
 const {execFileSync}=require('node:child_process')
 const withSite=require('./site.cjs')
 const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
-assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland','detector'].includes(which))
+assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland','detector','ngc896'].includes(which))
 const weighted=which==='weighted',method=weighted?'weighted':'mean'
 const rgb=which==='whirlpool',hol=which==='holomon'
-const registered=align===(hol?'similarity':'shift')
+const nebula=which==='ngc896'
+const registered=align===(hol||nebula?'similarity':'shift')
+if(nebula)assert.ok(registered)
 assert.ok(registered||(!rgb&&align==='off'))
 const large=which==='detector'
-const south=which==='sutherland'||large?require(path.resolve(reportPath)):null
+const south=which==='sutherland'||large||nebula?require(path.resolve(reportPath)):null
 const fullNight=large&&south.field
 const stageLimit=fullNight?1500000:60000
 const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/41 of 43/:/52 of 52/
@@ -79,7 +81,7 @@ async function trial(base,page,dir){
   await page.goto(base+'/app/')
   await add(files)
   assert.doesNotMatch(await id('stackError').textContent(),/No alignment/)
-  const reference=large?rows.findIndex(r=>r[2]==='L'&&r[3]):south?7:weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
+  const reference=large||nebula?rows.findIndex(r=>r[2]==='L'&&r[3]):south?7:weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
   assert.ok(reference>=0)
   const selected=reference+1
   await press(row('pin').nth(reference))
@@ -207,7 +209,8 @@ async function trial(base,page,dir){
   if(south) {
     assert.ok(await id('integrate').isDisabled())
     await click('workspace-1')
-    if(!large)assert.match(await id('groupLabel').textContent(),/5 reads/)
+    if(!large&&!nebula)assert.match(await id('groupLabel').textContent(),/5 reads/)
+    if(nebula)assert.match(await id('groupLabel').textContent(),/NGC 896/i)
     const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
     await click('groupOnly')
     assert.deepEqual(await flags(),rows.map(row=>row[3]))
@@ -219,6 +222,11 @@ async function trial(base,page,dir){
     await click('workspace-2')
     assert.equal(await id('groupByDate').inputValue(),'night')
     console.log('Detector roster, match, undo and repeat passed')
+    if(nebula&&process.env.NIGHT_RENDER){
+      if(mobile)await page.setViewportSize(landscape)
+      await page.screenshot({path:process.env.NIGHT_RENDER+'-setup.png'})
+      if(mobile)await page.setViewportSize(portrait)
+    }
     if(large){
       assert.ok(!await id('trimSection').isChecked())
       const original=await id('frameName').textContent()
@@ -303,7 +311,7 @@ async function trial(base,page,dir){
   if(large)assert.deepEqual(saved[5],['trimsec','24,0,0,0'])
   const list=path.join(dir,'list.bmoon')
   await fs.writeFile(list,session,{flag:'wx'})
-  if(large&&process.env.NIGHT_RENDER)await fs.writeFile(process.env.NIGHT_RENDER+'.bmoon',session,{flag:'wx'})
+  if((large||nebula)&&process.env.NIGHT_RENDER)await fs.writeFile(process.env.NIGHT_RENDER+'.bmoon',session,{flag:'wx'})
   console.log('Saved',session.length,'bytes, verifying CLI with reversed file order')
   execFileSync(cli,['session','stack',list,'cli.fit',...files.toReversed()],{cwd:dir,timeout:fullNight?1500000:150000})
   assert.equal(hash(await fs.readFile(path.join(dir,'cli.fit'))),sha)
@@ -325,7 +333,8 @@ async function trial(base,page,dir){
   assert.equal(await id('stackError').textContent(),'')
   if(registered) {
     const report=await download('alignmentReport')
-    assert.ok(report.equals(await fs.readFile(reportPath)))
+    if(nebula)assert.equal(hash(report),south.raw)
+    else assert.ok(report.equals(await fs.readFile(reportPath)))
     console.log('Exact report',report.length,'bytes')
     if(hol){
       await click('calibratedReport')
@@ -347,6 +356,7 @@ async function trial(base,page,dir){
       const calibrated=await download('calibratedReport')
       assert.ok(calibrated.equals(await fs.readFile(expected.replace(/\.fit$/,'.csv'))))
       assert.ok(!calibrated.equals(report))
+      if(nebula)assert.equal(hash(calibrated),south.calibrated)
       assert.match(await id('status').textContent(),/· calibrated lights/)
       console.log('Exact calibrated report',calibrated.length,'bytes')
     }
@@ -363,7 +373,9 @@ async function trial(base,page,dir){
       assert.equal(await id('groupByDate').inputValue(),'night')
       assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(row=>row[3]))
     }
-    for(const phase of (weighted?['Measuring flats','Measuring sky noise']:['Measuring flats'])){
+    const phases=weighted?['Measuring flats','Measuring sky noise']:
+      nebula?['Measuring flats','Building masters','Stacking']:['Measuring flats']
+    for(const phase of phases){
       await click('integrate')
       await page.waitForFunction(phase=>document.getElementById('status').textContent.startsWith(phase),phase,{timeout:stageLimit})
       const start=performance.now()
@@ -385,11 +397,15 @@ async function trial(base,page,dir){
   await click('cancel')
   await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
   const elapsed=performance.now()-stop
-  console.log('Cancel',elapsed.toFixed(2),'ms')
+  console.log(registered?'Registering':'Stacking','cancel',elapsed.toFixed(2),'ms')
   assert.ok(elapsed<=500)
   assert.equal(await id('frameName').textContent(),frame)
   assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
   assert.match(await id('stackCount').textContent(),counts)
+  if(nebula){
+    assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(row=>row[3]))
+    assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-scale)<1)
+  }
   const start=performance.now()
   await click('integrate')
   await id('saveMaster').waitFor({timeout:fullNight?1500000:180000})
