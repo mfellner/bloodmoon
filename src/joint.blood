@@ -1,10 +1,17 @@
 namespace bloodmoon
 
+@derive(Copy)
+pub struct CubicTerms {
+    uxxx:f64=0.0,uxxy:f64=0.0,uxyy:f64=0.0,uyyy:f64=0.0
+    vxxx:f64=0.0,vxxy:f64=0.0,vxyy:f64=0.0,vyyy:f64=0.0
+}
+
 // Map zero-based reference pixel centers onto one detector. Use the chosen
 // seed to find correspondences. The final fit uses only measured stars.
 pub struct FieldMap {
     u0:f64=0.0, ux:f64=0.0, uy:f64=0.0, uxx:f64=0.0, uxy:f64=0.0, uyy:f64=0.0
     v0:f64=0.0, vx:f64=0.0, vy:f64=0.0, vxx:f64=0.0, vxy:f64=0.0, vyy:f64=0.0
+    cubic:Option<CubicTerms> = .None
 }
 
 @derive(Copy)
@@ -15,10 +22,17 @@ priv struct FieldFit {
 }
 
 priv fn field_at(m:FieldMap,p:Point) -> Point {
-    Point {
+    let q=Point {
         x:m.u0+p.x*(m.ux+p.x*m.uxx+p.y*m.uxy)+p.y*(m.uy+p.y*m.uyy)
         y:m.v0+p.x*(m.vx+p.x*m.vxx+p.y*m.vxy)+p.y*(m.vy+p.y*m.vyy)
     }
+    if m.cubic is .Some(c) {
+        let x=p.x
+        let y=p.y
+        q.x+=x*x*(x*c.uxxx+y*c.uxxy)+y*y*(x*c.uxyy+y*c.uyyy)
+        q.y+=x*x*(x*c.vxxx+y*c.vxxy)+y*y*(x*c.vxyy+y*c.vyyy)
+    }
+    q
 }
 
 priv fn field_distance(a:Point,b:Point) -> f64 {
@@ -28,8 +42,10 @@ priv fn field_distance(a:Point,b:Point) -> f64 {
 }
 
 // Precondition with the affine derivative at (0,0). The remaining
-// derivative is affine in x and y. A Frobenius norm bound at the corners
-// bounds it everywhere in the rectangle, excluding local and global folds.
+// derivative is a convex combination of tensor Bernstein coefficients.
+// Bound its Frobenius norm everywhere to exclude local and global folds.
+// At degree two the controls for x are [0,w/2,w], for x² [0,0,w²].
+// For xy take the outer product of the x and y control coordinates.
 priv fn regular_field(m:FieldMap,w:u64,h:u64) -> bool {
     for v in [m.u0,m.ux,m.uy,m.uxx,m.uxy,m.uyy,m.v0,m.vx,m.vy,m.vxx,m.vxy,m.vyy] {
         if !std.f64.is_finite(v) { return false }
@@ -38,12 +54,23 @@ priv fn regular_field(m:FieldMap,w:u64,h:u64) -> bool {
     let norm = m.ux*m.ux+m.uy*m.uy+m.vx*m.vx+m.vy*m.vy
     if !std.f64.is_finite(norm) || std.f64.abs(det)<0.25 || std.f64.abs(det)>4.0 ||
        norm>3.0*std.f64.abs(det) { return false }
-    for x in [0.0f64,w.to_f64()] {
-        for y in [0.0f64,h.to_f64()] {
+    let degree=if m.cubic.is_some() { 2u64 } else { 1u64 }
+    for i in 0..degree+1 {
+        let x=i.to_f64()*w.to_f64()/degree.to_f64()
+        for j in 0..degree+1 {
+            let y=j.to_f64()*h.to_f64()/degree.to_f64()
             let du=2.0*m.uxx*x+m.uxy*y
             let dv=2.0*m.vxx*x+m.vxy*y
             let eu=m.uxy*x+2.0*m.uyy*y
             let ev=m.vxy*x+2.0*m.vyy*y
+            if m.cubic is .Some(c) {
+                let xx=if i==2 { x*x } else { 0.0 }
+                let yy=if j==2 { y*y } else { 0.0 }
+                du+=3.0*c.uxxx*xx+2.0*c.uxxy*x*y+c.uxyy*yy
+                dv+=3.0*c.vxxx*xx+2.0*c.vxxy*x*y+c.vxyy*yy
+                eu+=c.uxxy*xx+2.0*c.uxyy*x*y+3.0*c.uyyy*yy
+                ev+=c.vxxy*xx+2.0*c.vxyy*x*y+3.0*c.vyyy*yy
+            }
             let a=(m.vy*du-m.uy*dv)/det
             let b=(m.ux*dv-m.vx*du)/det
             let c=(m.vy*eu-m.uy*ev)/det

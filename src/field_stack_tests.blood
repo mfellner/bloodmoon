@@ -185,6 +185,10 @@ test "field bands honor only the field map across partial rows and empty overlap
             FieldMap {u0:0.25,ux:0.975,v0:-2.1,vy:1.05,vx:0.5,vxx:-0.018,vxy:0.003,vyy:-0.002},
             FieldMap {ux:1.0,vy:-1.0,v0:39.75,vx:-0.25,vxx:0.01,vxy:-0.005,vyy:0.002},
             FieldMap {ux:1.0,vy:1.0,v0:100.0},
+            FieldMap {ux:1.0,vy:1.0,v0:0.75,vx:-0.34,vxy:-0.003,
+                cubic:.Some(CubicTerms {vxxx:0.001,vxxy:-0.001,vxyy:0.0007,vyyy:-0.0003})},
+            FieldMap {ux:1.0,vy:1.0,v0:-5.75,vx:0.85,vxx:0.004,
+                cubic:.Some(CubicTerms {vxxx:-0.001,vxxy:0.001,vxyy:-0.0007,vyyy:0.0003})},
             FieldMap {ux:1.0,vy:1.0,v0:-100.0}
         ] {
             let t=Transform {b:0.25,dy:1000.0,field:.Some(m),filtered:filtered}

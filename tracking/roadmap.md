@@ -96,6 +96,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Apply unsolved maps in both editors and verify calibrated stacks, sessions and failure recovery](unsolved-fields.md#local-87--apply-the-map)
 - [x] [Check the revised sampler on six reserved pairs](tucanae.md#reserved-47-tucanae-results) against fixed aperture, width and sky SNR limits
 - [ ] Resolve two affine ties and the development corner regression. Preserve the [independent measurements](tucanae.md#reserved-47-tucanae-results)
+- [x] [Diagnose joint maps across overlapping lights and identify disconnected groups in the CLI](joint-sequences.md)
+- [ ] Resolve the two [joint dither corner failures](joint-sequences.md#development-audit--local-93g) against both affine references
 - [ ] [Joint field distortion estimation across the full sequence, including unsolved inputs](joint-sequences.md)
 - [x] [Compare residuals and sky-only SNR on dithered and rotated real fields](omega-centauri.md#held-out-mean-stacks)
 - [x] [Compare core width and flux to an independently registered external master](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference)

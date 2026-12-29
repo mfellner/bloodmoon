@@ -220,13 +220,28 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64
         let ry=0.5*(end-y).to_f64()
         let cy=y.to_f64()+ry
         let v=field_at(m,Point {x:rx,y:cy}).y
-        let u=std.f64.abs(m.vx+2.0*m.vxx*rx+m.vxy*cy)*rx
-        let r=std.f64.abs(m.vy+2.0*m.vyy*cy+m.vxy*rx)*ry
-        let d=u+r+std.f64.abs(m.vxy)*rx*ry+1.0e-6
+        let dx=m.vx+2.0*m.vxx*rx+m.vxy*cy
+        let dy=m.vy+2.0*m.vyy*cy+m.vxy*rx
+        let xy=m.vxy
+        let ax=m.vxx
+        let ay=m.vyy
+        let d=1.0e-6
+        if m.cubic is .Some(c) {
+            // Taylor expansion about the band center is exact through
+            // degree three. Bound each odd term in both directions.
+            dx+=3.0*c.vxxx*rx*rx+2.0*c.vxxy*rx*cy+c.vxyy*cy*cy
+            dy+=c.vxxy*rx*rx+2.0*c.vxyy*rx*cy+3.0*c.vyyy*cy*cy
+            ax+=3.0*c.vxxx*rx+c.vxxy*cy
+            ay+=c.vxyy*rx+3.0*c.vyyy*cy
+            xy+=2.0*(c.vxxy*rx+c.vxyy*cy)
+            d+=rx*rx*(std.f64.abs(c.vxxx)*rx+std.f64.abs(c.vxxy)*ry)
+            d+=ry*ry*(std.f64.abs(c.vxyy)*rx+std.f64.abs(c.vyyy)*ry)
+        }
+        d+=std.f64.abs(dx)*rx+std.f64.abs(dy)*ry+std.f64.abs(xy)*rx*ry
         // Squared offsets cannot be negative. Only expand the endpoint
         // corresponding to the sign of each coefficient.
-        let xx=m.vxx*rx*rx
-        let yy=m.vyy*ry*ry
+        let xx=ax*rx*rx
+        let yy=ay*ry*ry
         low=v-d+std.num.min(xx,0.0)+std.num.min(yy,0.0)
         high=v+d+std.num.max(xx,0.0)+std.num.max(yy,0.0)
     }

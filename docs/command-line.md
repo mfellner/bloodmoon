@@ -242,6 +242,21 @@ bloodmoon calibrate LLD mean master.fit --star-field reference.fit light02.fit d
 
 The reference sets the output grid. Only its existing sky coordinates can carry over. A new light needs a good match to that reference even if it matches another light. Star patterns uses eight samples per axis to interpolate between pixel centers. Values stay in floating point. Very sharp edges can have small negative lobes. This mode does not support Drizzle. Start a fresh checkpoint if you change alignment or used an earlier four- or six-sample Star patterns build. Your saved observing list still opens. Changing a calibration frame or estimator can change the matches.
 
+### Link overlapping star fields
+
+Try **Joint stars** when some lights overlap a neighboring exposure better than the reference. Start with at least three lights of the same size and channel count. Put the reference first and keep adjacent pointings together. Use the originals or separately calibrated copies. Choose unused report names because the shell opens them first.
+
+```sh
+bloodmoon registration joint-field reference.fit middle.fit far.fit > joint.csv
+bloodmoon registration joint-pairs reference.fit middle.fit far.fit > links.csv
+```
+
+Read `status` and `depth` first. A `matched` light shares stars directly with the reference. A `linked` light reaches it through one or more intermediate exposures. A depth of 2 means one intermediate. `links` counts neighbors, and `matched` in the numeric column counts measured pairs across those links. A star can occur in more than one pair. Use `track` in the second CSV to group measurements of the same star. Exposure numbers start at 1. Each row gives the measured pixel centers on those two detectors. The role applies to the whole track. `check_rms_px` and `linear_check_px` compare the chosen model with the affine joint fit using the same check stars.
+
+Each output row maps the original reference grid to one detector. Multiply coefficients for each of `u` and `v` by `1, x, y, x², xy, y², x³, x²y, xy², y³` using the suffixes in the header. Unused coefficients are zero. Pixel centers start at zero. This is a relative alignment only. Existing sky coordinates play no part in the fit.
+
+Each link needs at least 32 unambiguous stars spread across the image. With more than six lights the search considers the reference and the two previous lights for each exposure. A disconnected or inconsistent set stops the report before the first row. Inspect the indicated light, move a bridging exposure next to it, choose a reference with more overlap or exclude the problem light and retry. The [development comparison](../tracking/joint-sequences.md) found small corner regressions on two dithers. Inspect independent stars near the edges for precision work.
+
 ### Check distortion between solved exposures
 
 Use `field` to measure a map between two or more images that already carry accurate TAN or TAN-SIP sky coordinates. The reference comes first. The same stored dimensions and channel count are required after conversion of Bayer lights. Keep the original solution on every file.

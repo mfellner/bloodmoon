@@ -1,0 +1,197 @@
+namespace bloodmoon
+
+// A star on detectors i and j contributes ||P_i(x)-P_j(y)||².
+// P_0 is fixed to identity. Each of the remaining blocks contains only
+// three or six coefficients per axis. The off-diagonal blocks follow
+// the measured links, so there is no dense square array of all lights.
+priv struct FieldSystem {
+    m:u64
+    diagonal:Vec<f64>
+    cross:Vec<f64>
+    rhs:Vec<f64>
+    factor:Vec<f64>
+}
+
+priv fn field_system(g:FieldGraph,m:u64) -> FieldSystem {
+    let n=g.catalogs.len()
+    FieldSystem {m,diagonal:Vec.filled<f64>(n*m*m,0.0),cross:Vec.filled<f64>(g.links.len()*m*m,0.0),
+        rhs:Vec.filled<f64>(2*n*m,0.0),factor:Vec.filled<f64>(n*m*m,0.0)}
+}
+
+priv fn field_basis(mut row:Vec<f64>,p:Point,w:f64,h:f64) {
+    let x=p.x/w
+    let y=p.y/h
+    row[0]=1.0;row[1]=x;row[2]=y
+    row[3]=x*x;row[4]=x*y;row[5]=y*y
+}
+
+priv fn add_link_system(mut s:FieldSystem,g:FieldGraph,k:u64) {
+    let link=g.links[k]
+    let i=link.left
+    let j=link.right
+    let m=s.m
+    let w=g.w.to_f64()
+    let h=g.h.to_f64()
+    let a=Vec.filled<f64>(6,0.0)
+    let b=Vec.filled<f64>(6,0.0)
+    for tie in link.ties {
+        if tie.check { continue }
+        let p=g.catalogs[i][tie.i.to_u64()]
+        let q=g.catalogs[j][tie.j.to_u64()]
+        field_basis(mut a,p,w,h)
+        field_basis(mut b,q,w,h)
+        for u in 0..m {
+            if i==0 {
+                s.rhs[2*j*m+u]+=b[u]*p.x
+                s.rhs[(2*j+1)*m+u]+=b[u]*p.y
+            }
+            for v in 0..m {
+                s.diagonal[(j*m+u)*m+v]+=b[u]*b[v]
+                if i==0 { continue }
+                s.diagonal[(i*m+u)*m+v]+=a[u]*a[v]
+                s.cross[(k*m+u)*m+v]-=a[u]*b[v]
+            }
+        }
+    }
+}
+
+// Factor the diagonal blocks for the preconditioner. Never regularize
+// a missing dimension into a seemingly precise registration.
+priv fn factor_system(mut s:FieldSystem) fails {Problem} {
+    let m=s.m
+    for i in 1..s.rhs.len()/(2*m) {
+        let start=i*m*m
+        for row in 0..m {
+            for col in 0..row+1 {
+                let v=s.diagonal[start+row*m+col]
+                for k in 0..col { v-=s.factor[start+row*m+k]*s.factor[start+col*m+k] }
+                if row==col {
+                    if !std.f64.is_finite(v) || v<=1.0e-12*s.diagonal[start] { fail .Registration(i+1,false) }
+                    v=std.f64.sqrt(v)
+                } else {
+                    v/=s.factor[start+col*m+col]
+                }
+                s.factor[start+row*m+col]=v
+            }
+        }
+    }
+}
+
+priv fn apply_diagonal(s:FieldSystem,x:Vec<f64>,mut z:Vec<f64>) {
+    let m=s.m
+    for axis in 2..x.len()/m {
+        let start=(axis/2)*m*m
+        let off=axis*m
+        for row in 0..m {
+            let v=x[off+row]
+            for k in 0..row { v-=s.factor[start+row*m+k]*z[off+k] }
+            z[off+row]=v/s.factor[start+row*m+row]
+        }
+        for r in 0..m {
+            let row=m-1-r
+            let v=z[off+row]
+            for k in row+1..m { v-=s.factor[start+k*m+row]*z[off+k] }
+            z[off+row]=v/s.factor[start+row*m+row]
+        }
+    }
+}
+
+priv fn multiply_system(g:FieldGraph,s:FieldSystem,x:Vec<f64>,mut out:Vec<f64>) {
+    let m=s.m
+    for axis in 2..x.len()/m {
+        let start=(axis/2)*m*m
+        let off=axis*m
+        for u in 0..m {
+            let total=0.0
+            for v in 0..m { total+=s.diagonal[start+u*m+v]*x[off+v] }
+            out[off+u]=total
+        }
+    }
+    for k in 0..g.links.len() {
+        let left=g.links[k].left
+        if left==0 { continue }
+        for axis in 0..2 {
+            let i=(2*left+axis)*m
+            let j=(2*g.links[k].right+axis)*m
+            for u in 0..m {
+                for v in 0..m {
+                    let c=s.cross[(k*m+u)*m+v]
+                    out[i+u]+=c*x[j+v]
+                    out[j+v]+=c*x[i+u]
+                }
+            }
+        }
+    }
+}
+
+priv fn system_dot(a:Vec<f64>,b:Vec<f64>) -> f64 {
+    let result=0.0
+    for i in 0..a.len() { result+=a[i]*b[i] }
+    result
+}
+
+// Apply block-preconditioned conjugate gradients to the two coordinates
+// together. Keep the 0th block zero. The reference lives only in the RHS.
+priv fn solve_system(g:FieldGraph,s:FieldSystem) -> Vec<f64> fails {Problem} {
+    let n=s.rhs.len()
+    let x=Vec.filled<f64>(n,0.0)
+    let r=s.rhs.clone()
+    let z=Vec.filled<f64>(n,0.0)
+    let temp=Vec.filled<f64>(n,0.0)
+    apply_diagonal(s,r,mut z)
+    let p=z.clone()
+    let scale=system_dot(r,z)
+    if !std.f64.is_finite(scale) || scale<=0.0 { fail .Distortion }
+    let previous=scale
+    for _ in 0..std.num.min(512,n*4+32) {
+        multiply_system(g,s,p,mut temp)
+        let d=system_dot(p,temp)
+        if !std.f64.is_finite(d) || d<=0.0 { fail .Distortion }
+        let alpha=previous/d
+        for i in 0..n {
+            x[i]+=alpha*p[i]
+            r[i]-=alpha*temp[i]
+        }
+        apply_diagonal(s,r,mut z)
+        let next=system_dot(r,z)
+        if !std.f64.is_finite(next) || next<0.0 { fail .Distortion }
+        if next<=scale*1.0e-26 {
+            // Check the actual residual, independently of the recurrence.
+            multiply_system(g,s,x,mut temp)
+            for i in 0..n { r[i]=s.rhs[i]-temp[i] }
+            apply_diagonal(s,r,mut z)
+            let final_error=system_dot(r,z)
+            if !std.f64.is_finite(final_error) || final_error<0.0 || final_error>scale*1.0e-22 { fail .Distortion }
+            return move x
+        }
+        let beta=next/previous
+        for i in 0..n { p[i]=z[i]+beta*p[i] }
+        previous=next
+    }
+    fail .Distortion
+}
+
+priv fn shared_positions(g:FieldGraph,m:u64) -> Vec<FieldMap> fails {Problem} {
+    let s=field_system(g,m)
+    for k in 0..g.links.len() { add_link_system(mut s,g,k) }
+    factor_system(mut s)?
+    let solution=solve_system(g,s)?
+    let w=g.w.to_f64()
+    let h=g.h.to_f64()
+    let maps:Vec<FieldMap>=[FieldMap {ux:1.0,vy:1.0}]
+    for i in 1..g.catalogs.len() {
+        let u=2*i*m
+        let v=u+m
+        let map=FieldMap {
+            u0:solution[u],ux:solution[u+1]/w,uy:solution[u+2]/h
+            v0:solution[v],vx:solution[v+1]/w,vy:solution[v+2]/h
+        }
+        if m==6 {
+            map.uxx=solution[u+3]/(w*w);map.uxy=solution[u+4]/(w*h);map.uyy=solution[u+5]/(h*h)
+            map.vxx=solution[v+3]/(w*w);map.vxy=solution[v+4]/(w*h);map.vyy=solution[v+5]/(h*h)
+        }
+        if !regular_field(map,g.w,g.h) { fail .Registration(i+1,false) }
+        maps.push(move map)
+    }
+    move maps
+}

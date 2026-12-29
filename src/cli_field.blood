@@ -22,3 +22,34 @@ priv fn cli_field(paths:[str],details:bool,stars_only:bool=false) needs { std.sy
         }
     }
 }
+
+priv fn cli_joint(paths:[str],details:bool) needs { std.sys.Fs,std.sys.Stdio } fails { Problem } {
+    if paths.len()<3 { fail .Arguments }
+    let g=FieldGraph {}
+    for path in paths {
+        let f=load(path)?
+        prepare_light(mut f)?
+        collect_field(mut g,f)?
+    }
+    while !link_step(mut g)? {}
+    field_tracks(mut g)?
+    let result=joint_fit(g)?
+    if !details {
+        print_line(JOINT_HEADER)?
+        for i in 0..paths.len() { print_line(joint_row(g,result,i))? }
+        return
+    }
+    if details {
+        print_line("first,second,track,role,x,y,u,v")?
+        for link in g.links {
+            let rows=""
+            for tie in link.ties {
+                let p=g.catalogs[link.left][tie.i.to_u64()]
+                let q=g.catalogs[link.right][tie.j.to_u64()]
+                let role=if tie.check { "check" } else { "fit" }
+                rows.push("${link.left+1},${link.right+1},${tie.track},$role,${p.x},${p.y},${q.x},${q.y}\n")
+            }
+            print_line(rows.trim())?
+        }
+    }
+}

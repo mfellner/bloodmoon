@@ -1,0 +1,159 @@
+namespace bloodmoon
+
+// Each catalog owns measured centers only. A link indexes these catalogs,
+// so the graph never retains a detector plane or a resampled intermediate.
+@derive(Copy)
+priv struct FieldTie { i:u16,j:u16,track:u64=0,check:bool=false }
+priv struct FieldLink { left:u64,right:u64,ties:Vec<FieldTie> }
+priv struct FieldGraph {
+    w:u64=0,h:u64=0,planes:u64=0
+    catalogs:Vec<Vec<Point>>=[]
+    links:Vec<FieldLink>=[]
+    neighbors:Vec<Vec<u64>>=[]
+    depth:Vec<u64>=[]
+    left:u64=0,right:u64=1
+}
+
+priv fn collect_field(mut g:FieldGraph,f:Frame) fails {Problem} {
+    if g.catalogs.is_empty() { g.w=f.w;g.h=f.h;g.planes=f.planes }
+    if g.w!=f.w || g.h!=f.h || g.planes!=f.planes { fail .Mismatch }
+    if f.w<24 || f.h<24 || (f.planes!=1 && f.planes!=3) || f.data.len()!=f.planes*f.w*f.h { fail .Size }
+    let n=f.w*f.h
+    let base=if f.planes==3 { n } else { 0 }
+    let s=stats(f.data[base..base+n])
+    let peaks=field_peaks(f,base,s.median+2.5*s.sigma.to_f32())
+    let centers=pattern_centers(f,base,peaks)
+    if centers.len()<32 || centers.len()>400 { fail .Registration(g.catalogs.len()+1,false) }
+    g.catalogs.push(move centers)
+    g.neighbors.push([])
+}
+
+priv fn field_link(g:FieldGraph,left:u64,right:u64) -> FieldLink fails {Problem} {
+    let a=g.catalogs[left]
+    let b=g.catalogs[right]
+    let map=star_seed(a,b,g.w,g.h)?
+    let pairs:Vec<FieldPair>=[]
+    let ties:Vec<FieldTie>=[]
+    let used=Vec.filled<bool>(b.len(),false)
+    let eligible=0u64
+    for i in 0..a.len() {
+        let q=field_at(map,a[i])
+        if q.x<4.0 || q.y<4.0 || q.x>=g.w.to_f64()-4.0 || q.y>=g.h.to_f64()-4.0 { continue }
+        eligible+=1
+        let hit=b.len()
+        for j in 0..b.len() {
+            if field_distance(q,b[j])>1.5625 { continue }
+            if hit<b.len() || used[j] { fail .NoStars }
+            hit=j
+        }
+        if hit==b.len() { continue }
+        used[hit]=true
+        let repeated=for prior in pairs {
+            if field_distance(prior.a,a[i])<=16.0 || field_distance(prior.b,b[hit])<=16.0 { break true }
+        } else { false }
+        if repeated { continue }
+        pairs.push(FieldPair {a:a[i],b:b[hit]})
+        ties.push(FieldTie {i:i.to_u16(),j:hit.to_u16()})
+    }
+    if pairs.len()<32 || 3*pairs.len()<eligible { fail .NoStars }
+    if repetitive_field(pairs,true) || repetitive_field(pairs,false) { fail .NoStars }
+    // Require measured, distributed support in both directions. These
+    // are link screening fits only. No fitted point enters the catalog.
+    let _=fit_pairs(pairs,g.w,g.h)?
+    for i in 0..pairs.len() {
+        let p=pairs[i]
+        pairs[i]=FieldPair {a:p.b,b:p.a}
+    }
+    let _=fit_pairs(pairs,g.w,g.h)?
+    FieldLink {left,right,ties:move ties}
+}
+
+// Attempt one link per turn. A small sequence uses the complete graph.
+// Otherwise bound both work and storage by the reference and two
+// preceding images, including an alternate path past a missing link.
+priv fn link_step(mut g:FieldGraph) -> bool fails {Problem} {
+    let n=g.catalogs.len()
+    if g.right>=n { return true }
+    let i=g.left
+    let j=g.right
+    match try field_link(g,i,j) {
+        .Ok(link)=>{
+            g.neighbors[i].push(g.links.len())
+            g.neighbors[j].push(g.links.len())
+            g.links.push(FieldLink {left:i,right:j,ties:link.ties.clone()})
+        }
+        .Err(.NoStars)=>{}
+        .Err(.Arguments)=>{}
+        .Err(e)=>{ fail e }
+    }
+    g.left+=1
+    if n>6 && j>3 && g.left==1 { g.left=j-2 }
+    if g.left==j { g.left=0;g.right+=1 }
+    g.right>=n
+}
+
+priv fn track_root(mut parent:Vec<u64>,start:u64) -> u64 {
+    let at=start
+    while parent[at]!=at {
+        parent[at]=parent[parent[at]]
+        at=parent[at]
+    }
+    at
+}
+
+priv fn field_tracks(mut g:FieldGraph) fails {Problem} {
+    let n=g.catalogs.len()
+    if n<3 { fail .Arguments }
+    // Breadth first from the reference, so a later image can bridge
+    // a gap even when the file list is in the opposite order.
+    g.depth=Vec.filled<u64>(n,n)
+    g.depth[0]=0
+    let queue:Vec<u64>=[0]
+    let at=0u64
+    while at<queue.len() {
+        let i=queue[at]
+        at+=1
+        for k in g.neighbors[i] {
+            let j=if g.links[k].left==i { g.links[k].right } else { g.links[k].left }
+            if g.depth[j]<n { continue }
+            g.depth[j]=g.depth[i]+1
+            queue.push(j)
+        }
+    }
+    for i in 1..n { if g.depth[i]==n { fail .Registration(i+1,false) } }
+    let parent=Vec.with_capacity<u64>(400*n)
+    for i in 0..400*n { parent.push(i) }
+    for link in g.links {
+        for tie in link.ties {
+            let a=track_root(mut parent,400*link.left+tie.i.to_u64())
+            let b=track_root(mut parent,400*link.right+tie.j.to_u64())
+            parent[std.num.max(a,b)]=std.num.min(a,b)
+        }
+    }
+    // No star identity may occur at two detector locations in one exposure.
+    for i in 0..n {
+        let seen=Set.new<u64>()
+        for j in 0..g.catalogs[i].len() {
+            let root=track_root(mut parent,i*400+j)
+            if seen.contains(root) { fail .Registration(i+1,false) }
+            let _=seen.insert(root)
+        }
+    }
+    // Allocate whole stars to fit/check in first-encounter order,
+    // independently of the residuals. Every fourth identity is held out.
+    let ids=Vec.filled<u64>(parent.len(),0)
+    let next=1u64
+    for k in 0..g.links.len() {
+        let count=g.links[k].ties.len()
+        let checks=0u64
+        for j in 0..count {
+            let p=g.links[k].ties[j]
+            let root=track_root(mut parent,g.links[k].left*400+p.i.to_u64())
+            if ids[root]==0 { ids[root]=next;next+=1 }
+            let check=ids[root]%4==0
+            if check { checks+=1 }
+            g.links[k].ties[j]=FieldTie {i:p.i,j:p.j,track:ids[root],check}
+        }
+        if checks<8 || count-checks<24 { fail .Registration(g.links[k].right+1,false) }
+    }
+}

@@ -1,0 +1,193 @@
+namespace bloodmoon
+
+@derive(Copy)
+priv struct LinkErrors {
+    train:u64=0,checks:u64=0
+    sum:f64=0.0,held:f64=0.0,peak:f64=0.0
+}
+
+priv struct JointFit {
+    maps:Vec<FieldMap>=[]
+    errors:Vec<LinkErrors>=[]
+    linear:Vec<f64>=[]
+    degree:u64=1
+    held:f64=0.0
+    invalid:u64=0
+}
+
+priv fn record_link(mut e:LinkErrors,square:f64,check:bool) {
+    if check { e.checks+=1;e.held+=square }
+    else { e.train+=1;e.sum+=square }
+    e.peak=std.num.max(e.peak,square)
+}
+
+priv fn link_valid(e:LinkErrors) -> bool {
+    e.train>=24 && e.checks>=8 && std.f64.is_finite(e.sum+e.held) &&
+        e.peak<=2.25 && e.sum<=0.25*e.train.to_f64() && e.held<=0.25*e.checks.to_f64()
+}
+
+// Direct sampling maps are fitted to positions predicted by *other*
+// detectors. Every target remains an original measured center. Avoid
+// composing successive resamplings and avoid using the target itself
+// as its own reference position.
+priv fn reverse_field(g:FieldGraph,common:Vec<FieldMap>,i:u64,degree:u64) -> FieldMap fails {Problem} {
+    let rows:Vec<Vec<f64>>=[]
+    let w=g.w.to_f64()
+    let h=g.h.to_f64()
+    for k in g.neighbors[i] {
+        let link=g.links[k]
+        let right=link.right==i
+        let j=if right { link.left } else { link.right }
+        for tie in link.ties {
+            if tie.check { continue }
+            let a=if right { tie.j } else { tie.i }
+            let b=if right { tie.i } else { tie.j }
+            let p=g.catalogs[i][a.to_u64()]
+            let q=field_at(common[j],g.catalogs[j][b.to_u64()])
+            let x=q.x/w
+            let y=q.y/h
+            if degree==3 {
+                rows.push([1.0,x,y,x*x,x*y,y*y,x*x*x,x*x*y,x*y*y,y*y*y,p.x,p.y])
+            } else {
+                rows.push([1.0,x,y,x*x,x*y,y*y,p.x,p.y])
+            }
+        }
+    }
+    if degree<3 { return field_model(rows,w,h,degree==1) ?? { fail .Registration(i+1,false) } }
+    let fit=projection_qr(rows,10,10) ?? { fail .Registration(i+1,false) }
+    let u=fit[0]
+    let v=fit[1]
+    FieldMap {
+        u0:u[0],ux:u[1]/w,uy:u[2]/h,uxx:u[3]/(w*w),uxy:u[4]/(w*h),uyy:u[5]/(h*h)
+        v0:v[0],vx:v[1]/w,vy:v[2]/h,vxx:v[3]/(w*w),vxy:v[4]/(w*h),vyy:v[5]/(h*h)
+        cubic:.Some(CubicTerms {
+            uxxx:u[6]/(w*w*w),uxxy:u[7]/(w*w*h),uxyy:u[8]/(w*h*h),uyyy:u[9]/(h*h*h)
+            vxxx:v[6]/(w*w*w),vxxy:v[7]/(w*w*h),vxyy:v[8]/(w*h*h),vyyy:v[9]/(h*h*h)
+        })
+    }
+}
+
+priv fn round_trip_field(common:FieldMap,sampling:FieldMap,w:u64,h:u64) -> bool {
+    if !regular_field(sampling,w,h) { return false }
+    let count=0u64
+    let rows=Set.new<u64>()
+    let cols=Set.new<u64>()
+    for row in 0..25 {
+        for col in 0..25 {
+            let p=Point {x:(col*(w-1)).to_f64()/24.0,y:(row*(h-1)).to_f64()/24.0}
+            let q=field_at(sampling,p)
+            if q.x<0.0 || q.y<0.0 || q.x>(w-1).to_f64() || q.y>(h-1).to_f64() { continue }
+            let d=field_distance(field_at(common,q),p)
+            if !std.f64.is_finite(d) || d>0.25 { return false }
+            let _=rows.insert(row)
+            let _=cols.insert(col)
+            count+=1
+        }
+    }
+    // A linked image that cannot contribute to the reference is an
+    // unusable stack member. Do not silently drop it.
+    count>=12 && rows.len()>=3 && cols.len()>=3
+}
+
+priv fn fit_network(g:FieldGraph,common:Vec<FieldMap>,degree:u64) -> JointFit fails {Problem} {
+    let n=g.catalogs.len()
+    let result=JointFit {degree,errors:Vec.filled<LinkErrors>(n,LinkErrors {})}
+    result.maps.push(FieldMap {ux:1.0,vy:1.0})
+    for i in 1..n {
+        let m=reverse_field(g,common,i,degree)?
+        if !round_trip_field(common[i],m,g.w,g.h) && result.invalid==0 { result.invalid=i+1 }
+        result.maps.push(move m)
+    }
+    // Bound every edge separately so that a dense group cannot hide
+    // a weak or contradictory bridge at the edge of the sequence.
+    let checks=0u64
+    for link in g.links {
+        let i=link.left
+        let j=link.right
+        let shared=LinkErrors {}
+        let left=LinkErrors {}
+        let right=LinkErrors {}
+        for tie in link.ties {
+            let a=g.catalogs[i][tie.i.to_u64()]
+            let b=g.catalogs[j][tie.j.to_u64()]
+            let x=field_at(common[i],a)
+            let y=field_at(common[j],b)
+            record_link(mut shared,field_distance(x,y),tie.check)
+            if i>0 {
+                let err=field_distance(a,field_at(result.maps[i],y))
+                record_link(mut left,err,tie.check)
+                record_link(mut result.errors[i],err,tie.check)
+            }
+            let err=field_distance(b,field_at(result.maps[j],x))
+            record_link(mut right,err,tie.check)
+            record_link(mut result.errors[j],err,tie.check)
+        }
+        if result.invalid==0 && (!link_valid(shared) || (i>0 && !link_valid(left)) || !link_valid(right)) {
+            result.invalid=j+1
+        }
+        checks+=left.checks+right.checks
+        result.held+=left.held+right.held
+    }
+    if checks==0 { fail .NoStars }
+    result.held=std.f64.sqrt(result.held/checks.to_f64())
+    if !std.f64.is_finite(result.held) { fail .Distortion }
+    move result
+}
+
+priv fn improves_link(trial:f64,base:f64) -> bool {
+    trial<0.95*base && trial+0.001<base
+}
+
+priv fn joint_fit(g:FieldGraph) -> JointFit fails {Problem} {
+    let linear=fit_network(g,shared_positions(g,3)?,1)?
+    let positions=shared_positions(g,6)?
+    let curve=fit_network(g,positions,2)?
+    let baseline:Vec<f64>=[0.0]
+    for i in 1..g.catalogs.len() {
+        let e=linear.errors[i]
+        baseline.push(std.f64.sqrt(e.held/e.checks.to_f64()))
+    }
+    // The inverse of a quadratic is generally not a quadratic. A richer
+    // reverse fit has to beat both alternatives on the same held identities.
+    match try fit_network(g,positions,3) {
+        .Ok(high)=>{
+            if high.invalid==0 && improves_link(high.held,curve.held) && improves_link(high.held,linear.held) {
+                let chosen=high.clone()
+                chosen.linear=move baseline
+                return move chosen
+            }
+        }
+        .Err(.Registration(_,_))=>{}
+        .Err(e)=>{ fail e }
+    }
+    if improves_link(curve.held,linear.held) && curve.invalid==0 {
+        curve.linear=move baseline
+        return move curve
+    }
+    if linear.invalid!=0 {
+        if curve.invalid!=0 && curve.held<linear.held { fail .Registration(curve.invalid,false) }
+        fail .Registration(linear.invalid,false)
+    }
+    linear.linear=move baseline
+    move linear
+}
+
+priv const JOINT_HEADER:str = "light,status,links,depth,model,matched,checks,fit_rms_px,check_rms_px,linear_check_px,u0,ux,uy,uxx,uxy,uyy,v0,vx,vy,vxx,vxy,vyy,uxxx,uxxy,uxyy,uyyy,vxxx,vxxy,vxyy,vyyy"
+
+priv fn joint_row(g:FieldGraph,fit:JointFit,i:u64) -> str {
+    let edges=g.neighbors[i].len()
+    if i==0 { return "1,reference,$edges,0,identity,0,0,,,,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0" }
+    let e=fit.errors[i]
+    let m=fit.maps[i]
+    let status=if g.depth[i]>1 { "linked" } else { "matched" }
+    let kind=if fit.degree==3 { "cubic" } else if fit.degree==2 { "quadratic" } else { "affine" }
+    let train=std.f64.sqrt(e.sum/e.train.to_f64())
+    let check=std.f64.sqrt(e.held/e.checks.to_f64())
+    let columns="${i+1},$status,$edges,${g.depth[i]},$kind,${e.train+e.checks},${e.checks},$train,$check,${fit.linear[i]}"
+    let u="${m.u0},${m.ux},${m.uy},${m.uxx},${m.uxy},${m.uyy}"
+    let v="${m.v0},${m.vx},${m.vy},${m.vxx},${m.vxy},${m.vyy}"
+    if m.cubic is .Some(c) {
+        return "$columns,$u,$v,${c.uxxx},${c.uxxy},${c.uxyy},${c.uyyy},${c.vxxx},${c.vxxy},${c.vxyy},${c.vyyy}"
+    }
+    "$columns,$u,$v,0,0,0,0,0,0,0,0"
+}

@@ -464,3 +464,5 @@ A second clean output directory reproduced all four statistical summaries byte f
 ## Local 93 · Joint registration
 
 [Active sequence queue and failure tests](joint-sequences.md). Begin with the CLI geometry diagnostics, then integrate the same fit on all paths and test independent scenes. Retain every direct mode and earlier result. This is local work.
+
+The [joint CLI diagnostic and development audit](joint-sequences.md#development-audit--local-93g) passed the bridge, conflict, negative, eight-light RGB, two disconnected HST fields and independent dense comparisons. Local 93g passed `make mac-test web-test` with 304 tests and zero lint findings. The external gate failed 7/9 passed, two dither corner regressions. No publication. Next integrate sampling and recovery in all clients and resolve those external failures before acceptance.

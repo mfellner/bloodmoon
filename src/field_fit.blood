@@ -3,11 +3,15 @@ namespace bloodmoon
 // Columns are 1, x, y, x², xy, y² about the first star in units of
 // the image dimensions. Fit both tangent coordinates with the same QR.
 priv fn quadratic(rows: Vec<Vec<f64>>, affine: bool = false) -> Vec<Vec<f64>> fails { Problem } {
-    let n = rows.len()
-    let terms: u64 = if affine { 3 } else { 6 }
+    projection_qr(rows,if affine { 3 } else { 6 },6)?
+}
+
+priv fn projection_qr(rows:Vec<Vec<f64>>,terms:u64,features:u64) -> Vec<Vec<f64>> fails {Problem} {
+    let n=rows.len()
+    let columns=features+2
     let a: Vec<Vec<f64>> = []
     let r: Vec<Vec<f64>> = []
-    for j in 0..8 {
+    for j in 0..columns {
         let v: Vec<f64> = []
         for row in rows { v.push(row[j]) }
         a.push(move v)
@@ -19,9 +23,9 @@ priv fn quadratic(rows: Vec<Vec<f64>>, affine: bool = false) -> Vec<Vec<f64>> fa
         if norm < 1.0e-5*n.to_f64() || !std.f64.is_finite(norm) { fail .Arguments }
         let q = a[i].clone()
         for k in 0..n { q[k]/=norm }
-        let coeff = Vec.filled<f64>(8,0.0)
+        let coeff = Vec.filled<f64>(columns,0.0)
         coeff[i] = norm
-        for j in i+1..8 {
+        for j in i+1..columns {
             let dot: f64 = 0.0
             for k in 0..n { dot+=q[k]*a[j][k] }
             coeff[j] = dot
@@ -30,8 +34,8 @@ priv fn quadratic(rows: Vec<Vec<f64>>, affine: bool = false) -> Vec<Vec<f64>> fa
         r.push(move coeff)
     }
     let result: Vec<Vec<f64>> = []
-    for j in 6..8 {
-        let p = Vec.filled<f64>(6,0.0)
+    for j in features..columns {
+        let p = Vec.filled<f64>(features,0.0)
         for k in 0..terms {
             let i = terms-1-k
             let t = r[i][j]
