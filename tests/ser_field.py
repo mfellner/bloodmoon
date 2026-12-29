@@ -67,9 +67,12 @@ def check(cli, siril, folder, data):
     times = list(map(stamp, np.frombuffer(tail, '<u8'))) if tail else [None]*n
     video = folder/'capture.ser'
     video.write_bytes(data)
-    video.chmod(0o400)
-    # Only the video is present when the reference engine scans its inputs.
+    # Siril 1.4.6 requests write access even for a stack. Give it only this
+    # disposable copy, verify its bytes, then exercise a read-only source.
+    video.chmod(0o600)
     siril_command(siril, folder, 'stack capture mean none -nonorm -out=reference')
+    assert video.read_bytes() == data
+    video.chmod(0o400)
     phase = PATTERNS.get(color)
     for i, current in enumerate(pixels):
         path = folder/f'{i}.fit'

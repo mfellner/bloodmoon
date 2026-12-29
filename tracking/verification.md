@@ -792,3 +792,7 @@ Job 10437 at `39c5dbc`. [Six pairs including warm-up](acceleration.md#field-prof
 ### BM-037, BM-128, BM-129 and BM-130 · Paired M31 measurements
 
 Jobs 9283 and 10436. [All 12 process chains](m31.md#first-five-paired-reductions) passed the receipt audit. Median paired time ratio 16.3180, RSS 0.0899, stage storage 0.3181. Keep the 19/43 coverage failure. Reconstruct the signed RGB master against the fixed independent detector reference and check restart in isolation. Then test the bounded projection against the locked byte digests. Job 10449 covered process-group cleanup for future paired and recovery runs after the original series completed.
+
+### BM-126 · Field clips and integrated build
+
+[Two public captures](ser.md#two-public-captures). Job 10439 failed at the reference application's file-open step. Jobs 10445 and 10446 verified isolated copies, read-only decoding and 58,880,000 exact words from 225 frames. `make mac-test web-test` at `39c5dbc` (10450) passed all 390 native tests and both hosts, with a large-copy advisory. Removed the unnecessary Copy derivation on the 104-byte sequence descriptor. Job 10465 passed the changed-input test and zero lint findings. Repeat the batch suites and verify the actual built executable before the next lock.

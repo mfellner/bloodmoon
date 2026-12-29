@@ -2,7 +2,7 @@ namespace bloodmoon
 
 // SER v3. Header fields are little-endian. The sample byte-order flag uses
 // the convention of common capture tools (zero for little-endian).
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Sequence {
     w: u64, h: u64, count: u64, depth: u64, color: u32, big: bool
     planes: u64, stride: u64

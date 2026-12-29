@@ -37,3 +37,14 @@ python3 -B tests/session.py "$cli"
 python3 -B tests/ser_field.py "$cache" --fetch
 python3 -B tests/ser_field.py "$cache" --check "$cli" "$siril"
 ```
+
+## Two public captures
+
+Executable `faf0cc8b393ed015eaf6e8ffe3315b08b404a19e7e5145aa016d2551bdb03b3f`, jobs 10439–10446. Siril 1.4.6 rejected the read-only Jupiter copy. An isolated control for both clips reproduced `SER file open: Permission denied` with mode 0400. Both succeeded on mode 0600 copies with no byte changes. The test now gives Siril a disposable writable copy, checks every byte and then removes write permission before Blood Moon opens the same file. All out-of-range extractions preserved the prior output.
+
+| Capture | Frames and UTC stamps | Exact detector words | Blood Moon mean, SHA-256 | Median / max absolute Siril difference (ADU) |
+| --- | ---: | ---: | --- | ---: |
+| Jupiter | 100 | 30,720,000 | `6ca7f20ec7bb11107f624ced2516fa54b147f6b197b1a536d7875af3a115b0f7` | 0.440 / 2.070 |
+| Mars | 125 | 28,160,000 | `88e1ac2972fa5520193e0b5ab390533f484453927933deeddacef9c5dbd82c14` | 0.792 / 26.016 |
+
+All 58,880,000 decoded samples, timestamp strings, plane orders, Bayer phase and both float32 means matched NumPy exactly. Siril output was uint16. Comparisons reverse its FITS row direction. Neither output from Siril declared a Bayer pattern. The source clips contain 5,349,356 and 14,864,186 zeros respectively. Retain the measured differences. The field checks do not isolate the effect of rounding from the handling of zeros.
