@@ -13,12 +13,16 @@ priv fn linear_job(paths:[str],mode:str,move d:DiskStack,path:str,replace:bool) 
 // A direct tiled command has neither a reviewed selection nor a
 // checkpoint manifest. Share their block verification, but keep this
 // fingerprint private to the command. No extra files need to be created.
+priv fn direct_scan_step(mut scan:InputScan,paths:[str],mut layouts:Vec<FitsLayout>) -> Option<str> needs {std.sys.Fs} fails {Problem} {
+    let result=try scan_inputs(mut scan,paths,"direct",0,mut layouts)
+    if result is .Err(.Mismatch) { fail .ChangedInput }
+    result?
+}
+
 priv fn direct_digest(paths:[str],mut layouts:Vec<FitsLayout>) -> str needs {std.sys.Fs} fails {Problem} {
     let scan=InputScan {}
     loop {
-        let result=try scan_inputs(mut scan,paths,"direct",0,mut layouts)
-        if result is .Err(.Mismatch) { fail .ChangedInput }
-        if result? is .Some(digest) { return digest.clone() }
+        if direct_scan_step(mut scan,paths,mut layouts)? is .Some(digest) { return digest.clone() }
     }
 }
 

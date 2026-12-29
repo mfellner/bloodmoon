@@ -4,6 +4,7 @@ namespace bloodmoon
 // A new job never inherits the pending flag of a cancelled one.
 priv struct StackDisplay {
     pending:bool=false
+    recheck:bool=false
     label:str=""
     amount:f32=0.0
     count:u64=0
@@ -92,6 +93,9 @@ priv fn background_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<St
                 return true
             }
             return false
+        }
+        if s.job.display.recheck && packet.error.is_none() && restart_recheck(mut packet.job) {
+            packet.done=false
         }
         if packet.error is .Some(e) {
             stack_failure(mut s,packet.job,e)

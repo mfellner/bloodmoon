@@ -1,0 +1,98 @@
+namespace bloodmoon
+
+// The parent mutates only disposable generated FITS files.
+priv fn barrier(label:str) needs {std.sys.Fs,std.sys.Clock,std.tasks.Tasks} fails {Problem} {
+    write_settings("ready-$label","1")?
+    let start=std.time.Timer.start()
+    while file_stamp("go-$label").is_none() {
+        if start.elapsed_ns()>10000000000 { fail .Write }
+        if (try std.tasks.sleep(std.time.Duration {ns:2000000})) is .Err(_) { fail .Read }
+    }
+}
+
+// Hold a completed reply in the worker channel across a real pause.
+priv fn reply(input:std.sync.Channel<StackWork>,output:std.sync.Channel<StackWork>,
+    stop:std.sync.Atomic<bool>) needs {FilePublication,std.sys.Fs,std.sys.Clock} fails {Problem} {
+    let packet=input.recv() ?? { fail .Read }
+    while !packet.done && packet.error.is_none() { work_slice(mut packet,stop) }
+    if output.try_send(move packet) is .Err(_) { fail .Write }
+}
+
+priv fn paused_result(mut s:Studio,input:std.sync.Channel<StackWork>,output:std.sync.Channel<StackWork>)
+    needs {FilePublication,std.sys.Fs,std.sys.Clock,std.tasks.Tasks} fails {Problem} {
+    let stop=std.sync.Atomic.new(false)
+    let waiting=false
+    if !background_stack(mut s,mut waiting,input,output,stop) || !waiting { fail .Mismatch }
+    reply(input,output,stop)?
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    barrier("first")?
+    if background_stack(mut s,mut waiting,input,output,stop) || !s.job.paused || s.frame.data[0]!=-12.0 { fail .Mismatch }
+    barrier("second")?
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    if !background_stack(mut s,mut waiting,input,output,stop) { fail .Mismatch }
+    while waiting {
+        if !s.job.active || s.frame.data[0]!=-12.0 { fail .Mismatch }
+        reply(input,output,stop)?
+        if !background_stack(mut s,mut waiting,input,output,stop) { fail .Mismatch }
+    }
+    if s.job.active { fail .Mismatch }
+}
+
+priv fn check_sources(paths:[str]) needs {FilePublication,std.sys.Fs,std.sys.Clock,std.tasks.Tasks,std.sys.Stdio} fails {Problem} {
+    let s=Studio {frame:blank(16,16,1),name:"Previous",path:"previous.fit",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    let height=if file_stamp("large").is_some() { 1100u64 } else { 768u64 }
+    s.frame.data[0]=-12.0
+    let old=s.frame.data.clone()
+    s.page=1
+    s.align=.Off
+    s.mode=0
+    add_exposures(mut s.review,paths)?
+    if s.review.rows.len()!=4 { fail .Mismatch }
+    s.review.rows[3].role="D"
+    s.review.current=1
+    s.review.reference=2
+    s.review.detail=true
+    s.review.cx=0.25
+    integrate_selection(mut s)?
+    if file_stamp("queued").is_some() {
+        let input=std.sync.Channel.new<StackWork>(1)
+        let output=std.sync.Channel.new<StackWork>(1)
+        let result=try paused_result(mut s,input,output)
+        std.sync.Channel.close(input)
+        std.sync.Channel.close(output)
+        std.sync.Channel.release(move input)
+        std.sync.Channel.release(move output)
+        result?
+    } else {
+        while s.job.active && s.job.disk.offset==0 { tick_stack(mut s) }
+        if !s.job.active || s.job.disk.offset!=131072 { fail .Mismatch }
+        barrier("first")?
+        tick_stack(mut s)
+        barrier("second")?
+        while s.job.active { tick_stack(mut s) }
+    }
+    let refused=s.review.notice.contains(explain(.ChangedInput))
+    if refused {
+        if s.frame.data!=old || s.name!="Previous" || s.path!="previous.fit" || s.review.current!=1 || s.review.reference!=2 { fail .Mismatch }
+        if !s.review.detail || s.review.cx!=0.25 || included_count(s.review)!=3 || s.review.rows[3].role!="D" { fail .Mismatch }
+    } else if s.frame.w!=1024 || s.frame.h!=height { std.sys.Stdio.eprintln(s.review.notice); fail .Mismatch }
+    barrier("restore")?
+    if refused {
+        integrate_selection(mut s)?
+        if !s.job.active { fail .Mismatch }
+        while s.job.active { tick_stack(mut s) }
+    }
+    if s.frame.w!=1024 || s.frame.h!=height || s.status!="Stacked 3 frames · mean" { fail .Mismatch }
+    save("result.fit",s.frame,false)?
+    if refused { fail .ChangedInput }
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,std.tasks.PoolTasks} {
+        match try check_sources(std.os.args()) {
+            .Ok(_)=>0
+            .Err(.ChangedInput)=>2
+            .Err(e)=>{ std.sys.Stdio.eprintln(explain(e)); 1 }
+        }
+    }
+}

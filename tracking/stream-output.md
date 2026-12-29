@@ -69,3 +69,37 @@ Five alternating pairs after a warm-up on the same 9600 × 6422 controls with `/
 | Local 121 second series | 1.6363 (1.6348–1.6543) | 10,731,520 (10,715,136–14,106,624) |
 
 The two additional scans and read checks cost 4.2% median time against the preceding streamed build here. Keep the extra I/O visible for slow media. These are warm local tests. No method here atomically freezes external files during a multi-file acquisition. A writer can make a change after the final check. Acquire to a separate location and process stable files. Non-tiled paths, external media and physical interruption remain separate checks.
+
+## Changes between opening a selection and accepting its stack
+
+Local 123 protocol. An uncheckpointed Mac FITS stack checks names, indices, sizes, timestamps and file identities. Test a modification that leaves all of them intact. With three synthetic 1024 × 768 lights and one dark, write to a light or dark after the first tile. Challenge an already read position and an unread one. In the latter case restore the original immediately after the next tile. Also pause with a completed result still in the worker queue and change a light or dark, then resume. Use only disposable generated exposures.
+
+Require all six attempts to preserve the old document, review position, roles and reference, with a specific change warning. Require an unmodified retry in the same editor to match a reopened CLI mean byte for byte. Test cancellation in both checking phases, with and without a private result. Keep the existing foreground p95 ≤100 ms and pause, cancel and quiescence maxima ≤500 ms. Repeat with the 24-source M17 subset, full-size weighted controls and compressed lights. Keep checkpoint behavior and CLI results.
+
+Local 124 protocol. A `session stack` also verifies a version 3 list before and after stacking. Change an unread sample midway through a staged write and restore it as soon as the worker uses it. Keep the same device, inode, length and modification time. Require rejection of both a light and a dark substitution, without a destination or abandoned stage. Retry each with the original pixels and require exactly 3 at all 8,388,608 locations, with the original list, reordered inputs and an excluded non-image unchanged. Test a mismatch before the first tile, interrupted checkpoint replay and a deliberately damaged master.
+
+### Mac checks and recovery
+
+**Baseline `5d52f78`.** The first native test failed at the expected refusal. On a real scratch filesystem [the barrier driver](../tests/stack_guard.py) demonstrated six silent acceptances. The restored light produced −17 in place of 3, the restored dark produced 140. Four edits to already consumed inputs left the value unchanged but the originals no longer matched. Also tested a 1024 × 1100 result requiring preview preparation. Both queued changes were accepted in that case too.
+
+The new worker records a whole-selection digest and checks each block against the scan that established it. Layout and Rice row descriptors participate. Scans advance by at most 1 MiB per turn. The first runs after the layout checks and before reduction. The last runs on the private result, after preview preparation when required. Resuming a paused recheck, including a finished reply still in the worker channel, restarts that check. The UI can cancel or resume without reading the full dataset on the foreground thread. Row identity, original path and metadata checks remain at adoption. A checkpoint keeps its own manifest.
+
+All eight changed inputs were refused with the old image, review position and reference intact. Each same-window retry and all three clean controls produced the same bytes as the CLI. This includes the larger queued result. Pausing and cancelling in the first and last scans also passed. The file mutation tests ran on disposable FITS with original nanosecond time, size and file identity restored. The memory filesystem test changes its simulated clock and separately aligns the stamp to isolate the block check.
+
+Offscreen key dispatch on the local Mac, one interrupted run per layout. Tables give compact 760 × 590 followed by standard 1170 × 800. The last column includes the retry. All six saves matched the CLI. The comparison uses real images as stress inputs. The weighted bias pair is not an astronomical light stack.
+
+| Inputs | Paint p95, ms | Pause, ms | Cancel, ms | Worker idle after cancel, ms | Total, s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M17, 24 FITS | 1.974 / 3.017 | 1.643 / 2.309 | 10.267 / 12.513 | 0.024 / 0.014 | 23.775 / 23.862 |
+| Weighted 61.65 MP controls | 2.225 / 3.311 | 1.808 / 2.232 | 8.229 / 10.138 | 0.007 / 0.007 | 3.532 / 3.660 |
+| Compressed LCO pair | 1.758 / 2.866 | 1.758 / 2.328 | 8.728 / 13.293 | 0.008 / 0.008 | 4.603 / 4.759 |
+
+M17 had taken about 20–21 seconds with the prior metadata checks. Reading all the files twice more costs time. These single runs include input dispatch and retry, with no inference about cold or external storage. A writer can still alter a source after its final read. Avoid stacking into an actively changing set. Mixed formats and non-tiled methods require separate tests.
+
+```sh
+python3 -B tests/stack_guard.py "$cli" --previous "$source_5d52f78"
+python3 -B tests/stack_guard.py "$cli"
+python3 -B tests/detector_cache.py "$cli" "$m17" "$lab/base/trim" "$lab/interrupted" --desktop
+python3 -B tests/stack_latency.py "$sutherland" --cli "$cli" --detector
+python3 -B tests/stack_latency.py "$lco" --cli "$cli"
+```

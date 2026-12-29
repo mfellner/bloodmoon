@@ -1,0 +1,56 @@
+namespace bloodmoon
+
+// In an interactive FITS stack without a checkpoint there is no
+// manifest to compare. Pin the verified blocks before the first tile.
+// Compare the whole input set again after preparing the private result.
+priv struct StackGuard {
+    before:str=""
+    scan:InputScan=InputScan {}
+    checked:bool=false
+}
+
+priv fn guarded_stack(j:StackJob) -> bool {
+    j.tiled && !j.disk.streamed && j.disk.cp.path.is_empty() && j.report.target.path.is_empty() && !j.paths.is_empty()
+}
+
+priv fn checking_stack(j:StackJob) -> bool {
+    if !guarded_stack(j) || j.stamps.len()!=j.paths.len() || j.guard.checked { return false }
+    if j.guard.before.is_empty() { return true }
+    !j.result.is_empty() && (small_result(j) || !j.preview.is_empty())
+}
+
+priv fn small_result(j:StackJob) -> bool {
+    j.result[0].data.len()<1048576
+}
+
+priv fn scan_stack(mut j:StackJob,r:Review) needs {std.sys.Fs} fails {Problem} {
+    let first=j.guard.before.is_empty()
+    if j.guard.scan.index==0 && j.guard.scan.at==0 { originals_match(j,r)? }
+    let empty:Vec<FitsLayout>=[]
+    let result=if first {
+        direct_scan_step(mut j.guard.scan,j.paths,mut j.disk.layouts)?
+    } else {
+        direct_scan_step(mut j.guard.scan,j.paths,mut empty)?
+    }
+    if result is .Some(digest) {
+        if first { j.guard.before=digest.clone() }
+        else if digest!=j.guard.before { fail .ChangedInput }
+        else { j.guard.checked=true }
+    }
+}
+
+// A long pause may have interrupted the last scan or left a completed
+// worker reply queued. Recheck from the beginning before adopting it.
+priv fn restart_recheck(mut j:StackJob) -> bool {
+    if j.guard.before.is_empty() || j.result.is_empty() { return false }
+    j.guard.scan=InputScan {}
+    j.guard.checked=false
+    true
+}
+
+priv fn pause_job(mut j:StackJob) {
+    j.paused=!j.paused
+    if !j.paused { return }
+    if j.display.pending { j.display.recheck=true }
+    else { let _=restart_recheck(mut j) }
+}

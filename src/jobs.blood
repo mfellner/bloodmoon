@@ -4,6 +4,7 @@ namespace bloodmoon
 // document is untouched until the last step succeeds and sources still match.
 priv struct StackJob {
     display:StackDisplay = StackDisplay {}
+    guard:StackGuard=StackGuard {}
     blind:BlindJob=BlindJob {}
     plane:PlaneJob=PlaneJob {}
     report:AlignmentReport = AlignmentReport {}
@@ -46,7 +47,12 @@ priv fn progress(j: StackJob) -> str {
     if j.mode=="blind" { return blind_progress(j.blind) }
     if !j.report.target.path.is_empty() { return report_status(j) }
     if j.session.op!=0 { return "Checking source ${j.session.index+1} of ${j.paths.len()}" }
+    if checking_stack(j) {
+        let action=if j.guard.before.is_empty() { "Checking" } else { "Rechecking" }
+        return "$action source ${j.guard.scan.index+1} of ${j.paths.len()}"
+    }
     if !j.result.is_empty() {
+        if small_result(j) { return "Checking originals" }
         if j.measured.is_none() { return "Measuring result · ${100*summary_count(j)/(2*j.result[0].data.len())}%" }
         if j.preview.is_empty() { return "Preparing preview" }
         return "Checking originals"
@@ -105,6 +111,7 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
         let stat = input_stat(j.paths[k]) ?? { fail .Read }
         if j.tiled {
             let _ = disk_turn(mut j.disk,j.paths,j.mode,131072,stopped)?
+            if guarded_stack(j) { j.disk.layouts[k].direct_source=.Some(input_stamp(stat)) }
         } else {
             let f = exposure_frame(r.rows[j.order[k]])?
             if j.lights == j.paths.len() { prepare_light(mut f,moves_samples(j.stream.alignment,j.mode))? }
@@ -166,7 +173,12 @@ priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool 
     if j.mode=="plane" { return plane_advance(mut j,stopped)? }
     if j.mode=="blind" { return blind_advance(mut j.blind,j.frames[0])? }
     if !j.report.target.path.is_empty() { return report_step(mut j,r,stopped)? }
+    if checking_stack(j) {
+        scan_stack(mut j,r)?
+        return false
+    }
     if !j.result.is_empty() {
+        if small_result(j) { originals_match(j,r)?; return true }
         if j.measured.is_none() {
             if stats_step(mut j.summary,j.result[0].data,262144) { j.measured=.Some(stats_result(j.summary)) }
             return false
@@ -183,9 +195,8 @@ priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool 
     }
     if !advance_job(mut j,r,stopped)? { return false }
     let f = collect_result(mut j)?
-    let small = f.data.len() < 1048576
     j.result.push(move f)
-    small
+    small_result(j) && !guarded_stack(j)
 }
 
 priv fn collect_result(mut j: StackJob) -> Frame fails { Problem } {
@@ -301,7 +312,8 @@ priv fn tick_stack(mut s: Studio) needs { FilePublication, std.sys.Fs } {
 // in-memory chunks of the same phase. Never batch I/O or registrations.
 priv fn short_phase(j: StackJob) -> u64 {
     if !j.active || j.paused || j.session.op!=0 { return 0 }
-    if !j.result.is_empty() { return if j.measured.is_none() { 5 } else { 0 } }
+    if checking_stack(j) { return 0 }
+    if !j.result.is_empty() { return if !small_result(j) && j.measured.is_none() { 5 } else { 0 } }
     if j.tiled {
         if j.mode=="weighted" && !j.disk.measuring.is_empty() && j.disk.align is .Off { return 3 }
         return 0
@@ -364,7 +376,14 @@ priv fn phase_fraction(j: StackJob) -> f32 {
     if j.session.op!=0 { return session_progress(j) }
     if !j.report.target.path.is_empty() { return report_progress(j) }
     if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
-    if !j.result.is_empty() { return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32() }
+    if checking_stack(j) {
+        let part=if j.guard.scan.length==0 { 0.0 } else { j.guard.scan.at.to_f32()/j.guard.scan.length.to_f32() }
+        return (j.guard.scan.index.to_f32()+part)/j.paths.len().to_f32()
+    }
+    if !j.result.is_empty() {
+        if small_result(j) { return 1.0 }
+        return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32()
+    }
     if j.stamps.len() < j.order.len() { return j.stamps.len().to_f32()/j.order.len().to_f32() }
     if j.tiled {
         if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {

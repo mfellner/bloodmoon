@@ -1,0 +1,76 @@
+namespace bloodmoon
+
+test "An interrupted stack verifies originals before reduction and again before replacing the photo" {
+    provide {FilePublication,std.sys.MemFs,ui.desktop.Host.Memory} {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let f=blank(550,550,1)
+        f.data[0]=-10.0
+        save("/light.fit",f,false)?
+        f.data[0]=4.0
+        save("/ref.fit",f,false)?
+        add_exposures(mut s.review,["/light.fit","/ref.fit"])?
+        s.review.reference=1
+        s.review.detail=true
+        s.review.cx=0.25
+        s.align=.Off
+        for phase in ["Checking source","Rechecking source"] {
+            integrate_selection(mut s)?
+            while s.job.active && !progress(s.job).starts_with(phase) { tick_stack(mut s) }
+            assert s.job.active && phase_fraction(s.job)==0.0 && short_phase(s.job)==0
+            tick_stack(mut s)
+            let part=phase_fraction(s.job)
+            assert part>0.0 && part<0.5
+            let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+            tick_stack(mut s)
+            assert s.job.paused && s.frame.data==old
+            let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+            if phase=="Rechecking source" { assert phase_fraction(s.job)==0.0 }
+            else { assert phase_fraction(s.job)==part }
+            let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+            assert s.frame.data==old && !s.job.active && s.review.reference==1
+            assert s.review.detail && s.review.cx==0.25
+        }
+        integrate_selection(mut s)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data[0]==-3.0 && s.frame.w==550
+    }
+}
+
+test "A tiled stack rejects changed samples even if the opening stamp matches" {
+    provide {FilePublication,std.sys.MemFs,ui.desktop.Host.Memory} {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let paths:Vec<str>=["/one.fit","/two.fit","/dark.fit"]
+        for i in 0..3 {
+            let frame=blank(520,510,1)
+            frame.data[131077]=(i+5).to_f32()
+            save(paths[i],frame,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        s.review.rows[2].role="D"
+        s.align=.Off
+        for i in [0u64,2] {
+            integrate_selection(mut s)?
+            while s.job.active && s.job.disk.offset==0 { tick_stack(mut s) }
+            assert s.job.active && s.job.disk.offset==131072
+            let bytes=std.sys.Fs.read(paths[i])?
+            let changed=bytes.clone()
+            changed[2880+4*131077]=62
+            std.sys.Fs.write(paths[i],changed)?
+            let now=input_stat(paths[i]) ?? { assert false; return }
+            // MemFs advances its clock. Match the stamp but leave the
+            // original verified blocks in place. The OS driver also checks
+            // a real same-inode write and restores nanosecond timestamps.
+            s.job.stamps[i]=input_stamp(now)
+            s.job.disk.layouts[i].direct_source=.Some(input_stamp(now))
+            tick_stack(mut s)
+            std.sys.Fs.write(paths[i],bytes)?
+            assert !s.job.active && s.review.notice.contains(explain(.ChangedInput))
+            assert s.frame.data==old && s.review.rows[2].role=="D"
+        }
+        integrate_selection(mut s)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data[131077]==-1.5
+    }
+}

@@ -295,7 +295,13 @@ test "a paused tile job ignores changes, cancels cleanly and can restart" {
         add_exposures(mut s.review,["/a.fit","/b.fit"])?
         s.align = .Off
         action(mut s,.Integrate)?
-        for i in 0..3 { tick_stack(mut s) }
+        for i in 0..2 { tick_stack(mut s) }
+        assert progress(s.job)=="Checking source 1 of 2"
+        tick_stack(mut s)
+        assert progress(s.job)=="Checking source 2 of 2"
+        tick_stack(mut s)
+        assert s.job.disk.offset==0 && progress(s.job)=="Preparing output"
+        tick_stack(mut s)
         assert s.job.disk.offset == 131072 && s.job.active
         let _ = change(mut s,.PauseStack,ui.Cmds.new<Msg>())
         let _ = change(mut s,.Review(.Clear),ui.Cmds.new<Msg>())
@@ -1238,6 +1244,13 @@ priv fn deliver_stack(input:std.sync.Channel<StackWork>,output:std.sync.Channel<
     assert waiting && s.job.paused && s.frame.data==old
     if !retry { s.review.rows[0].index+=1 }
     let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    assert background_stack(mut s,mut waiting,input,output,stop)
+    assert waiting && s.job.active && s.frame.data==old
+    assert progress(s.job)=="Rechecking source 1 of 2"
+    packet=input.recv() ?? { fail .Read }
+    while !prepare_result(mut packet.job,Review {rows:packet.rows.clone()},{ => false })? {}
+    packet.done=true
+    assert output.try_send(move packet) is .Ok(_)
     assert background_stack(mut s,mut waiting,input,output,stop)
     assert !waiting && !s.job.active
     if retry {
