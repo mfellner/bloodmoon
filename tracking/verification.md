@@ -816,3 +816,7 @@ Job 10517. [All 63,078,912 registered detector samples](m31.md#independent-rgb-r
 ### BM-102, BM-126 and BM-128 through BM-130 · Cerro Tololo
 
 [Scope, exact costs and failures](2024-on.md#cerro-tololo-result-and-blocked-motion). Jobs 10527, 10538 (receipt controls passed, first trial call lacked a destination), 10541 (corrected controls), 10544, 10548, 10552, 10556, 10558, 10561, 10566, 10576, 10579 and 10587. Preserve every failed identity, the full-section failure and the original primary-section incompatibility. Timed unregistered reductions and crash tests succeeded. No timed target tracking or valid endpoints. Freeze source, workflow and independent references for the Teide check. No tuning on this track. Status 111/131.
+
+### BM-062, BM-128 through BM-130 · OIII measurements
+
+[Five OIII pairs, independent checks and interruption](ngc896.md#development-oiii-comparison). Jobs 10485, 10491, 10502, 10508, 10562, 10593. Failed reference-guide separation and SNR interval. Preserve original guide lists and all signed values. Host preparation 10530 used the verified warm master and 52/56 inputs. Job 10533 repeated SER controls, recipe comparison and editor checks. Freeze unchanged scientific criteria for H-alpha.
