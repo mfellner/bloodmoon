@@ -764,6 +764,24 @@ await assert.rejects(run([star],1,'deconv=3,50',289))
   }
   await assert.rejects(run([input],4,'deconv=3,2.5',289),/negative/i)
 }
+// Signed noise reduction conserves the sum and keeps flat planes exact.
+{
+  const header=fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:41,NAXIS2:43})
+  const data=Buffer.alloc(8640)
+  for(let i=0;i<41*43;i++) {
+    const x=i%41-20,y=Math.floor(i/41)-21
+    data.writeFloatBE(((i*43+Math.floor(i/17))%101)/101-.5+80*Math.exp(-(x*x+y*y)/4),4*i)
+  }
+  const input=new Blob([header,data])
+  const clean=new DataView((await run([input],4,'denoise=0.5',41*43)).bytes)
+  let error=0,changed=0
+  for(let i=0;i<41*43;i++){
+    const delta=clean.getFloat32(2880+4*i)-data.readFloatBE(4*i)
+    error+=delta
+    if(delta) changed++
+  }
+  assert.ok(changed>0 && Math.abs(error)<1e-4)
+}
 const ties = 'solve=8,8,359.99,0,14,8,0.01,0,8,14,359.99,0.02'
 const plate = await run([star],4,ties+'\nstarcolor=8,8,2,1.1,0.9',289)
 const position = await run([new Blob([plate.bytes])],6,'',289,'8,8,2')

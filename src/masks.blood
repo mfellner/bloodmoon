@@ -85,30 +85,55 @@ priv fn star_component(f: Frame, amount: f32) -> Frame fails { Problem } {
     out
 }
 
-// Two-scale soft threshold shrinkage. amount in 0..1 scales the threshold.
-priv fn denoise(f: Frame, amount: f32) -> Frame {
-    if amount == 0.0 { return f.clone() }
-    let out = f.clone()
-    let n = f.w*f.h
-    let fine = smooth(f,1)
-    let coarse = smooth(f,2)
+// Pairwise diffusion on the first two spatial scales. Each pair gets
+// the same weight at either end, so the two signed exchanges cancel.
+// Use the original for both scales and round once at the destination.
+@inline(always)
+priv fn noise_flow(a:f64,b:f32,limit:f64) -> f64 {
+    let d=b.to_f64()-a
+    let q=1.0-d*d/limit
+    if q>0.0 { d*q*q } else { 0.0 }
+}
+
+priv fn noise_neighbors(f:Frame,i:u64,x:u64,y:u64,step:u64,limit:f64) -> f64 {
+    let a=f.data[i].to_f64()
+    let row=step*f.w
+    let left=x>=step
+    let right=x+step<f.w
+    let flow=0.0
+    if left { flow+=noise_flow(a,f.data[i-step],limit) }
+    if right { flow+=noise_flow(a,f.data[i+step],limit) }
+    if y>=step {
+        flow+=noise_flow(a,f.data[i-row],limit)
+        if left { flow+=0.5*noise_flow(a,f.data[i-row-step],limit) }
+        if right { flow+=0.5*noise_flow(a,f.data[i-row+step],limit) }
+    }
+    if y+step<f.h {
+        flow+=noise_flow(a,f.data[i+row],limit)
+        if left { flow+=0.5*noise_flow(a,f.data[i+row-step],limit) }
+        if right { flow+=0.5*noise_flow(a,f.data[i+row+step],limit) }
+    }
+    flow
+}
+
+priv fn denoise(f:Frame,amount:f32) -> Frame {
+    let out=f.clone()
+    if amount==0.0 { return move out }
+    // Inverse squared distances give 4 + 4/2 at one pixel and
+    // 4/4 + 4/8 at two. Missing neighbors retain their center weight.
+    let strength=amount.to_f64()/7.5
     for c in 0..f.planes {
-        let base = c*n
-        let residuals: Vec<f64> = []
-        let at: u64 = 0
-        while at < n {
-            residuals.push(std.f64.abs(f.data[base+at].to_f64()-fine.data[base+at].to_f64()))
-            at += 1+n/65536
-        }
-        let sigma = (median(mut residuals)/0.67448975).to_f32()
-        let t1 = amount*sigma*1.5
-        let t2 = amount*sigma*0.75
-        for i in 0..n {
-            let d1 = f.data[base+i]-fine.data[base+i]
-            let d2 = fine.data[base+i]-coarse.data[base+i]
-            let r1 = if std.f32.abs(d1) > t1 { d1-(if d1 < 0.0 { -1.0 } else { 1.0 })*t1 } else { 0.0 }
-            let r2 = if std.f32.abs(d2) > t2 { d2-(if d2 < 0.0 { -1.0 } else { 1.0 })*t2 } else { 0.0 }
-            out.data[base+i] = coarse.data[base+i]+r2+r1
+        let (sigma,count)=noise_estimate(f,c)
+        if count==0 || sigma<=0.0 { continue }
+        // Three standard deviations of an independent pixel difference.
+        let limit=18.0*sigma*sigma
+        for y in 0..f.h {
+            for x in 0..f.w {
+                let i=(c*f.h+y)*f.w+x
+                let fine=noise_neighbors(f,i,x,y,1,limit)
+                let coarse=noise_neighbors(f,i,x,y,2,limit)
+                out.data[i]=(f.data[i].to_f64()+strength*(fine+0.25*coarse)).to_f32()
+            }
         }
     }
     out
@@ -243,4 +268,44 @@ test "denoise reduces noise variance" {
     let after = stats(d.data).sigma
     assert after < before
     assert masked(f,"denoise",0.0)?.data == f.data
+}
+
+test "denoise conserves integrated light on each signed detector plane" {
+    let f=blank(41,43,3)
+    let n=f.w*f.h
+    for i in 0..n {
+        let v=((i*43+i/17)%101).to_f32()/101.0-0.5
+        f.data[i]=v
+        f.data[n+i]=-v
+        f.data[2*n+i]=4.0
+    }
+    for k in 0..225 {
+        let x=(k%15).to_f64()-7.0
+        let y=(k/15).to_f64()-7.0
+        let i=(14+k/15)*f.w+13+k%15
+        f.data[i]+=(80.0*std.f64.exp(-(x*x+y*y)/4.0)).to_f32()
+        f.data[n+i]=-f.data[i]
+    }
+    let out=masked(f,"denoise",0.5)?
+    assert f.data!=out.data
+    for c in 0..3 {
+        let error=0.0
+        for i in 0..n {
+            error+=out.data[c*n+i].to_f64()-f.data[c*n+i].to_f64()
+            assert out.data[i]==-out.data[n+i] && out.data[2*n+i]==4.0
+        }
+        assert std.f64.abs(error)<0.0001
+    }
+}
+
+test "denoise keeps flat and undersampled planes and handles extreme signed ranges" {
+    let edge=blank(18,18,1)
+    for i in 0..edge.data.len() { edge.data[i]=if i%2==0 { -3.4e38 } else { 3.4e38 } }
+    let out=masked(edge,"denoise",1.0)?
+    for v in out.data { assert std.f32.is_finite(v) && std.f32.abs(v)<=3.4e38 }
+    let tiny=Frame {w:2,h:2,data:[1.0,0.0,4.0,1.0]}
+    assert masked(tiny,"denoise",0.5)?.data==tiny.data
+    let flat=blank(32,16,1)
+    flat.data[0]=-0.5
+    assert masked(flat,"denoise",0.5)?.data==flat.data
 }
