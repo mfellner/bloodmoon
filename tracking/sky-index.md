@@ -107,3 +107,7 @@ Repeat `tess.py` and `tess_solve.py` with `--spaced` and then `--reserved` using
 ### Frozen start
 
 Source `3b87909ccedab837009b3058b27836545c1f82a8` rebuilt byte-for-byte identical to the CLI above. Sector 15 camera 1 CCD 1 returned DQUALITY 2048 on all five listed times. The acquisition test exited nonzero with no eligible cadence. Record it as unavailable in the original denominator. Continue the other detectors in order with the same reader and cutoff. No sixth choice, no use of flagged pixels for fitting, no rounding down of the required number.
+
+### Unavailable detector reporting
+
+`tests/tess_inventory.py` first failed at the complete inventory call. It now checks immediate refusal, continued enumeration with one synthetic empty detector, an intervening flagged exposure and a simulated read error. The latter must stop the run. The ordinary acquisition tool records `unavailable.json`, extracts only eligible fields and still exits nonzero for an incomplete corpus. The solve and separation tools recompute exclusions from the originals and return nonzero after reporting available results. Keep using the frozen executable and unchanged accuracy checks. Labelling a detector unavailable requires all five listed attempts. An archive or transport failure cannot supply that evidence.

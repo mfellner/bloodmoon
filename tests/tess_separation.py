@@ -99,8 +99,9 @@ def main():
     a=arg.parse_args()
     assert sha(a.catalog)==CHECK
     table=np.loadtxt(a.catalog,delimiter=',',skiprows=1)[:,1:3]
+    unavailable=[]
     def fields(reserved=False,spaced=False):
-        for row in inventory(a.raw,reserved,False,spaced):
+        for row in inventory(a.raw,reserved,False,spaced,unavailable=unavailable):
             if not row['quality']:
                 yield Field(row,fits.getheader(a.raw/row['name'],1),table)
     controls()
@@ -112,7 +113,8 @@ def main():
         current=list(fields(reserved=True))
     else:
         current,earlier=earlier,[]
-    assert len(current)==(20 if a.spaced else 24 if a.reserved else 16)
+    expected=16+20*a.spaced+24*a.reserved
+    assert len(current)+len(earlier)+len(unavailable)==expected
     pairs=list(combinations(current,2))+[(x,y) for x in current for y in earlier]
     missing=0
     for x,y in pairs:
@@ -121,6 +123,7 @@ def main():
             print(x.label,y.label,'unproved separation · shared HIP stars',count,flush=True)
             missing+=1
     print(len(current),'fields',len(earlier),'prior fields',len(pairs)-missing,'of',len(pairs),'pairs separated')
+    assert not unavailable,('No eligible cadence',unavailable)
     assert missing==0
 
 

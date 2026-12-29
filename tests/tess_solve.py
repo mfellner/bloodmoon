@@ -131,11 +131,13 @@ def main():
     table=np.loadtxt(cat,delimiter=',',skiprows=1)
     assert len(table)==23591 and np.all(table[:,0]%5==0)
     plan=json.loads((images/'receipts.json').read_text())
-    assert plan==list(inventory(raw,a.reserved,False,a.spaced))
+    unavailable=[]
+    assert plan==list(inventory(raw,a.reserved,False,a.spaced,unavailable=unavailable))
     selected=[r for r in plan if not r['quality']]
     inputs=json.loads((images/'stripped.json').read_text())
-    assert len(inputs)==len(selected)==(20 if a.spaced else 24 if a.reserved else 16)
+    assert len(inputs)==len(selected)==(20 if a.spaced else 24 if a.reserved else 16)-len(unavailable)
     report=dict(cli=sha(cli),index=sha(db),reserved=a.reserved,spaced=a.spaced,fields=[],overlaps=[],shared_stars=0)
+    report['unavailable']=unavailable
     seen=set()
     footprints=[]
     for receipt,entry in zip(selected,inputs,strict=True):
@@ -187,6 +189,7 @@ def main():
     bad=sum(not r['exit'] and not r['pass'] for r in report['fields'])
     print('Accepted',ok,'false or inaccurate',bad,'unidentified',len(inputs)-ok-bad)
     print('Overlapping fields',report['overlaps'],'shared stars',report['shared_stars'])
+    assert not unavailable,('No eligible cadence',unavailable)
     assert not bad and ok>=(19 if a.spaced else 23 if a.reserved else 16)
     assert not report['overlaps'] and not report['shared_stars']
 

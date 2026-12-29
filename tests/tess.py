@@ -91,7 +91,12 @@ def options(arg):
     split.add_argument('--spaced',action='store_true')
 
 
-def inventory(raw,reserved,fetch,spaced=False,mirror=False):
+def inventory(raw,reserved,fetch,spaced=False,mirror=False,unavailable=None):
+    """Continue after five flagged cadences only when recording the missing fields.
+
+    Acquisition, solve and separation must still fail after writing their reports.
+    An unreadable or corrupt input is never skipped.
+    """
     assert not (reserved and spaced)
     source=TRACK/'tess-spaced-plan.json' if spaced else PLAN
     assert sha(source)==('b4f9088dcb417c39e55e5b462772c9926c8f57dbe0276f860b44308a67b57d38' if spaced else LOCK)
@@ -115,7 +120,9 @@ def inventory(raw,reserved,fetch,spaced=False,mirror=False):
                 yield record
                 if item['quality']==0:break
             else:
-                raise RuntimeError(f'No eligible cadence in sector {sector} detector {key}')
+                if unavailable is None:
+                    raise RuntimeError(f'No eligible cadence in sector {sector} detector {key}')
+                unavailable.append([sector,key])
     if expected is not None:assert pos==len(expected)
 
 
@@ -169,14 +176,17 @@ def main():
     if a.fetch:a.raw.mkdir(parents=True,exist_ok=True)
     a.output.mkdir()
     rows=[]
-    for row in inventory(a.raw,a.reserved,a.fetch,a.spaced,a.mirror):
+    unavailable=[]
+    for row in inventory(a.raw,a.reserved,a.fetch,a.spaced,a.mirror,unavailable):
         print(row['name'],row['quality'],row['sha256'],flush=True)
         rows.append(row)
-    assert sum(r['quality']==0 for r in rows)==(20 if a.spaced else 24 if a.reserved else 16)
-    with (a.output/'receipts.json').open('x') as out:
-        json.dump(rows,out,indent=2)
-        out.write('\n')
+    assert sum(r['quality']==0 for r in rows)+len(unavailable)==(20 if a.spaced else 24 if a.reserved else 16)
+    for name,data in [('receipts',rows),('unavailable',unavailable)]:
+        with (a.output/(name+'.json')).open('x') as out:
+            json.dump(data,out,indent=2)
+            out.write('\n')
     extract(a.raw,rows,a.output)
+    assert not unavailable,('No eligible cadence',unavailable)
 
 
 if __name__=='__main__':main()
