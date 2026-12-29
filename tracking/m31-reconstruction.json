@@ -1,0 +1,33 @@
+{
+  "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+  "coverage": [
+    1,
+    44
+  ],
+  "channels": {
+    "R": {
+      "pixels": 21026304,
+      "exact": 21026302,
+      "over_one": 0,
+      "max_ulp": 1,
+      "max_abs": 6.103515625e-05,
+      "negative": 0
+    },
+    "G": {
+      "pixels": 21026304,
+      "exact": 21026301,
+      "over_one": 0,
+      "max_ulp": 1,
+      "max_abs": 6.103515625e-05,
+      "negative": 0
+    },
+    "B": {
+      "pixels": 21026304,
+      "exact": 21026294,
+      "over_one": 0,
+      "max_ulp": 1,
+      "max_abs": 0.000244140625,
+      "negative": 6
+    }
+  }
+}

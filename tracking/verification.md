@@ -808,3 +808,7 @@ Job 10441 [completed five pairs](joint-sequences.md#rotated-sequence-quality-and
 ### BM-102 and BM-126 · Preserve physical gain mapping
 
 Jobs 10503, 10510, 10514 and 10518 over `096d562`. [Amplifier metadata](2024-on.md#amplifier-metadata-and-position-controls) survived the corrected crop with a verified origin. Jobs 10504, 10521, 10523 establish the additional common-section reference tests. Local review raised coordinate and receipt concerns. Keep original IDs and MD5 tied to original files, and check full and cropped data separately. Holdout access remains closed pending development results.
+
+### BM-037 and BM-129 · Signed M31 reconstruction
+
+Job 10517. [All 63,078,912 registered detector samples](m31.md#independent-rgb-reconstruction) within one step. The later aperture test failed at the three-anchor minimum. Continue only the previously scheduled rotated-field measurement and retain the original failure.
