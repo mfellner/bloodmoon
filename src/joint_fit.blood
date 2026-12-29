@@ -11,6 +11,7 @@ priv struct JointFit {
     errors:Vec<LinkErrors>=[]
     linear:Vec<f64>=[]
     degree:u64=1
+    optical:bool=false
     held:f64=0.0
     invalid:u64=0
 }
@@ -53,6 +54,10 @@ priv fn reverse_field(g:FieldGraph,common:Vec<FieldMap>,i:u64,degree:u64) -> Fie
             }
         }
     }
+    sampling_polynomial(rows,w,h,degree,i)?
+}
+
+priv fn sampling_polynomial(rows:Vec<Vec<f64>>,w:f64,h:f64,degree:u64,i:u64) -> FieldMap fails {Problem} {
     if degree<3 { return field_model(rows,w,h,degree==1) ?? { fail .Registration(i+1,false) } }
     let fit=projection_qr(rows,10,10) ?? { fail .Registration(i+1,false) }
     let u=fit[0]
@@ -98,6 +103,11 @@ priv fn fit_network(g:FieldGraph,common:Vec<FieldMap>,degree:u64) -> JointFit fa
         if !round_trip_field(common[i],m,g.w,g.h) && result.invalid==0 { result.invalid=i+1 }
         result.maps.push(move m)
     }
+    validate_network(g,common,mut result)?
+    move result
+}
+
+priv fn validate_network(g:FieldGraph,common:Vec<FieldMap>,mut result:JointFit) fails {Problem} {
     // Bound every edge separately so that a dense group cannot hide
     // a weak or contradictory bridge at the edge of the sequence.
     let checks=0u64
@@ -131,7 +141,6 @@ priv fn fit_network(g:FieldGraph,common:Vec<FieldMap>,degree:u64) -> JointFit fa
     if checks==0 { fail .NoStars }
     result.held=std.f64.sqrt(result.held/checks.to_f64())
     if !std.f64.is_finite(result.held) { fail .Distortion }
-    move result
 }
 
 priv fn improves_link(trial:f64,base:f64) -> bool {
@@ -177,7 +186,8 @@ priv fn joint_row(g:FieldGraph,fit:JointFit,i:u64) -> str {
     let e=fit.errors[i]
     let m=fit.maps[i]
     let status=if g.depth[i]>1 { "linked" } else { "matched" }
-    let kind=if fit.degree==3 { "cubic" } else if fit.degree==2 { "quadratic" } else { "affine" }
+    let family=if fit.degree==3 { "cubic" } else if fit.degree==2 { "quadratic" } else { "affine" }
+    let kind=if fit.optical { "optical-$family" } else { family }
     let train=std.f64.sqrt(e.sum/e.train.to_f64())
     let check=std.f64.sqrt(e.held/e.checks.to_f64())
     let columns="${i+1},$status,$edges,${g.depth[i]},$kind,${e.train+e.checks},${e.checks},$train,$check,${fit.linear[i]}"

@@ -472,3 +472,7 @@ The [joint CLI diagnostic and development audit](joint-sequences.md#development-
 [Sampling, corrected reports, restart, failure recovery and matched editor captures](joint-sequences.md#local-94--sampling-and-editor-integration) passed the integrated pilot. One rounding-step difference over 2,338,916 samples. Mac and web preserved all 16 photo regions. The focused AppKit probe checks real accessibility roles and actions. VoiceOver and device checks remain distinct and open. Keep both dither regressions open. Rebuild the lint-clean candidate and compare with the pilot before continuing the accuracy work. No push or CI.
 
 Local 94 clean `a42751fd` passed the [integrated rerun](joint-sequences.md#local-94--clean-integrated-rerun). All four masters matched the pilot byte for byte. Continue the [dither investigation](joint-sequences.md#local-95--dither-investigation) on development data only. Keep the two 0.5 failures open.
+
+## Local 95 · Shared camera
+
+[All nine development lights](joint-sequences.md#local-95--measured-development-result) passed the external checks. One RMS was 0.000067 px higher than the previous joint solution. 309 tests, no lint findings, matched reports and masters, no CI. The [60-light replay](joint-sequences.md#local-96--long-sequence-regression-before-repair) produced identical Mac and CLI output but missed interaction and memory targets. Next bound pixel combination and repeat both sizes, then freeze for independent verification.

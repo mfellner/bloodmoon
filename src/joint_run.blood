@@ -3,7 +3,7 @@ namespace bloodmoon
 // Only catalogs survive between detector reads. No identity transform
 // is published for a light waiting for an indirect path.
 @derive(Copy)
-priv enum JointPhase { Links, Tracks, Linear, Coordinates, Reverse, Select, Ready }
+priv enum JointPhase { Links, Tracks, Linear, Coordinates, Reverse, Select, Camera, Project, ProjectCubic, Ready }
 
 priv struct JointRun {
     g:FieldGraph=FieldGraph {}
@@ -12,6 +12,9 @@ priv struct JointRun {
     positions:Vec<FieldMap>=[]
     curve:JointFit=JointFit {}
     fit:JointFit=JointFit {}
+    camera:CameraFit=CameraFit {}
+    maps:CameraMaps=CameraMaps {}
+    lower:f64=0.0
 }
 
 priv fn joint_turn(mut j:JointRun) -> bool fails {Problem} {
@@ -20,7 +23,9 @@ priv fn joint_turn(mut j:JointRun) -> bool fails {Problem} {
         .Links=>{ if link_step(mut j.g)? { j.phase=.Tracks } }
         .Tracks=>{ field_tracks(mut j.g)?;j.phase=.Linear }
         .Linear=>{
-            j.linear=fit_network(j.g,shared_positions(j.g,3)?,1)?
+            let affine=shared_positions(j.g,3)?
+            j.linear=fit_network(j.g,affine,1)?
+            j.camera=camera_start(j.g,affine)
             j.phase=.Coordinates
         }
         .Coordinates=>{
@@ -36,7 +41,37 @@ priv fn joint_turn(mut j:JointRun) -> bool fails {Problem} {
             let curve=std.mem.replace(mut j.curve,JointFit {})
             j.fit=choose_joint(j.g,j.positions,move linear,move curve)?
             j.positions=[]
-            j.phase=.Ready
+            j.phase=if j.fit.degree==1 { .Ready } else { .Camera }
+        }
+        .Camera=>{
+            match try camera_step(mut j.camera,j.g) {
+                .Ok(done)=>{ if done { j.phase=.Project } }
+                .Err(.Distortion) | .Err(.Registration(_,_))=>{ j.phase=.Ready }
+                .Err(e)=>{ fail e }
+            }
+        }
+        .Project | .ProjectCubic=>{
+            let degree=if j.phase is .Project { 2u64 } else { 3u64 }
+            match try project_camera(mut j.maps,j.camera,j.g,degree) {
+                .Ok(done)=>{
+                    if !done { return false }
+                    let trial=std.mem.replace(mut j.maps.trial,JointFit {})
+                    j.maps=CameraMaps {}
+                    if degree<j.fit.degree {
+                        j.lower=trial.held
+                        j.phase=.ProjectCubic
+                    } else {
+                        if trial.invalid==0 && trial.held<j.fit.held &&
+                           (degree==2 || improves_link(trial.held,j.lower)) {
+                            trial.linear=std.mem.replace(mut j.fit.linear,[])
+                            j.fit=move trial
+                        }
+                        j.phase=.Ready
+                    }
+                }
+                .Err(.Distortion) | .Err(.Registration(_,_))=>{ j.phase=.Ready }
+                .Err(e)=>{ fail e }
+            }
         }
         .Ready=>{}
     }
@@ -73,6 +108,8 @@ priv fn joint_status(j:JointRun,n:u64) -> str {
         .Coordinates=>"Fitting field distortion"
         .Reverse=>"Mapping detector positions"
         .Select | .Ready=>"Checking alignment"
+        .Camera=>"Refining camera distortion · pass ${j.camera.turns+1}"
+        .Project | .ProjectCubic=>"Checking camera fit · light ${std.num.max(2,j.maps.common.len()+1)} of $n"
     }
 }
 
@@ -88,8 +125,13 @@ priv fn joint_progress(j:JointRun,n:u64) -> f32 {
         .Tracks=>0.85
         .Linear=>0.87
         .Coordinates=>0.9
-        .Reverse=>0.93
-        .Select=>0.96
+        .Reverse=>0.91
+        .Select=>0.92
+        .Camera=>0.93+0.04*j.camera.turns.to_f32()/24.0
+        .Project | .ProjectCubic=>{
+            let start=if j.phase is .Project { 0.97f32 } else { 0.985f32 }
+            start+0.015*j.maps.common.len().to_f32()/n.to_f32()
+        }
         .Ready=>1.0
     }
 }

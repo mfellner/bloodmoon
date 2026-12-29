@@ -9,6 +9,7 @@ from astropy.io import fits
 import numpy as np
 
 import field
+import joint_optics
 import omega
 import star_field
 
@@ -126,12 +127,21 @@ def evaluate(cli,paths,shape=(512,512),truth=None):
     assert len(edges)<=3*n
     assert all(e.count('fit')>=24 and e.count('check')>=8 for e in edges.values())
     assert len({r['model'] for r in summary[1:]})==1
-    terms={'affine':3,'quadratic':6,'cubic':10}[summary[1]['model']]
+    selected=summary[1]['model']
+    terms={'affine':3,'quadratic':6,'cubic':10}[selected.removeprefix('optical-')]
     width,height=shape
     affine=dense_solution(links,n,3,width,height)
     solved=dense_solution(links,n,terms,width,height)
     def pooled(data):
         return omega.rms(np.concatenate([m[2] for m in data]))
+    if selected.startswith('optical-'):
+        assert terms in (6,10)
+        candidate=joint_optics.solution(links,n,terms,width,height,design)
+        assert pooled(candidate)<pooled(solved)
+        solved=candidate
+        if terms==10:
+            old=pooled(joint_optics.solution(links,n,6,width,height,design,False))
+            assert pooled(solved)<.95*old and pooled(solved)+.001<old
     for lower in [k for k in (3,6) if k<terms]:
         old=pooled(affine if lower==3 else dense_solution(links,n,lower,width,height))
         assert pooled(solved)<.95*old and pooled(solved)+.001<old

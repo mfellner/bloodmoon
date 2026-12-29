@@ -1,0 +1,247 @@
+namespace bloodmoon
+
+// G is one quadratic displacement from the detector center, in units
+// of half the longer side. A_i maps G(x_i) into the rectified reference.
+// The first pose is fixed. The lens has no affine terms.
+priv struct CameraFit {
+    cx:f64=0.0,cy:f64=0.0,scale:f64=0.0
+    pose:Vec<f64>=[]
+    lens:Vec<f64>=[]
+    turns:u64=0
+}
+
+priv fn camera_start(g:FieldGraph,maps:Vec<FieldMap>) -> CameraFit {
+    let cx=(g.w-1).to_f64()*0.5
+    let cy=(g.h-1).to_f64()*0.5
+    let scale=std.num.max(g.w,g.h).to_f64()*0.5
+    let pose=Vec.with_capacity<f64>(6*maps.len())
+    for m in maps {
+        let q=field_at(m,Point {x:cx,y:cy})
+        pose.push((q.x-cx)/scale);pose.push(m.ux);pose.push(m.uy)
+        pose.push((q.y-cy)/scale);pose.push(m.vx);pose.push(m.vy)
+    }
+    CameraFit {cx,cy,scale,pose:move pose,lens:Vec.filled<f64>(6,0.0)}
+}
+
+priv fn camera_pixel(c:CameraFit,p:Point) -> Point {
+    Point {x:(p.x-c.cx)/c.scale,y:(p.y-c.cy)/c.scale}
+}
+
+priv fn camera_lens(c:CameraFit,p:Point) -> Point {
+    let d=c.lens
+    let x=p.x
+    let y=p.y
+    Point {x:x+(x*x*d[0]+x*y*d[1]+y*y*d[2]),y:y+(x*x*d[3]+x*y*d[4]+y*y*d[5])}
+}
+
+priv fn camera_pose(c:CameraFit,i:u64,p:Point) -> Point {
+    let k=6*i
+    let a=c.pose
+    Point {x:a[k]+p.x*a[k+1]+p.y*a[k+2],y:a[k+3]+p.x*a[k+4]+p.y*a[k+5]}
+}
+
+// In the square enclosing the detector the derivative of G-I is
+// affine. Checking the four corners bounds its norm on the whole square.
+priv fn camera_regular(c:CameraFit) -> bool {
+    let d=c.lens
+    for x in [-1.0f64,1.0] {
+        for y in [-1.0f64,1.0] {
+            let a=2.0*d[0]*x+d[1]*y
+            let b=d[1]*x+2.0*d[2]*y
+            let e=2.0*d[3]*x+d[4]*y
+            let f=d[4]*x+2.0*d[5]*y
+            let norm=a*a+b*b+e*e+f*f
+            if !std.f64.is_finite(norm) || norm>=0.25 { return false }
+        }
+    }
+    for i in 1..c.pose.len()/6 {
+        let k=6*i
+        let det=c.pose[k+1]*c.pose[k+5]-c.pose[k+2]*c.pose[k+4]
+        if !std.f64.is_finite(det) || std.f64.abs(det)<0.25 || std.f64.abs(det)>4.0 { return false }
+    }
+    true
+}
+
+priv fn camera_transfer(c:CameraFit,i:u64,p:Point,reverse:bool) -> Point fails {Problem} {
+    let u=camera_lens(c,camera_pixel(c,p))
+    let target=if reverse {
+        let k=6*i
+        let a=c.pose
+        let det=a[k+1]*a[k+5]-a[k+2]*a[k+4]
+        let x=u.x-a[k]
+        let y=u.y-a[k+3]
+        Point {x:(a[k+5]*x-a[k+2]*y)/det,y:(a[k+1]*y-a[k+4]*x)/det}
+    } else { camera_pose(c,i,u) }
+    // Require convergence even on the extrapolated part of the grid.
+    let z=target
+    for _ in 0..48 {
+        let back=camera_lens(c,z)
+        let err=field_distance(target,back)
+        if !std.f64.is_finite(err) { fail .Distortion }
+        if err<=1.0e-28 { return Point {x:c.cx+c.scale*z.x,y:c.cy+c.scale*z.y} }
+        z.x+=target.x-back.x
+        z.y+=target.y-back.y
+    }
+    fail .Distortion
+}
+
+// The pose part of the normal matrix has exactly the sparsity pattern
+// of the affine joint fit. Six additional columns couple it to the lens.
+priv struct CameraNormal {
+    motion:FieldSystem
+    link:Vec<Vec<f64>>
+    gram:Vec<f64>
+    rhs:Vec<f64>
+}
+
+priv fn camera_noise(c:CameraFit,g:FieldGraph) -> f64 fails {Problem} {
+    let radii:Vec<f64>=[]
+    for edge in g.links {
+        for t in edge.ties {
+            if t.check { continue }
+            let a=camera_pixel(c,g.catalogs[edge.left][t.i.to_u64()])
+            let b=camera_pixel(c,g.catalogs[edge.right][t.j.to_u64()])
+            let x=camera_pose(c,edge.left,camera_lens(c,a))
+            let y=camera_pose(c,edge.right,camera_lens(c,b))
+            let r=std.f64.sqrt(field_distance(x,y))
+            if !std.f64.is_finite(r) { fail .Distortion }
+            radii.push(r)
+        }
+    }
+    if radii.is_empty() { fail .Distortion }
+    // Median radius of an isotropic Gaussian in two dimensions.
+    std.num.max(1.0e-10,median(mut radii)/1.1774100225154747)
+}
+
+priv fn camera_normal(c:CameraFit,g:FieldGraph) -> CameraNormal fails {Problem} {
+    let cut=2.385*camera_noise(c,g)?
+    let s=field_system(g,3)
+    let link:Vec<Vec<f64>>=[]
+    for _ in 0..6 { link.push(Vec.filled<f64>(s.rhs.len(),0.0)) }
+    let gram=Vec.filled<f64>(36,0.0)
+    let rhs=Vec.filled<f64>(6,0.0)
+    let left=Vec.filled<f64>(3,1.0)
+    let right=Vec.filled<f64>(3,1.0)
+    let x=Vec.filled<f64>(3,0.0)
+    let y=Vec.filled<f64>(3,0.0)
+    let jac=Vec.filled<f64>(6,0.0)
+    for k in 0..g.links.len() {
+        let edge=g.links[k]
+        let i=edge.left
+        let j=edge.right
+        for t in edge.ties {
+            if t.check { continue }
+            let a=camera_pixel(c,g.catalogs[i][t.i.to_u64()])
+            let b=camera_pixel(c,g.catalogs[j][t.j.to_u64()])
+            let p=camera_lens(c,a)
+            let q=camera_lens(c,b)
+            let u=camera_pose(c,i,p)
+            let v=camera_pose(c,j,q)
+            let w=1.0/(1.0+field_distance(u,v)/(cut*cut))
+            left[1]=p.x;left[2]=p.y
+            right[1]=q.x;right[2]=q.y
+            x[0]=a.x*a.x;x[1]=a.x*a.y;x[2]=a.y*a.y
+            y[0]=b.x*b.x;y[1]=b.x*b.y;y[2]=b.y*b.y
+            for r in 0..3 {
+                for h in 0..3 {
+                    s.diagonal[j*9+r*3+h]+=w*right[r]*right[h]
+                    if i==0 { continue }
+                    s.diagonal[i*9+r*3+h]+=w*left[r]*left[h]
+                    s.cross[k*9+r*3+h]-=w*left[r]*right[h]
+                }
+            }
+            for axis in 0..2 {
+                let err=if axis==0 { u.x-v.x } else { u.y-v.y }
+                let l=6*i+3*axis
+                let r=6*j+3*axis
+                for h in 0..3 {
+                    jac[h]=c.pose[l+1]*x[h]-c.pose[r+1]*y[h]
+                    jac[h+3]=c.pose[l+2]*x[h]-c.pose[r+2]*y[h]
+                    if i!=0 { s.rhs[l+h]-=w*left[h]*err }
+                    s.rhs[r+h]+=w*right[h]*err
+                }
+                for h in 0..6 {
+                    let z=w*jac[h]
+                    rhs[h]-=z*err
+                    for m in 0..6 { gram[h*6+m]+=z*jac[m] }
+                    for m in 0..3 {
+                        if i!=0 { link[h][l+m]+=z*left[m] }
+                        link[h][r+m]-=z*right[m]
+                    }
+                }
+            }
+        }
+    }
+    factor_system(mut s)?
+    CameraNormal {motion:move s,link:move link,gram:move gram,rhs:move rhs}
+}
+
+// Check the data-only Schur complement first. Regularization must not
+// turn identical pointings or an unobservable direction into a solution.
+priv fn camera_cholesky(gram:Vec<f64>,rhs:Vec<f64>,penalty:f64) -> Vec<f64> fails {Problem} {
+    let a=Vec.filled<f64>(36,0.0)
+    let scale=0.0
+    for i in 0..6 { scale=std.num.max(scale,gram[6*i+i]) }
+    let b=rhs.clone()
+    for i in 0..6 {
+        for j in 0..i+1 {
+            let v=0.5*(gram[i*6+j]+gram[j*6+i])
+            for k in 0..j { v-=a[i*6+k]*a[j*6+k] }
+            if i==j {
+                v+=penalty
+                if !std.f64.is_finite(v) || v<=1.0e-10*std.num.max(1.0,scale) { fail .Distortion }
+                a[i*6+i]=std.f64.sqrt(v)
+            } else { a[i*6+j]=v/a[j*6+j] }
+        }
+        for j in 0..i { b[i]-=b[j]*a[i*6+j] }
+        b[i]/=a[i*6+i]
+    }
+    for k in 0..6 {
+        let i=5-k
+        for j in i+1..6 { b[i]-=b[j]*a[j*6+i] }
+        b[i]/=a[i*6+i]
+    }
+    move b
+}
+
+priv fn camera_column(g:FieldGraph,s:FieldSystem) -> Vec<f64> fails {Problem} {
+    if system_dot(s.rhs,s.rhs)==0.0 { return s.rhs.clone() }
+    solve_system(g,s)?
+}
+
+// One Gauss-Newton step per turn. Eliminate the poses using the same
+// factored blocks for the residual and each of the six derivatives.
+priv fn camera_step(mut c:CameraFit,g:FieldGraph) -> bool fails {Problem} {
+    let s=camera_normal(c,g)?
+    let pose=camera_column(g,s.motion)?
+    let columns:Vec<Vec<f64>>=[]
+    for j in 0..6 {
+        s.motion.rhs=s.link[j].clone()
+        let x=camera_column(g,s.motion)?
+        for i in 0..6 { s.gram[6*i+j]-=system_dot(s.link[i],x) }
+        s.rhs[j]-=system_dot(s.link[j],pose)
+        columns.push(move x)
+    }
+    let _=camera_cholesky(s.gram,s.rhs,0.0)?
+    let penalty=0.08*0.08
+    for i in 0..6 { s.rhs[i]-=penalty*c.lens[i] }
+    let step=camera_cholesky(s.gram,s.rhs,penalty)?
+    let peak=0.0
+    for j in 0..6 {
+        if !std.f64.is_finite(step[j]) { fail .Distortion }
+        c.lens[j]+=step[j]
+        peak=std.num.max(peak,std.f64.abs(step[j]))
+    }
+    for i in 6..pose.len() {
+        let v=pose[i]
+        for j in 0..6 { v-=columns[j][i]*step[j] }
+        if !std.f64.is_finite(v) { fail .Distortion }
+        c.pose[i]+=v
+        peak=std.num.max(peak,std.f64.abs(v))
+    }
+    c.turns+=1
+    if !camera_regular(c) { fail .Distortion }
+    if peak<=1.0e-10 { return true }
+    if c.turns>=24 { fail .Distortion }
+    false
+}

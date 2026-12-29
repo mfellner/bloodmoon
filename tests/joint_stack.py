@@ -62,7 +62,7 @@ def check(cli,paths,work,extra=False,real=False):
     print(work.name,'s',time,'RSS',rss,'pixels',data.size,'unique support',np.unique(count,return_counts=True),
           'different',int((predicted!=data).sum()),flush=True)
     if real:
-        assert summary[1]['model']=='cubic'
+        assert summary[1]['model']=='optical-cubic'
         for index in (0,1):
             inputs=paths.copy()
             inputs[index]=inputs[index].with_name('solved.fit')

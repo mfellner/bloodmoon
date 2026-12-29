@@ -101,3 +101,35 @@ Clean 94f reproduced both development failures on the same stars. In a separate 
 - Evaluate the composed maps `G⁻¹ A_i G` and `G⁻¹ A_i⁻¹ G`. Project each onto the existing polynomial basis on a uniform 21 × 21 grid for direct evaluation. This is a numerical representation of the fitted functions. No grid samples enter star matching or the camera fit. Require projection deviation ≤0.1 px on a 25 × 25 grid, both directions, plus all existing closure and regularity checks.
 - Only challenge an accepted curved fit. Use the same polynomial degree. Require strictly better pooled check RMS than the incumbent, each prior lower-order gain and all maximum, per-edge, fit and check limits. For a cubic also require the original gain over the quadratic representation of the same camera. Reject a folded camera, rank failure, inconsistent or non-improving model without discarding the existing checked solution. Preserve all earlier failure cases and all original affine controls.
 - Compare coefficients through predicted positions to a dense independent rectangular solution to 10⁻⁷ px. Retain the old pair tables byte for byte. Test a known common camera and an inconsistent one. Record wall time, memory, progress, cancellations, byte agreement, original hashes, external per-light changes and unsuccessful runs. Repeat the integrated gate, switch the joint checkpoint identity and keep this local.
+
+### Local 95 · Measured development result
+
+The 95a integrated build (CLI SHA-256 `9040d955ffd38f90d496ddcab5d74ff080fb1c8c2eba2de194577bdd5373dfc7`) passed `make mac-test web-test` with 309 tests and no lint findings. [The independent solution](../tests/joint_optics.py) forms the full rectangular Jacobian with NumPy, checks rank, solves by least squares and uses Newton's method to invert the fitted camera. All predicted grid positions agreed to 10⁻⁷ px in both sequence orders. The four `joint-pairs` tables were byte-identical to 94f. The existing affine controls and all external counts are unchanged.
+
+| Light | 94f RMS | 95a RMS and 95% interval, px | Worst corner change vs better affine p95, px |
+| --- | ---: | --- | ---: |
+| ibcj01u9q | 0.081012 | 0.075918 [0.073025, 0.078730] | −0.026486 |
+| ibcj04jdq | 0.089814 | 0.083877 [0.074508, 0.093490] | −1.909892 |
+| ibcj04jtq | 0.084622 | 0.080680 [0.072649, 0.089355] | −1.986218 |
+| ibcj07e0q | 0.079377 | 0.076268 [0.070756, 0.082126] | −3.192755 |
+| ibcj07elq | 0.079683 | 0.077182 [0.068821, 0.086438] | −3.870637 |
+| ib6v14drq | 0.072610 | 0.070774 [0.068095, 0.073918] | −0.000279 |
+| ib6v17msq | 0.069564 | 0.069338 [0.061466, 0.078342] | −0.046374 |
+| ib6v19bzq | 0.092917 | 0.092625 [0.083447, 0.102483] | −0.184775 |
+| ib6v19deq | 0.089243 | 0.089310 [0.078341, 0.102029] | −0.274228 |
+
+All nine passed the same external geometry test on development data. The two dither failures against affine are resolved here. `ib6v19deq` rose by 0.000067 px relative to the prior joint solution. These estimates have uncertainty. The smallest corner margin on `ib6v14drq` is too small to infer a reliable advantage on new images.
+
+The synthetic bridge, reordered inputs, incompatible fields, repeated RGB and analytic checks passed. Moving every check star by 20 px left the estimated lens and poses identical. Identical poses could not identify a lens. The previous checkpoint replayed in 94f and failed safely in 95a, with no changed checkpoint or tile. All 2,338,916 samples matched the independent calculation exactly. One six-light run took 0.39 s, peak RSS 24,461,312 bytes. Mac offscreen runs at both sizes included pause and cancel in both new phases. The longest cancellation was 19.93 ms. Chrome and emulated mobile WebKit took 32.66 and 32.50 ms. Sixteen matched Setup and overlay photos were pixel-identical. Desktop and mobile reports, sessions, exports, retry and calibrated means passed. These checks cover six different field exposures. See the longer replay below.
+
+### Local 96 · Long sequence regression before repair
+
+[The stress test](../tests/joint_scale.py) repeats the same six public Omega inputs ten times under distinct names. These are repeated pixels for scaling tests only. Use the same software as `tests/star_ui.py`.
+
+```sh
+python3 tests/joint_scale.py "$cli" "$omega_stripped" "$fresh"
+```
+
+The compact 95a trial connected 60 lights with 51,938 directional observations. The CLI took 0.40 s at 24,985,600 bytes peak RSS with six and 5.35 s at 39,288,832 bytes with sixty. The 60-light output matched the offscreen Mac byte for byte. Camera refinement p95 was 5.45 ms, matching 21.07 ms and the slowest cancel 78.26 ms. **Failure** during pixel combination, p95 115.18 ms, maximum 115.66 ms. The rise in raw RSS also exceeds the 10% target. Keep the memory gate open and measure retained registration data separately from output and input manifests.
+
+Keep the same output grid and sample order. Bound work between yields by retaining partial sums and counts. Keep finite contributors only and make partial tiles ineligible for checkpoint publication. Test raw and calibrated means, Weighted, RGB boundaries, changed inputs, replay after interruption, a failure after at least one source, rerun and exact bytes on all clients. Require ≤100 ms p95, ≤500 ms maximum acknowledgement, exact CLI agreement, no abandoned partial output. Compare the same 6 and 60 cases at both sizes and report costs. Preserve the earlier failure. Freeze before testing an independent acquisition.

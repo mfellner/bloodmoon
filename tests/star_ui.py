@@ -31,7 +31,8 @@ def run_trial(exe,folder,paths,method,mode,compact,expected=None):
         label=label.split(' · ')[0].split(' light ')[0].split(' frame ')[0]
         times.setdefault(label,[]).append(int(ns)/1e6)
     assert len(times['Total'])==1
-    detect=['Finding stars','Matching stars','Fitting field distortion'] if method=='joint-field' else ['Registering']
+    detect=['Finding stars','Matching stars','Fitting field distortion',
+            'Refining camera distortion','Checking camera fit'] if method=='joint-field' else ['Registering']
     for phase in detect+['Combining pixels']:
         assert len(times['Cancel '+phase])==1
     for label,values in times.items():

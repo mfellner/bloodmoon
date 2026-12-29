@@ -1,0 +1,64 @@
+namespace bloodmoon
+
+// Project a fitted camera function into the existing direct sampler.
+// These nodes describe the function only. They are never observations
+// for estimating a pose, a lens, a check error or a stellar position.
+priv fn camera_projection(c:CameraFit,g:FieldGraph,i:u64,degree:u64,reverse:bool) -> FieldMap fails {Problem} {
+    let rows:Vec<Vec<f64>>=[]
+    let w=g.w.to_f64()
+    let h=g.h.to_f64()
+    for r in 0..21 {
+        for col in 0..21 {
+            let p=Point {x:(col*(g.w-1)).to_f64()/20.0,y:(r*(g.h-1)).to_f64()/20.0}
+            let q=camera_transfer(c,i,p,reverse)?
+            let x=p.x/w
+            let y=p.y/h
+            if degree==3 {
+                rows.push([1.0,x,y,x*x,x*y,y*y,x*x*x,x*x*y,x*y*y,y*y*y,q.x,q.y])
+            } else {
+                rows.push([1.0,x,y,x*x,x*y,y*y,q.x,q.y])
+            }
+        }
+    }
+    sampling_polynomial(rows,w,h,degree,i)?
+}
+
+priv fn camera_accuracy(c:CameraFit,g:FieldGraph,i:u64,m:FieldMap,reverse:bool) -> bool fails {Problem} {
+    if !regular_field(m,g.w,g.h) { return false }
+    for r in 0..25 {
+        for col in 0..25 {
+            let p=Point {x:(col*(g.w-1)).to_f64()/24.0,y:(r*(g.h-1)).to_f64()/24.0}
+            let dist=field_distance(field_at(m,p),camera_transfer(c,i,p,reverse)?)
+            if !std.f64.is_finite(dist) || dist>0.01 { return false }
+        }
+    }
+    true
+}
+
+priv struct CameraMaps {
+    common:Vec<FieldMap>=[]
+    trial:JointFit=JointFit {}
+}
+
+// One light at a time, in both directions. The original, already
+// checked result survives a projection failure or an inconclusive fit.
+priv fn project_camera(mut maps:CameraMaps,c:CameraFit,g:FieldGraph,degree:u64) -> bool fails {Problem} {
+    let n=g.catalogs.len()
+    if maps.common.is_empty() {
+        maps.common.push(FieldMap {ux:1.0,vy:1.0})
+        maps.trial=JointFit {degree,optical:true,errors:Vec.filled<LinkErrors>(n,LinkErrors {})}
+        maps.trial.maps.push(FieldMap {ux:1.0,vy:1.0})
+    }
+    let i=maps.common.len()
+    let a=camera_projection(c,g,i,degree,false)?
+    let b=camera_projection(c,g,i,degree,true)?
+    if maps.trial.invalid==0 && (!camera_accuracy(c,g,i,a,false)? ||
+        !camera_accuracy(c,g,i,b,true)? || !round_trip_field(a,b,g.w,g.h)) {
+        maps.trial.invalid=i+1
+    }
+    maps.common.push(move a)
+    maps.trial.maps.push(move b)
+    if maps.common.len()<n { return false }
+    validate_network(g,maps.common,mut maps.trial)?
+    true
+}

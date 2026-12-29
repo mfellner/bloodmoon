@@ -255,7 +255,9 @@ Read `status` and `depth` first. A `matched` light shares stars directly with th
 
 Each output row maps the original reference grid to one detector. Multiply coefficients for each of `u` and `v` by `1, x, y, x², xy, y², x³, x²y, xy², y³` using the suffixes in the header. Unused coefficients are zero. Pixel centers start at zero. This is a relative alignment only. Existing sky coordinates play no part in the fit.
 
-Each link needs at least 32 unambiguous stars spread across the image. With more than six lights the search considers the reference and the two previous lights for each exposure. A disconnected or inconsistent set stops the report before the first row. Inspect the indicated light, move a bridging exposure next to it, choose a reference with more overlap or exclude the problem light and retry. The [development comparison](../tracking/joint-sequences.md) found small corner regressions on two dithers. Inspect independent stars near the edges for precision work.
+Each link needs at least 32 unambiguous stars spread across the image. With more than six lights the search considers the reference and the two previous lights for each exposure. A disconnected or inconsistent set stops the report before the first row. Inspect the indicated light, move a bridging exposure next to it, choose a reference with more overlap or exclude the problem light and retry. Inspect independent stars near the edges for precision work.
+
+An `optical-quadratic` or `optical-cubic` model uses one distortion correction for the camera with separate shifts, rotations and scale for each light. Blood Moon keeps the original joint model when the shared correction cannot be measured or fails to improve the check stars. See the [development measurements](../tracking/joint-sequences.md#local-95--measured-development-result). Use a fresh checkpoint after updating from an earlier Joint stars build.
 
 Use the report to check the connections before stacking. `--joint-field` is available with `stack`, `calibrate` and `resume`. The last two examples use one matching dark. `joint-pairs` accepts lights alone. For calibrated links use separately calibrated light files.
 
