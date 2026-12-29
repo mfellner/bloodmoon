@@ -58,3 +58,39 @@ The original five sampling controls with both coordinate sets reproduce the loss
 Development failure test. Require unity and linear response, symmetric support and integer interpolation to 3 × 10⁻¹⁵ in double precision. Check the same WCS and Siril intervals and width and flux limits on the combined nine **development** pairs. Use the same covered stars, radii, detection masks, moment and FWHM measurements throughout. Vary only the resampler. First compare the seven controls above, then apply the same symmetric central corrections at the midpoint to the fourth and sixth order centered derivative, local spline, eight-point and Lanczos controls.
 
 Before analytic-source measurements, integrate a normalized circular Gaussian over each pixel, offset by subpixel phases on both axes with σ of 0.6, 0.9, 1.3 and 1.8 pixels. Use a constant negative background. Measure aperture bias relative to the true reference, peak undershoot, centroid and total flux. Require |median aperture error| ≤1% at each width, worst full centroid error ≤0.05 pixel, negative lobes no deeper than 2% of the actual peak in the two-frame mean and total flux within 10⁻⁵. Compare exact aperture-noise amplification including covariance for independent white and spatially correlated inputs. Propagate each circular aperture back onto its original pixels. Report that error even if sky MAD improves. Do not select a method with greater median aperture-noise variance at fixed signal than the local spline without further independent evidence.
+
+### Eight-sample interpolation
+
+[Phase controls](../tests/phase_stars.py) used 512 scrambled Sobol samples with seed 42 plus four edge and midpoint cases. [The comparison](../tests/sampling_controls.py) covered these four pairs and the five Omega Centauri development pairs. No reserved file contributed to selection. Use the same CLI for the maps, an existing development comparison directory (`TUC`), stripped Omega Centauri development images (`OMEGA`), and the first Omega Centauri Siril development trial (`DITHER`). Use new paths for results. Only the coefficient derivation needs mpmath 1.3.0.
+
+```sh
+python3 tests/phase_stars.py phase.json
+python3 tests/sampling_controls.py "$CLI" "$TUC" "$OMEGA" "$DITHER" local
+for family in initial refined
+do
+  python3 tests/phase_stars.py "$family.json" --family "$family"
+  python3 tests/sampling_controls.py "$CLI" "$TUC" "$OMEGA" "$DITHER" "$family" --screen "$family.json"
+done
+python3 tests/passband.py --print
+```
+
+- None of the first 12 controls passed the nine development cases. The quartic correction improved the sky statistic but broadened the first pair by 2.75%. Nine methods increased white or correlated aperture variance compared with the six-tap baseline. Three also produced negative lobes beyond 2%.
+- Solve instead for a fractional delay at phase t with offsets −3 through +4. Minimize the integrated squared shift error from DC to 85% of Nyquist (averaged over the band) plus 1/8 of the squared distance from linear interpolation. Constrain the zeroth, first and second moments to 1, t and t². This gives a symmetric shift response and an exact sample on the grid. The [Blood implementation](../src/passband.blood) uses even and odd polynomials derived from this system. It computes the weights once per axis and projected pixel. Replicate neighbors outside the input after the coverage check. Tiled reads include three preceding and four following rows. Retain the old kernel for Solved field.
+- In the initial sweep, 20 of 48 constrained candidates met all analytic limits. None passed all nine image cases. The best missed the first Siril interval. The second sweep fixed support at eight samples, checked 24 candidates including repeats and kept 10 passing all development screens. We chose `r4_85_8_2_linear` for the smallest worst width change (2.94% sharper), low ringing, aperture variance and bias. The 2% broadening limit and all other gates stayed fixed. Selection on these data is a source of optimism.
+- On the analytic stars, peak undershoot fell from 1.511% to 0.807%. The largest absolute median aperture bias over the four widths was 0.235%. Against two independent unresampled inputs with the same aperture, median aperture variance ratios changed from 0.988263 to 0.981867 for white noise and from 1.000674 to 0.994507 for noise correlated by a σ 0.7 px Gaussian. The full transpose check reproduced the aperture integral within 10⁻¹⁴. These models do not include readout defects, signal-dependent Poisson noise or source blending.
+- [Direct matrix inversion](../tests/passband.py) compared with independent 75-digit derivation and the checked-in coefficients at 65,537 phases. Maximum weight error 8.89 × 10⁻¹⁶ or less. All three moment errors ≤5 × 10⁻¹⁶. The old CLI failed the one-step oracle and the eight-tap impulse test. New local binary SHA-256 `9203b519ed6792cf8833160295c71adbf776a9bce98b202592d46a10b483c490`. Of 9,253,764 pixels on both development sets, one differed by one float32 step. All others agreed exactly. Uncovered pixels were exact.
+
+| Pair | Flux ratio | FWHM WCS → Blood | SNR vs WCS | SNR vs Siril |
+| --- | ---: | --- | --- | --- |
+| 1 | 1.004950 | 1.4796 → 1.4363 | −0.007 to 0.254 | −0.244 to 0.077 |
+| 2 | 1.005218 | 1.4024 → 1.3800 | −0.016 to 0.195 | −0.368 to 0.026 |
+| 3 | 1.003494 | 1.4169 → 1.3920 | 0.100 to 0.488 | −0.169 to 0.225 |
+| 4 | 1.004499 | 1.3821 → 1.3681 | 0.042 to 0.287 | −0.228 to 0.149 |
+
+The 47 Tucanae **development command still exited 1**, for geometry on pairs 1 and 4. Every image-quality gate passed. No change to stellar positions or model selection. Median aperture bias increased on these four pairs and stayed within 1%. The five Omega Centauri development ratios range from 0.993279 to 1.002578. Their intervals against the sky spline all include zero. The dither interval against Siril is −0.197 to 0.127 and against affine is −0.107 to 0.002. The latter is especially close to failure. The first 47 Tucanae timings with eight taps (0.07–0.08 s vs 0.05 s previously) overlap other local jobs. Repeat the cost comparison in isolation.
+
+The first Wasm build failed until the shared unit was listed in `web/build.sh`. The integrated rerun passed `make mac-test web-test` and 300 Blood tests. Both previous checkpoint keys were rejected with every file intact. Calibrated means, reports, session restoration, cancel and retry, undo, bad light and FITS reopen matched the CLI. Mac headless cancel handling took 2.68–3.56 ms during registration and 5.98–10.79 ms during combination. Browser cancellations took 30.31 and 29.36 ms locally.
+
+### Validation commitment
+
+Freeze this sampler, detector, geometry and measurement code. The sampling candidate passes the development screens and merits a separate test. Run the reserved 11 products once for the six comparisons and the non-overlap control. Also rerun the six reused Omega Centauri pairs and report those separately. Keep the two development geometry failures open even if the new exposures pass. Joint fitting will require additional independent exposures.

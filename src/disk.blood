@@ -206,7 +206,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     let checkpoints = !d.cp.path.is_empty()
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
-    if d.align is .StarField { key.push("/spline6-64") }
+    if d.align is .StarField { key.push("/band85-8-64") }
     else if d.align is .Field { key.push("/cubic64") }
     else if aligned { key.push("/bilinear64-strict") }
     if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty()) {

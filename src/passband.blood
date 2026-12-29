@@ -1,0 +1,77 @@
+namespace bloodmoon
+
+// Eight-tap fractional delay for Star patterns. The taps minimize the
+// integrated squared shift error up to 0.85 Nyquist, with a penalty of
+// 1/8 on squared distance from linear interpolation. Constrain the first
+// three moments to preserve constant, ramp and quadratic signals.
+// tests/passband.py derives these coefficients from the constrained
+// system and verifies them against a separate solve at 65,537 phases.
+@derive(Copy)
+priv struct PhaseWeights { a:f64,b:f64,c:f64,d:f64,e:f64,f:f64,g:f64,h:f64 }
+
+priv fn phase_poly(x:f64,a:f64,b:f64,c:f64,d:f64,e:f64,f:f64,g:f64,h:f64) -> f64 {
+    a+x*(b+x*(c+x*(d+x*(e+x*(f+x*(g+x*h))))))
+}
+
+priv fn phase_weights(t:f64) -> PhaseWeights {
+    // Paired left/right taps share even and odd polynomials. Multiplying
+    // by t(1-t) makes the six outer taps vanish exactly on pixel centers.
+    let z=2.0*t-1.0
+    let x=z*z
+    let s=t*(1.0-t)
+    let a0=phase_poly(x,-0.09270835933956958,0.017836501106651945,
+        -0.0011362142237149107,3.4165877881845176e-05,-6.179866374503483e-07,
+        7.560155066354977e-09,-6.71172463311945e-11,4.443075696446061e-13)
+    let a1=phase_poly(x,-0.02415665394095096,0.0008051291098826128,
+        2.3746062037102783e-05,-1.5296448308050651e-06,3.3882322796283275e-08,
+        -4.456123203404531e-10,4.038212736457777e-12,-2.6620747855273015e-14)
+    let b0=phase_poly(x,0.32880913350533847,-0.06086042756665807,
+        0.0034146347508766163,-9.731453712516848e-05,1.7094933339942832e-06,
+        -2.0536138480031545e-08,1.8008668317334617e-10,-1.1818536524919466e-12)
+    let b1=phase_poly(x,0.019995209793609244,0.0031447594134300875,
+        -0.00024794949241263483,7.514331337119374e-06,-1.3115984860674804e-07,
+        1.5270104900427615e-09,-1.284191460988563e-11,8.053872275914445e-14)
+    let c0=phase_poly(x,-0.680177244478598,0.07556227606006252,
+        -0.0034266189103403853,8.694834408443436e-05,-1.4205601772807602e-06,
+        1.6247485041964764e-08,-1.3755657153287146e-10,8.797155396082029e-13)
+    let c1=phase_poly(x,0.14632393443577732,-0.016279845745508347,
+        0.0006955067162659669,-1.6366009623583328e-05,2.47418970319643e-07,
+        -2.6234414183963978e-09,2.065830583446773e-11,-1.2347970911194655e-13)
+    let a=s*(a0+z*a1)
+    let b=s*(b0+z*b1)
+    let c=s*(c0+z*c1)
+    let f=s*(c0-z*c1)
+    let g=s*(b0-z*b1)
+    let h=s*(a0-z*a1)
+    let d=1.0-t-4.0*a-3.0*b-2.0*c+f+2.0*g+3.0*h
+    let e=t+3.0*a+2.0*b+c-2.0*f-3.0*g-4.0*h
+    PhaseWeights {a,b,c,d,e,f,g,h}
+}
+
+priv fn phase_row(f:Frame,base:u64,x:u64,k:PhaseWeights) -> f64 {
+    let last=f.w-1
+    k.a*f.data[base+std.num.max(x,3)-3].to_f64()+
+        k.b*f.data[base+std.num.max(x,2)-2].to_f64()+
+        k.c*f.data[base+std.num.max(x,1)-1].to_f64()+
+        k.d*f.data[base+x].to_f64()+
+        k.e*f.data[base+std.num.min(last,x+1)].to_f64()+
+        k.f*f.data[base+std.num.min(last,x+2)].to_f64()+
+        k.g*f.data[base+std.num.min(last,x+3)].to_f64()+
+        k.h*f.data[base+std.num.min(last,x+4)].to_f64()
+}
+
+priv fn phase_sample(f:Frame,c:u64,x:u64,y:u64,u:f64,v:f64) -> f32 {
+    let k=phase_weights(u)
+    let z=phase_weights(v)
+    let base=c*f.h
+    let last=f.h-1
+    let a=phase_row(f,(base+std.num.max(y,3)-3)*f.w,x,k)
+    let b=phase_row(f,(base+std.num.max(y,2)-2)*f.w,x,k)
+    let left=phase_row(f,(base+std.num.max(y,1)-1)*f.w,x,k)
+    let d=phase_row(f,(base+y)*f.w,x,k)
+    let e=phase_row(f,(base+std.num.min(last,y+1))*f.w,x,k)
+    let right=phase_row(f,(base+std.num.min(last,y+2))*f.w,x,k)
+    let g=phase_row(f,(base+std.num.min(last,y+3))*f.w,x,k)
+    let h=phase_row(f,(base+std.num.min(last,y+4))*f.w,x,k)
+    (z.a*a+z.b*b+z.c*left+z.d*d+z.e*e+z.f*right+z.g*g+z.h*h).to_f32()
+}

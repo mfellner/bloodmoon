@@ -240,7 +240,7 @@ bloodmoon registration star-field --roles=LLD reference.fit light02.fit dark.fit
 bloodmoon calibrate LLD mean master.fit --star-field reference.fit light02.fit dark.fit
 ```
 
-The reference sets the output grid. Only its existing sky coordinates can carry over. A new light needs a good match to that reference even if it matches another light. Star patterns uses six samples per axis to interpolate between pixel centers. Values stay in floating point. Very sharp edges can have small negative lobes. This mode does not support Drizzle. Start a fresh checkpoint if you change alignment or used the earlier four-sample Star patterns build. Your saved observing list still opens. Changing a calibration frame or estimator can change the matches.
+The reference sets the output grid. Only its existing sky coordinates can carry over. A new light needs a good match to that reference even if it matches another light. Star patterns uses eight samples per axis to interpolate between pixel centers. Values stay in floating point. Very sharp edges can have small negative lobes. This mode does not support Drizzle. Start a fresh checkpoint if you change alignment or used an earlier four- or six-sample Star patterns build. Your saved observing list still opens. Changing a calibration frame or estimator can change the matches.
 
 ### Check distortion between solved exposures
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from astropy.io import fits
 import numpy as np
-from scipy import ndimage
+from functools import lru_cache
 
 import field
 import field_sampling as base
@@ -19,7 +19,68 @@ TAPS={'compact':3,'quartic':2,'sixth':3,'cubic6':3,'cardinal8':4,'lanczos4':4,'l
       'd4mid':3,'d6mid':4,'compactmid':3,'cardinalmid':4,'lanczosmid':4}
 
 
+@lru_cache(maxsize=256)
+def matrices(radius,band,ridge,degree):
+    x=np.arange(1-radius,radius+1)
+    # Integrated squared error on [-pi*band,pi*band]. A ridge toward
+    # a continuous local interpolator limits variance above the passband.
+    h=np.sinc(band*(x[:,None]-x[None,:]))+ridge*np.eye(len(x))
+    powers=np.vander(x-.5,degree+1,increasing=True)
+    s=np.linalg.inv(h)
+    g=s@powers
+    fix=g@np.linalg.inv(powers.T@g)
+    return x,s-fix@g.T,fix
+
+
+def filter_weights(t,spec):
+    radius,band,ridge,degree,prior=spec
+    x,g,f=matrices(radius,band,ridge,degree)
+    left=t.reshape(-1)<=.5
+    t=np.minimum(t,1-t).reshape(-1,1)
+    target=np.sinc((t-x)*band)
+    if prior=='linear':
+        target[:,radius-1]+=ridge*(1-t[:,0])
+        target[:,radius]+=ridge*t[:,0]
+    else:
+        target[:,radius-3:radius+3]+=ridge*base.weights(t,prior)
+    moments=np.vander(t[:,0]-.5,degree+1,increasing=True)
+    raw=target@g.T+moments@f.T
+    # Remove roundoff at the two central taps.
+    error=t[:,0]-(raw*x).sum(axis=1)
+    raw[:,radius-1]+=1-raw.sum(axis=1)-error
+    raw[:,radius]+=error
+    raw[t[:,0]==0]=np.eye(2*radius)[radius-1]
+    mid=t[:,0]==.5
+    raw[mid]=.5*(raw[mid]+raw[mid,::-1])
+    raw[~left]=raw[~left,::-1]
+    return raw
+
+
+def candidates(family):
+    if family=='initial':
+        return {f'r{n}_{int(b*100)}_{int(1/r)}_{d}_{p}':(n,b,r,d,p)
+                for n in (4,5,6) for b in (2/3,.8) for r in (.0625,.25)
+                for d in (1,2) for p in ('linear','keys')}
+    assert family=='refined'
+    return {f'r4_{int(b*100)}_{int(1/r)}_{d}_linear':(4,b,r,d,'linear')
+            for b in (.75,.8,.85,.9) for r in (.03125,.0625,.125) for d in (2,3)}
+
+
+BANDS={}
+
+
+def add_bands(params):
+    global LOCAL
+    BANDS.clear()
+    BANDS.update(params)
+    TAPS.update({k:v[0] for k,v in params.items()})
+    LOCAL=('compact',*BANDS)
+
+
 def weights(t,method):
+    if method in BANDS:
+        return filter_weights(t,BANDS[method])
+
     t=np.asarray(t,dtype='f8').reshape(-1,1)
     n=TAPS[method]
     k=np.arange(1-n,n+1)
@@ -162,7 +223,12 @@ def main():
     arg=argparse.ArgumentParser(description=__doc__)
     for key in ('cli','tucanae','omega','dither','out'):
         arg.add_argument(key,type=Path)
+    arg.add_argument('--screen',type=Path,help='Analytic phase_stars.py results for one filter family')
     a=arg.parse_args()
+    if a.screen:
+        data=json.loads(a.screen.read_text())
+        options=candidates(data['family'])
+        add_bands({k:v for k,v in options.items() if not data['metrics'][k]['failures']})
     invariants()
     a.out.mkdir()
     tests=[(a.tucanae/str(j),p[:2],a.tucanae/str(j)/'0')

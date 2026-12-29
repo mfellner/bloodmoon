@@ -9,6 +9,7 @@ from astropy.io import fits
 from astropy.wcs import WCS,FITSFixedWarning
 import numpy as np
 from scipy import ndimage
+import passband
 
 import field
 import field_stack
@@ -21,6 +22,8 @@ OFFSETS=np.arange(-2,4)
 
 def weights(t,method):
     t=np.asarray(t,dtype='f8').reshape(-1,1)
+    if method=='passband':
+        return passband.weights(t)
     if method=='lanczos':
         delta=t-OFFSETS
         w=np.sinc(delta)*np.sinc(delta/3)
@@ -57,12 +60,14 @@ def sample(data,uv,method):
     assert u.min()>=3 and v.min()>=3 and max(u.max(),v.max())<=1010
     if method=='spline':
         return ndimage.map_coordinates(data.astype('f8'),[v,u],order=3,mode='nearest')
+    offsets=np.arange(-3,5) if method=='passband' else OFFSETS
+    assert u.max()+offsets[-1]<data.shape[1] and v.max()+offsets[-1]<data.shape[0]
     out=np.empty(len(u))
     for k in range(0,len(u),32768):
         sl=slice(k,k+32768)
         x,y=u[sl].astype(int),v[sl].astype(int)
-        ix=x[:,None]+OFFSETS
-        iy=y[:,None]+OFFSETS
+        ix=x[:,None]+offsets
+        iy=y[:,None]+offsets
         values=data[iy[:,:,None],ix[:,None,:]]
         a=weights(u[sl]-x,method)
         b=weights(v[sl]-y,method)
@@ -108,7 +113,7 @@ def trial(cli,root,pair,folder,op,comparison):
     native=fits.getdata(target)
     fields={}
     for geometry,where in maps.items():
-        for method in (*LOCAL,'spline'):
+        for method in (*LOCAL,'passband','spline'):
             shifted=sample(src,where,method)
             values=(raw.ravel()[samples].astype('f8')+shifted)*.5
             if geometry=='stars' and method==op:
@@ -153,7 +158,7 @@ def main():
     for key in ('cli','observations','work'):
         arg.add_argument(key,type=Path)
     arg.add_argument('--compare',type=Path,help='Optional single development dither from field_siril.py --mode stars')
-    arg.add_argument('--sampler',choices=LOCAL,default='compact')
+    arg.add_argument('--sampler',choices=(*LOCAL,'passband'),default='passband')
     a=arg.parse_args()
     formulas()
     cli=a.cli.resolve(strict=True)

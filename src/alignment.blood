@@ -5,13 +5,13 @@ pub struct Point { x: f64, y: f64 }
 
 // The linear part is a complex product, which gives one rotation and uniform
 // scale without introducing shear. Map output pixel centers to input centers.
-pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0, score: f64 = 0.0, field: Option<FieldMap> = .None, spline:bool=false }
+pub struct Transform { a: f64 = 1.0, b: f64 = 0.0, dx: f64 = 0.0, dy: f64 = 0.0, score: f64 = 0.0, field: Option<FieldMap> = .None, filtered:bool=false }
 
 @derive(Copy, Eq)
-priv enum SampleKernel { Linear, CatmullRom, LocalSpline }
+priv enum SampleKernel { Linear, CatmullRom, Passband }
 
 priv fn sampling(t:Transform) -> SampleKernel {
-    if t.field.is_none() { .Linear } else if t.spline { .LocalSpline } else { .CatmullRom }
+    if t.field.is_none() { .Linear } else if t.filtered { .Passband } else { .CatmullRom }
 }
 
 priv fn project(t: Transform, p: Point) -> Point {
@@ -213,27 +213,6 @@ priv fn cubic_row(f:Frame,base:u64,x:u64,t:f64) -> f64 {
         f.data[base+right].to_f64(),f.data[base+end].to_f64(),t)
 }
 
-// Interpolate c..d through six samples a..f. Estimate the b and e
-// derivatives by centered differences. The second derivatives of the
-// three neighboring cubics must agree at c and d. Solve the resulting
-// 2 by 2 system for their slopes. Keep both axes in float64.
-priv fn local_spline(a:f64,b:f64,c:f64,d:f64,e:f64,f:f64,x:f64) -> f64 {
-    let l=3.0*(d-b)-0.5*(c-a)
-    let r=3.0*(e-c)-0.5*(f-d)
-    let m=(4.0*l-r)/15.0
-    let n=(4.0*r-l)/15.0
-    let v=d-c
-    c+x*(m+x*(3.0*v-2.0*m-n+x*(m+n-2.0*v)))
-}
-
-priv fn spline_row(f:Frame,base:u64,x:u64,t:f64) -> f64 {
-    let last=f.w-1
-    return local_spline(
-        f.data[base+std.num.max(x,2)-2].to_f64(),f.data[base+std.num.max(x,1)-1].to_f64(),
-        f.data[base+x].to_f64(),f.data[base+std.num.min(last,x+1)].to_f64(),
-        f.data[base+std.num.min(last,x+2)].to_f64(),f.data[base+std.num.min(last,x+3)].to_f64(),t)
-}
-
 priv fn sample_at(f: Frame, c: u64, p: Point, kernel:SampleKernel=.Linear) -> Option<f32> {
     let right = (f.w-1).to_f64()
     let bottom = (f.h-1).to_f64()
@@ -251,16 +230,8 @@ priv fn sample_at(f: Frame, c: u64, p: Point, kernel:SampleKernel=.Linear) -> Op
     let v = sy-y0.to_f64()
     let top = (c*f.h+y0)*f.w
     let bot = (c*f.h+y1)*f.w
-    if kernel==.LocalSpline {
-        let w=f.w
-        let base=c*f.h
-        let a=(base+std.num.max(y0,2)-2)*w
-        let b=(base+std.num.max(y0,1)-1)*w
-        let e=(base+std.num.min(f.h-1,y0+2))*w
-        let last=(base+std.num.min(f.h-1,y0+3))*w
-        let value=local_spline(spline_row(f,a,x0,u),spline_row(f,b,x0,u),
-            spline_row(f,top,x0,u),spline_row(f,bot,x0,u),
-            spline_row(f,e,x0,u),spline_row(f,last,x0,u),v).to_f32()
+    if kernel==.Passband {
+        let value=phase_sample(f,c,x0,y0,u,v)
         if std.f32.is_finite(value) { return .Some(value) }
     } else if kernel==.CatmullRom {
         let start=(c*f.h+std.num.max(y0,1)-1)*f.w

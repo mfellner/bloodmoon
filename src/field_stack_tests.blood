@@ -114,7 +114,7 @@ test "star patterns recovery keeps the reference and identifies the failed light
     }
 }
 
-test "local spline has symmetric unit response, signed lobes and linear precision" {
+test "passband has symmetric unit response, signed lobes and linear precision" {
     let a=blank(17,15,3)
     let plane=a.w*a.h
     for i in 0..a.data.len() {
@@ -126,10 +126,10 @@ test "local spline has symmetric unit response, signed lobes and linear precisio
             for x in 0..a.w {
                 let p=Point {x:x.to_f64(),y:y.to_f64()}
                 let v=a.data[k*plane+y*a.w+x]
-                assert sample_at(a,k,p,.LocalSpline)==.Some(v)
-                if x>=2 && x+3<a.w && y>=2 && y+3<a.h {
+                assert sample_at(a,k,p,.Passband)==.Some(v)
+                if x>=3 && x+4<a.w && y>=3 && y+4<a.h {
                     let q=Point {x:p.x+0.125,y:p.y+0.75}
-                    assert sample_at(a,k,q,.LocalSpline)==.Some(v+4.125)
+                    assert sample_at(a,k,q,.Passband)==.Some(v+4.125)
                 }
             }
         }
@@ -140,26 +140,28 @@ test "local spline has symmetric unit response, signed lobes and linear precisio
     let sum=0.0
     for x in 0..12 {
         let p=Point {x:x.to_f64()+0.5,y:6.0}
-        let v=sample_at(b,0,p,.LocalSpline) ?? -1000.0
+        let v=sample_at(b,0,p,.Passband) ?? -1000.0
         values.push(v)
         sum+=v.to_f64()
     }
     for i in 0..6 { assert values[i]==values[11-i] }
     assert std.f64.abs(sum-1.0)<1.0e-6
-    assert values[3]>0.0 && values[4]<0.0 && values[5]>0.5
+    assert values[2]<0.0 && values[3]>0.0 && values[4]<0.0 && values[5]>0.5
+    assert std.f32.abs(values[2]+0.02317709)<1.0e-7
+    assert std.f32.abs(values[5]-0.61101912)<1.0e-7
     let top=std.f32.from_bits(0x7f7fffff)
     b.data[84]=top
     b.data[85]=top
-    assert sample_at(b,0,Point {x:6.5,y:6.0},.LocalSpline)==.Some(top)
-    assert sample_at(b,0,Point {x:12.000002,y:6.0},.LocalSpline).is_none()
-    assert sample_at(b,0,Point {x:12.0000001,y:6.0},.LocalSpline)==.Some(0.0)
+    assert sample_at(b,0,Point {x:6.5,y:6.0},.Passband)==.Some(top)
+    assert sample_at(b,0,Point {x:12.000002,y:6.0},.Passband).is_none()
+    assert sample_at(b,0,Point {x:12.0000001,y:6.0},.Passband)==.Some(0.0)
 }
 
-test "local spline tiles use the complete six row support across short bands" {
+test "passband tiles use the complete eight row support across short bands" {
     let a=FitsLayout {w:31,h:43,planes:1,at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
     let f=blank(31,43,1)
     for i in 0..f.data.len() { f.data[i]=((i*i+17*i)%149).to_f32()-85.25 }
-    let t=Transform {field:.Some(FieldMap {ux:1.0,u0:0.375,vx:0.25,vxx:-0.008,vy:1.0,v0:-1.375}),spline:true}
+    let t=Transform {field:.Some(FieldMap {ux:1.0,u0:0.375,vx:0.25,vxx:-0.008,vy:1.0,v0:-1.375}),filtered:true}
     for y in 0..f.h {
         let off=y*f.w
         let (first,n)=row_window(a,off,f.w,t)
@@ -177,7 +179,7 @@ test "field bands honor only the field map across partial rows and empty overlap
     let a=FitsLayout {w:31,h:43,planes:1,at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
     let f=blank(a.w,a.h,1)
     for i in 0..f.data.len() { f.data[i]=((i*i+17*i)%149).to_f32()-85.25 }
-    for spline in [false,true] {
+    for filtered in [false,true] {
         for m in [
             FieldMap {ux:1.0,vx:0.5},
             FieldMap {u0:0.25,ux:0.975,v0:-2.1,vy:1.05,vx:0.5,vxx:-0.018,vxy:0.003,vyy:-0.002},
@@ -185,7 +187,7 @@ test "field bands honor only the field map across partial rows and empty overlap
             FieldMap {ux:1.0,vy:1.0,v0:100.0},
             FieldMap {ux:1.0,vy:1.0,v0:-100.0}
         ] {
-            let t=Transform {b:0.25,dy:1000.0,field:.Some(m),spline:spline}
+            let t=Transform {b:0.25,dy:1000.0,field:.Some(m),filtered:filtered}
             for y in 0..a.h {
                 let off=y*a.w+7
                 let length=std.num.min(5*a.w+11,f.data.len()-off)
@@ -205,5 +207,20 @@ test "field bands honor only the field map across partial rows and empty overlap
                 }
             }
         }
+    }
+}
+
+test "star field interpolation reproduces quadratic surfaces across a pixel" {
+    let a=blank(19,17,1)
+    for y in 0..a.h {
+        for x in 0..a.w {
+            a.data[y*a.w+x]=(x*x+y*y+3*x*y).to_f32()-512.25
+        }
+    }
+    for i in 0..257 {
+        let u=i.to_f64()/256.0
+        let p=Point {x:9.0+u,y:10.0-u}
+        let value=p.x*p.x+p.y*p.y+3.0*p.x*p.y-512.25
+        assert sample_at(a,0,p,.Passband)==.Some(value.to_f32())
     }
 }
