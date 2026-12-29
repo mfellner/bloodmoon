@@ -12,7 +12,13 @@ priv fn trial(paths:[str],work:std.sync.Channel<StackWork>,results:std.sync.Chan
     s.align=if dslr { .Similarity } else { .Shift }
     s.mode=0
     add_exposures(mut s.review,paths)?
-    if s.review.rows.len()!=2 { fail .Mismatch }
+    let calibrated=paths.len()==24 && dslr
+    if s.review.rows.len()!=paths.len() || (!calibrated && paths.len()!=2) { fail .Mismatch }
+    if calibrated {
+        for i in 0..paths.len() {
+            s.review.rows[i].role=if i<2 { "L" } else if i<10 { "B" } else if i<16 { "D" } else { "F" }
+        }
+    }
     if detector {
         // Full detector bias controls used only as large stress images.
         for row in mut s.review.rows { row.role="L" }
@@ -28,7 +34,7 @@ priv fn trial(paths:[str],work:std.sync.Channel<StackWork>,results:std.sync.Chan
     let total=std.time.Timer.start()
     integrate_selection(mut s)?
     if !s.job.active || !s.job.tiled || s.job.mode!=stack_mode(s.mode) { fail .Mismatch }
-    let target=if detector { "Measuring sky noise" } else { "Registering light 2" }
+    let target=if calibrated { "Combining pixels · 1%" } else if detector { "Measuring sky noise" } else { "Registering light 2" }
     let stage=0u64
     let sent=0u64
     let last=0u64
@@ -103,7 +109,8 @@ pub fn main() -> u8 {
         scope {
             let reader=fork { frame_reader(input,output,interrupt) }
             let worker=fork { stack_worker(work,results,cancel) }
-            let result=try trial(args[0..2],work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0},args.contains("--detector"),args.contains("--dslr"))
+            let count=if args.contains("--calibrated") { 24u64 } else { 2u64 }
+            let result=try trial(args[0..count],work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0},args.contains("--detector"),args.contains("--dslr"))
             interrupt.store(true,.Release)
             cancel.store(true,.Release)
             std.sync.Channel.close(work)

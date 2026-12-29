@@ -134,8 +134,9 @@ priv struct CorrectionWindow {
 }
 
 // A single frequently used group can share a bounded set of full
-// detector maps. For multiple groups or a larger detector use a single
-// replaceable range. The first pass still checks every detector sample.
+// detector maps. Multiple groups and larger detectors use windows.
+// The first pass still checks every detector sample. Native projection
+// can retain several neighboring windows during integration.
 priv fn prepare_maps(mut plan:MasterTiles,n:u64,cap:u64) -> CorrectionWindow fails {Problem} {
     if !plan.building || !uses_masters(plan.roles) { return CorrectionWindow {} }
     if plan.groups.len()<=1 {
@@ -289,16 +290,16 @@ priv fn match_pedestal(mut frames:Vec<Frame>,bias:[f32],counts:[u64],base:u64) {
     }
 }
 
-priv fn correct_light(mut data: Vec<f32>, start:u64, n:u64, map:Correction, reads:u64) fails { Problem } {
+priv fn correct_light(mut data: Vec<f32>, start:u64, n:u64, map:Correction, reads:u64, skip:u64=0) fails { Problem } {
     if !map.subtract.is_empty() {
-        for j in 0..n { data[start+j]-=map.subtract[j] }
+        for j in 0..n { data[start+j]-=map.subtract[skip+j] }
     }
     if !map.pedestal.is_empty() {
         let count=reads.to_f32()
-        for j in 0..n { data[start+j]-=count*map.pedestal[j] }
+        for j in 0..n { data[start+j]-=count*map.pedestal[skip+j] }
     }
     if !map.flat.is_empty() {
-        for j in 0..n { data[start+j]/=map.flat[j] }
+        for j in 0..n { data[start+j]/=map.flat[skip+j] }
     }
     for value in data[start..start+n] { if !std.f32.is_finite(value) { fail .NonFinite } }
 }

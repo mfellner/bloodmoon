@@ -130,6 +130,7 @@ priv struct DiskStack {
     // Only the CLI linear FITS sink consumes the current tile immediately.
     streamed:bool=false
     window:CorrectionWindow=CorrectionWindow {}
+    projected:ProjectedWindows=ProjectedWindows {}
     plan: MasterTiles = MasterTiles {}
     obs: Vec<Vec<str>> = []
     cp: Checkpoint = Checkpoint {}
@@ -326,7 +327,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag,d.streamed)?
         d.cp.restored += n
         d.offset += n
-        if d.offset==total { d.rows=[]; d.strip=[] }
+        if d.offset==total { d.rows=[]; d.strip=[]; d.projected=ProjectedWindows {} }
         return false
     }
     if d.plan.measuring || d.plan.building {
@@ -415,7 +416,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
                 d.strip_peak=if mean || weighted { keep } else { std.num.min(plane,((keep+block-1)/block)*block) }
             }
             let raw=disk_read(paths[i],a,at,length,stopped,std.mem.replace(mut d.strip,[]),d.strip_peak,cut)?
-            if cut.w==0 { apply_detector(mut d,paths,i,at,mut raw,stopped)? }
+            if cut.w==0 { apply_detector(mut d,paths,i,at,mut raw,stopped,true)? }
             work+=std.num.max(amount,length)
             // Charge the eight-tap kernel as well as the decoded strip.
             if t.filtered { work+=4*amount }
@@ -465,7 +466,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         checkpoint_publish(d.cp,path,bytes)?
     }
     d.offset += n
-    if d.offset==total { d.rows=[]; d.strip=[] }
+    if d.offset==total { d.rows=[]; d.strip=[]; d.projected=ProjectedWindows {} }
     !checkpoints && d.offset == total
 }
 

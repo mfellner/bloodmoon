@@ -30,9 +30,12 @@ def digest(p):
         return hashlib.file_digest(f,'sha256').hexdigest()
 
 
-def trial(root,paths,flag,baseline=False,expected=None,detector=False,dslr=False):
+def trial(root,paths,flag,baseline=False,expected=None,detector=False,dslr=False,calibrated=False):
     with tempfile.TemporaryDirectory() as work:
         cmd=['/usr/bin/time','-l',root/'sample',*paths,'--headless-render','view.png','--frames','1000',flag]
+        if calibrated:
+            assert len(paths)==24 and dslr
+            cmd.append('--calibrated')
         if detector:
             cmd.append('--detector')
         if dslr:

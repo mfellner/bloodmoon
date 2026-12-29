@@ -1,28 +1,65 @@
 namespace bloodmoon
 
+// During registration, read one light at a time. During projection many
+// lights cover almost the same rows. Keep at most eight corrected windows
+// for that job. Key them by group and absolute plane-aligned interval.
+// Each holds at most three arrays of at most 131072 float32 samples.
+priv struct ProjectedWindows {
+    items:Vec<CorrectionWindow>=[]
+    next:u64=0
+}
+
+priv fn detector_window(mut d:DiskStack,paths:[str],k:u64,plane:u64,start:u64,n:u64,stopped:() -> bool) -> CorrectionWindow needs {std.sys.Fs} fails {Problem} {
+    let raw:Vec<Vec<f32>>=[]
+    for _ in paths { raw.push([]) }
+    for j in d.plan.groups[k] {
+        if d.plan.roles.byte(j)==76 { continue }
+        if stopped() { fail .Read }
+        raw[j]=disk_read(paths[j],d.layouts[j],start,n,stopped)?
+    }
+    let item=CorrectionWindow {limit:d.window.limit}
+    build_window(mut item,mut d.plan,move raw,plane,start,n,k)?
+    if stopped() { fail .Read }
+    move item
+}
+
+priv fn projected_index(mut d:DiskStack,paths:[str],k:u64,plane:u64,start:u64,n:u64,stopped:() -> bool) -> u64 needs {std.sys.Fs} fails {Problem} {
+    for slot in 0..d.projected.items.len() {
+        if window_hit(d.projected.items[slot],k,start,n) { return slot }
+    }
+    // A failed read or cancellation must leave the previous slot intact.
+    let item=detector_window(mut d,paths,k,plane,start,n,stopped)?
+    let slot=d.projected.next
+    if slot<d.projected.items.len() { d.projected.items[slot]=move item }
+    else { d.projected.items.push(move item) }
+    d.projected.next=(slot+1)%8
+    slot
+}
+
 // For an aligned source, the required detector range can be wider than
 // the destination tile. Split at plane boundaries before choosing a mean.
-priv fn apply_detector(mut d:DiskStack,paths:[str],i:u64,start:u64,mut pixels:Vec<f32>,stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
+priv fn apply_detector(mut d:DiskStack,paths:[str],i:u64,start:u64,mut pixels:Vec<f32>,stopped:() -> bool,projected:bool=false) needs {std.sys.Fs} fails {Problem} {
     if d.window.limit==0 { apply_map(d.plan,i,start,mut pixels)?; return }
     if d.plan.measuring || d.plan.building { fail .Mismatch }
     let plane=d.layouts[i].w*d.layouts[i].h
     let k=d.plan.group_of[i]
     let off=0u64
     while off<pixels.len() {
+        if stopped() { fail .Read }
         let at=start+off
         let n=std.num.min(d.window.limit,std.num.min(pixels.len()-off,plane-at%plane))
-        if stopped() { fail .Read }
-        if !window_hit(d.window,k,at,n) {
-            let raw:Vec<Vec<f32>>=[]
-            for _ in paths { raw.push([]) }
-            for j in d.plan.groups[k] {
-                if d.plan.roles.byte(j)==76 { continue }
-                if stopped() { fail .Read }
-                raw[j]=disk_read(paths[j],d.layouts[j],at,n,stopped)?
-            }
-            build_window(mut d.window,mut d.plan,move raw,plane,at,n,k)?
+        if projected {
+            let skip=(at%plane)%d.window.limit
+            let first=at-skip
+            let count=std.num.min(d.window.limit,plane-first%plane)
+            n=std.num.min(n,count-skip)
+            let slot=projected_index(mut d,paths,k,plane,first,count,stopped)?
+            let reads=if d.plan.reads.is_empty() { 1u64 } else { d.plan.reads[i] }
+            correct_light(mut pixels,off,n,d.projected.items[slot].value,reads,skip)?
+        } else {
+            if !window_hit(d.window,k,at,n) { d.window=detector_window(mut d,paths,k,plane,at,n,stopped)? }
+            apply_window(d.window,d.plan,i,at,n,mut pixels,off)?
         }
-        apply_window(d.window,d.plan,i,at,n,mut pixels,off)?
         off+=n
     }
 }
@@ -57,5 +94,112 @@ test "single-group maps observe the same cap across mixed read counts" {
         let current=prepare_maps(mut plan,10,cap)?
         assert (current.limit>0)==(cap<30)
         assert plan.maps[0].subtract.is_empty() && plan.maps[0].flat.is_empty()
+    }
+}
+
+test "Intersecting detector ranges use the corrected window without another master read" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=["/light.fit","/bias.fit"]
+        let f=blank(19,1,1)
+        for i in 0..f.data.len() { f.data[i]=i.to_f32()+1.0 }
+        for path in paths { save(path,f,false)? }
+        let d=DiskStack {plan:MasterTiles {roles:"LB",groups:[[0,1]],group_of:[0,0],lights:[0]},window:CorrectionWindow {limit:5}}
+        let manifest=direct_inputs(mut d,paths,"mean")?
+        let first=Vec.filled<f32>(8,1.0)
+        apply_detector(mut d,paths,0,1,mut first,{ => false },true)?
+        assert first==[-1.0,-2.0,-3.0,-4.0,-5.0,-6.0,-7.0,-8.0]
+        // A warm overlap needs no new read, even across a window
+        // boundary. The separate publication scan must still refuse it.
+        std.sys.Fs.remove(paths[1])?
+        let second=Vec.filled<f32>(6,1.0)
+        apply_detector(mut d,paths,0,4,mut second,{ => false },true)?
+        assert second==[-4.0,-5.0,-6.0,-7.0,-8.0,-9.0]
+        assert (try check_direct_bytes(paths,manifest)) is .Err(_)
+        let cold=Vec.filled<f32>(2,4.0)
+        assert (try apply_detector(mut d,paths,0,13,mut cold,{ => false },true)) is .Err(.Read)
+        assert cold==[4.0,4.0]
+    }
+}
+
+test "Projected corrections keep independent group read counts and short RGB tails in eight slots" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=["/one.fit","/first.fit","/two.fit","/other.fit"]
+        for i in 0..paths.len() {
+            let frame=blank(11,1,3)
+            for j in 0..frame.data.len() { frame.data[j]=(i*100+j+1).to_f32() }
+            save(paths[i],frame,false)?
+        }
+        let plan=MasterTiles {roles:"LBLB",groups:[[0,1],[2,3]],group_of:[0,0,1,1],
+            lights:[0,2],reads:[2,1,3,1],base:[0,0]}
+        let d=DiskStack {plan:move plan,window:CorrectionWindow {limit:5}}
+        let manifest=direct_inputs(mut d,paths,"mean")?
+        let n=0u64
+        for start in [4u64,9,13,16,1,21,30,0] {
+            for i in [0u64,2] {
+                let pixels=Vec.filled<f32>(std.num.min(8,33-start),4.0)
+                apply_detector(mut d,paths,i,start,mut pixels,{ => false },true)?
+                for j in 0..pixels.len() {
+                    let bias=((i+1)*100+start+j+1).to_f32()
+                    assert pixels[j]==4.0-d.plan.reads[i].to_f32()*bias
+                }
+                n=std.num.max(n,d.projected.items.len())
+                assert n<=8
+                for item in d.projected.items {
+                    assert item.start%11+item.count<=11 && item.count<=5
+                    assert item.start%11==0 || item.start%11==5 || item.start%11==10
+                    assert item.value.pedestal.len()==item.count
+                }
+            }
+        }
+        assert n==8
+        let slot=d.projected.next
+        let prior=d.projected.items[slot].start
+        let pixels:Vec<f32>=[12.0,13.0]
+        assert (try apply_detector(mut d,paths,0,10,mut pixels,{ => true },true)) is .Err(.Read)
+        assert d.projected.next==slot && pixels==[12.0,13.0]
+        std.sys.Fs.remove(paths[1])?
+        assert (try projected_index(mut d,paths,0,11,11,5,{ => false })) is .Err(.Read)
+        assert d.projected.next==slot && d.projected.items[slot].start==prior
+        assert (try check_direct_bytes(paths,manifest)) is .Err(_)
+    }
+}
+
+test "Two dates retain exact RGB correction through interrupted aligned checkpoint replay" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=[]
+        let frames:Vec<Frame>=[]
+        let methods:Vec<str>=["median","median","median","night"]
+        let align=Alignment.Track(0.7,-0.25)
+        let roles="LLBFLLBF"
+        for i in 0..8 {
+            let frame=blank(7,5,3)
+            frame.cards=read_fixture(1,1.0,1.0).cards
+            if i>=4 { frame.cards[10]=sky_card("DATE-OBS","'2026-03-12T23:59:59'") }
+            for j in 0..frame.data.len() {
+                let v=((j*19+i)%17).to_f32()
+                frame.data[j]=match i%4 {
+                    2 => 1.0+i.to_f32()+v*0.25
+                    3 => 14.0+v+(j/35).to_f32()
+                    _ => v-4.0
+                }
+            }
+            let path="/seq$i.fit"
+            save(path,frame,false)?
+            paths.push(move path)
+            frames.push(move frame)
+        }
+        for mode in ["mean","median","weighted"] {
+            let expected=calibrated(frames.clone(),roles,align,mode,methods)?
+            let path="/$mode.bmresume"
+            let first=DiskStack {align,cp:Checkpoint {path:path.clone()},plan:MasterTiles {roles:roles.clone(),methods:methods.clone(),sampling_limit:5}}
+            while first.offset==0 { assert !disk_step(mut first,paths,mode,29)? }
+            assert first.projected.items.len()==8 && first.window.limit==5
+            assert (try disk_turn(mut first,paths,mode,29,{ => true })) is .Err(.Read)
+            assert first.offset==29
+            let retry=DiskStack {align,cp:Checkpoint {path:path.clone()},plan:MasterTiles {roles:roles.clone(),methods:methods.clone(),sampling_limit:7}}
+            while !disk_step(mut retry,paths,mode,29)? {}
+            assert retry.cp.restored==29 && retry.projected.items.is_empty()
+            assert retry.output.data==expected.data
+        }
     }
 }
