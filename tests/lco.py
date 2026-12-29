@@ -3,8 +3,10 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import signal
 import shutil
 import subprocess
 import time
@@ -74,16 +76,31 @@ def verify_sources(root, rows):
     print('All', len(rows), 'original digests verified', flush=True)
 
 
+def timed_group(command, cwd, log, timeout):
+    """Stop only this timed job and its children if the measurement aborts."""
+    with subprocess.Popen(['/usr/bin/time', '-l', *command], cwd=cwd,
+                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True) as proc:
+        try:
+            return proc.wait(timeout=timeout)
+        except BaseException:
+            # Killing just time leaves a running child writing into scratch.
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            raise
+
+
 def measure(cli, root, name, args, expected=0):
     start = time.monotonic()
     with (root / (name+'.log')).open('xb') as log:
-        proc = subprocess.run(['/usr/bin/time', '-l', cli, *args], cwd=root,
-                              timeout=2400, stdout=log, stderr=subprocess.STDOUT)
+        code = timed_group([cli, *args], root, log, 2400)
     elapsed = time.monotonic()-start
     text = (root/(name+'.log')).read_text()
     rss = int(re.search(r'(\d+)\s+maximum resident', text)[1])
-    print(name, 'exit', proc.returncode, 'seconds', round(elapsed, 3), 'peak bytes', rss, flush=True)
-    if proc.returncode != expected:
+    print(name, 'exit', code, 'seconds', round(elapsed, 3), 'peak bytes', rss, flush=True)
+    if code != expected:
         raise RuntimeError(f'Check {name}.log')
     return elapsed, rss
 

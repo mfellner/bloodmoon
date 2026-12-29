@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import struct
@@ -18,7 +19,22 @@ import zlib
 import dslr_night as dslr
 from dslr import sha
 from flip_siril import write
-from lco import measure
+from lco import measure, timed_group
+
+
+def timed(log, cwd, command):
+    start = time.monotonic()
+    with log.open('xb') as stream:
+        code = timed_group(command, cwd, stream, 3600)
+    elapsed = time.monotonic()-start
+    rss = re.findall(r'(\d+)\s+maximum resident set size', log.read_text(errors='replace'))
+    row = dict(seconds=elapsed, peak_rss=int(rss[-1]) if rss else None, exit=code)
+    write(log.with_suffix('.json'), row)
+    print(log.name, row, flush=True)
+    if code:
+        raise subprocess.CalledProcessError(code, command)
+    assert row['peak_rss']
+    return row
 
 
 def interrupt(command, cwd, evidence, ready, final, seconds=2400):
@@ -166,7 +182,7 @@ def dslr_crash(cli, siril, sources, warm, root):
         work.mkdir()
         images = dslr.paths(group)
         before = list(map(sha, images))
-        dslr.timed(root/'calibrate.log', stage, dslr.siril_cmd(siril, stage, dslr.preprocessing(group)))
+        timed(root/'calibrate.log', stage, dslr.siril_cmd(siril, stage, dslr.preprocessing(group)))
         calibrated = sorted(work.glob('pp_trim_light_*.fit'))
         assert len(calibrated) == len(sources['light'])
         out = stage/'register'
@@ -211,8 +227,8 @@ def m31(opt):
         else:
             with tempfile.TemporaryDirectory(dir=opt.out.parent) as tmp:
                 folder = Path(tmp)
-                dslr.timed(folder/'trim.log', folder,
-                           [opt.cli, 'batch', folder, '{name}.fits', 'trimsec', '--', *dslr.paths(sources)])
+                timed(folder/'trim.log', folder,
+                      [opt.cli, 'batch', folder, '{name}.fits', 'trimsec', '--', *dslr.paths(sources)])
                 group = dslr.tiles(folder, sources)
                 dslr.verify_trim(sources, group)
                 blood(opt.cli, dslr.paths(group), dslr.roles(group), warm/'average.fit', opt.out)

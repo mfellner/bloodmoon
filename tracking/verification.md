@@ -670,3 +670,9 @@ The [2024 ON detector check](2024-on.md#read-the-detector--bm-102-and-bm-126) we
 ## BM-102 · 2024 ON reference integrity
 
 [103 development lights and 27 calibration files](2024-on.md#development-integrity-and-sky-references--29-december-2026) have complete receipts. Fixed sky data cover all 184 exposure times. Rerunning the offline queries reproduced both receipts. Stellar and asteroid accuracy remain unmeasured. Keep the unassisted Siril GUI and human checks open separately.
+
+## BM-130 · timeout cleanup before interrupted comparisons
+
+Safety issue at `05bf127` in the measurement harness. A controlled timeout stopped `/usr/bin/time` and left its child alive. The reproducer cleaned up its own isolated process group and verified exit. No observing data or application process was involved. The [recovery timing helper](../tests/lco.py) now starts a new process group per timed command and stops that group on timeout or abort. Keep the 2,400 s recovery and 3,600 s comparison limits. The [focused check](../tests/measurement_cleanup.py) stopped the child and left another disposable job uninterrupted. Exit statuses 0 and 1 still reported elapsed time and RSS. The comparison wrapper also retained a failed status 2 in JSON.
+
+The running M31 comparison uses the [immutable original script](m31.md#locked-before-opening-m31-images). No deadline or data change. Keep that invocation under observation. After its last pair, ensure subsequent comparison runs and the fresh Siril retry use the same cleanup guard. The original timing script cannot change mid-series. The real damaged, interrupted and repeated reductions remain open.
