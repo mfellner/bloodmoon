@@ -399,3 +399,5 @@ for f in "$raw"/id7n*_flt.fits; do cmp "$f" "$second/${f##*/}" || exit 1; done
 python3 -B tests/sweeps.py geometry "$cli" "$siril" "$raw" "$receipt" "$geometry"
 python3 -B tests/sweeps.py paired "$cli" "$siril" "$raw" "$receipt" "$paired"
 ```
+
+Jobs 11963 and 12169 at `c43651e` acquired all [seven original FLTs](sweeps-sha256.json) twice. Each set totaled 116,375,040 bytes. The two sets were identical, including the independent F110W exposure. Receipt SHA-256 `67f8d098d6441ed991200ee0ce45e786cecbabcf80d926faf2406deb85ff3234`. The products have no embedded checksums. Compare the receipt before each run. Predicted overlap cannot establish measured corner coverage.
