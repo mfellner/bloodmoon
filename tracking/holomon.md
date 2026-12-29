@@ -314,3 +314,16 @@ Both ZIPs contained FITS files only. No target, filter, gain or pier-side confir
 
 - The 4000 origin is (482, 528) in all 383 headers. Require strict rejection, then an explicitly assigned arithmetic check of the first, middle and last light to one rounding step. For quality use manual median masters, no change of signal scale, similarity with linear interpolation and the first reference. Require complete frames and common-support checks before measuring. Use [the original quality method](#matched-registration-across-a-meridian-flip), ≥12 isolated stars and ≥200 empty apertures. Keep the 64-pixel tile size, using the largest rectangle of complete tiles inside all registered supports on this smaller sensor. Retain the 1% flux, 2% width and paired SNR limits.
 - On the 11000 the first 183 lights start at (1176, 320), the final 128 lights and calibration frames at (1308, 696). Both strict and explicit calibration of the mixed windows must refuse without writing. Retain the full raw comparison. No extrapolation across different detector regions and no fabricated full-night calibration.
+
+### BM-031 · Both preliminary checks fail star coverage
+
+`92ea8c1`, job 10144. The four-frame check used the original raw images. Coefficients below are direct / reversed correlations. Both archives contain a reversal across the gap. This does not establish accuracy on either sequence.
+
+| Archive | Last before gap | First after gap | Last frame | Withheld reference stars / corners |
+| --- | --- | --- | --- | --- |
+| 4000 | 229, 0.73250 / 0.10367 | 230, 0.11346 / 0.49135 | 368, 0.10219 / 0.51325 | 0 / 0 |
+| 11000 | 183, 0.76915 / 0.24257 | 184, 0.22044 / 0.62263 | 311, 0.22556 / 0.61548 | 5 / 1 |
+
+The first light fixes the reference on each camera. Neither reaches eight independent reference stars, regardless of how the remaining lights register. The 11000 had 2, 2 and 1 independent associations at these three times, none at corners. Keep both failed controls. Per the inventory stopping rule, no stars were added by changing thresholds and no full quality or timing claim is possible. The full raw scripts remain available for reproducing the remaining diagnostics.
+
+On the first, middle and last 11000 lights plus all 15 calibration frames the CLI returned status 1 for both Night and explicit median masters (job 10150). It correctly indicated a detector mismatch and left no FITS or partial output in either case. The four-frame check does not verify calibration on the 4000. Keep BM-031 open for a denser independent turn. Keep the WASP-11 failures on record.

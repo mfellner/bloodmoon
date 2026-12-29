@@ -744,3 +744,7 @@ Jobs 10075–10080 on `ac9e979` added the [rotated-field receipt and geometry ch
 ### BM-031 · Freeze both cameras
 
 The [complete inventories](holomon.md#bm-031--inventory-and-measurement-lock) cover 709 exposures (10114, 10131 and 10132). Require rejection of the 11000 detector offset in explicitly assigned calibration. The original artificial orientation checks passed (10142). Next run the fixed four-frame orientation diagnostic and keep both full raw tests queued behind the uninterrupted Siril comparisons.
+
+### BM-031 · Insufficient independent stars
+
+Jobs 10144 and 10150. [Both HAT-P-32 exposure sets](holomon.md#bm-031--both-preliminary-checks-fail-star-coverage) confirm a turn. The first images supply 0 and 5 withheld stars against the required 8. This precludes full accuracy on either set. Both strict and manual wrong-window controls refused without output. Leave the gate open. Return to the comparison queue after the frozen DSLR pairs. Independent work meanwhile covers BM-121 and the locked Hubble transfer.
