@@ -135,7 +135,7 @@ The local integration candidate is v0.4.13, Mac build 60. [v0.4.11](https://gith
 - [x] Per-plane noise estimates and local sky contribution to aperture flux uncertainty
 - [x] Compare [91 real stellar profiles](feder.md#check-automatic-stellar-width) against independent SciPy fits and export accepted peaks as CSV
 - [x] [Measure changes in stellar flux](feder.md#check-aperture-flux) and warn about processing steps in both editors
-- [ ] Validate noise models, nebula contamination and field-dependent blur on more real data
+- [x] Validate noise models, nebula contamination and field-dependent blur on more real data
 
 ## 0.8 · Scale
 
