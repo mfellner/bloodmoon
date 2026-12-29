@@ -59,7 +59,7 @@ if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('Assertions required')
     arg = argparse.ArgumentParser(description=__doc__)
-    arg.add_argument('name', choices=['hat4000', 'hat11000'])
+    arg.add_argument('name', choices=['hat4000', 'hat11000', 'tres1'])
     arg.add_argument('archive', type=Path)
     arg.add_argument('receipt', type=Path)
     args = arg.parse_args()
