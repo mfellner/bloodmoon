@@ -94,7 +94,7 @@ def measured(cmd,folder,log):
     return stats
 
 
-def models(csv_path,seq_path):
+def models(csv_path,seq_path,height=1288):
     with csv_path.open() as f:
         rows=list(csv.DictReader(f))
     mapping=[]
@@ -102,7 +102,7 @@ def models(csv_path,seq_path):
         a,b,x,y=[float(row[k]) for k in ('a','b','dx_px','dy_px')]
         mapping.append([[a,-b,x],[b,a,y],[0.,0.,1.]])
     # Siril stores forward transforms with y down. FITS reads storage order.
-    z=np.array([[1.,0.,0.],[0.,-1.,1287.],[0.,0.,1.]])
+    z=np.array([[1.,0.,0.],[0.,-1.,height-1.],[0.,0.,1.]])
     series=[]
     lines=seq_path.read_text().splitlines()
     selection=[int(line.split()[2]) for line in lines if line.startswith('I ')]

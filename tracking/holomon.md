@@ -234,3 +234,40 @@ Use the installed `7c294279` (executable SHA-256 `74d45343d132f32dc2e2068e24c477
 2. Use the existing isolated, unsaturated 12σ profile measurements and every third good reference in scan order, at least eight held out. Match only by independent coarse displacement with a candidate within 9 px and the next at least 16 px away. Mask the selected stars on throwaway reference and target copies. Require every remaining guide farther than 15 px from a withheld center. Fit similarity on masked copies, evaluate against the original pixels. Report full counts before and after masking, including failures.
 3. For each field require independent measurements on ≥80% of target lights overall, ≥50% in the corners (both coordinates outside the middle half), ≥1,000 pairs overall and RMS ≤0.5 px both overall and in the corners. Record median, p95 and worst error. Missing coverage fails the test. Keep linear-vs-distortion, SNR, Siril and controlled flip comparisons separate.
 4. Require the strict night path to refuse both incompatible sets without output. Check WASP-11 with each set of flats separately as an explicit manual assignment only. Compare the unregistered first, middle and last light mean with median masters against Astropy/NumPy to one float32 rounding step on **every** pixel. Never present these as independently matched calibration. Do not combine the Nunki lights with older masters.
+
+### Two reserved nights · 29 December 2026
+
+Protocol `87f96d68` preceded pixel measurements. The installed executable matched the digest above before and after each run. All 529 source hashes were verified again at exit. `tests/flip_checks.py` exposed the old 1688 × 1288 reshape on the 1057-pixel detector. The reference now bins after choosing the orientation. Four synthetic grids passed upright and half-turned shifts, with separate blank, symmetric, edge and saturated controls. All 113 development-night measurements in a masked sample replay exactly matched the corresponding earlier 7-column rows.
+
+| Field | Frame coverage | Measurements | RMS px | Median px | p95 px | Maximum px |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| WASP-11, original | 122/312 | 180 | 0.147466 | 0.085848 | 0.332392 | 0.542917 |
+| WASP-11, masked | 122/312 | 180 | 0.150924 | 0.091495 | 0.331433 | 0.556718 |
+| WASP-11, masked corners | 70/312 | 70 | 0.160771 | 0.096745 | 0.300913 | 0.556718 |
+| HAT-P-36, original | 192/192 | 4,153 | 0.437909 | 0.311689 | 0.851871 | 1.385332 |
+| HAT-P-36, masked | 192/192 | 4,153 | 0.435942 | 0.301154 | 0.856774 | 1.427936 |
+| HAT-P-36, masked corners | 192/192 | 857 | 0.473976 | 0.228495 | 1.004060 | 1.427936 |
+
+**WASP-11 failed coverage and uncertainty checks.** Three reference stars qualified for masking against a minimum of eight. Both versions matched the independent orientations of 223 upright and 87 inverted frames. The first turn was light 227, counting the reference as 1. Lights 97 and 98 were accepted despite weak correlation peaks 0.1855 and 0.1937. Retain the failed result. Neither low RMS on a minority nor fitted guide residuals validate the missing positions.
+
+**HAT-P-36 passed masked accuracy and coverage.** There were 25 withheld reference stars. All 192 targets were upright. The test still exits unsuccessfully because Shift warned of rotation on 178. Its assumption that an upright frame admits translation alone was too strong. A separate diagnostic used only the independent star coordinates. The median best translation RMS on those 178 was 2.220492 px, versus 0.251922 px for a similarity fit predicting each star left out in turn. Rotation ranged from −0.156406° to −0.040831°. Translation RMS exceeded 1 px on 177. The remaining warning had 0.993859 px on this independent sample. The 14 accepted shifts had translation RMS 0.228555–0.973946 px. Keep the original result, distinguish a small rotation from a flip and retain the protection. No inverted HAT-P-36 exposure was observed.
+
+**Independent programs.** Siril 1.4.6 ran one thread, similarity and linear interpolation on read-only copies of the raw inputs in batches of 24 plus the same reference. Inspect the selection in every sequence even on exit 0. Siril omitted 38 WASP-11 targets including both uncertain cases. On the other 274 the median of the nine-position grid median distances between the two transforms was 0.038405 px. The worst grid distance was 0.213256 px. All 192 HAT-P-36 transforms were present, with corresponding differences of 0.183960 and 0.377354 px. Differences between programs are not errors against a known sky. Astroalign 2.6.2 defaults also returned no solution for lights 97, 98 and 99 in all five trials. It solved 96 and 227 five times each, with 22 and 33 matched stars respectively. This diagnostic cannot rescue an uncertain measurement.
+
+**Calibration.** The installed CLI refused both WASP-11 groups and the Nunki group with no output. It reported a general geometry mismatch in all three cases. With explicit manual assignments the three-light WASP-11 mean matched NumPy exactly on all 691,278 pixels separately for the 3.5 s and 5 s flats. No Nunki correction was applied. A manual assignment does not establish a match.
+
+#### Reproduce the independent checks
+
+Use Python 3.12 with Astropy 8.0.3, NumPy 2.5.5 and SciPy 1.18.1. In a separate environment add Astroalign 2.6.2 for the last command. Check the two archive digests above and place each night’s FITS in its own flat read-only directory using original basenames. Give each run a fresh destination outside the checkout. The inventory digests include every file's SHA-256, observation time, role, exposure and noon bucket. Set `cli` and `siril` to the absolute paths of the executables. The two registration gates and the WASP-11 Siril coverage check deliberately return failure for the unresolved cases above. Keep their CSV files and run each check separately.
+
+```sh
+python3 tests/flip_checks.py
+python3 tests/reserved.py "$cli" wasp11 "$wasp" "$out/wasp"
+python3 tests/reserved.py "$cli" nunki36 "$nunki" "$out/nunki"
+python3 tests/reserved_siril.py "$siril" wasp11 "$wasp" "$out/wasp" "$out/wasp-siril"
+python3 tests/reserved_siril.py "$siril" nunki36 "$nunki" "$out/nunki" "$out/nunki-siril"
+python3 tests/shift_audit.py "$out/nunki"
+python3 tests/uncertain.py "$wasp" "$out/wasp" "$out/diagnostic.csv"
+```
+
+Keep the held-out results frozen. Seek independent references for the uncertain cases and another densely populated acquisition with a turn. Require at least the same coverage, confidence and accuracy gates before a flip claim. Continue the separate real-distortion, matched SNR, photometric and resource checks.

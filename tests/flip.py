@@ -29,18 +29,21 @@ def guides(cli, file):
 
 
 def highpass(a):
-    b=a.reshape(644,2,844,2).mean(axis=(1,3))
+    # Orient the detector first, then drop unpaired high-edge pixels.
+    h,w=(n//2 for n in a.shape)
+    b=a[:2*h,:2*w].reshape(h,2,w,2).mean(axis=(1,3))
     level=np.median(b)
     mad=np.median(abs(b-level))
     cut=np.clip(b-level,-6*mad,60*mad)
     band=gaussian_filter(cut,1.3)-gaussian_filter(cut,10)
-    return band/np.linalg.norm(band)
+    norm=np.linalg.norm(band)
+    return band/norm if norm>0 else np.zeros_like(band)
 
 
 def match(b,a):
     c=fftconvolve(b,a[::-1,::-1],mode='same')
     iy,ix=np.unravel_index(c.argmax(),c.shape)
-    return float(c[iy,ix]),2*np.array([ix-422,iy-322])
+    return float(c[iy,ix]),2*np.array([ix-c.shape[1]//2,iy-c.shape[0]//2])
 
 
 Y,X=np.indices((21,21))-10
@@ -49,7 +52,7 @@ edge=X*X+Y*Y>=80
 
 def measure(a, x, y):
     x,y=int(x),int(y)
-    if x<12 or x>=1676 or y<12 or y>=1276:
+    if x<12 or x>=a.shape[1]-12 or y<12 or y>=a.shape[0]-12:
         return None
     patch=a[y-10:y+11,x-10:x+11].astype('f8')
     sky=np.median(patch[edge])
@@ -164,7 +167,7 @@ def experiment(args,work):
         matches=cKDTree(targets)
         pairs=[]
         for x,y in held:
-            guess=[x,y]+delta if not turned else np.array([1687-x,1287-y])-inverted
+            guess=[x,y]+delta if not turned else np.array([a.shape[1]-1-x,a.shape[0]-1-y])-inverted
             dist,ii=matches.query(guess,k=2)
             if dist[0]>9 or dist[1]<16:
                 continue
