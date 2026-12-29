@@ -18,9 +18,9 @@ bloodmoon session duration LIST.bmoon NEW.bmoon SECONDS INPUT...
 bloodmoon session stack LIST.bmoon OUTPUT.fit [--checkpoint=PATH.bmresume] INPUT...
     Use all originals with a version 3 list, in any order. Session outputs never overwrite.
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] FITS FITS...
-bloodmoon registration shift|subpixel|correlation|similarity|field|pairs REFERENCE LIGHT...
+bloodmoon registration shift|subpixel|correlation|similarity|field|pairs|star-field|star-pairs REFERENCE LIGHT...
 bloodmoon registration METHOD --roles=LLDF [--masters=median:median:median[:date|:night]] INPUT...    Calibrated lights, first light is the reference
-    Field and pairs use solved images. Report the mapping or measured correspondences.
+    field and pairs need sky coordinates. star-field and star-pairs use the stars alone.
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
@@ -260,8 +260,9 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
                 cli_corrected_report(a[0..n])?
                 return
             }
-            if a[1]=="field" || a[1]=="pairs" {
-                cli_field(a[2..n],a[1]=="pairs")?
+            let stars_only=a[1]=="star-field" || a[1]=="star-pairs"
+            if stars_only || a[1]=="field" || a[1]=="pairs" {
+                cli_field(a[2..n],a[1]=="pairs" || a[1]=="star-pairs",stars_only)?
                 return
             }
             let method = report_method(a[1])?

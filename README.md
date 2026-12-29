@@ -189,6 +189,8 @@ Use **Alignment report** to check the lights before stacking. With calibration f
 
 In **Stack → Setup** choose **SHO**, **HOO** or **RGB** to combine calibrated monochrome lights. Use **No alignment** for registered masters. Open **Frames** and check the filter for each image. On Mac, scan in **Quality** to read all FITS headers. Choose a filter manually when a label is missing. **SHO** assigns sulfur, hydrogen and oxygen to red, green and blue. **HOO** assigns hydrogen to red and oxygen to both green and blue. Matching exposures are averaged in each channel. Save a session to keep your assignments. [Try a narrowband example](tracking/narrowband.md).
 
+For star-rich exposures without a plate solution, the CLI can [measure relative field distortion](docs/command-line.md#check-distortion-without-sky-coordinates). Inspect the fit and check stars before using a map.
+
 For exposures with accurate TAN or TAN-SIP sky coordinates, choose **Solved field** and select a reference. Inspect **Show residuals** on another light. At least 32 matching stars are required. The model uses a quadratic correction only when it predicts withheld stars more accurately. Start with **Mean**. See [field checks](docs/command-line.md#check-distortion-between-solved-exposures) for the diagnostic CSV and limits.
 
 For a faint field where individual stars are difficult to identify, try **Field correlation**. It follows brightness patterns for translations up to 64 pixels per axis. [Try the five-exposure M13 example](tracking/m13.md).

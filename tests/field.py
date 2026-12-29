@@ -70,15 +70,15 @@ def validation_points(first,second,c,d):
     return a[distinct],b[distinct]
 
 
-def trial(cli,root,a,b,coverage=None):
+def trial(cli,root,a,b,coverage=None,modes=('field','pairs'),seed_exclusions=None):
     first=root/a
     second=root/b
     files=(first/'input.fit',second/'input.fit')
-    rows,elapsed,rss=table(cli,'field',*files)
+    rows,elapsed,rss=table(cli,modes[0],*files)
     assert all(None not in row.values() and None not in row for row in rows)
     assert len(rows)==2 and rows[0]['status']=='reference' and rows[1]['status']=='matched',rows
     r=rows[1]
-    matches,_,_=table(cli,'pairs',*files)
+    matches,_,_=table(cli,modes[1],*files)
     assert all(row['light']=='2' and row['role'] in ('fit','check') for row in matches)
     assert r['model'] in ('affine','quadratic')
     assert len(matches)==int(r['matched'])>=32
@@ -102,6 +102,12 @@ def trial(cli,root,a,b,coverage=None):
         np.testing.assert_allclose(float(r[key]),omega.rms(np.linalg.norm(err,axis=1)),rtol=0,atol=1e-8)
     assert np.linalg.norm(e,axis=1).max()<=1.5
     p,q=validation_points(first,second,c,d)
+    if seed_exclusions is not None:
+        # Keep the original four-pixel rejection and additionally mask all
+        # possible initial pattern centers, allowing 1.1 px for recentering.
+        ap,bp=seed_exclusions(first),seed_exclusions(second)
+        good=(cKDTree(ap).query(p)[0]>5.2)&(cKDTree(bp).query(q)[0]>5.2)
+        p,q=p[good],q[good]
     before=np.linalg.norm(design(p/1014.)[:,:3]@linear-q,axis=1)
     after=np.linalg.norm(design(p)@coef-q,axis=1)
     corners=[]

@@ -1,0 +1,167 @@
+namespace bloodmoon
+
+// The two modes have distinct failure semantics. A bad plate must not
+// silently select a different scientific model or vice versa.
+priv enum FieldSeed { Plates(Frame,Frame), Stars(FieldMap) }
+
+priv fn seed_position(seed:FieldSeed,p:Point) -> Option<Point> fails {Problem} {
+    match seed {
+        .Stars(m)=>.Some(field_at(m,p))
+        .Plates(a,b)=>{
+            let sky=sky_position(a,p.x,p.y)?
+            .Some(locate(b,sky.x,sky.y) ?? { return .None })
+        }
+    }
+}
+
+priv fn pattern_centers(f:Frame,base:u64,peaks:Vec<Star>) -> Vec<Point> {
+    let points:Vec<Point>=[]
+    for cell in 0..100 {
+        let start=points.len()
+        for rank in 0..8 {
+            let peak=peaks[8*cell+rank]
+            if peak.x==0 { break }
+            let p=field_center(f,base,peak.x.to_u64(),peak.y.to_u64()) ?? { continue }
+            points.push(p)
+            if points.len()-start==4 { break }
+        }
+    }
+    move points
+}
+
+// A hypothesis is cheap and temporary. Re-estimate the map from the
+// full consensus before measuring the candidate centroids in either image.
+priv fn three_star_map(p:FieldPair,q:FieldPair,r:FieldPair) -> Option<FieldMap> {
+    let d=signed_area(p.a,q.a,r.a)
+    if std.f64.abs(d)<16.0 { return .None }
+    let i=(r.a.y-p.a.y)/d
+    let j=(p.a.x-r.a.x)/d
+    let k=(p.a.y-q.a.y)/d
+    let l=(q.a.x-p.a.x)/d
+    let ux=i*(q.b.x-p.b.x)+k*(r.b.x-p.b.x)
+    let uy=j*(q.b.x-p.b.x)+l*(r.b.x-p.b.x)
+    let vx=i*(q.b.y-p.b.y)+k*(r.b.y-p.b.y)
+    let vy=j*(q.b.y-p.b.y)+l*(r.b.y-p.b.y)
+    .Some(FieldMap {
+        ux,uy,vx,vy
+        u0:p.b.x-ux*p.a.x-uy*p.a.y
+        v0:p.b.y-vx*p.a.x-vy*p.a.y
+    })
+}
+
+priv fn refine_pattern(pairs:Vec<FieldPair>,model:FieldMap,radius:f64,w:u64,h:u64) -> FieldMap fails {Problem} {
+    let width=w.to_f64()
+    let height=h.to_f64()
+    let rows:Vec<Vec<f64>>=[]
+    for p in pairs {
+        if field_distance(p.b,field_at(model,p.a))>radius*radius { continue }
+        let x=p.a.x/width
+        let y=p.a.y/height
+        rows.push([1.0,x,y,x*x,x*y,y*y,p.b.x,p.b.y])
+    }
+    if rows.len()<12 || rows.len()*3<pairs.len() { fail .NoStars }
+    let m=field_model(rows,width,height,false)?
+    if !regular_field(m,w,h) { fail .NoStars }
+    move m
+}
+
+priv fn star_seed(a:Vec<Point>,b:Vec<Point>,w:u64,h:u64) -> FieldMap fails {Problem} {
+    let pairs=pattern_votes(a,b)?
+    let n=std.num.min(16,pairs.len())
+    if n<12 { fail .NoStars }
+    let radius=std.num.max(2.0,std.num.min(w,h).to_f64()*0.008)
+    let best=0u64
+    let error=1.0e30
+    let map=FieldMap {}
+    for i in 0..n-2 {
+        for j in i+1..n-1 {
+            for k in j+1..n {
+                let t=three_star_map(pairs[i],pairs[j],pairs[k]) ?? { continue }
+                if !regular_field(t,w,h) { continue }
+                let count=0u64
+                let sum=0.0
+                for p in pairs {
+                    let d=field_distance(p.b,field_at(t,p.a))
+                    if d<=radius*radius { count+=1;sum+=d }
+                }
+                if count>best || (count==best && sum<error) {
+                    best=count
+                    error=sum
+                    map=t
+                }
+            }
+        }
+    }
+    if best<12 { fail .NoStars }
+    let wide=refine_pattern(pairs,map,radius,w,h)?
+    let fine=refine_pattern(pairs,wide,2.0,w,h)?
+    refine_pattern(pairs,fine,1.0,w,h)?
+}
+
+// A regular detector pattern can have a near-zero fit error at several
+// incompatible offsets. Count repeated translations and half-turn
+// centers on the measured stars, without trusting the pattern ranking.
+priv fn repetitive_field(pairs:Vec<FieldPair>,reference:bool) -> bool {
+    let n=pairs.len()
+    let keys=Vec.with_capacity<u64>(n*n)
+    for i in 0..n {
+        let p=if reference { pairs[i].a } else { pairs[i].b }
+        for j in i+1..n {
+            let q=if reference { pairs[j].a } else { pairs[j].b }
+            // Valid detector coordinates are between 0 and 100000.
+            let dx=(p.x-q.x+100000.5).to_u64()
+            let dy=(p.y-q.y+100000.5).to_u64()
+            let forward=dx*262144+dy
+            let reverse=(200000-dx)*262144+200000-dy
+            keys.push(std.num.min(forward,reverse))
+            let u=(p.x+q.x+0.5).to_u64()
+            let v=(p.y+q.y+0.5).to_u64()
+            keys.push((u+262144)*262144+v)
+        }
+    }
+    keys.sort()
+    let run=1u64
+    for i in 1..keys.len() {
+        run=if keys[i]==keys[i-1] {run+1} else {1}
+        if run>=8 && 4*run>=n { return true }
+    }
+    false
+}
+
+priv fn field_seed(ref:Frame,f:Frame,base:u64,peaks:Vec<Star>,level:f32,stars_only:bool) -> FieldSeed fails {Problem} {
+    if !stars_only { return .Plates(field_plate(ref)?,field_plate(f)?) }
+    let a=pattern_centers(ref,base,peaks)
+    let b=pattern_centers(f,base,field_peaks(f,base,level))
+    .Stars(star_seed(a,b,ref.w,ref.h)?)
+}
+
+test "a pattern seed follows the stars across a shear and refuses unrelated points" {
+    let a:Vec<Point>=[]
+    let b:Vec<Point>=[]
+    let c:Vec<Point>=[]
+    let ref=FieldMap {u0:33.0,v0:476.0,ux:0.11,uy:0.84,vx:-0.91,vy:0.1,uxx:0.00001}
+    for i in 1..161 {
+        let p=Point {x:(i*173%443).to_f64()+10.0,y:(i*i*197%457).to_f64()+5.0}
+        a.push(p)
+        if i%19!=0 { b.push(field_at(ref,p)) }
+        c.push(Point {x:(i*i*43%439).to_f64(),y:(i*193%467).to_f64()})
+    }
+    let solved=star_seed(a,b,512,512)?
+    for p in a { assert field_distance(field_at(ref,p),field_at(solved,p))<1.0e-12 }
+    assert (try star_seed(a,c,512,512)) is .Err(.NoStars)
+    assert (try star_seed(a,[],512,512)) is .Err(.NoStars)
+    assert (try pattern_votes(a,Vec.filled<Point>(401,a[0]))) is .Err(.NoStars)
+}
+
+test "repeated offsets and half-turn centers invalidate precise looking matches" {
+    let rows:Vec<FieldPair>=[]
+    for i in 0..50 {
+        let p=Point {x:(i*i*53%227).to_f64(),y:(i*73%197).to_f64()}
+        let q=Point {x:p.x+250.0,y:p.y}
+        let r=Point {x:480.0-p.x,y:480.0-p.y}
+        rows.push(FieldPair {a:p,b:p})
+        rows.push(FieldPair {a:q,b:r})
+    }
+    assert repetitive_field(rows,true)
+    assert repetitive_field(rows,false)
+}

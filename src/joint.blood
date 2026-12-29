@@ -1,7 +1,7 @@
 namespace bloodmoon
 
-// Map zero-based reference pixel centers onto one detector. The plate
-// headers seed the correspondence search. The fit uses only measured stars.
+// Map zero-based reference pixel centers onto one detector. Use the chosen
+// seed to find correspondences. The final fit uses only measured stars.
 pub struct FieldMap {
     u0:f64=0.0, ux:f64=0.0, uy:f64=0.0, uxx:f64=0.0, uxy:f64=0.0, uyy:f64=0.0
     v0:f64=0.0, vx:f64=0.0, vy:f64=0.0, vxx:f64=0.0, vxy:f64=0.0, vyy:f64=0.0
@@ -218,18 +218,17 @@ priv fn field_plate(f:Frame) -> Frame fails { Problem } {
     Frame {w:f.w,h:f.h,planes:f.planes,data:[],cards:reorient_sky(f,"crop",0,0,f.w,f.h)?}
 }
 
-priv fn field_pairs(ref:Frame,f:Frame) -> Vec<FieldPair> fails { Problem } {
+priv fn field_pairs(ref:Frame,f:Frame,stars_only:bool=false) -> Vec<FieldPair> fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
     if ref.w<24 || ref.h<24 { fail .NoStars }
     if (f.planes!=1 && f.planes!=3) || f.data.len()!=f.planes*f.w*f.h || ref.data.len()!=f.data.len() { fail .Size }
-    let a=field_plate(ref)?
-    let b=field_plate(f)?
     let n=ref.w*ref.h
     let base=if ref.planes==3 { n } else { 0 }
     let first=stats(ref.data[base..base+n])
     let second=stats(f.data[base..base+n])
     let peaks=field_peaks(ref,base,first.median+2.5*first.sigma.to_f32())
     let level=second.median+1.5*second.sigma.to_f32()
+    let seed=field_seed(ref,f,base,peaks,second.median+2.5*second.sigma.to_f32(),stars_only)?
     let pairs:Vec<FieldPair>=[]
     let eligible:u64=0
     for cell in 0..100 {
@@ -241,8 +240,7 @@ priv fn field_pairs(ref:Frame,f:Frame) -> Vec<FieldPair> fails { Problem } {
             if taken==4 { break }
             if r.x==0 { continue }
             let p=field_center(ref,base,r.x.to_u64(),r.y.to_u64()) ?? { continue }
-            let sky=sky_position(a,p.x,p.y)?
-            let approx=locate(b,sky.x,sky.y) ?? { continue }
+            let approx=seed_position(seed,p)? ?? { continue }
             if approx.x<4.0 || approx.y<4.0 || approx.x>=f.w.to_f64()-4.0 || approx.y>=f.h.to_f64()-4.0 { continue }
             eligible+=1
             let q=field_near(f,base,level,approx) ?? { continue }
@@ -255,14 +253,15 @@ priv fn field_pairs(ref:Frame,f:Frame) -> Vec<FieldPair> fails { Problem } {
         }
     }
     if pairs.len()<32 || 3*pairs.len()<eligible { fail .NoStars }
+    if stars_only && (repetitive_field(pairs,true) || repetitive_field(pairs,false)) { fail .NoStars }
     pairs
 }
 
 priv const FIELD_HEADER:str = "light,status,model,matched,checks,fit_rms_px,check_rms_px,linear_check_px,u0,ux,uy,uxx,uxy,uyy,v0,vx,vy,vxx,vxy,vyy"
 priv const FIELD_REFERENCE:str = "1,reference,identity,0,0,,,,0,1,0,0,0,0,0,0,1,0,0,0"
 
-priv fn field_table(ref:Frame,f:Frame,index:u64,details:bool) -> str fails {Problem} {
-    let pairs=field_pairs(ref,f)?
+priv fn field_table(ref:Frame,f:Frame,index:u64,details:bool,stars_only:bool=false) -> str fails {Problem} {
+    let pairs=field_pairs(ref,f,stars_only)?
     let solution=fit_pairs(pairs,f.w,f.h)?
     let m=solution.map
     let n=pairs.len()

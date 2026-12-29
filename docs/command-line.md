@@ -218,6 +218,17 @@ For exposures on both sides of a meridian flip use `--similarity`. A `rotation` 
 
 `matched` counts unique pairs from at most 48 guide stars within 1.5 pixels of their predicted positions. `rms_px` is the root mean squared distance for these pairs only. A tiny RMS with few stars can indicate a false match. Check `weak` rows with fewer than three pairs. An `unmatched` row has no fitted transform. Measure independent stars to estimate accuracy.
 
+### Check distortion without sky coordinates
+
+For a well-populated star field, measure the relative distortion directly from the pixels. Put the reference first. Use images of equal size and channel count, with a similar scale and substantial sky overlap.
+
+```sh
+bloodmoon registration star-field reference.fit light02.fit light03.fit > models.csv
+bloodmoon registration star-pairs reference.fit light02.fit light03.fit > stars.csv
+```
+
+The first report maps zero-based reference pixel centers onto each light. The second reports the measured pairs and signed errors. The model needs at least 32 distinct pairs distributed across the overlap. Every fourth pair checks the fit. Compare the check RMS in pixels and look at the errors near the edges. An `unmatched` row means the stars could not establish a reliable mapping. Inspect for saturation, repeating sensor patterns and limited overlap. Try another reference with more shared stars. This report does not determine celestial coordinates or write a plate solution.
+
 ### Check distortion between solved exposures
 
 Use `field` to measure a map between two or more images that already carry accurate TAN or TAN-SIP sky coordinates. The reference comes first. The same stored dimensions and channel count are required after conversion of Bayer lights. Keep the original solution on every file.
