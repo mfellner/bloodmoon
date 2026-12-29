@@ -102,6 +102,12 @@ priv fn Editor.selection(s: Editor) -> Selection {
     }
     run.ranges=run.overview || run.files.len()>32 || run.size>160*1024*1024 || run.pixels>24000000
     if run.ranges {
+        for f in run.files {
+            if f.overview && f.bayer {
+                run.message="Open each Bayer overview separately to save its linear FITS. Use Mac to stack these mosaics."
+                return run
+            }
+        }
         let available:Vec<str>=["mean","median","min","max","sum","trim","sigma","rejection","weighted"]
         if !available.contains(s.method) {
             run.message="For a large FITS stack choose a tiled method such as Mean or Sigma clipping. Your alignment is unchanged."
@@ -390,7 +396,7 @@ pub fn Editor.recap(mut s: Editor) {
     s.text("match",if locked { "Unlock stretch" } else { "Lock stretch" })
     let mapping=if locked { "Locked" } else if s.review_settings.auto { "Auto stretch" } else { "Linear" }
     s.flag("actual","disabled",s.showing_overview())
-    if s.showing_overview() { mapping.push(" · Overview") }
+    if s.showing_overview() { mapping.push(if index<s.frames.len() && s.frames[index].bayer { " · Bayer overview" } else { " · Overview" }) }
     s.text("frameMapping",if s.shown.is_empty() || s.shown!=s.selected { "" } else { mapping })
     s.cmd(["attr","match","title",if locked { "Use each frame’s own preview settings" } else { "Keep the same preview stretch while browsing frames" }])
     s.press("match",s.review_settings.locked)
@@ -515,8 +521,9 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     } else if meta.len() >= 10 && error.is_empty() {
         s.frames[i].meta = meta.clone()
         s.frames[i].digest = field(header.lines(),3)
-        s.frames[i].bayer = field(header.lines(),4)=="bayer"
-        s.frames[i].overview = field(header.lines(),4)=="mono"
+        let kind=field(header.lines(),4)
+        s.frames[i].bayer = kind=="bayer" || kind=="overview-bayer"
+        s.frames[i].overview = kind=="mono" || kind=="overview-bayer"
         s.frames[i].section=std.json.decode<Vec<u64>>(field(header.lines(),6)) ?? []
         s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
         let role = field(header.lines(),2)

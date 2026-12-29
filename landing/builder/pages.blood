@@ -761,13 +761,13 @@ priv fn app_page() -> web.Document {
     v.el("input") { v =>
         v.id("pick")
         v.attr("type","file")
-        v.attr("accept",".fits,.fit,.fts,.fz,.tif,.tiff,.dng,.cr2,.png,.jpg,.jpeg,.ppm")
+        v.attr("accept",".fits,.fit,.fts,.fz,.tif,.tiff,.dng,.cr2,.arw,.png,.jpg,.jpeg,.ppm")
         v.bool_attr("hidden",true)
     }
     v.el("input") { v =>
         v.id("multi")
         v.attr("type","file")
-        v.attr("accept",".fits,.fit,.fts,.fz,.tif,.tiff,.dng,.cr2,.png,.jpg,.jpeg,.ppm")
+        v.attr("accept",".fits,.fit,.fts,.fz,.tif,.tiff,.dng,.cr2,.arw,.png,.jpg,.jpeg,.ppm")
         v.bool_attr("multiple",true)
         v.bool_attr("hidden",true)
     }
@@ -835,7 +835,7 @@ priv fn docs_page() -> web.Document {
                 v.el("strong") { v =>
                     v.text("Open")
                 }
-                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For .fits.fz, use a single Rice image with one row per tile. Sinistro central 2 × 2 readouts also open as a 1024 × 1024 image. Blood Moon joins four amplifiers and leaves out the overscan. Keep the originals and save linear FITS copies before stacking. You can open 8-, 16- and 32-bit integers or quantized float32 with SUBTRACTIVE_DITHER_1 and no fallback tiles. The pixel limit applies to the expanded image. FITS downloads are uncompressed. Use the Mac app or CLI for larger frames. For Bayer FITS, supported DNG or full-resolution Canon CR2 mosaics, open Process → Debayer → Use file pattern. On FITS files this accounts for the pattern offsets and row direction. Cropping, mirroring, flipping and quarter turns keep track of the color at each site. Only choose a manual pattern if you know the order at the first stored pixel. DNG lights convert to RGB after calibration when stacking. DNG support covers uncompressed and some lossless JPEG files with 10, 12, 14 or 16-bit strips or tiles. Camera linearization tables are applied before calibration. Other RAW formats require external conversion. Each frame can contain up to 12 million pixels with a maximum side of 32,768 pixels.")
+                v.text(" or drop a file on the editor. Try primary mono or RGB FITS, PNG, JPEG or uncompressed TIFF. For .fits.fz, use a single Rice image with one row per tile. Sinistro central 2 × 2 readouts also open as a 1024 × 1024 image. Blood Moon joins four amplifiers and leaves out the overscan. Keep the originals and save linear FITS copies before stacking. You can open 8-, 16- and 32-bit integers or quantized float32 with SUBTRACTIVE_DITHER_1 and no fallback tiles. The pixel limit applies to the expanded image. FITS downloads are uncompressed. Use the Mac app or CLI for larger frames. For Bayer FITS, supported DNG or full-resolution Canon CR2 mosaics, open Process → Debayer → Use file pattern. On FITS files this accounts for the pattern offsets and row direction. Cropping, mirroring, flipping and quarter turns keep track of the color at each site. Only choose a manual pattern if you know the order at the first stored pixel. DNG lights convert to RGB after calibration when stacking. DNG support covers uncompressed and some lossless JPEG files with 10, 12, 14 or 16-bit strips or tiles. Camera linearization tables are applied before calibration. Selected uncompressed 14-bit Sony ILCE ARW files open as unscaled Bayer mosaics. Up to 12 MP, use the regular editor. Larger ARW and Bayer FITS files up to 64 MP and 256 MiB open as overviews. Save the original linear FITS or use Mac to edit and stack. Compressed Sony files need external conversion. Maximum side length is 32,768 pixels.")
             }
             v.el("li") { v =>
                 v.text("FITS often looks black before stretching. ")

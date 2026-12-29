@@ -71,6 +71,7 @@ priv fn tiff_limited(b: [u8], limit: u64) -> Frame fails { Problem } {
     if b.len() >= 10 && b[8] == 67 && b[9] == 82 { return cr2(b,limit)? }
     let (at,pattern) = dng_directory(b,tiff_number(b,4,false,le)?,le)?
     let raw = !pattern.is_empty()
+    if !raw && le && camera_string(b,at,271,8)?=="SONY" && camera_scalar(b,at,330,4,8)?!=0 { return arw(b,limit)? }
     let n = tiff_number(b,at,true,le)?
     let values = Vec.filled<u64>(340,1)
     let linear: Vec<u64> = []

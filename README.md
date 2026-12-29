@@ -157,6 +157,8 @@ Open a full-resolution Canon CR2 v2.0 Bayer file to see the raw detector plane. 
 
 Support covers the tested 12- and 14-bit lossless layouts. Small or medium RAW, CR3 and other Canon layouts need separate conversion. The camera’s local timestamp is kept as `DATE-LOC`. Supply a verified UTC clock before using Night matching. The 12 MP per-frame web limit includes the detector border. Open larger files on the Mac.
 
+For [Sony ARW](tracking/arw.md), use a supported **uncompressed 14-bit** ILCE file. The reader keeps the full RGGB sensor, including borders, with original counts and black and white levels. It ignores the embedded JPEG. On the tested α7 III, `trimsec` takes the camera's 6000 × 4000 default crop from the 6048 × 4024 grid. The camera clock stays local. Use Mac or the CLI for calibration and color. The [web overview](docs/web.md#limits) can save the entire linear mosaic as FITS. Convert compressed Sony files separately.
+
 Blood Moon reads a limited subset of DNG files. The sensor image must use 10-, 12-, 14- or 16-bit strips or tiles and a standard 2 × 2 Bayer pattern. Uncompressed and [some lossless JPEG camera files](tracking/release-plan.md#dng-input-check) work. A camera linearization table, when present, expands the stored codes to linear counts. Opening one image preserves the mosaic. Choose **Process → Debayer → Use file pattern** to see color. Aligning DNG lights converts each to RGB after calibration and before registration. Use matching darks and flats. The reader skips the embedded preview and applies no camera color profile, white balance or black-level correction. For other RAW formats use an external converter.
 
 ## Drop images from Finder
