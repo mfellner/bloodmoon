@@ -299,3 +299,5 @@ See [the matched local comparison](editor-controls.md#develop--local-checkpoint-
 ### Inspector and export · 29 December 2026
 
 [Local comparison and thresholds](editor-controls.md#inspector-export-and-recovery--local-checkpoint-3) include actual 200% Chrome page zoom and the seven-layout signed RGB export and replacement test. The browser always runs automatic stretch for the explicit Preview stretch download. Check `tests/editor_controls.cjs`, `tests/editor_zoom.cjs` and `tests/export_sources.cjs` after rebuilding. Native Safari on a simulator, WebKit touch emulation and a physical phone are separate evidence.
+
+[Fresh integrated run](editor-controls.md#integrated-verification--29-december-2026) on `7c294279` passed 30/30 cold simulator Safari launches through the stretched image, 2.191 s median and 4.664 s maximum including Safari launch and accessibility observation. Repeated control, recovery, export, zoom and image checks passed. Retain the physical-phone and VoiceOver checks.
