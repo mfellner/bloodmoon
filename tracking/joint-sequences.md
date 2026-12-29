@@ -380,3 +380,22 @@ Job 10441 completed five alternating pairs on the same six F160W lights. The loc
 Paired widths use the intersection of valid fits for that comparison. The uncertainty comes from 2,000 resampled stellar lists with seed 42. Every single-support site (72,576) matched the reference. One other sample differed within one float32 rounding step. Blood Moon retained 2,373 negatives. Siril left no negative output, including 957 negative nonzero means reconstructed from the registered files. Its output matched the nonnegative nonzero-only rule. These sampling differences limit interpretation of the width and SNR ratios.
 
 The final assertion failed solely on the missing corner. Preserve the full failure. BM-087 needs a disjoint sequence with coverage in all four corners. Do not tune against these exposures.
+
+## BM-087 · SWEEPS coverage lock
+
+Jobs 11937, 11943, 11945, 11946, 11952–11954, 11957–11961. One independent Galactic bulge sequence. Preserve the missing corner and earlier failures above. Use the same CLI as the previous rotation, Siril 1.4.6, the same [geometry and comparison](#local-97--independent-visits-frozen-before-retrieval) and all their limits. No change to fitting or measurement. Keep all six F160W lights and the separate F110W position check. Stop after the result.
+
+Credit NASA, ESA, STScI, R. Rich and [HST 14711](https://www.stsci.edu/public/hst_status/hst_status_2017042_7517.html). The [ESA archive](https://hst.esac.esa.int/tap-server/tap/) supplied public metadata. A cluster search found NGC 3603, but one corner of its reference failed to overlap at any of 25 test sites. No images from that search were opened. A bounded query of `ehst.archive` for `obs_type='HST'`, WFC3/IR in F160W or F110W and exposure duration ≥100 s reached the 48,000-row cap. No assertion of completeness. Select SWEEPS-BULGE4 for equal or similar exposure durations, rotation, proximity in time, separation from earlier fields and all four corners covered in the archive geometry. No measured stellar positions or pixels used.
+
+[Fixed observations](sweeps-plan.json). Within HST 14711 choose the first F160W exposure, the earliest five subsequent F160W exposures rotated more than 5 degrees from it and the F110W center nearest the reference. Resolve time ties by observation ID. The five rotations are approximately 179–180 degrees, within 2.15 arcsec of the reference center, 110 days later. The F110W exposure is 0.15 arcsec away. All 25 test sites in each reference corner overlap all six other archive footprints using bilinear position interpolation at the centers of a 20 × 20 grid. This does not certify astrometric coverage. The geometry test still requires measured external stars, at least 250 per comparison and all four corners represented. Keep the 0.5 px RMS, strict improvements over the two linear controls and no corner p95 loss. Require the complete original sampling, 100-star, 50-width, flux, resolution and paired SNR tests in five alternating trials.
+
+[Sealed CLI, Siril, roster and 19 scripts](sweeps-lock.json), lock SHA-256 `52545d1a3d6deecc922360944766acd9c53760f57375496a34c5f4401044cd9f` before retrieval. Duplicate ID, filter swap, unrotated input, wrong proposal, malformed ID and wrong order controls refused. Use [the source reader](../tests/sweeps.py) with two new destinations and compare all seven original FLT files and both receipts. Use only a verified copy for geometry and the paired trials. Keep the receipts separately from image data. Original and solved versus stripped detector checks are unchanged.
+
+```sh
+python3 -B tests/sweeps.py sources "$cli" "$siril" "$raw" "$receipt" "$geometry"
+python3 -B tests/sweeps.py sources "$cli" "$siril" "$second" "$second_receipt" "$geometry"
+cmp "$receipt" "$second_receipt"
+for f in "$raw"/id7n*_flt.fits; do cmp "$f" "$second/${f##*/}" || exit 1; done
+python3 -B tests/sweeps.py geometry "$cli" "$siril" "$raw" "$receipt" "$geometry"
+python3 -B tests/sweeps.py paired "$cli" "$siril" "$raw" "$receipt" "$paired"
+```

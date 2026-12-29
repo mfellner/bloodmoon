@@ -918,3 +918,7 @@ Jobs 11304, 11586–11598, 11602, 11607 and 11612 at `06759b1`. [Full and gapped
 ### BM-062 and BM-128 through BM-130 · Helix lock
 
 Jobs 11893, 11897, 11902 and 11903. [One SII night](helix.md), 95 public records, 51 eligible, four detector or filter controls. Lock SHA-256 `a9f7f62bf1a2be625f14f017f48dcd8178e5ca0c6aa2f2d8c101b6c5b35c07f1`, CLI `335eb3e`, Siril 1.4.6 and 28 scripts. All 400 synthetic samples and eight refusal checks passed. No image access before this lock. Next verify all 55 original files, audit both arms, then run paired, quality and recovery separately. Keep both NGC 896 failures and the large-camera results. Fixed count remains 114/131, 17 open.
+
+### BM-087 · Independent rotated sequence
+
+Jobs 11937–11961. [SWEEPS plan](joint-sequences.md#bm-087--sweeps-coverage-lock) frozen with CLI `ae3b848e`, Siril 1.4.6 and 19 scripts. Public metadata only. The previous missing corner is still a failure. The [new geometry](sweeps-plan.json) overlaps all 100 corner probes in the archive. Next compare the two independent downloads, test positions and the signed stack, then five paired trials. No scoring from overlap alone.
