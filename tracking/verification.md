@@ -724,3 +724,7 @@ The [six nonpositive sites](m31.md#signed-samples-at-the-lower-edge--bm-037-and-
 ## BM-081 · geometry baseline
 
 [All four known 47 Tucanae failures](tucanae.md#bm-081--check-the-four-existing-failures) reproduced using CLI from job 9943 and the original catalogs (10018 and 10021). Test the two fixed detector-profile controls on development. No change to external coverage, the affine comparison, model selection or corner limits. This is independent of the continuing DSLR comparison.
+
+### BM-081 · Stop after failed development screen
+
+At `1c6955a` the [two development candidates](tucanae.md#bm-081--development-decision) both failed (job 10048). Kept source, inputs, verdict and raw metrics. The incumbent is unchanged. Current count stays 110/131. While the fourth and fifth matched M31 pairs run, check BM-087 against the [failed six-visit holdout](joint-sequences.md#local-97--reserved-visit-outcome). No further M17 or pair-profile exploration.
