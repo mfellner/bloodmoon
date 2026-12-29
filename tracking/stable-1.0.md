@@ -23,6 +23,10 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
+## Hands-on testing · 0.4.13 build 61
+
+Max prioritized a [local test candidate](local-candidate.md) on 29 December 2026. Preserve the [frozen register](v1-acceptance.md) and all previous measurements. Start from the integrated `8aab96b` source. Test a separate bundle, its exact CLI and local site. Keep the installation, remote repository and production site unchanged. Prioritize issues that block safe use before returning to field work.
+
 ## Local integration · 0.4.13 build 60
 
 This candidate adds [bounded detector reuse](m17.md#calibrated-projection-results), [Mac verification through resume](stream-output.md#mac-checks-and-recovery) and [read checks for saved CLI sessions](stream-output.md#sharing-the-first-session-read). Keep the [failed verification trial](stream-output.md#saved-session-substitutions) and the [held-out moving object evidence](apophis.md#held-out-cameras--29-december-2026). Next check a clean build and install on the available Mac, then establish independent DSLR positions. Preserve the remaining v1 gates above.
