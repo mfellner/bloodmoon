@@ -123,7 +123,7 @@ With a solved FITS image open, **Measure → Catalog photometry** on the web or 
 
 ## Open a compressed observatory image
 
-Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads single 16- or 32-bit integer images with lossless Rice compression and one row per tile. The editor stops if a 32-bit detector count would lose integer precision. **Preview stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
+Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads one Rice image with a full row per tile. Supported types include 8-, 16- and 32-bit integers and [selected quantized float32 images](tracking/NOTES.md#compressed-fits). Quantization during acquisition or compression already discarded some precision. Keep the original file. The editor stops if a 32-bit detector count would lose integer precision. **Preview stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
 
 Use the Mac app or CLI for images above the web limit of 12 megapixels. The [NGC 1365 night](tracking/lco-night.md) includes H-alpha lights and calibrations from opposite sides of UTC midnight. Inspect each detector border before trimming. Never apply the example crop blindly to a different camera.
 

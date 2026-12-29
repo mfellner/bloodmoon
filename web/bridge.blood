@@ -34,7 +34,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
         fits_extent(a,size)?
         if a.rice > 0 {
             let at = pos+a.at
-            let _ = rice_span(data[at..at+a.h*8],a,0)?
+            let _ = rice_span(data[at..at+a.h*a.row_bytes],a,0)?
         }
         if plan.methods.len()==4 || uses_masters(plan.roles) { obs.push(header_obs(a)) }
         a.at += pos

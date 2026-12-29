@@ -46,6 +46,8 @@ priv struct FitsLayout {
     blocks: Vec<u32> = []
     rice: u64 = 0
     rice_block: u64 = 32
+    row_bytes: u64 = 8
+    dither: u64 = 0
 }
 
 priv fn fits_layout(bytes: [u8], limit: u64) -> FitsLayout fails { Problem } {

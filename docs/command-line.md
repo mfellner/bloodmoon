@@ -27,6 +27,8 @@ Use `bloodmoon info deep.fit` for the dimensions and each plane’s minimum, max
 
 ### Read compressed FITS
 
+Open a single `RICE_1` image with one row per tile. Supported types are 8-, 16- and 32-bit integers and float32 with `SUBTRACTIVE_DITHER_1` in the [four-column layout](../tracking/NOTES.md#compressed-fits). The float decoder returns the values represented by the compressed file. Keep the input for provenance.
+
 For a supported image in an empty working directory, use
 
 ```sh

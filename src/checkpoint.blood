@@ -73,7 +73,7 @@ priv fn scan_inputs(mut scan: InputScan, paths: [str], mode: str, size: u64, mut
 // back between scans, or a stack is interrupted before the final scan.
 priv fn record_blocks(mut scan: InputScan, mut a: FitsLayout, bytes: [u8]) fails { Problem } {
     // The compressed row descriptors select the data, just like the HDU.
-    let prefix = if a.rice > 0 { a.at+a.h*8 } else { a.at }
+    let prefix = if a.rice > 0 { a.at+a.h*a.row_bytes } else { a.at }
     if scan.at < prefix {
         let n = std.num.min(bytes.len(),prefix-scan.at)
         scan.header.update(bytes[0..n])

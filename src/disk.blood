@@ -31,7 +31,7 @@ priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Proble
                     let layout = fits_layout(header.view_of(),67000000)?
                     fits_extent(layout,input.len)?
                     if layout.rice > 0 {
-                        let table = std.sys.Fs.read_exact_at(fd,layout.at,layout.h*8) ?? { fail .Truncated }
+                        let table = std.sys.Fs.read_exact_at(fd,layout.at,layout.h*layout.row_bytes) ?? { fail .Truncated }
                         let _ = rice_span(table,layout,0)?
                         for b in table { header.push_byte(b) }
                     }
@@ -78,10 +78,10 @@ priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool,move 
     if a.rice > 0 {
         let first = index/a.w
         let past = (index+n+a.w-1)/a.w
-        let (rows,skip) = disk_bytes(fd,a,a.at+8*first,a.at+8*past)?
-        let table = rows[skip..skip+8*(past-first)]
+        let (rows,skip) = disk_bytes(fd,a,a.at+a.row_bytes*first,a.at+a.row_bytes*past)?
+        let table = rows[skip..skip+a.row_bytes*(past-first)]
         let (begin,end) = rice_span(table,a,first)?
-        let heap = a.at+8*a.h
+        let heap = a.at+a.row_bytes*a.h
         let (bytes,at) = disk_bytes(fd,a,heap+begin,heap+end)?
         return rice_rows(table,bytes[at..at+end-begin],a,index,n,stopped)?
     }

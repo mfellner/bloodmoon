@@ -139,7 +139,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                 fits_extent(a,s.sizes[i])?
                 if s.plan.methods.len()==4 || uses_masters(s.plan.roles) { s.obs.push(header_obs(a)) }
                 retain_phase(mut a,i,s.plan.roles,s.align,s.mode,mut s.sky)?
-                if a.rice>0 { s.table_bytes+=a.h*8 }
+                if a.rice>0 { s.table_bytes+=a.h*a.row_bytes }
                 if s.table_bytes>2*INPUT_SPAN { fail .Size }
                 s.layouts.push(move a)
                 s.tables.push([])
@@ -157,7 +157,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                     fits_samples(data,0,a,request.amount)?
                 } else {
                     let (first,past)=table_indices(a,request.sample,request.amount)
-                    rice_piece(s.tables[i][8*first..8*past],data,a,request.sample,request.amount)?
+                    rice_piece(s.tables[i][a.row_bytes*first..a.row_bytes*past],data,a,request.sample,request.amount)?
                 }
                 if request.master { s.master_data[i]=move piece }
                 else {
@@ -229,7 +229,7 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
     }
     if s.phase is .Tables {
         let a=s.layouts[slot]
-        return RangeRequest {index:slot,at:a.at,length:if a.rice>0 { a.h*8 } else { 0 }}
+        return RangeRequest {index:slot,at:a.at,length:if a.rice>0 { a.h*a.row_bytes } else { 0 }}
     }
     let i=if light_ranges(s) { s.plan.lights[slot] } else { slot }
     let a=s.layouts[i]
@@ -267,8 +267,8 @@ priv fn sample_request(s:RangeStack,move r:RangeRequest) -> RangeRequest fails {
         r.length=r.amount*a.stride
     } else {
         let (first,past)=table_indices(a,r.sample,r.amount)
-        let (start,end)=rice_span(s.tables[i][8*first..8*past],a,first)?
-        r.at=a.at+8*a.h+start
+        let (start,end)=rice_span(s.tables[i][a.row_bytes*first..a.row_bytes*past],a,first)?
+        r.at=a.at+a.row_bytes*a.h+start
         r.length=end-start
     }
     r

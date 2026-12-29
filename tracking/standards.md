@@ -36,3 +36,33 @@ Use a fresh output directory for each run, Python 3, Astropy, NumPy and SciPy. O
 python3 tests/standards.py originals targets --fetch --split development
 python3 tests/standards.py originals withheld --fetch --split validation
 ```
+
+## Development baseline and row decoding
+
+[All four public files](standards-development.json) matched the MD5s in the archive and the same SHA-256 values on a second read. Each contains the [BANZAI](https://lco.global/documentation/data/BANZAIpipeline/) science image, a source table, a bad-pixel image and an [uncertainty image](https://lco.global/documentation/data/pixel-uncertainties/). **All four SCI extensions failed both embedded checksum tests.** Astropy and an independent 32-bit one's-complement sum agreed. Each `DATASUM` and `ZDATASUM` was 0. The stored compressed data sums for RU149 B, V and L92 B, V were 104,748,251 / 3,394,331,145 / 388,007,090 / 640,791,514. Each `CHECKSUM` copied the `ZHECKSUM` string. This does not establish why they disagree. Preserve the originals, surface any invalid checksum and keep a separate integrity failure even when two readers agree.
+
+`3b87909c` rejected the original products and the single dithered test HDU. For a diagnostic, Astropy copied the decoded SCI plane to a separate primary float32 FITS. With radius 8 on this copy the CLI agreed with independent WCSLIB positions to 10⁻⁶ px, NumPy aperture sums to 10⁻⁷ absolute plus 10⁻¹¹ relative, and calibrated magnitudes to 10⁻⁸. All 130 measurements had positive net flux and no flagged pixels in the aperture or sky annulus. None exceeded the declared saturation level. The baseline uses the unweighted annulus mean, integer centers, a median zero point and no color term.
+
+| Field | Checks | Quantity | Bias | RMS | Worst absolute | Reference RMS |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| RU149 | 18 | B | +0.030925 | 0.051146 | 0.124257 | 0.003078 |
+| RU149 | 18 | V | +0.003955 | 0.051251 | 0.108968 | 0.003533 |
+| RU149 | 18 | B−V | +0.026970 | 0.065340 | 0.182927 | 0.004686 |
+| L92 | 4 | B | −0.002969 | 0.010657 | 0.013501 | 0.005058 |
+| L92 | 4 | V | −0.006489 | 0.008740 | 0.014192 | 0.004310 |
+| L92 | 4 | B−V | +0.003521 | 0.007331 | 0.013518 | 0.006645 |
+
+Units are magnitudes, measured minus catalogue. Reference RMS is the root mean square of the reported errors for the checks, combining B and V as independent for this estimate. It omits correlation and observational uncertainty. The [assessment](standards-baseline.json) includes individual residuals in list order, sample scatter and simple slopes against B−V and each coordinate in thousands of pixels. Color uses V positions for those slopes. The RU149 B residual slope was +0.09014 mag per magnitude of B−V. L92 has just four checks. Do not select or correct targets using these residuals. RU149 fails all three RMS gates and neither field passes the original-file workflow.
+
+### Local 103 · Individual compressed images
+
+The shared Blood [row reader](NOTES.md#compressed-fits) now reads unsigned mask values and dithered float32. To isolate the codec, copy **one complete original image extension** at a time after a fresh empty primary. The three extensions of all four files agreed with Astropy on all 201,326,592 decoded samples, including negatives and large positive values. The test also checked the SCI WCS, date, saturation and exposure. The original science products are still rejected by generic conversion. The test exits nonzero after reporting the eight checksum failures. The CLI that first passed the pixel comparison was built before a lint-only header lookup change. The integrated binary repeated all 12 exact results and the same eight checksum failures.
+
+```sh
+python3 tests/standard_reports.py "$baseline" originals baseline --baseline
+python3 tests/standard_images.py "$bin" originals --slices
+python3 tests/float_rice.py "$bin" --keep generated
+node tests/float_rice.cjs generated
+```
+
+Next implement explicit plane selection and report checksum status. Preserve existing file and document state on refusal. Verify the selected SCI, BPM and ERR separately against these originals before using them to calibrate a catalogue. Keep validation unopened.

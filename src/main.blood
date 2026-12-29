@@ -61,7 +61,7 @@ Operations run left to right
   @recipe.txt  (one operation per line, # comments)
   @image.bmedits  (selected history revision on matching original pixels)
 Input    Selected Canon .cr2 and Bayer .dng files open as unscaled mosaics.
-         .fits.fz accepts 16- or 32-bit integer Rice images with one row per tile.
+         .fits.fz reads single Rice images with one row per tile, including supported dithered floats.
          For summed reads use calibrate. Include bias if light and dark read counts differ.
 Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 Bayer FITS uses BAYERPAT, offsets and ROWORDER. Match all sensor patterns.

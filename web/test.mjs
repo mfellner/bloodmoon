@@ -137,6 +137,40 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\nverify='+wanted,
       ranges:16777216,a,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
   }
+  // Three dithered rows. Wrap from the last seed index to the first.
+  // A partial descriptor or an unexpected GZIP tile must invalidate the stack.
+  {
+    const header=fzHeader({XTENSION:"'BINTABLE'",BITPIX:8,NAXIS:2,NAXIS1:32,NAXIS2:3,
+      PCOUNT:15,GCOUNT:1,TFIELDS:4,TTYPE1:"'COMPRESSED_DATA'",TFORM1:"'1PB(5)'",
+      TTYPE2:"'GZIP_COMPRESSED_DATA'",TFORM2:"'1PB(0)'",TTYPE3:"'ZSCALE'",TFORM3:"'1D'",
+      TTYPE4:"'ZZERO'",TFORM4:"'1D'",ZIMAGE:'T',ZBITPIX:-32,ZNAXIS:2,ZNAXIS1:5,ZNAXIS2:3,
+      ZCMPTYPE:"'RICE_1'",ZQUANTIZ:"'SUBTRACTIVE_DITHER_1'",ZDITHER0:10000})
+    const t=Buffer.alloc(2880)
+    for(let i=0;i<3;i++){
+      t.writeUInt32BE(5,i*32)
+      t.writeUInt32BE(i*5,i*32+4)
+      t.writeDoubleBE(0.25,i*32+16)
+      t.writeDoubleBE(-2.125,i*32+24)
+      t.writeInt32BE(i-5,96+i*5)
+    }
+    const source=()=>new Blob([fzPrimary,header,t])
+    const file=source()
+    const result=Buffer.from((await run([file],4,'',15)).bytes)
+    const expected=[-3.3668830394744873,-3.451662540435791,-3.341289520263672,-3.302879810333252,-3.499779224395752,
+      -3.000001907348633,-3.032884359359741,-3.188901424407959,-3.1146626472473145,-3.1331918239593506,
+      -2.8734941482543945,-2.8165361881256104,-2.7726831436157227,-2.98694109916687,-2.768437385559082]
+    assert.deepEqual(expected.map((_,i)=>result.readFloatBE(2880+4*i)),expected)
+    const pair=[file,file]
+    const streamedResult=await streamed(pair,'mean,off',15)
+    const memoryResult=await run(pair,4,'',15)
+    assert.deepEqual(Buffer.from(streamedResult.bytes),Buffer.from(memoryResult.bytes))
+    assert.deepEqual(Buffer.from(memoryResult.bytes).subarray(2880),result.subarray(2880))
+    t.writeUInt32BE(1,72)
+    await assert.rejects(run([source()],4,'',15))
+    await assert.rejects(streamed([file,source()],'mean,off',15))
+    read.length=0
+    updates.length=0
+  }
   // Subexposures are summed over the same total integration time.
   // Remove one bias per read, and one thermal exposure overall.
   {

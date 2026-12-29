@@ -1,8 +1,8 @@
 namespace bloodmoon
 
 // RICE_1, one independently compressed row per P descriptor. The first
-// signed sample seeds the predictor and also has a coded difference.
-// Predictor arithmetic wraps at the original 16- or 32-bit word boundary.
+// sample seeds the predictor and also has a coded difference.
+// Predictor arithmetic wraps at the original 8-, 16- or 32-bit word boundary.
 @derive(Copy)
 priv struct RiceBits {
     at: u64
@@ -24,15 +24,32 @@ priv fn rice_bits(mut r: RiceBits, bytes: [u8], count: u64) -> u64 fails { Probl
     value
 }
 
-priv fn rice_row(bytes: [u8], width: u64, begin: u64, end: u64, scale: f64, zero: f64, mut out: Vec<f32>, block: u64 = 32, stride: u64 = 2) fails { Problem } {
-    if (block != 16 && block != 32) || (stride != 2 && stride != 4) { fail .Unsupported }
+// FITS tiled-image convention 2.3 §4.1.2 and Appendix A. Use exactly
+// single precision for the published sequence and double for unscaling.
+priv fn dither_sequence() -> Vec<f32> {
+    let v=Vec.with_capacity<f32>(10000)
+    let seed=1u64
+    for _ in 0..10000 {
+        seed=(16807*seed)%2147483647
+        v.push((seed.to_f64()/2147483647.0).to_f32())
+    }
+    move v
+}
+
+priv fn rice_row(bytes: [u8], width: u64, begin: u64, end: u64, scale: f64, zero: f64, mut out: Vec<f32>, block: u64 = 32, stride: u64 = 2, sequence: Vec<f32> = [], phase: u64 = 0) fails { Problem } {
+    if (block != 16 && block != 32) || (stride != 1 && stride != 2 && stride != 4) { fail .Unsupported }
     if bytes.len() <= stride || width == 0 || begin > end || end > width { fail .Truncated }
     let wide = stride == 4
-    let level_bits = if wide { 5u64 } else { 4u64 }
-    let raw_code = if wide { 26u64 } else { 15u64 }
+    let level_bits = if wide { 5u64 } else if stride==1 { 3u64 } else { 4u64 }
+    let raw_code = if wide { 26u64 } else if stride==1 { 7u64 } else { 15u64 }
+    let quantized = !sequence.is_empty()
+    if quantized && (!wide || sequence.len()!=10000 || phase>=10000) { fail .Header }
+    let offset=phase
+    let next=if quantized { (sequence[offset].to_f64()*500.0).to_u64() } else { 0u64 }
     let modulus = 1u64 << (stride*8)
     let mask = modulus-1
-    let previous = if wide { std.bytes.load_u32_be(bytes,0).to_u64() } else { std.bytes.load_u16_be(bytes,0).to_u64() }
+    let previous = if wide { std.bytes.load_u32_be(bytes,0).to_u64() }
+        else if stride==1 { bytes[0].to_u64() } else { std.bytes.load_u16_be(bytes,0).to_u64() }
     let r = RiceBits {at:stride}
     let x: u64 = 0
     while x < width {
@@ -55,19 +72,46 @@ priv fn rice_row(bytes: [u8], width: u64, begin: u64, end: u64, scale: f64, zero
             if mapped%2 == 0 { previous = (previous+mapped/2) & mask }
             else { previous = (previous+mask-mapped/2) & mask }
             if x >= begin && x < end {
-                let value = if previous >= modulus/2 { previous.to_f64()-modulus.to_f64() } else { previous.to_f64() }
-                let scaled = value*scale+zero
+                let value = if stride!=1 && previous >= modulus/2 { previous.to_f64()-modulus.to_f64() } else { previous.to_f64() }
+                let unit=if quantized { value-sequence[next].to_f64()+0.5 } else { value }
+                let scaled = unit*scale+zero
                 let physical = scaled.to_f32()
                 if !std.f32.is_finite(physical) { fail .NonFinite }
                 // Refuse to merge different detector counts in the float
                 // workspace. A fractional physical scale rounds only once.
-                if wide && scaled != physical.to_f64() && scaled == std.f64.round(scaled) { fail .Precision }
+                if wide && !quantized && scaled != physical.to_f64() && scaled == std.f64.round(scaled) { fail .Precision }
                 out.push(physical)
+            }
+            // The position follows the source column even for partial reads.
+            if quantized {
+                next+=1
+                if next==10000 {
+                    offset=(offset+1)%10000
+                    next=(sequence[offset].to_f64()*500.0).to_u64()
+                }
             }
             x+=1
         }
     }
     if r.at != bytes.len() || r.buffer != 0 { fail .Format }
+}
+
+test "Dither formation and partial Rice rows preserve the file column" {
+    let v=dither_sequence()
+    assert v.len()==10000
+    assert v[0]==0.000007826369255781174 && v[9999]==0.48597252368927
+    for sample in v { assert sample>=0.0 && sample<1.0 }
+    let out:Vec<f32>=[]
+    rice_row([255,255,255,251,0],5,2,5,0.25,-2.125,mut out,32,4,v,9999)?
+    assert out==[-3.341289520263672,-3.302879810333252,-3.499779224395752]
+    assert (try rice_row([0,0,0,0,0],5,0,5,1.0,0.0,mut out,32,4,v,10000)) is .Err(.Header)
+}
+
+test "Rice mask bytes are unsigned even above 127" {
+    let out:Vec<f32>=[]
+    rice_row([255,0],19,15,19,1.0,0.0,mut out,32,1)?
+    assert out==[255.0,255.0,255.0,255.0]
+    assert (try rice_row([255,1],19,15,19,1.0,0.0,mut out,32,1)) is .Err(.Format)
 }
 
 test "Rice 16-bit rows include the seed and one last short block" {
@@ -112,13 +156,15 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
     let at = start
     let fields = Map.new<str,str>()
     let fixed: Vec<Vec<str>> = [
-        ["XTENSION","BINTABLE"],["BITPIX","8"],["NAXIS","2"],["NAXIS1","8"],
-        ["GCOUNT","1"],["TFIELDS","1"],["TTYPE1","COMPRESSED_DATA"],["ZIMAGE","T"],
+        ["XTENSION","BINTABLE"],["BITPIX","8"],["NAXIS","2"],
+        ["GCOUNT","1"],["TTYPE1","COMPRESSED_DATA"],["ZIMAGE","T"],
         ["ZCMPTYPE","RICE_1"],["ZNAXIS","2"]
     ]
     let cards: Vec<str> = []
-    let required: Vec<str> = ["NAXIS2","PCOUNT","TFORM1","ZBITPIX","ZNAXIS1","ZNAXIS2"]
+    let required: Vec<str> = ["NAXIS1","NAXIS2","PCOUNT","TFIELDS","TFORM1","ZBITPIX","ZNAXIS1","ZNAXIS2"]
     for entry in fixed { required.push(entry[0].clone()) }
+    let columns: Vec<str> = ["TTYPE2","TTYPE3","TTYPE4","TFORM2","TFORM3","TFORM4",
+        "ZQUANTIZ","ZDITHER0","ZNAME3","ZVAL3"]
     let optional: Vec<str> = ["BSCALE","BZERO","THEAP","ZPCOUNT","ZGCOUNT","ZSIMPLE","ZTENSION",
         "ZTILE1","ZTILE2","ZNAME1","ZVAL1","ZNAME2","ZVAL2"]
     while true {
@@ -129,13 +175,15 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
         if at == start && key != "XTENSION" { fail .Header }
         at+=80
         if key == "END" { break }
-        if required.contains(key) || optional.contains(key) {
+        if required.contains(key) || optional.contains(key) || columns.contains(key) {
             if fields.contains(key) || line[8..10].clone() != "= " { fail .Header }
             let value = line[10..80].clone().split("/")[0].clone().replace("'","").trim()
             fields.insert(move key,move value)
         } else {
+            if key.starts_with("TSCAL") || key.starts_with("TZERO") || key.starts_with("TNULL") ||
+                key.starts_with("TTYPE") || key.starts_with("TFORM") || key.starts_with("ZNAME") || key.starts_with("ZVAL") { fail .Unsupported }
             match key {
-                "TSCAL1" | "TZERO1" | "ZBLANK" | "BLANK" | "ZQUANTIZ" | "ZNAXIS3" | "ZTILE3" | "ZNAME3" | "ZVAL3" | "TNULL1" => { fail .Unsupported }
+                "ZBLANK" | "BLANK" | "ZNAXIS3" | "ZTILE3" => { fail .Unsupported }
                 "ZHECKSUM" | "ZDATASUM" | "CHECKSUM" | "DATASUM" | "EXTNAME" | "EXTVER" | "DATAMIN" | "DATAMAX" | "EXTEND" | "ZEXTEND" => {}
                 _ => cards.push(line)
             }
@@ -145,9 +193,30 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
         if (fields.lookup(entry[0]) ?? "") != entry[1] { fail .Unsupported }
     }
     let bits = match fields.lookup("ZBITPIX") ?? "" {
-        "16" => 16i64, "32" => 32i64, _ => { fail .Unsupported }
+        "8" => 8i64, "16" => 16i64, "32" => 32i64, "-32" => -32i64, _ => { fail .Unsupported }
     }
-    let stride = if bits == 32 { 4u64 } else { 2u64 }
+    let stride = if bits == 8 { 1u64 } else if bits == 16 { 2u64 } else { 4u64 }
+    let dither=0u64
+    let row_bytes=if bits== -32 { 32u64 } else { 8u64 }
+    if (fields.lookup("NAXIS1") ?? "")!="$row_bytes" { fail .Unsupported }
+    if bits== -32 {
+        // Only accept the four-column form without GZIP fallback tiles.
+        for pair in [["TFIELDS","4"],["TTYPE2","GZIP_COMPRESSED_DATA"],["TFORM2","1PB(0)"],
+            ["TTYPE3","ZSCALE"],["TFORM3","1D"],["TTYPE4","ZZERO"],["TFORM4","1D"],
+            ["ZQUANTIZ","SUBTRACTIVE_DITHER_1"]] {
+            if (fields.lookup(pair[0]) ?? "")!=pair[1] { fail .Unsupported }
+        }
+        if fields.contains("ZNAME3")!=fields.contains("ZVAL3") { fail .Header }
+        if fields.lookup("ZNAME3") is .Some(parameter) {
+            if parameter!="NOISEBIT" { fail .Unsupported }
+            let _=number(fields.lookup("ZVAL3") ?? "")?
+        }
+        dither=axis(fields.lookup("ZDITHER0") ?? "")?
+        if dither==0 || dither>10000 { fail .Header }
+    } else {
+        if (fields.lookup("TFIELDS") ?? "")!="1" { fail .Unsupported }
+        for key in columns { if fields.contains(key) { fail .Unsupported } }
+    }
     let form = fields.lookup("TFORM1") ?? ""
     if form != "1PB" {
         if !form.starts_with("1PB(") || !form.ends_with(")") || form.len() < 6 { fail .Unsupported }
@@ -192,7 +261,7 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
         match key {
             "BSCALE" => scale = number(v)?
             "BZERO" => zero = number(v)?
-            "THEAP" => if axis(v)? != 8*h { fail .Unsupported }
+            "THEAP" => if axis(v)? != row_bytes*h { fail .Unsupported }
             "ZPCOUNT" => if v != "0" { fail .Unsupported }
             "ZGCOUNT" => if v != "1" { fail .Unsupported }
             "ZSIMPLE" => if v != "T" { fail .Unsupported }
@@ -200,6 +269,7 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
             _ => {}
         }
     }
+    if dither>0 && (scale!=1.0 || zero!=0.0) { fail .Unsupported }
     for line in primary {
         let key = line[0..8].clone().trim()
         if key == "NEXTEND" || key == "PCOUNT" || key == "GCOUNT" { continue }
@@ -209,11 +279,11 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
         cards.push(line.clone())
     }
     at = (at+2879)/2880*2880
-    FitsLayout {w,h,planes:1,at,bits,stride,scale,zero,cards,rice,rice_block}
+    FitsLayout {w,h,planes:1,at,bits,stride,scale,zero,cards,rice,rice_block,row_bytes,dither}
 }
 
 priv fn fits_end(a: FitsLayout) -> u64 {
-    if a.rice > 0 { a.at+8*a.h+a.rice } else { a.at+a.w*a.h*a.planes*a.stride }
+    if a.rice > 0 { a.at+a.row_bytes*a.h+a.rice } else { a.at+a.w*a.h*a.planes*a.stride }
 }
 
 priv fn fits_extent(a: FitsLayout, length: u64) fails { Problem } {
@@ -229,17 +299,24 @@ priv fn fits_extent(a: FitsLayout, length: u64) fails { Problem } {
 // Keep the descriptor check separate from file I/O. Both native and Wasm
 // pass a bounded slice containing just the requested table rows.
 priv fn rice_span(table: [u8], a: FitsLayout, first: u64) -> (u64,u64) fails { Problem } {
-    if table.len() == 0 || table.len()%8 != 0 || first+table.len()/8 > a.h { fail .Truncated }
+    let step=a.row_bytes
+    if table.len() == 0 || table.len()%step != 0 || first+table.len()/step > a.h { fail .Truncated }
     let start = std.bytes.load_u32_be(table,4).to_u64()
     let end = start
     if first == 0 && start != 0 { fail .Format }
-    for i in 0..table.len()/8 {
-        let n = std.bytes.load_u32_be(table,8*i).to_u64()
-        let offset = std.bytes.load_u32_be(table,8*i+4).to_u64()
+    for i in 0..table.len()/step {
+        let n = std.bytes.load_u32_be(table,step*i).to_u64()
+        let offset = std.bytes.load_u32_be(table,step*i+4).to_u64()
+        if a.dither>0 {
+            if std.bytes.load_u64_be(table,step*i+8)!=0 { fail .Unsupported }
+            let scale=std.f64.from_bits(std.bytes.load_u64_be(table,step*i+16))
+            let zero=std.f64.from_bits(std.bytes.load_u64_be(table,step*i+24))
+            if !std.f64.is_finite(scale) || !std.f64.is_finite(zero) || scale<=0.0 { fail .Format }
+        }
         if n <= a.stride || n > a.w*5+16 || offset != end || offset+n > a.rice { fail .Truncated }
         end+=n
     }
-    if first+table.len()/8 == a.h && end != a.rice { fail .Format }
+    if first+table.len()/step == a.h && end != a.rice { fail .Format }
     (start,end)
 }
 
@@ -252,14 +329,24 @@ priv fn rice_piece(table: [u8], bytes: [u8], a: FitsLayout, index: u64, n: u64) 
 priv fn rice_rows(table:[u8],bytes:[u8],a:FitsLayout,index:u64,n:u64,stopped:() -> bool) -> Vec<f32> fails { Problem } {
     let output=Vec.with_capacity<f32>(n)
     let pos: u64 = 0
-    for i in 0..table.len()/8 {
+    let randoms:Vec<f32>=if a.dither>0 { dither_sequence() } else { [] }
+    let step=a.row_bytes
+    for i in 0..table.len()/step {
         if i%64==0 && stopped() { fail .Read }
-        let size = std.bytes.load_u32_be(table,8*i).to_u64()
+        let size = std.bytes.load_u32_be(table,step*i).to_u64()
         if pos+size > bytes.len() { fail .Truncated }
         let row = (index/a.w+i)*a.w
         let begin = if i == 0 { index%a.w } else { 0u64 }
         let stop = std.num.min(index+n-row,a.w)
-        rice_row(bytes[pos..pos+size],a.w,begin,stop,a.scale,a.zero,mut output,a.rice_block,a.stride)?
+        let scale=a.scale
+        let zero=a.zero
+        let phase=0u64
+        if a.dither>0 {
+            scale=std.f64.from_bits(std.bytes.load_u64_be(table,step*i+16))
+            zero=std.f64.from_bits(std.bytes.load_u64_be(table,step*i+24))
+            phase=(index/a.w+i+a.dither-1)%10000
+        }
+        rice_row(bytes[pos..pos+size],a.w,begin,stop,scale,zero,mut output,a.rice_block,a.stride,randoms,phase)?
         pos+=size
     }
     if output.len() != n || pos != bytes.len() { fail .Truncated }
@@ -273,8 +360,8 @@ priv fn fits_range(bytes: [u8], a: FitsLayout, index: u64, n: u64) -> Vec<f32> f
     if fits_end(a) > bytes.len() { fail .Truncated }
     let first = index/a.w
     let past = (index+n+a.w-1)/a.w
-    let table = bytes[a.at+8*first..a.at+8*past]
+    let table = bytes[a.at+a.row_bytes*first..a.at+a.row_bytes*past]
     let (begin,end) = rice_span(table,a,first)?
-    let heap = a.at+8*a.h
+    let heap = a.at+a.row_bytes*a.h
     rice_piece(table,bytes[heap+begin..heap+end],a,index,n)?
 }
