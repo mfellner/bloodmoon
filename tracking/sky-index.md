@@ -111,3 +111,21 @@ Source `3b87909ccedab837009b3058b27836545c1f82a8` rebuilt byte-for-byte identica
 ### Unavailable detector reporting
 
 `tests/tess_inventory.py` first failed at the complete inventory call. It now checks immediate refusal, continued enumeration with one synthetic empty detector, an intervening flagged exposure and a simulated read error. The latter must stop the run. The ordinary acquisition tool records `unavailable.json`, extracts only eligible fields and still exits nonzero for an incomplete corpus. The solve and separation tools recompute exclusions from the originals and return nonzero after reporting available results. Keep using the frozen executable and unchanged accuracy checks. Labelling a detector unavailable requires all five listed attempts. An archive or transport failure cannot supply that evidence.
+
+### Five separated sectors · frozen run
+
+**Failed completeness on 29 December 2026.** On clean `3b87909ccedab837009b3058b27836545c1f82a8` with the frozen index and executable, 18/20 solved versus 19 required. All 18 passed parity and both positional gates. `tess_solve.py --spaced` exited nonzero. Command-line and Wasm both reported no unique match for field 14 (sector 9 CCD 2, 66 external stars) and field 19 (sector 11 CCD 3, 84). Neither wrote a false solution. These fields are still part of the denominator. No change of scale, time, seed list or reference after the run.
+
+[Input receipts](tess-spaced.json) cover 710,956,800 bytes, all first cadences eligible, zero masked pixels. The [full per-field results](tess-spaced-results.json) retain the two refusals and all center, grid and corner statistics. The separation test certified 190/190 pairs within the set and 320/320 pairs against development, with no external stars in common. Checks across the original reservation still depend on that inventory.
+
+| Metric across accepted fields | Minimum | Median | Maximum |
+| --- | ---: | ---: | ---: |
+| External positions, 1,244 total, RMS px | 0.04619 | 0.07180 | 0.13055 |
+| 33 × 33 grid RMS px | 0.04858 | 0.07790 | 0.12300 |
+| Center RMS px | 0.03989 | 0.06126 | 0.10137 |
+| 72 corner regions, RMS px | 0.02802 | 0.07981 | 0.29102 |
+| Wasm identification ms | 76.08 | 84.16 | 147.15 |
+
+A single grid position was off by 0.77539 px. RMS is not a bound on individual errors. Over **all 20** CLI launches elapsed time ranged from 62.5 to 114.6 ms with a 102.0 ms median. Peak RSS ranged from 73,891,840 to 91,308,032 bytes with a 91,258,880 median. One run each, background downloads active. Wasm timers cover identification inside the test harness, excluding export and browser interaction. All 18 Wasm FITS streams matched their CLI bytes. The independent profile diagnostic kept 1,025 stars. Across fields its median RMS was 0.09080 px against archive coordinates and 0.10583 px against solved coordinates, maxima 0.38744 and 0.39141 px.
+
+Preserve these assessments for regression checks. For future search improvements use new development cases and a separately declared untouched challenge. No parameter tuning against these outcomes.

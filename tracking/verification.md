@@ -522,3 +522,7 @@ All 16 stripped development fields exported identical bytes from Wasm and CLI. C
 ## Local 102 · Independent standards
 
 The [six field plan](standards.md) fixes public image identifiers and checksum records, standards, unknowns, goals, disjoint validation and failure reporting before image transfer. Two VizieR queries returned all 237,459 rows in different orders. Every record agreed after sorting by ID. Start with the four development files and the frozen `3b87909c` binary. Keep TESS on its own frozen index and M83 on `858cf7d` while collecting these results.
+
+### Blind challenge
+
+The [separated TESS fields](sky-index.md#five-separated-sectors--frozen-run) failed the 19/20 gate with 18 correct and two refusals. Disjoint against development and within the challenge, 510/510 pairs. All 18 accepted products matched between CLI and Wasm. Keep the original reservation independent and leave 0.6 open.
