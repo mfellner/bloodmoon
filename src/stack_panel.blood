@@ -207,8 +207,10 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 command(mut v,"replace","Replace & stack",.Integrate,142.0,true)
                 command(mut v,"cancel","Cancel",.Review(.Cancel),76.0)
             } else if s.review.suspect is .Some(i) {
-                command(mut v,"review-failure","Review frame ${i+1}",.Review(.Select(i)),148.0,true)
-                command(mut v,"retry","Retry",.Integrate,72.0)
+                let review=if s.review.retry_report && i>=999 { "Review #${i+1}" } else { "Review frame ${i+1}" }
+                let retry=if s.review.retry_report { "Retry report…" } else { "Retry" }
+                command(mut v,"review-failure",review,.Review(.Select(i)),if s.review.retry_report { 122.0 } else { 148.0 },true)
+                command(mut v,"retry",retry,retry_command(s.review),if s.review.retry_report { 104.0 } else { 72.0 })
             } else {
                 command(mut v,"go",if calibration > 0 { "Calibrate & stack $count lights" } else { "Stack $count lights" },.Integrate,232.0,true)
             }

@@ -861,6 +861,7 @@ priv fn docs_page() -> web.Document {
         v.p { v => v.text("Read the counts after matching. If no candidate flat or dark matched, check the filter, sensor settings and UTC boundary. Undo match restores the earlier checks and pin. Match group replaces the checked selection using the chosen light’s FITS target, observation date, exposure, filter and camera settings. It also suggests compatible calibration frames when metadata permits. A compatible reference stays pinned. Choose Undo match before changing the checks, roles or reference to restore your previous selection. You can browse frames first. Date and Night matching need a target and a valid date. Best reference pins an included light with many sharp, round stars.") }
         v.p { v => v.text("Use the same crop, orientation and binning for all lights and calibration frames. If the detector windows differ, reopen the originals and apply the same edits. For a saved dark, use Median with No alignment. Reopen the raw FITS with shared masters and assign the dark role. Check roles in Frames before stacking. FITS headers can identify lights, bias, darks and flats even when the file names are ambiguous. Manual assignments take priority. Choose a light as reference. Quality compares included and excluded frames. Setup controls calibration, registration and integration. The summary shows the total exposure time when every included light has a valid EXPTIME. Tap the method in the summary to jump to Setup.") }
         v.p { v => v.text("In Stack → Setup choose SHO, HOO or RGB to combine calibrated monochrome lights. Use No alignment for registered masters. Open Frames and check the filter for each image. Choose a filter manually when a label is missing. SHO assigns sulfur, hydrogen and oxygen to red, green and blue. HOO assigns hydrogen to red and oxygen to both green and blue. Matching exposures are averaged in each channel. Save a session to keep your assignments.") }
+        v.p { v => v.text("If Date or Night blocks a stack, check the frame number, group date and setting. Choose Review frame to go to the original row. Check the header and add any missing calibration frames. Exclude an incompatible frame only if the set is still complete. On short screens, scroll the settings for the exposure totals.") }
         v.p { v => v.text("Match across nights includes compatible lights from other dates. Date and Night keep calibration frames only for groups with a matching light. Night skips frames without a UTC time. Shared can pool calibration frames from other dates. Check each group before stacking. Select a flat to compare its corners with its center and check for nonpositive samples. Include a bias, dark or flat to choose its master method. Median resists isolated outliers. Mean uses every sample. MAD clipping averages samples within three robust standard deviations of the median and needs three or more frames per group. Session files remember each choice. In Setup → Calibration groups, choose Date for separate masters starting at midnight UTC. Choose Night to keep exposures spanning midnight together. Each group runs from noon UTC to the next noon and needs a full set of calibration frames with UTC times in DATE-OBS or a date plus TIME-OBS.") }
         v.p { v => v.text("For exposures on both sides of a meridian flip, choose Rotation + scale. If alignment stops, choose Review frame to inspect the named exposure. Change alignment or exclude the light and retry. Undo exclusion brings it back. The pinned reference and zoom stay in place while you review.") }
         v.p { v => v.text("For a master with sky coordinates, pin a solved light and align on fixed stars. Drizzle adjusts the sky coordinates to the doubled grid. To inspect alignment, choose an included light other than the reference, then Show residuals. Mint rings mark matched stars. Coral lines show measured position minus predicted position, enlarged to 16 screen pixels per image pixel. Only matches within 1.5 pixels are shown. Change the selection to clear the overlay. The overlay measures raw lights. Choose Alignment report to get a CSV with the reference first. With calibration frames included, choose Raw alignment report to measure the originals or Calibrated report to check the same master corrections used for stacking. A low RMS error is useful only with enough matched stars. For faint fields choose Field correlation to match brightness patterns within 64 pixels on each axis. Inspect field_score in the report. Bright fixed artifacts can cause false matches. Subpixel translation refines shifts using matched star centers. Noise weighted adjusts sky medians and favors quieter exposures. Rejection map gives per-pixel counts of discarded samples. Drizzle 2× supports dithered translations and Rotation + scale with a drop width of 0.8 pixels. Use inputs up to 3 MP.") }
@@ -1033,6 +1034,20 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
                 }
             }
         }
+        review_controls(mut v)
+        v.div { v =>
+            v.id("runStack")
+            v.p { v => v.id("stackError"); v.attr("role","alert") }
+            v.p { v => v.id("reference"); v.attr("role","status") }
+            v.button { v => v.id("inspectFailure"); v.bool_attr("hidden",true); v.text("Review frame") }
+            v.button { v => v.id("integrate"); v.class("primary"); v.bool_attr("disabled",true); v.text("Stack frames") }
+        }
+    }
+}
+
+priv fn review_controls(mut v:web.View<web.NoMsg>) {
+    v.div { v =>
+        v.id("reviewScroll")
         v.div { v =>
             v.id("reviewBody")
             v.div { v =>
@@ -1240,13 +1255,9 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
             }
         }
         v.div { v =>
-            v.id("runStack")
-            v.p { v => v.id("stackError"); v.attr("role","alert") }
-            v.p { v => v.id("reference"); v.attr("role","status") }
+            v.id("reviewStats")
             v.div { v => v.id("stackCount") }
             v.button { v => v.id("stackSummary"); v.attr("title","Change stack settings"); v.bool_attr("hidden",true) }
-            v.button { v => v.id("inspectFailure"); v.bool_attr("hidden",true); v.text("Review frame") }
-            v.button { v => v.id("integrate"); v.class("primary"); v.bool_attr("disabled",true); v.text("Stack frames") }
         }
     }
 }

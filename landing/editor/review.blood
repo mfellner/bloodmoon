@@ -4,6 +4,8 @@ priv struct Selection {
     files: Vec<File> = []
     reference: str = ""
     message: str = ""
+    problem_id: str = ""
+    checking: bool = false
     pixels: u64 = 0
     lights: u64 = 0
     size: u64 = 0
@@ -57,7 +59,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
     let reference = ""
     for f in run.files {
         if !f.error.is_empty() { run.message = "${f.name} · ${f.error} Exclude this frame."; return run }
-        if f.meta.is_empty() { run.message = "Checking ${f.name}…"; return run }
+        if f.meta.is_empty() { run.checking=true; run.message = "Checking ${f.name}…"; return run }
         if reference.is_empty() { reference = shape(f) }
         else if shape(f) != reference {
             run.message = "${f.name} is ${shape(f)}. Expected $reference. Exclude mismatched frames."
@@ -71,7 +73,11 @@ priv fn Editor.selection(s: Editor) -> Selection {
     if s.masters.len() == 4 && run.files.len() > run.lights {
         let obs: Vec<Vec<str>> = []
         for f in run.files { obs.push(f.obs.clone()) }
-        if date_warning(obs,roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
+        if group_problem(obs,roles,s.masters) is .Some(p) {
+            run.problem_id=run.files[p.index].id.clone()
+            run.message="Frame ${s.position(run.problem_id)+1} · ${group_context(p.issue,obs[p.index],s.masters)}"
+            return run
+        }
     }
     if master_warning(roles,s.masters) is .Some(warning) { run.message = warning.clone(); return run }
     if s.align == "track" && !valid_motion(track_settings(s.motion,s.anchor)) { run.message = "Enter X,Y for the shift and optional first position."; return run }
@@ -179,7 +185,13 @@ pub fn Editor.recap(mut s: Editor) {
         s.text("masterName$i","${names[i]} master · $total")
         s.value("master$i",s.masters[i])
     }
+    s.cmd(["attr","stackError","aria-busy","${run.checking}"])
     s.text("stackError",message)
+    if !run.problem_id.is_empty() && run.problem_id!=s.selected {
+        s.failed_id=run.problem_id.clone()
+        s.text("inspectFailure","Review frame ${s.position(run.problem_id)+1}")
+        s.flag("inspectFailure","hidden",false)
+    }
     let total: f64 = 0.0
     for f in run.files {
         if f.role != "L" { continue }
@@ -497,6 +509,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
             s.flag("workspacePane$i","hidden",i != pane)
             s.press("workspace-$i",i == pane)
         }
+        s.cmd(["prop","reviewScroll","scrollTop","0"])
         s.cmd(["prop","reviewBody","scrollTop","0"])
         if id=="inspectFailure" && s.position(s.failed_id)<n {
             s.selected=s.failed_id.clone()

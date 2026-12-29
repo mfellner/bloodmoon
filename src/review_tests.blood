@@ -1549,3 +1549,129 @@ test "Stack reserves both arrows and states the next Space action separately fro
         assert !s.review.rows[2].included && s.review.current==2 && s.review.reference==1
     }
 }
+
+test "grouped calibration names the incompatible input and keeps the master" {
+    let light: Vec<str> = ["M42","2026-03-01","Ha","30","cam","120","24x24","-10","2026-02-28"]
+    let after=light.clone()
+    after[1]="2026-02-28"
+    let flat=light.clone()
+    flat[2]="OIII"
+    let methods: Vec<str> = ["median","median","median","night"]
+    let plan=MasterTiles {roles:"LLF",methods:methods.clone()}
+    let .Err(problem)=try plan_tiles(mut plan,[light.clone(),after.clone(),flat.clone()],3,1,true) else { assert false; return }
+    assert explain(problem)=="Input 3 · Choose a flat with the same FILTER."
+    assert plan.groups.is_empty() && plan.maps.is_empty() && plan.lights.is_empty()
+    flat[2]="Ha"
+    plan_tiles(mut plan,[light.clone(),after.clone(),flat.clone()],3,1,true)?
+    assert plan.groups.len()==1 && plan.lights==[0,1]
+    light[0]=""
+    let q=MasterTiles {roles:"LLF",methods:methods.clone()}
+    let .Err(target)=try plan_tiles(mut q,[light.clone(),after.clone(),flat.clone()],3,1,false) else { assert false; return }
+    assert explain(target)=="Input 1 · Choose a light with a target (OBJECT)."
+}
+
+test "night grouping review targets the original row after exclusions and a pinned reference" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let data: Vec<str> = ["M42","2026-03-01","Ha","30","cam","120","24x24","-10","2026-02-28"]
+        for path in ["/off.fit","/first.fit","/flat.fit","/ref.fit"] {
+            s.review.rows.push(Exposure {path:path.clone(),obs:data.clone()})
+        }
+        s.review.rows[0].included=false
+        s.review.rows[2].role="F"
+        s.review.rows[2].obs[2]="OIII"
+        s.review.current=1
+        s.review.reference=3
+        s.review.detail=true
+        s.review.cx=0.36
+        s.review.masters=["median","median","median","night"]
+        integrate_selection(mut s)?
+        assert !s.job.active && s.review.suspect is .Some(2)
+        assert retry_command(s.review) is .Integrate
+        assert s.review.notice.contains("Frame 3") && s.review.notice.contains("FILTER")
+        assert s.frame.data==old && s.review.current==1 && s.review.reference==3
+        assert s.review.detail && s.review.cx==0.36 && !s.review.rows[0].included
+        edit_selection(mut s.review,.Select(2))
+        assert s.review.current==2 && s.review.reference==3 && s.review.suspect.is_none()
+        s.review.rows[2].obs[2]="Ha"
+        integrate_selection(mut s)?
+        assert s.job.active && s.job.order==[3,1,2] && s.review.suspect.is_none()
+    }
+}
+
+test "calibrated report failure highlights the original flat and retains the old CSV" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let files: Vec<str> = ["/omit.fit","/first.fit","/flat.fit","/pin.fit","/ok.fit"]
+        for i in 0..files.len() {
+            let frame=blank(96,64,1)
+            let band=if i==2 { "'OIII'" } else { "'Ha'" }
+            frame.cards=[sky_card("OBJECT","'M42'"),sky_card("FILTER",band),sky_card("INSTRUME","'camera'"),
+                         sky_card("GAIN","50"),sky_card("DATE-OBS","'2026-03-01T01:02:03'")]
+            for k in 0..frame.data.len() { frame.data[k]=10.0 }
+            if i==1 || i==3 { for p in [1120u64,2087,4067,4278] { frame.data[p]=56.0 } }
+            save(files[i],frame,false)?
+        }
+        add_exposures(mut s.review,files)?
+        s.review.rows[0].included=false
+        s.review.rows[2].role="F"
+        s.review.rows[4].role="F"
+        s.review.masters=["median","median","median","night"]
+        s.align=.Shift
+        s.review.reference=3
+        s.review.current=1
+        write_settings("/report.csv","previous")?
+        for attempt in 0..2 {
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/report.csv"))
+            action(mut s,.CalibratedReport)?
+            assert s.job.active
+            while s.job.active { tick_stack(mut s) }
+            let csv=std.sys.Fs.read_text("/report.csv") ?? ""
+            assert s.frame.data==old && s.review.reference==3
+            if attempt==0 {
+                assert csv=="previous" && s.review.current==1
+                assert s.review.notice=="Frame 3 · 2026-02-28 · Choose a flat with the same FILTER."
+                assert s.review.suspect is .Some(2) && retry_command(s.review) is .CalibratedReport
+                edit_selection(mut s.review,.Select(2))
+                edit_selection(mut s.review,.Include(2))
+            } else {
+                assert csv.starts_with("light,status,") && csv.contains("2,matched,")
+                assert s.review.suspect.is_none()
+            }
+        }
+    }
+}
+
+test "review and report retry controls fit the footer and dispatch the right action" {
+    for width in [760.0f32,1170.0] {
+        let s=review_fixture()
+        s.page=1
+        for path in ["/first.fit","/pin.fit","/flat.fit"] { s.review.rows.push(Exposure {path:path.clone()}) }
+        s.review.rows[2].role="F"
+        s.review.reference=1
+        let scene=ui.Scene.open<Msg>(2048,width,590.0)
+        let sh=ui.FakeShell {}
+        let text=ui.OutlineText {advance:7.0}
+        let row=ui.key("root").child("stacking").child("settings").child("run")
+        let inspect=row.child("review-failure")
+        let retry=row.child("retry")
+        for report in [true,false] {
+            flag_group(mut s.review,2,.Flat,report)
+            scene.invalidate()
+            let _=scene.step_with(s,mut sh,text,draw)
+            let .Some(box)=scene.rect_of(row) else { assert false; return }
+            let .Some(a)=scene.rect_of(inspect) else { assert false; return }
+            let .Some(b)=scene.rect_of(retry) else { assert false; return }
+            assert a.x>=box.x && a.x+a.w<=b.x && b.x+b.w<=box.x+box.w
+            assert b.x+b.w<=width && b.y+b.h<=560.0
+            assert scene.a11y.speak(inspect).contains("Review frame 3")
+            assert scene.a11y.speak(retry).contains(if report { "Retry report" } else { "Retry" })
+            scene.input_with(mut s,.Focus {id:retry},draw,change)
+            scene.input_with(mut s,.Key {key:.Enter},draw,change)
+            if report { assert s.pending is .CalibratedReport } else { assert s.pending is .Integrate }
+            s.pending=.None
+        }
+    }
+}

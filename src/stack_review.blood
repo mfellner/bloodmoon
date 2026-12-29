@@ -16,6 +16,7 @@ priv struct Exposure {
 
 priv struct Review {
     suspect:Option<u64> = .None
+    retry_report: bool = false
     undo_match: MatchUndo = MatchUndo {}
     rows: Vec<Exposure> = []
     current: u64 = 0
@@ -99,6 +100,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
 
 priv fn update_review(mut r: Review, refresh_preview: bool) {
     r.suspect = .None
+    r.retry_report = false
     r.scanning = false
     r.confirm = false
     if r.rows.is_empty() {
@@ -398,6 +400,16 @@ priv fn scan_next(mut r: Review) needs { std.sys.Fs } {
     store_scan(mut r,mut reply)
 }
 
+priv fn flag_group(mut r:Review,i:u64,issue:GroupIssue,report:bool) {
+    r.suspect=.Some(i)
+    r.retry_report=report
+    r.notice="Frame ${i+1} · ${group_context(issue,r.rows[i].obs,r.masters)}"
+}
+
+priv fn retry_command(r:Review) -> Msg {
+    if r.retry_report { .CalibratedReport } else { .Integrate }
+}
+
 priv fn integrate_selection(mut s: Studio) fails { Problem } {
     s.review.scanning = false
     let n = included_count(s.review)
@@ -443,8 +455,8 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     if job.masters.len() == 4 && job.order.len() > n {
         let obs: Vec<Vec<str>> = []
         for i in job.order { obs.push(s.review.rows[i].obs.clone()) }
-        if date_warning(obs,job.roles,job.masters) is .Some(message) {
-            s.review.notice = message.clone()
+        if group_problem(obs,job.roles,job.masters) is .Some(p) {
+            flag_group(mut s.review,job.order[p.index],p.issue,false)
             return
         }
     }
@@ -458,5 +470,6 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     job.incremental = job.mode == "mean" && job.order.len() == n
     s.job = move job
     s.review.suspect = .None
+    s.review.retry_report = false
     s.review.notice = "Preparing stack"
 }

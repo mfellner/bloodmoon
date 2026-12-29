@@ -31,6 +31,8 @@ priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.
     }
     if corrected { configure_report(mut j,s.review.masters)? }
     s.review.scanning=false
+    s.review.suspect=.None
+    s.review.retry_report=false
     s.job=move j
 }
 

@@ -21,7 +21,7 @@ async function check(p,base) {
     const seen = await p.evaluate(()=>{
       const photo = document.getElementById('photo').getBoundingClientRect()
       const selectors = ['header button','.toolbar button','.caption button','#tabs button',
-        '#reviewTabs button','#runStack button','footer .release','#choose','#clear','#sheet','#cancel']
+        '#reviewTabs button','#reviewStats button','#runStack button','footer .release','#choose','#clear','#sheet','#cancel']
       if (innerWidth>=568 && innerHeight<=360 && innerWidth>innerHeight) {
         selectors.push('#role','#undoChoice','#rows>div:first-child>button','#rows>div:first-child>label','#rows>div:first-child>input')
       }

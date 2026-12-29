@@ -205,6 +205,13 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, s
 }
 
 priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
+    if err is .Grouping(problem) {
+        if problem.index<j.order.len() && j.order[problem.index]<s.review.rows.len() {
+            flag_group(mut s.review,j.order[problem.index],problem.issue,!j.report.target.path.is_empty())
+            s.job=StackJob {}
+            return
+        }
+    }
     if err is .Registration(number,turned) {
         let light=0u64
         for p in 0..j.order.len() {
@@ -213,6 +220,7 @@ priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
             if light!=number { continue }
             let i=j.order[p]
             s.review.suspect=.Some(i)
+            s.review.retry_report=false
             let name=exposure_label(s.review.rows[i],22)
             let hint=if turned { "Try Rotation + scale." } else { "Check the reference." }
             s.review.notice="Frame ${i+1} · Couldn’t align $name. $hint"

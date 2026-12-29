@@ -396,13 +396,17 @@ pub fn master_methods(value: str) -> Option<Vec<str>> {
 }
 
 pub fn master_warning(roles: str, methods: Vec<str>) -> Option<str> {
-    let labels: Vec<str> = ["bias","dark","flat"]
+    let k=mad_shortage(roles,methods) ?? { return .None }
+    .Some(group_hint(.TooFew(k)))
+}
+
+priv fn mad_shortage(roles: str, methods: Vec<str>) -> Option<u64> {
     let ids = "BDF"
     for i in 0..3 {
         if methods[i] != "mad" { continue }
         let count: u64 = 0
         for j in 0..roles.len() { if roles.byte(j) == ids.byte(i) { count += 1 } }
-        if count > 0 && count < 3 { return .Some("Include 3+ ${labels[i]} files for MAD or choose Median.") }
+        if count > 0 && count < 3 { return .Some(i) }
     }
     .None
 }
@@ -505,39 +509,147 @@ pub fn selected_group(light: Vec<str>, other: Vec<str>, role: str, methods: Vec<
     !day.is_empty() && day == master_day(other,methods) && across_nights(light,other,role)
 }
 
-pub fn date_warning(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option<str> {
-    if obs.len() != roles.len() { return .Some("Check the frame roles.") }
-    let first = roles.find("L") ?? { return .Some("Include lights.") }
+// Keep the input position with a typed reason until the caller can map it
+// back to the original row. Never insert FITS strings in an error message.
+@derive(Show, Eq, Copy)
+pub enum GroupIssue {
+    Roles, Lights, Scan, Date, Time, NoLight, Missing(u64), TooFew(u64),
+    Object, Target, Camera, Gain, Geometry, Temperature, Exposure, Filter, Flat, Settings
+}
+
+@derive(Show, Eq, Copy)
+pub struct GroupProblem { index: u64, issue: GroupIssue }
+
+pub fn group_hint(issue: GroupIssue) -> str {
+    let labels: Vec<str> = ["bias","dark","flat"]
+    match issue {
+        .Roles => "Check the frame roles."
+        .Lights => "Include lights."
+        .Scan => "Scan FITS frames before grouping."
+        .Date => "Check the date in DATE-OBS."
+        .Time => "Check UTC time in DATE-OBS or TIME-OBS."
+        .NoLight => "Include lights for this group."
+        .Missing(k) => if k<labels.len() { "Include ${labels[k]} frames for this group." } else { "Check the frame roles." }
+        .TooFew(k) => if k<labels.len() { "Include 3+ ${labels[k]} files for MAD or choose Median." } else { "Check the frame roles." }
+        .Object => "Choose a light with a target (OBJECT)."
+        .Target => "Choose lights of the same target."
+        .Camera => "Check the camera (INSTRUME)."
+        .Gain => "Check the camera gain (GAIN)."
+        .Geometry => "Check binning, detector area and duplicate FITS keys."
+        .Temperature => "Check the sensor temperature setting."
+        .Exposure => "Check the exposure time."
+        .Filter => "Choose lights with the same FILTER."
+        .Flat => "Choose a flat with the same FILTER."
+        .Settings => "Check the light and calibration settings."
+    }
+}
+
+// Diagnose a match already rejected by the normal predicates. This must
+// never broaden the accepted observations or change the chosen masters.
+priv fn group_difference(anchor: Vec<str>, row: Vec<str>, role: str) -> GroupIssue {
+    if role=="L" {
+        if row[0].is_empty() || anchor[0].is_empty() { return .Object }
+        if row[0]!=anchor[0] { return .Target }
+        if row[2]!=anchor[2] { return .Filter }
+    }
+    if anchor[6].is_empty() || row[6]!=anchor[6] { return .Geometry }
+    if row[4]!=anchor[4] || (role!="L" && anchor[4].is_empty()) { return .Camera }
+    if row[5]!=anchor[5] || (role!="L" && anchor[5].is_empty()) { return .Gain }
+    if role=="F" { return .Flat }
+    if role=="D" || role=="L" {
+        if row[3]!=anchor[3] || (role=="D" && anchor[3].is_empty()) { return .Exposure }
+        if row[7]!=anchor[7] || (role=="D" && anchor[7].is_empty()) { return .Temperature }
+    }
+    .Settings
+}
+
+pub fn group_problem(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option<GroupProblem> {
+    if obs.len()!=roles.len() || methods.len()<3 { return .Some(GroupProblem {index:0,issue:.Roles}) }
+    for i in 0..roles.len() {
+        let c=roles.byte(i)
+        if c!=76 && c!=66 && c!=68 && c!=70 { return .Some(GroupProblem {index:i,issue:.Roles}) }
+    }
+    let first=roles.find("L") ?? { return .Some(GroupProblem {index:0,issue:.Lights}) }
     let days: Vec<str> = []
-    for row in obs {
-        if row.len() < 8 { return .Some("Scan FITS frames before grouping by date.") }
-        if !valid_date(row[1]) { return .Some("Each frame needs DATE-OBS.") }
-        let day = master_day(row,methods)
-        if day.is_empty() { return .Some("Each frame needs DATE-OBS with a UTC time.") }
+    for i in 0..obs.len() {
+        let row=obs[i]
+        if row.len()<8 { return .Some(GroupProblem {index:i,issue:.Scan}) }
+        if !valid_date(row[1]) { return .Some(GroupProblem {index:i,issue:.Date}) }
+        let day=master_day(row,methods)
+        if day.is_empty() { return .Some(GroupProblem {index:i,issue:.Time}) }
         if !days.contains(day) { days.push(move day) }
     }
     for day in days {
-        let group = ""
-        let ref = obs.len()
+        let group=""
+        let members: Vec<u64> = []
+        let ref=obs.len()
         for i in 0..obs.len() {
-            if master_day(obs[i],methods) != day { continue }
-            if roles.byte(i) == 76 { ref = i }
+            if master_day(obs[i],methods)!=day { continue }
+            if roles.byte(i)==76 { ref=i }
             group.push(roles[i..i+1].clone())
+            members.push(i)
         }
-        if ref == obs.len() { return .Some("$day · no lights.") }
-        for kind in ["B","D","F"] {
-            if roles.contains(kind) && !group.contains(kind) { return .Some("$day · missing $kind frames.") }
+        if ref==obs.len() { return .Some(GroupProblem {index:members[0],issue:.NoLight}) }
+        let ids="BDF"
+        for k in 0..3 {
+            let kind=ids[k..k+1].clone()
+            if roles.contains(kind) && !group.contains(kind) {
+                return .Some(GroupProblem {index:ref,issue:.Missing(k)})
+            }
         }
-        if master_warning(group,methods) is .Some(message) { return .Some("$day · $message") }
-        for i in 0..obs.len() {
-            if master_day(obs[i],methods) != day { continue }
-            let role = roles[i..i+1].clone()
-            if role == "L" {
-                if !across_nights(obs[first],obs[i],role) { return .Some("$day · check target and light settings.") }
-            } else if !matches_group(obs[ref],obs[i],role) { return .Some("$day · check $role metadata.") }
+        if mad_shortage(group,methods) is .Some(k) {
+            let pos=group.find(ids[k..k+1].clone()) ?? 0
+            return .Some(GroupProblem {index:members[pos],issue:.TooFew(k)})
+        }
+        for i in members {
+            let role=roles[i..i+1].clone()
+            let anchor=if role=="L" { first } else { ref }
+            let good=if role=="L" { across_nights(obs[anchor],obs[i],role) }
+                else { matches_group(obs[anchor],obs[i],role) }
+            if !good {
+                return .Some(GroupProblem {index:i,issue:group_difference(obs[anchor],obs[i],role)})
+            }
         }
     }
     .None
+}
+
+priv fn date_warning(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option<str> {
+    let problem=group_problem(obs,roles,methods) ?? { return .None }
+    if problem.index>=obs.len() { return .Some(group_hint(problem.issue)) }
+    .Some(group_context(problem.issue,obs[problem.index],methods))
+}
+
+pub fn group_context(issue: GroupIssue, row: Vec<str>, methods: Vec<str>) -> str {
+    let text=group_hint(issue)
+    let day=master_day(row,methods)
+    if !valid_date(day) { return text }
+    "$day · $text"
+}
+
+test "group validation distinguishes metadata, group coverage and UTC" {
+    let night: Vec<str> = ["median","median","median","night"]
+    let light: Vec<str> = ["M42","2026-03-01","Ha","30","cam","120","24x24","-10","2026-02-28"]
+    assert group_problem([light.clone(),light.clone(),light.clone()],"Lé",night)==.Some(GroupProblem {index:1,issue:.Roles})
+    let other=light.clone()
+    other[8]="2026-03-01"
+    assert date_warning([light.clone(),other.clone(),light.clone()],"LLD",night) is .Some("2026-03-01 · Include dark frames for this group.")
+    assert group_problem([light.clone(),other.clone()],"LD",night) is .Some(_)
+    assert group_problem([light.clone(),light.clone(),other.clone()],"LDD",night)==.Some(GroupProblem {index:2,issue:.NoLight})
+    assert group_problem([light.clone(),light.clone(),light.clone()],"LLF",["median","median","mad","night"])==.Some(GroupProblem {index:2,issue:.TooFew(2)})
+    other[8]=""
+    assert group_problem([light.clone(),other.clone()],"LL",night)==.Some(GroupProblem {index:1,issue:.Time})
+    other[1]="2026-02-30"
+    assert group_problem([light.clone(),other.clone()],"LL",night)==.Some(GroupProblem {index:1,issue:.Date})
+    let issues: Vec<GroupIssue> = [.Target,.Date,.Filter,.Exposure,.Camera,.Gain,.Geometry,.Temperature]
+    for k in 0..8 {
+        let row=light.clone()
+        row[k]="other"
+        let .Some(problem)=group_problem([light.clone(),row.clone()],"LL",night) else { assert false; return }
+        assert problem.index==1 && problem.issue==issues[k]
+        if k<=2 { continue }
+        assert group_problem([light.clone(),row.clone()],"LD",night)==.Some(problem)
+    }
 }
 
 test "strict date groups require matching metadata and complete per-date sets" {

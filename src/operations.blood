@@ -12,6 +12,7 @@ pub fn explain(e: Problem) -> str {
         .Format => "Unknown file format or codec error."
         .ChangedInput => "An exposure changed after review. Restore the originals or select the files again."
         .Mismatch => "Check dimensions, detector windows, binning, channels, Bayer patterns and matching source pixels."
+        .Grouping(p) => "Input ${p.index+1} · ${group_hint(p.issue)}"
         .Negative => "Deconvolution requires non-negative samples."
         .Bayer => "No usable Bayer pattern. Choose the pattern at the first stored pixel or check the file header."
         .BadFlat => "Invalid divisor or non-positive flat sample."

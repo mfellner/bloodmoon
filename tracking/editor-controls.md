@@ -98,3 +98,9 @@ Develop `f31dde4a`, Stack `05541528` and inspector, export and recovery `7c29427
 - A pilot launch probe saw a window but a stale readiness flag. `sh tests/launch-installed.sh` observes AppKit notifications and readiness before the launch request, then requires a matching new instance, a real window, fresh process state and normal exit. Both workspaces passed at 0.51 s through first observation in the repeat. This is separate from About, spoken VoiceOver and the user study, which remain open.
 
 **Next** resume independent, reserved field checks. Preserve the controls, matched fixtures and three pass gates for subsequent integrated runs.
+
+## Strict-group recovery follow-up
+
+Local 76 adds an explicit review action for a frame that blocks calibration. A [full exercise](night-selection.md#diagnose-a-strict-group--29-december-2026) includes a later pinned reference and a prior exclusion. In matched synthetic captures the initial split buttons on 568 × 272 collided and left a 4 px settings viewport. At 320 × 568 the viewport was only 46 px. The regression requires at least 60 px for a frame, no label spill, a fully reachable checkbox, correct focus and exact master samples. Exposure totals and the settings shortcut scroll with the controls during a short-screen error. Header reading uses a separate busy state.
+
+On 568 × 272 the resulting viewport was 61 px, the two actions were 116 × 44 px each and the photo stayed 175 × 117. On 320 × 568 the viewport was 94 px, the actions 147 × 44 and the photo 174 × 116. The original six photo sizes were unchanged. A broader test caught a summary button moving away during long-name import. The nine-size check passed again after separating the loading state.

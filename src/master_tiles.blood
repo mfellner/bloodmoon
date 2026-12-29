@@ -31,7 +31,9 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
     if plan.roles.is_empty() { return }
     if master_methods(std.text.join(plan.methods,":")).is_none() || plan.roles.len() != count { fail .Arguments }
     let dated = plan.methods.len() == 4
-    if dated && date_warning(obs,plan.roles,plan.methods).is_some() { fail .Mismatch }
+    if dated {
+        if group_problem(obs,plan.roles,plan.methods) is .Some(p) { fail .Grouping(p) }
+    }
     let days: Vec<str> = []
     let lights: u64 = 0
     for i in 0..count {

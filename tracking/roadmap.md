@@ -6,6 +6,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 
 ## 0.4 · Sessions and quality
 
+- [x] [Review the actual row behind an incompatible calibration group and retry without changing the pin](night-selection.md#diagnose-a-strict-group--29-december-2026)
 - [x] [Verify Develop, Stack and export controls locally on both hosts](editor-controls.md). Physical interaction and spoken accessibility remain separate checks.
 
 - [x] [Reject equal-size crops from different sensor positions before calibration](detector-window.md)
@@ -40,7 +41,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Report calibrated geometry and compare every registered mean sample to an external calculation](web-ux.md#calibrated-geometry).
 - [x] [Reuse reference stars between lights and compare 348 common lights against Siril on the development night](holomon.md#matched-registration-across-a-meridian-flip)
 - [x] [Reduce masked RMS and corner p95 on the development night without accepting the ambiguous light](holomon.md#profile-refinement-on-the-development-night)
-- [ ] Verify astrometric accuracy, corner residuals and image quality on an independent meridian flip.
+- [ ] Verify astrometric accuracy, corner residuals and image quality on an independent meridian flip. [WASP-11](holomon.md#two-reserved-nights--29-december-2026) lacked measurement coverage and has two unresolved fits.
 - [x] [Keep one light duration without changing calibration roles or earlier exclusions](holomon.md#filter-lights-by-duration)
 - [x] [Keep the selected exposure, reference and view while rotating a phone in emulation](web-ux.md#landscape-review-and-pinch-zoom)
 

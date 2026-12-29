@@ -14,7 +14,7 @@ pub struct Frame {
 @derive(Show, Eq, Copy)
 pub enum Problem {
     Read, Write, Header, Unsupported, Truncated, NonFinite, Size, Format,
-    ChangedInput, Mismatch, Negative, BadFlat, NoStars, Rotation, Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
+    ChangedInput, Mismatch, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
 }
 
 pub fn blank(w: u64, h: u64, planes: u64) -> Frame {

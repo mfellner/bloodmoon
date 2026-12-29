@@ -148,7 +148,8 @@ test "noon calibration uses the correct dark across leap midnight and refuses un
     let q = relink(session_text(p),["b","a"]) ?? { assert false; return }
     assert q.masters == m
     frames[0].cards.push(sky_card("TIMESYS","'TAI'"))
-    assert (try calibrated(frames.clone(),"LLLDD",.Off,"mean",m)) is .Err(.Mismatch)
+    let .Err(issue)=try calibrated(frames.clone(),"LLLDD",.Off,"mean",m) else { assert false; return }
+    assert issue==.Grouping(GroupProblem {index:0,issue:.Time})
     frames[1].cards[1] = sky_card("DATE-OBS","'2024-03-01'")
     assert master_day(observation(frames[1]),m).is_empty()
 }

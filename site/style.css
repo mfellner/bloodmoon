@@ -176,7 +176,7 @@ dialog .primary{width:100%;padding:11px}
 #reviewBody label{color:var(--soft)}
 #reviewBody select{padding:7px;min-height:39px;font-size:13px;color:var(--ink)}
 #reviewBody p{margin:8px 0}
-#runStack{border-top:1px solid var(--line);padding:10px 0 14px}
+#runStack{padding:5px 0 14px}
 #stackCount{font:12px var(--mono);color:var(--soft);margin-bottom:10px}
 #integrate{min-height:42px;width:100%}
 #stackError{margin:0 0 8px;overflow-wrap:anywhere;line-height:1.35;max-height:70px;overflow:auto}
@@ -310,10 +310,14 @@ dialog .primary{width:100%;padding:11px}
 #workspacePane0>label{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:12px}
 #workspacePane0>label select{width:48%}
 #flatInfo{color:#ffb5a5;font:12px/1.6 var(--mono)}
-#runStack{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;flex:none}
-#runStack>*{grid-column:1/-1;min-width:0;margin:0}
+#reviewScroll{display:contents}
+#reviewStats,#runStack{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;flex:none}
+#reviewStats>*,#runStack>*{grid-column:1/-1;min-width:0;margin:0}
+#reviewStats{border-top:1px solid var(--line);padding-top:5px}
+#runStack:has(#inspectFailure:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+#runStack:has(#inspectFailure:not([hidden])) button{white-space:normal;overflow-wrap:anywhere;line-height:1.15;padding:4px;min-height:44px}
 #runStack #reference{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
-#runStack #stackCount{font-size:11px}
+#reviewStats #stackCount{font-size:11px}
 #runStack #inspectFailure{grid-column:1}
 #runStack #inspectFailure:not([hidden])+#integrate{grid-column:2}
 #stackSummary{font-size:12px;padding:4px 0;justify-content:start;background:transparent;color:var(--ink)}
@@ -331,7 +335,8 @@ dialog .primary{width:100%;padding:11px}
  #reviewBody select{font-size:16px;min-height:44px}
  #reviewTabs{margin-bottom:4px}
  #reviewTabs button{min-height:40px;padding:4px}
- #runStack{gap:3px}
+ #reviewStats,#runStack{gap:3px}
+ #reviewStats{padding-top:2px}
  #reviewBody #rows button{min-height:44px}
  #reviewBody #rows input{min-width:21px}
  #reviewBody .pair button{min-height:40px}
@@ -339,8 +344,8 @@ dialog .primary{width:100%;padding:11px}
 }
 @media(max-height:520px),(max-width:730px) and (orientation:portrait){
  #review .heading{margin:4px 0}
- #runStack #stackCount{grid-column:1;line-height:1.35}
- #runStack #stackSummary{grid-column:2;white-space:normal;text-align:right;font-size:11px;max-width:140px;padding:3px 0;justify-content:end}
+ #reviewStats #stackCount{grid-column:1;line-height:1.35}
+ #reviewStats #stackSummary{grid-column:2;white-space:normal;text-align:right;font-size:11px;max-width:140px;padding:3px 0;justify-content:end}
  #runStack #reference{line-height:1.25}
  #reviewTabs button{min-height:35px}
 }
@@ -429,8 +434,8 @@ dialog .primary{width:100%;padding:11px}
    transform:rotate(45deg);pointer-events:none
  }
  #reviewBody #rows button{min-width:44px;min-height:44px;padding:4px}
- #runStack #stackSummary{min-height:44px}
- #runStack{padding:1px 0;gap:1px 4px}
+ #reviewStats #stackSummary{min-height:44px}
+ #reviewStats,#runStack{padding:1px 0;gap:1px 4px}
  .caption strong{font-size:12px}
  #displayMode,#dimensions,#frameState{font-size:10px}
  .caption a{display:none}
@@ -457,7 +462,7 @@ dialog .primary{width:100%;padding:11px}
  #main:not(.stacking) .caption:has(#resultActions:not([hidden]))>div:has(#title){display:block}
 }
 @media(max-height:360px) and (orientation:landscape){
- #runStack #stackSummary{max-width:112px}
+ #reviewStats #stackSummary{max-width:112px}
  #reviewBody label{font-size:12px}
  #reviewBody{padding:2px;scroll-padding-block:3px}
  #reviewBody .pair button{white-space:normal;line-height:1.15}
@@ -481,7 +486,7 @@ dialog .primary{width:100%;padding:11px}
 @media(max-width:850px) and (min-height:461px),(pointer:coarse) and (min-height:461px){
  #bar button,.toolbar button,.toolbar #fit,.toolbar #actual,#reviewNav button,
  #tabs button,#reviewTabs button,#review .heading button,#runStack button,
- #runStack #stackSummary,#resultActions button,.caption #match{min-width:44px;min-height:44px}
+ #reviewStats #stackSummary,#resultActions button,.caption #match{min-width:44px;min-height:44px}
  #reviewBody #rows label{flex:0 0 44px;min-height:44px}
  #reviewBody #undoChoice{min-height:44px}
  #reviewBody #rows button{min-width:44px;min-height:44px}
@@ -714,4 +719,16 @@ footer #status.error{flex:1;padding:5px 0;font-size:12px;line-height:1.35;color:
  #scroll .control{margin:4px 0}
  #scroll .control input[type=range]::-webkit-slider-thumb{width:18px;height:18px}
  #scroll .control input[type=range]::-moz-range-thumb{width:18px;height:18px}
+}
+
+/* Keep both recovery actions and at least one full frame row usable.
+   On short screens the exposure summary scrolls with the settings. */
+@media(max-height:340px) and (orientation:landscape),(max-height:635px) and (orientation:portrait){
+ #review:has(#stackError:not(:empty):not([aria-busy="true"])) #reviewScroll{display:block;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+ #review:has(#stackError:not(:empty):not([aria-busy="true"])) #reviewBody{overflow:visible}
+ #review:has(#stackError:not(:empty):not([aria-busy="true"])) #reviewStats{margin-top:4px}
+}
+@media(max-height:340px) and (orientation:landscape){
+ #reviewTabs{margin-bottom:1px}
+ #runStack #stackError{font-size:12px;line-height:1.15;max-height:28px}
 }
