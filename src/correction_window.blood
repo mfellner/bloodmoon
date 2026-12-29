@@ -54,7 +54,10 @@ priv fn projected_index(mut d:DiskStack,paths:[str],k:u64,plane:u64,at:u64,stopp
     let slot=d.projected.next
     if slot<d.projected.items.len() { d.projected.items[slot]=move item }
     else { d.projected.items.push(move item) }
-    d.projected.next=(slot+1)%8
+    // Once there are more groups than slots, a pass over all groups
+    // evicts the previous band of every group before its next use.
+    // Keep only the active band for neighbouring same-night lights.
+    d.projected.next=if d.plan.groups.len()>8 { 0 } else { (slot+1)%8 }
     (slot,0)
 }
 
@@ -295,5 +298,43 @@ test "Projected bands split at short ends, channels and detector groups" {
             }
         }
         check_direct_bytes(paths,manifest)?
+    }
+}
+
+test "More nights than projection slots keep one active band and exact calibrated output" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=[]
+        let frames:Vec<Frame>=[]
+        let methods:Vec<str>=["median","median","median","night"]
+        let align=Alignment.Track(0.13,-0.05)
+        let roles=""
+        for k in 0..10 {
+            roles.push("LLBF")
+            for r in 0..4 {
+                let frame=blank(9,7,1)
+                frame.cards=read_fixture(1,1.0,1.0).cards
+                frame.cards[10]=sky_card("DATE-OBS","'2026-03-${k+10}T23:59:59'")
+                for j in 0..frame.data.len() {
+                    let v=((j*19+r+k)%17).to_f32()
+                    frame.data[j]=match r {
+                        2 => 1.0+k.to_f32()+v*0.25
+                        3 => 24.0+v
+                        _ => v-4.0
+                    }
+                }
+                let path="/seq$k-$r.fit"
+                save(path,frame,false)?
+                paths.push(move path)
+                frames.push(move frame)
+            }
+        }
+        let expected=calibrated(frames.clone(),roles,align,"mean",methods)?
+        let d=DiskStack {align,plan:MasterTiles {roles:roles.clone(),methods:methods.clone(),sampling_limit:5}}
+        let peak=0u64
+        while !disk_step(mut d,paths,"mean",29)? {
+            peak=std.num.max(peak,d.projected.items.len())
+        }
+        assert d.output.data==expected.data
+        assert peak==1 && d.projected.items.is_empty()
     }
 }
