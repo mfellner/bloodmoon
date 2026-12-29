@@ -1,0 +1,772 @@
+{
+  "protocol": {
+    "cli": "3d3d19b91a0eaa33a0fde36064df734314d31d391b6b87094009b038d1af9435",
+    "siril": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4",
+    "scripts": {
+      "sinistro_workflow": "9a41516328f7a41fa23548685837fd0e168d3f8c4688b02e57c045d381796a4d",
+      "sinistro_trial": "2b174b3db0c52d17a5975bf1c5e8bd46335ac2d39ce358f2a76d4738dc7b89f1",
+      "sinistro_cli": "d8593d09c148a5e713f16ad1d2da1c0be3615a8b3151678c432cd9d6ce90dca9",
+      "sinistro_reference": "09db0f0414ccdcf17d9cf829450bf4db0bb9ad0fe936225e02ba4334785c29e9",
+      "sinistro_quality": "db3de71facbabf248d54b57d378fd3352a8427151cca69db529b8e9428879276",
+      "sinistro_positions": "8090e2893e7b7f2c79fd535e48970513bc2adf8e465215c61c38be40a5983d33",
+      "sinistro_recovery": "72a6c830c48c515fe8f8bafde439cd3da8ba170c79079ff7b4c03d01881b4338",
+      "sinistro_sky": "f893a1f1536a06c1ddb62c91c132a5e3542d1120589371185399643014ece4af",
+      "sinistro_plate": "4155b18aa4fe4336cee392a3b4853a2140a93f57de1d07368befb151b9f6be74",
+      "sinistro": "a303f78819e1ed0bd05e6dd2b4645e54e274b8f6fcfac95bfb5cbed42b964a36",
+      "dslr": "88493fa6257e6025563904d9a294a193e1a05c54da44dfc5f3fedd04af10189c",
+      "dslr_registration": "dc243354bc1fb3cb125562343bdd2e7e60b5720ca5b5a4367dc1b1181fcba241",
+      "dslr_night": "927128f4751298e7020c2f12cc298b9b3438ae2cdd1b285e071250311e162a33",
+      "paired_recovery": "9314f695a7ac5de112a18c5e742a25ad5d478e7c2c1cbedf5535cb37a593912b",
+      "lco": "0a662abc7cd85fd08136f8793c06354cf329ea94eb33254ef52f46113f425dd1",
+      "apophis_motion": "999f810423a28c2c3222c0aa7ef8ee644a892bc432f727a43aeea6c0912f8bfa",
+      "apophis_bench": "fccc5673b1e870f09840f10ca1272e9f737fa4dcca411e8a13b77c730678f1b0",
+      "apophis_means": "b8657641e667d4361d72eeec8264344d27ca91206fb8a360e5e765f48e762776",
+      "apophis_quality": "d828ef8c1363142d3f3d24bd2fc4e1e9792b988462c1e450a38cfd5bd5ac7de4",
+      "flip_siril": "6b5b7a256a0ae4846371b05e4001148f21e25fe0b04eb90383af24d2c8e61c33"
+    },
+    "positions": "18b1a682f5e0b0e97e04198c19bc9180a667c0ede10e616dddb37ebf26b37e60",
+    "metrics": "5a01d8344a3d6e00fd5ac68ff8ecee9eba2f7a07aa1a43634a03ca9b8f7ad70e",
+    "lights": "10e6b097334070e25ab3d69548208bb149c094baa300b4137bec41eb6a886745",
+    "calibrations": "1aeb45947551dd0aa851e750f9277ec23d8b28578ab6404932a9ee319f73d523",
+    "split": "mk"
+  },
+  "completed": "ebf284de29f7b367238507adc36dc831a62b58bdad5e3250485ed7d1c1629437",
+  "images": "f7392619b4eb1f961e5d7f7d8ad5d4b84b7589340ea5b523b85e700bbff5b405",
+  "original_count": 124,
+  "edge": 1,
+  "counts": {
+    "weak initial match": 102
+  },
+  "failures": [
+    [
+      72893905,
+      "weak initial match"
+    ],
+    [
+      72893936,
+      "weak initial match"
+    ],
+    [
+      72893966,
+      "weak initial match"
+    ],
+    [
+      72893999,
+      "weak initial match"
+    ],
+    [
+      72894034,
+      "weak initial match"
+    ],
+    [
+      72894067,
+      "weak initial match"
+    ],
+    [
+      72894095,
+      "weak initial match"
+    ],
+    [
+      72894130,
+      "weak initial match"
+    ],
+    [
+      72894167,
+      "weak initial match"
+    ],
+    [
+      72894199,
+      "weak initial match"
+    ],
+    [
+      72894238,
+      "weak initial match"
+    ],
+    [
+      72894274,
+      "weak initial match"
+    ],
+    [
+      72894300,
+      "weak initial match"
+    ],
+    [
+      72894325,
+      "weak initial match"
+    ],
+    [
+      72894343,
+      "weak initial match"
+    ],
+    [
+      72894360,
+      "weak initial match"
+    ],
+    [
+      72894374,
+      "weak initial match"
+    ],
+    [
+      72894395,
+      "weak initial match"
+    ],
+    [
+      72894424,
+      "weak initial match"
+    ],
+    [
+      72894452,
+      "weak initial match"
+    ],
+    [
+      72894483,
+      "weak initial match"
+    ],
+    [
+      72894510,
+      "weak initial match"
+    ],
+    [
+      72894535,
+      "weak initial match"
+    ],
+    [
+      72894549,
+      "weak initial match"
+    ],
+    [
+      72894566,
+      "weak initial match"
+    ],
+    [
+      72894591,
+      "weak initial match"
+    ],
+    [
+      72894616,
+      "weak initial match"
+    ],
+    [
+      72894645,
+      "weak initial match"
+    ],
+    [
+      72894675,
+      "weak initial match"
+    ],
+    [
+      72894708,
+      "weak initial match"
+    ],
+    [
+      72894746,
+      "weak initial match"
+    ],
+    [
+      72894809,
+      "weak initial match"
+    ],
+    [
+      72894891,
+      "weak initial match"
+    ],
+    [
+      72894914,
+      "weak initial match"
+    ],
+    [
+      72894955,
+      "weak initial match"
+    ],
+    [
+      72894980,
+      "weak initial match"
+    ],
+    [
+      72895024,
+      "weak initial match"
+    ],
+    [
+      72895069,
+      "weak initial match"
+    ],
+    [
+      72895114,
+      "weak initial match"
+    ],
+    [
+      72895144,
+      "weak initial match"
+    ],
+    [
+      72895179,
+      "weak initial match"
+    ],
+    [
+      72895213,
+      "weak initial match"
+    ],
+    [
+      72895236,
+      "weak initial match"
+    ],
+    [
+      72895260,
+      "weak initial match"
+    ],
+    [
+      72895279,
+      "weak initial match"
+    ],
+    [
+      72895301,
+      "weak initial match"
+    ],
+    [
+      72895319,
+      "weak initial match"
+    ],
+    [
+      72895335,
+      "weak initial match"
+    ],
+    [
+      72895353,
+      "weak initial match"
+    ],
+    [
+      72895407,
+      "weak initial match"
+    ],
+    [
+      72895443,
+      "weak initial match"
+    ],
+    [
+      72895454,
+      "weak initial match"
+    ],
+    [
+      72895466,
+      "weak initial match"
+    ],
+    [
+      72895489,
+      "weak initial match"
+    ],
+    [
+      72895518,
+      "weak initial match"
+    ],
+    [
+      72895547,
+      "weak initial match"
+    ],
+    [
+      72895572,
+      "weak initial match"
+    ],
+    [
+      72895603,
+      "weak initial match"
+    ],
+    [
+      72895634,
+      "weak initial match"
+    ],
+    [
+      72895664,
+      "weak initial match"
+    ],
+    [
+      72895696,
+      "weak initial match"
+    ],
+    [
+      72895721,
+      "weak initial match"
+    ],
+    [
+      72895740,
+      "weak initial match"
+    ],
+    [
+      72895756,
+      "weak initial match"
+    ],
+    [
+      72895772,
+      "weak initial match"
+    ],
+    [
+      72895794,
+      "weak initial match"
+    ],
+    [
+      72895833,
+      "weak initial match"
+    ],
+    [
+      72895864,
+      "weak initial match"
+    ],
+    [
+      72895889,
+      "weak initial match"
+    ],
+    [
+      72895910,
+      "weak initial match"
+    ],
+    [
+      72895940,
+      "weak initial match"
+    ],
+    [
+      72895981,
+      "weak initial match"
+    ],
+    [
+      72896014,
+      "weak initial match"
+    ],
+    [
+      72896041,
+      "weak initial match"
+    ],
+    [
+      72896067,
+      "weak initial match"
+    ],
+    [
+      72896102,
+      "weak initial match"
+    ],
+    [
+      72896138,
+      "weak initial match"
+    ],
+    [
+      72896169,
+      "weak initial match"
+    ],
+    [
+      72896203,
+      "weak initial match"
+    ],
+    [
+      72896250,
+      "weak initial match"
+    ],
+    [
+      72896296,
+      "weak initial match"
+    ],
+    [
+      72896330,
+      "weak initial match"
+    ],
+    [
+      72896363,
+      "weak initial match"
+    ],
+    [
+      72896398,
+      "weak initial match"
+    ],
+    [
+      72896448,
+      "weak initial match"
+    ],
+    [
+      72896484,
+      "weak initial match"
+    ],
+    [
+      72896514,
+      "weak initial match"
+    ],
+    [
+      72896541,
+      "weak initial match"
+    ],
+    [
+      72896568,
+      "weak initial match"
+    ],
+    [
+      72896591,
+      "weak initial match"
+    ],
+    [
+      72896621,
+      "weak initial match"
+    ],
+    [
+      72896648,
+      "weak initial match"
+    ],
+    [
+      72896679,
+      "weak initial match"
+    ],
+    [
+      72896704,
+      "weak initial match"
+    ],
+    [
+      72896725,
+      "weak initial match"
+    ],
+    [
+      72896748,
+      "weak initial match"
+    ],
+    [
+      72896774,
+      "weak initial match"
+    ],
+    [
+      72896801,
+      "weak initial match"
+    ],
+    [
+      72896834,
+      "weak initial match"
+    ],
+    [
+      72896859,
+      "weak initial match"
+    ],
+    [
+      72896889,
+      "weak initial match"
+    ],
+    [
+      72896909,
+      "weak initial match"
+    ]
+  ],
+  "failed_frames": 102,
+  "plates": 0,
+  "first_last": [
+    {
+      "id": 72893905
+    },
+    {
+      "id": 72896909
+    }
+  ],
+  "cases": {
+    "full": {
+      "count": 102,
+      "motion": "8edd7f0a48f23e7f996293cb875f5a6f70cf9fcdc4a6c6c82bf2f09a0e974d64",
+      "quality": "3cc1ba6fd0c1b868a497bebd0cee799a3530710ceaad79b2a8b89852f61f58d9",
+      "blocked": "unverified endpoint",
+      "runs": {
+        "unaligned": {
+          "digest": "d5a22b4e07f06b0e681cd2701a6f8a2b69a9423c8413128a4182f2c26489247c",
+          "blood": {
+            "rss": [
+              20250624,
+              20316160.0,
+              21364736
+            ],
+            "logical": [
+              4190400,
+              4190400.0,
+              4190400
+            ],
+            "allocated": [
+              4194304,
+              4194304.0,
+              4194304
+            ],
+            "startup_to_reopen": [
+              1.1590817089891061,
+              1.1622786250081845,
+              1.1852928340085782
+            ],
+            "pixels": "cab0a436394387e37c3c2f85866ab7a0f2a30651d6012d098f45b568982eafad",
+            "launches": 2,
+            "seconds": [
+              1.145474499964621,
+              1.1622786250081845,
+              1.1852928340085782,
+              1.1608218749752268,
+              1.1590817089891061,
+              1.1640282499720342
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                102,
+                102
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 0,
+              "over_one": 0,
+              "exact": 1046528,
+              "max_error": 0.0,
+              "full_max": 0.0,
+              "full_p95": 0.0,
+              "full_median": 0.0,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.33761991595383734,
+              "tiles": 2,
+              "bytes": 135344,
+              "retry": 1.123199708003085,
+              "peak": 21479424,
+              "replay": 0.49110395897878334,
+              "sha256": "c555ae46996d5b8a85163301b0a7089216af550854c1443f2aa940e6f3b0f509",
+              "checkpoint_bytes": 4187683
+            }
+          },
+          "siril": {
+            "rss": [
+              564232192,
+              564330496.0,
+              564969472
+            ],
+            "logical": [
+              461268172,
+              461268172.0,
+              461268172
+            ],
+            "allocated": [
+              461406208,
+              461406208.0,
+              461406208
+            ],
+            "startup_to_reopen": [
+              1.2933280830038711,
+              1.3519991249777377,
+              1.369112291955389
+            ],
+            "pixels": "a504953e5dd135212c4f84893b4751c6d82f7cc3db21d851b85f9a85b1b98eb2",
+            "launches": 1,
+            "seconds": [
+              1.3175097500206903,
+              1.2933280830038711,
+              1.369112291955389,
+              1.3492722079972737,
+              1.354862125008367,
+              1.3519991249777377
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                102,
+                102
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 200975,
+              "over_one": 1018962,
+              "exact": 2705,
+              "max_error": 49.06611746601675,
+              "full_max": 49.06611746601675,
+              "full_p95": 0.00013701302346760257,
+              "full_median": 9.763223167169599e-05,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.33639837498776615,
+              "partial": {
+                "logical": 37745941,
+                "allocated": 37777408,
+                "files": 15
+              },
+              "calibrated": 2,
+              "retry": 1.3512459580088034,
+              "pixels": "a504953e5dd135212c4f84893b4751c6d82f7cc3db21d851b85f9a85b1b98eb2"
+            }
+          }
+        }
+      }
+    },
+    "gap": {
+      "count": 68,
+      "motion": "4d3cb191d0a91ba7c2c0e9828520395decea49b8ae885e996298768bd5073b99",
+      "quality": "08262cf97395481a42cd3b6d87663383628a8c861dfa933bb00cf8ded1fe548b",
+      "blocked": "unverified endpoint",
+      "runs": {
+        "unaligned": {
+          "digest": "77f969e74a13b439043c8b33e333ebaa146267421722869f936f48ce6f7b43d1",
+          "blood": {
+            "rss": [
+              16728064,
+              16744448.0,
+              16760832
+            ],
+            "logical": [
+              4190400,
+              4190400.0,
+              4190400
+            ],
+            "allocated": [
+              4194304,
+              4194304.0,
+              4194304
+            ],
+            "startup_to_reopen": [
+              0.8339169999817386,
+              0.8640038750017993,
+              0.8770015829941258
+            ],
+            "pixels": "f0e6c5ab0579b01e751999666692cc138dd2a39e0bd4033274f21abca5069ea0",
+            "launches": 2,
+            "seconds": [
+              0.8787126250099391,
+              0.8339169999817386,
+              0.8730946250143461,
+              0.8477047499618493,
+              0.8770015829941258,
+              0.8640038750017993
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                68,
+                68
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 0,
+              "over_one": 0,
+              "exact": 1046528,
+              "max_error": 0.0,
+              "full_max": 0.0,
+              "full_p95": 0.0,
+              "full_median": 0.0,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.2660113329766318,
+              "tiles": 2,
+              "bytes": 186456,
+              "retry": 0.7934845419949852,
+              "peak": 17793024,
+              "replay": 0.3689350840286352,
+              "sha256": "30a044115b0661b79a11fcce10d28f3f37e8856d3717d43341f64189edb13ea3",
+              "checkpoint_bytes": 4187275
+            }
+          },
+          "siril": {
+            "rss": [
+              420790272,
+              420970496.0,
+              421462016
+            ],
+            "logical": [
+              318696165,
+              318696165.0,
+              318696165
+            ],
+            "allocated": [
+              318799872,
+              318799872.0,
+              318799872
+            ],
+            "startup_to_reopen": [
+              0.9973101660143584,
+              0.9996337090269662,
+              1.0430136669892818
+            ],
+            "pixels": "ae79ea4331740d63f73ba4e8915ee84696aa310a77972dfd6559a3fd0b010238",
+            "launches": 1,
+            "seconds": [
+              1.1209834999754094,
+              0.9996337090269662,
+              0.9989705000189133,
+              1.0009640830103308,
+              1.0430136669892818,
+              0.9973101660143584
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                68,
+                68
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 11,
+              "over_one": 1015797,
+              "exact": 2832,
+              "max_error": 0.0015290828441720805,
+              "full_max": 0.0015290828441720805,
+              "full_p95": 0.00013795201252548843,
+              "full_median": 9.745364542368407e-05,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.32992391602601856,
+              "partial": {
+                "logical": 33552417,
+                "allocated": 33583104,
+                "files": 14
+              },
+              "calibrated": 1,
+              "retry": 1.0008117079851218,
+              "pixels": "ae79ea4331740d63f73ba4e8915ee84696aa310a77972dfd6559a3fd0b010238"
+            }
+          }
+        }
+      }
+    }
+  },
+  "timing": {
+    "seconds": 1.7559213330387138,
+    "peak_rss": 22757376,
+    "exit": 0
+  },
+  "storage": {
+    "logical": 522823680,
+    "allocated": 523141120,
+    "files": 124
+  },
+  "section": {
+    "timing": {
+      "seconds": 0.901360374991782,
+      "peak_rss": 19218432,
+      "exit": 0
+    },
+    "storage": {
+      "logical": 519966720,
+      "allocated": 520093696,
+      "files": 124
+    }
+  }
+}
