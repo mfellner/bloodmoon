@@ -10,6 +10,9 @@ from lco import measure, timed_group
 
 
 def run(root):
+    from dslr_night import timed
+    import paired_recovery
+    assert paired_recovery.timed is timed
     wait = [sys.executable, '-c', 'import time; time.sleep(8)']
     commands = [
         sys.executable, '-c',
@@ -44,6 +47,14 @@ def run(root):
         seconds, rss = measure(sys.executable, root, f'status-{code}',
                                ['-c', f'raise SystemExit({code})'], code)
         assert rss > 0 and seconds > 0
+        log = root / f'dslr-{code}.log'
+        try:
+            row = timed(log, root, [sys.executable, '-c', f'raise SystemExit({code})'])
+        except subprocess.CalledProcessError as e:
+            assert code == e.returncode == 1
+        else:
+            assert row['exit'] == code == 0 and row['peak_rss'] > 0
+        assert log.with_suffix('.json').is_file()
 
 
 if __name__ == '__main__':

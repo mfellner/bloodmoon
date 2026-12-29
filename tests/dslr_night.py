@@ -22,6 +22,7 @@ import dslr_positions as positions
 import dslr_registration as detector
 from dslr import M17, sha
 from flip_siril import write
+from lco import timed_group
 import m17
 
 BAD = (4450, 4454, 4457)
@@ -175,16 +176,16 @@ def footprint(folder):
 def timed(log, cwd, cmd):
     start = time.monotonic()
     with log.open('xb') as f:
-        proc = subprocess.run(['/usr/bin/time', '-l', *cmd], cwd=cwd, stdout=f,
-                              stderr=subprocess.STDOUT, timeout=3600)
+        code = timed_group(cmd, cwd, f, 3600)
     seconds = time.monotonic() - start
     text = log.read_text(errors='replace')
     rss = re.findall(r'(\d+)\s+maximum resident set size', text)
-    record = dict(seconds=seconds, peak_rss=int(rss[-1]) if rss else None, exit=proc.returncode)
+    record = dict(seconds=seconds, peak_rss=int(rss[-1]) if rss else None, exit=code)
     write(log.with_suffix('.json'), record)
     print(log.name, record, flush=True)
-    proc.check_returncode()
-    assert rss
+    if code:
+        raise subprocess.CalledProcessError(code, cmd)
+    assert rss and record['peak_rss'] > 0
     return record
 
 

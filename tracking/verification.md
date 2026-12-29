@@ -788,3 +788,7 @@ Over `0948014`. [Siril evidence and limitations](release-plan.md#bm-126--siril-r
 ### BM-121 · Hardware profile completed
 
 Job 10437 at `39c5dbc`. [Six pairs including warm-up](acceleration.md#field-profile-on-apple-silicon) and [raw observations](metal-profile.json). Confirmed device execution, exact outputs for 911,360 physical detector sites, no numerical breach under the guard, fallback and signed controls verified. Keep the 403/512 diagnostic failures. The measured median through FITS was 116.433 ms versus native 18.755 ms. Retain the native path. Mark only BM-121 complete. **111/131 · 20 open · 0/4 final.**
+
+### BM-037, BM-128, BM-129 and BM-130 · Paired M31 measurements
+
+Jobs 9283 and 10436. [All 12 process chains](m31.md#first-five-paired-reductions) passed the receipt audit. Median paired time ratio 16.3180, RSS 0.0899, stage storage 0.3181. Keep the 19/43 coverage failure. Reconstruct the signed RGB master against the fixed independent detector reference and check restart in isolation. Then test the bounded projection against the locked byte digests. Job 10449 covered process-group cleanup for future paired and recovery runs after the original series completed.

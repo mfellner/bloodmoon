@@ -7,7 +7,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import signal
 import struct
@@ -19,22 +18,8 @@ import zlib
 import dslr_night as dslr
 from dslr import sha
 from flip_siril import write
-from lco import measure, timed_group
-
-
-def timed(log, cwd, command):
-    start = time.monotonic()
-    with log.open('xb') as stream:
-        code = timed_group(command, cwd, stream, 3600)
-    elapsed = time.monotonic()-start
-    rss = re.findall(r'(\d+)\s+maximum resident set size', log.read_text(errors='replace'))
-    row = dict(seconds=elapsed, peak_rss=int(rss[-1]) if rss else None, exit=code)
-    write(log.with_suffix('.json'), row)
-    print(log.name, row, flush=True)
-    if code:
-        raise subprocess.CalledProcessError(code, command)
-    assert row['peak_rss']
-    return row
+from dslr_night import timed
+from lco import measure
 
 
 def interrupt(command, cwd, evidence, ready, final, seconds=2400):
