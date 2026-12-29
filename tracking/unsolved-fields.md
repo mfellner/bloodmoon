@@ -92,3 +92,41 @@ python3 tests/field_siril.py "$CLI" "$SIRIL_CLI" "$RESERVED" "$COMPARISON" --mod
 ```
 
 `PIXELS` and `RESERVED` are the respective outputs of `star_field.py`. Use new output directories. The frozen measurement scripts have SHA-256 `be3b8453ac773ac8cc4cbd2a7b3cb3f9aa88f2c1853333f40c331c4b8a236439` and `9f3669e6c598d23ee2629db38f47fc85e2089b68946609822028223e792dd06b`.
+
+### Frozen 5cfb7c92 · six reused pairs
+
+All six image comparisons passed the stated affine and independent interpolation criteria. All 6,169,176 output values agreed exactly. Pair numbers follow [the locked validation order](../tests/field.py). Widths are median Gaussian FWHM in pixels, scatter is the local sky MAD × 1.4826, SNR uses only sky noise. Differences are paired median bootstrap intervals. A difference of medians is a different statistic.
+
+| Pair | Reference → source | Valid common pixels | Apertures | Flux ratio | Affine → Blood SNR | 95% change | Sky scatter | Paired widths | Affine → Blood FWHM |
+| --- | --- | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |
+| 1 | ibcj03k7q → ibcj03kdq | 756257 | 641 | 0.991572 | 30.372 → 30.271 | −0.022 to 0.077 | 21.659 | 128 | 1.4235 → 1.4271 |
+| 2 | ibcj03k7q → ibcj07efq | 838297 | 706 | 1.000818 | 17.334 → 31.191 | 9.933 to 12.310 | 21.106 | 116 | 1.2606 → 1.4398 |
+| 3 | ibcj03k7q → ibcj06z9q | 791702 | 655 | 0.999127 | 24.097 → 31.614 | 4.356 to 6.180 | 20.524 | 113 | 1.4970 → 1.4554 |
+| 4 | ibcj03kdq → ibcj08j0q | 838885 | 688 | 0.997307 | 17.277 → 30.855 | 10.522 to 12.503 | 21.094 | 118 | 1.2785 → 1.4556 |
+| 5 | ibcj01u3q → ibcj06zpq | 845488 | 698 | 0.995039 | 21.778 → 28.321 | 4.474 to 6.044 | 21.783 | 117 | 1.3465 → 1.4703 |
+| 6 | ibcj06zjq → ibcj08j0q | 886816 | 750 | 1.000229 | 14.883 → 31.826 | 12.976 to 15.762 | 21.146 | 120 | 1.2565 → 1.4434 |
+
+### Matched runs without sky coordinates
+
+Same Apple silicon host and inputs per pair, one CLI run or one Siril 1.4.6 script per trial, five alternating fresh processes. No enforced cache flush or foreground app isolation. The first pair is a dither. Wall time range with median in parentheses, RSS is the maximum reported by `/usr/bin/time -l` in bytes. Files retained by each successful run totalled 4,118,400 bytes for Blood and 12,356,541–12,356,551 bytes for Siril, excluding copied inputs and logs. A failed Siril attempt left a 381-byte sequence file. All repeats for each application and pair agreed on completion and pixel hashes. The comparison exited nonzero for three missing outputs.
+
+| Pair | Blood seconds | RSS | Siril completions | Siril seconds | RSS |
+| --- | --- | ---: | ---: | --- | ---: |
+| 1 | 0.06–0.07 (0.06) | 29605888 | 5/5 | 0.48–0.51 (0.49) | 57229312 |
+| 2 | 0.07 (0.07) | 26869760 | 0/5 | 0.42–0.43 (0.43) | 47022080 |
+| 3 | 0.07 (0.07) | 26869760 | 0/5 | 0.41–0.42 (0.41) | 47054848 |
+| 4 | 0.07 (0.07) | 29769728 | 5/5 | 0.47–0.48 (0.47) | 57114624 |
+| 5 | 0.07–0.08 (0.07) | 26886144 | 5/5 | 0.47–0.48 (0.48) | 57262080 |
+| 6 | 0.07 (0.07) | 26918912 | 0/5 | 0.42–0.43 (0.43) | 47316992 |
+
+Matched outputs use the pinned pixel grid. The Siril first registered frame reproduced original values within 0.000402 at p99.9 after multiplying by 65535. Each common case had 128 widths. The intervals are Blood minus Siril.
+
+| Pair | Siril flux ratio | Siril sky scatter | Siril SNR | Paired SNR change, 95% | Siril → Blood FWHM |
+| --- | ---: | ---: | ---: | --- | --- |
+| 1 | 0.996980 | 21.408 | 30.780 | −0.298 to −0.139 | 1.4148 → 1.4271 |
+| 4 | 0.975269 | 22.665 | 24.488 | 1.469 to 2.810 | 1.2962 → 1.4512 |
+| 5 | 0.994646 | 22.133 | 28.527 | −0.301 to 0.056 | 1.4994 → 1.4709 |
+
+Blood completed all 30 attempts with lower peak memory and wall time in the three common cases. Siril completed 15. **The no-loss comparison fails.** On the dither, Blood lost measurable SNR to Siril. Against a separately solved WCSLIB projection with interpolating cubic B-splines, all six intervals were negative (−0.382 to −0.128, −0.465 to −0.189, −0.285 to −0.037, −0.328 to −0.095, −0.323 to −0.112 and −0.306 to −0.063). This reference had more information and used a different kernel. Isolate geometry from interpolation on the development fields. Compare fitted widths on common stars and aperture bias at the same time. Freeze new settings before a new independent test. Never count failures as low-quality output.
+
+At the frozen revision the four browser workflows and web suite passed again. Desktop and phone cancellation measured 32.68 and 32.79 ms respectively. The local matched gallery contains 32 pairs with 64 checksummed images. Both Chrome and WebKit loaded all comparisons and switched between individual views.
