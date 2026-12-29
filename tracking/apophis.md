@@ -343,3 +343,80 @@ Run each step separately. Investigate any nonzero status and retain the record. 
 ### Clean local build and freeze
 
 Frozen revision `81292a4854d9d0c8667e9479e062595ff74944c5`. The first independent build gave `90469e3a66b97d0eb4cc47209ae4f7d730db3c47f554f6d4781a55fe65707078`, which failed byte identity. Like the [standards build](standards.md), identical program instructions, data and dynamic bindings accompanied two interchangeable addresses for libobjc's message send. Checked one general stub and all 434 differing Objective-C stubs. Two further links gave the same first variant and then exactly the preselected `2ed18d79fa5d5915e9fb50317e390c7fed0ca375d00b29494227f5af75a71783`. Repeated the native suite, development tests, Mac runs, browsers, comparator controls and exact report and master checks using that final artifact before the first validation download. Kept the first result and its failed comparison. Verification used local Git metadata, two browser engines and 48 route and viewport combinations. Both panels launched separately from the installed bundle. The CLI outside the checkout rejected repeated times and collisions, then matched the original CSV and reopened both saved means. macOS still reported a sandbox-extension warning for a relocated ad hoc copy. No signing or distribution gate is closed.
+
+## Held-out cameras · 29 December 2026
+
+**Input integrity failed.** The 45 [downloads](apophis-validation.json) total 634,852,800 bytes. Each matched its preselected LCO archive digest. In every science extension both CHECKSUM and DATASUM failed. Masks and uncertainty planes had neither verified. See all 90 [failures and individual plane hashes](apophis-validation-audit.json). The cause is unresolved. Preserve the warnings and use these results for diagnosis only. A matching archive download cannot certify the original observations.
+
+Used the frozen local 116 executable above and the same revision's worker. The audit exited 1 after saving the failures. Against Astropy all 135 planes matched sample for sample, including the unsigned masks. Numeric observations, clocks, filter and astrometric cards tested on SCI survived. The second extraction failed safely at each existing output. Wasm reproduced the CLI's extracted files and checksum states for all 841,896,180 samples. No input changed.
+
+### Independent positions
+
+The online and offline runs gave byte-identical [metrics](apophis-validation-positions.json) and full per-frame fits (SHA-256 `57379dc78c50f677646f324b6322540f0fb8f138fb1c11a128e94739069fec1a`). JPL #220, combined reported three-sigma uncertainty at most 0.022 arcsec. All 45 targets passed the independent identification checks. The rejected three stellar fits stayed in the count. The table gives pixel units for positional errors.
+
+| Camera | Accepted controls | Header RMS, maximum frame | Leave-one-out RMS, maximum frame | Target vs corrected ephemeris, RMS / maximum | Target formal radial error, range | Minimum amplitude SNR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| kb82 | 360/360 | 1.885 | 0.135 | 0.123 / 0.198 | 0.047–0.083 | 22.51 |
+| kb27 | 357/360 | 0.733 | 0.148 | 0.224 / 0.324 | 0.063–0.101 | 15.75 |
+| kb24 | 360/360 | 1.530 | 0.158 | 0.143 / 0.281 | 0.078–0.128 | 20.58 |
+
+Every header reported success, yet some uncorrected fields exceeded a pixel of stellar RMS. The local plate fits identify the object. Registration is scored against the independent detector centroids. Keep the shared first measurement, clock, PSF and noise-model uncertainty in view. Full and gapped trials reuse data and all three cameras follow the same object on the same night.
+
+### Held-out motion and saved pixels
+
+[All 24 reports](apophis-validation-motion.json) had 15 rows for full trials and ten for the gapped subsets. Each used the same two marks for all four methods. Compare the RMS on 13 or eight independent interior positions in pixels. The two constant columns give per-frame and per-minute predictions without refinement. The two refined columns use the local target measurement. The last two columns separate source offsets relative to the reference from the actual fitted positions.
+
+| Camera / subset | Constant frame | Refined frame | Constant UTC | Refined UTC | UTC offset p95 / max | UTC centroid RMS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| kb82 full | 0.809 | 0.109 | 0.809 | 0.036 | 0.051 / 0.057 | 0.023 |
+| kb82 gap | 0.723 | 0.100 | 0.723 | 0.035 | 0.051 / 0.057 | 0.027 |
+| kb27 full | 1.086 | 0.244 | 1.086 | 0.112 | 0.136 / 0.141 | 0.033 |
+| kb27 gap | 1.245 | 0.241 | 1.254 | 0.119 | 0.137 / 0.141 | 0.025 |
+| kb24 full | 0.475 | 0.143 | 0.475 | 0.022 | 0.035 / 0.044 | 0.025 |
+| kb24 gap | 0.561 | 0.110 | 0.561 | 0.024 | 0.038 / 0.044 | 0.028 |
+
+Both constant methods missed the 0.5-pixel limit in five of six trials. Both refinements passed six of six. The refined UTC profiles gave the smallest measured RMS in each subset. Two cameras had identical rounded start and end coordinates, while kb27 shifted one whole pixel horizontally between the marks. A 0.131-pixel kb27 reference error enters each subsequent reported displacement. These fields do little to test fast motion across a detector. They support local refinement of a nearly stationary peak. Do not infer the best choice of time convention from this set alone.
+
+The Wasm range worker reproduced all four report variants on all six subsets. The [six signed means](apophis-validation-means.json) agreed exactly with the independent SciPy interpolation and averaging at all 37,417,608 positions, including 8,144 negative values. This separates the resampling check from measurement of the positions, which have their own uncertainty.
+
+### Recovery on the held-out fields
+
+[Local interaction measurements](apophis-validation-ui.json). One run per subset and configuration. Each report and FITS download matched the frozen CLI. All completed the cancellation, retry, save and reopen checks.
+
+- **Mac.** Local offscreen scenes, real worker and disk reads, simulated file panel responses. Maximum paint p95 across six sequences was 2.98 ms at 760 × 590 and 4.84 ms at 1170 × 800. Worst cancel was 15.23 ms and worker stop 20.23 ms. Peak process memory reached 218,988,544 bytes. These runs precede the later source-check changes.
+- **Chrome.** 1170 × 800 then 760 × 590. Median time to review 1,058 ms, report 706 ms, cancel 37.92 ms, retry 1,569 ms. Longest cancel 38.97 ms.
+- **WebKit with touch emulation.** 390 × 844 then 844 × 390. Median review 1,059 ms, report 791 ms, cancel 38.97 ms, retry 1,563 ms. Longest cancel 46.85 ms. Both browsers returned to the starting size and reopened the downloaded master in a fresh page.
+
+The browser runs overlapped independent local correctness tests. Use the values as response checks, with no speed ranking between engines. No live production deployment, physical phone, VoiceOver session or native file panel is implied.
+
+### Matched held-out reductions
+
+[Full 240-run comparison](apophis-validation-comparison.json), SHA-256 `e653042e4a759a9d53054c1b21e36ccdaaa5b93d7aea55be60499d67e45aac17`. Same [development protocol](#matching-siril--development-protocol), computer, signed and preconditioned inputs, Blood Moon executable and Siril 1.4.6. Five trials per configuration. Alternated tool order. All 240 produced a master and repeated their respective pixels. The 36 individual comparison checks that failed remain in the file. The earliest integrity failures above still apply.
+
+The table uses **Blood Moon / Siril** in each cell. The first pair is elapsed time for an unregistered mean. All remaining columns refer to tracking. Siril tracking used its PSF fits and an external sequence transformation step. Measurements include that step. They do not measure native comet controls. Report median elapsed time, median peak engine memory, median retained generated files in decimal MB, interior registration RMS, fitted width and a sky-aperture SNR estimate. Sky span is the 95th minus 5th percentile of the grid sky measurements. See the JSON for timing ranges, every run, input size, scales, uncertainty and flux.
+
+| Signed input | Mean, s | Tracking, s | Peak, MB | Files, MB | RMS, px | FWHM, px | Sky SNR | Sky span |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| kb82-full | 0.284 / 0.139 | 0.682 / 0.995 | 40.7 / 1085.2 | 24.9 / 399.5 | 0.036 / 0.047 | 3.392 / 3.398 | 52.56 / 52.14 | 1.84 / 1.83 |
+| kb82-gap | 0.203 / 0.123 | 0.468 / 0.676 | 40.7 / 533.8 | 24.9 / 274.7 | 0.035 / 0.047 | 3.419 / 3.425 | 45.58 / 46.59 | 1.94 / 1.90 |
+| kb27-full | 0.288 / 0.144 | 0.691 / 0.977 | 40.7 / 1085.4 | 24.9 / 399.5 | 0.112 / 0.109 | 3.769 / 3.769 | 60.06 / 60.24 | 2.25 / 2.23 |
+| kb27-gap | 0.204 / 0.124 | 0.473 / 0.675 | 40.7 / 533.9 | 24.9 / 274.7 | 0.119 / 0.116 | 3.851 / 3.856 | 50.16 / 50.84 | 2.38 / 2.41 |
+| kb24-full | 0.289 / 0.143 | 0.693 / 0.969 | 40.7 / 1085.4 | 24.9 / 399.5 | 0.022 / 0.044 | 4.221 / 4.219 | 53.38 / 54.30 | 1.91 / 1.92 |
+| kb24-gap | 0.204 / 0.125 | 0.472 / 0.676 | 40.7 / 509.2 | 24.9 / 274.7 | 0.024 / 0.032 | 4.216 / 4.218 | 46.98 / 47.49 | 2.04 / 1.99 |
+
+**Accuracy and cost.** Median tracked time was 28.5–31.5% lower for Blood Moon here. Both tracked methods met 0.5-pixel RMS, 1% flux and 2% width bounds. Largest absolute flux and width errors against the independent stack were 0.401% and 0.558% for Blood Moon and 0.292% and 0.560% for assisted Siril (rounded up). On the two signed kb27 subsets Siril had the smaller registration RMS by about 0.003 pixel. The differences are small relative to uncertainty in the reference positions. Sky SNR estimates for Blood Moon were lower in five of six signed trials, by up to 2.2%. The bootstrap intervals overlapped on all six. This evidence does not establish a general SNR or photometric advantage.
+
+**Sampling.** Siril finished all unregistered means faster. Its signed mean scale is unresolved, so do not compare flux for those outputs. The assisted signed tracks lost 8,038 negative samples relative to the signed reference using their own transforms. Their samples also differed from order-one interpolation. A difference from this particular sampler alone is not proof of inferior image quality. All Blood Moon arms met the sampler and signed-range checks.
+
+**Preconditioned control.** The added input preparation took 0.293–0.447 s per series. Maximum input rounding was 0.0078125 in original units. The two unregistered means now both met the sample checks, with Siril again faster. All tracked configurations again met the displacement, flux and width bounds. The assisted interpolation still differed. Sky SNR intervals overlapped in all six trials.
+
+| Preconditioned input | Mean, s | Tracking, s | Peak, MB | Files, MB | RMS, px | FWHM, px | Sky SNR | Sky span |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| kb82-full | 0.295 / 0.142 | 0.686 / 1.058 | 40.7 / 1085.4 | 24.9 / 399.5 | 0.036 / 0.069 | 3.392 / 3.404 | 52.58 / 52.16 | 1.84 / 1.87 |
+| kb82-gap | 0.205 / 0.127 | 0.470 / 0.643 | 40.7 / 534.1 | 24.9 / 274.7 | 0.035 / 0.047 | 3.419 / 3.429 | 45.62 / 45.23 | 1.94 / 1.91 |
+| kb27-full | 0.292 / 0.144 | 0.694 / 0.964 | 40.7 / 1085.4 | 24.9 / 399.5 | 0.112 / 0.168 | 3.769 / 3.773 | 60.04 / 60.68 | 2.24 / 2.23 |
+| kb27-gap | 0.203 / 0.129 | 0.473 / 0.632 | 40.7 / 533.9 | 24.9 / 274.7 | 0.119 / 0.189 | 3.851 / 3.845 | 50.41 / 49.70 | 2.38 / 2.41 |
+| kb24-full | 0.290 / 0.138 | 0.692 / 0.979 | 40.7 / 1085.1 | 24.9 / 399.5 | 0.021 / 0.096 | 4.221 / 4.233 | 53.53 / 54.46 | 1.91 / 1.89 |
+| kb24-gap | 0.205 / 0.126 | 0.472 / 0.639 | 40.7 / 534.1 | 24.9 / 274.7 | 0.024 / 0.100 | 4.216 / 4.229 | 46.97 / 47.10 | 2.04 / 2.02 |
+
+**Next independent test.** Freeze new inputs before opening any more target pixels. Require good embedded integrity evidence and a second date with substantial detector motion. Include an unassisted workflow and repeat the signed-range control. Preserve this failure record and keep all target choices independent of validation residuals.
