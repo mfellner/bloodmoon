@@ -59,3 +59,34 @@ python3 -B tests/tarantula_detail.py "$cli" "$cache" validation "$out"
 node tests/tarantula_wasm.mjs "$out" "$cli"
 python3 -B tests/tarantula_lock.py audit "$cli" "$cache" "$out"
 ```
+
+## BM-109 decision
+
+The reserved pair passed all six checks on `44a52ab`. Jobs 11836 and 11895 acquired both FLTs twice, with matching [original file hashes](tarantula-validation-inputs.json). There were no embedded checksums. Job 12187 verified the lock, compared [all four denoised planes](tarantula-oracle.json) and produced the [full measurements including positions, flags, patch support and paired intervals](tarantula-validation.json). All 4,112,784 samples matched the independent exchange exactly. Stop here.
+
+| Reserved F160W FLT | iby03cv3q | iby03cv7q |
+|---|---:|---:|
+| Original negatives | 173 | 91 |
+| Noise estimate and independent calculation, electrons/s | 0.12235045 | 0.12507152 |
+| Median unflagged pipeline error, electrons/s | 0.071315 | 0.073291 |
+| Standardized second-difference scatter, x / y | 1.6534 / 1.5880 | 1.6491 / 1.5897 |
+| Independent fits / reported positions | 72 / 72 | 56 / 56 |
+| Median fitted width, px | 1.42107 | 1.41884 |
+| Fitted x / y change across detector, px | +0.01081 / +0.01883 | −0.13593 / −0.06219 |
+| Robust scatter about plane, px | 0.06662 | 0.06755 |
+| Largest difference from SciPy, px | 0.00001480 | 0.00002833 |
+| Measured injection pairs | 64 / 64 | 64 / 64 |
+| Mean denoise flux bias at 8 px | −0.002244% | −0.001932% |
+| Median width ratio | 0.998823 | 0.998416 |
+| Low-structure RMS, before → after | 4.500850 → 4.500368 | 5.688781 → 5.688382 |
+| High-structure RMS, before → after | 161.130611 → 161.130606 | 169.673719 → 169.673715 |
+| Samples one float32 step from exact recombination, original / injected | 250 / 263 | 262 / 277 |
+| Samples more than one step away | 0 | 0 |
+
+All reported stellar centers were retained, including one and two flagged centers respectively. No reference fit reached its limit. In detector array order, the four quadrant medians were 1.415, 1.414, 1.412, 1.483 px (12, 37, 9, 14 stars) and 1.514, 1.424, 1.416, 1.403 px (7, 29, 11, 9 stars). The samples cluster in the second quadrant. There, standardized scatter reaches 2.26 and 2.30 along x. Structure contributes to the second differences. Treat the estimate as a local image statistic, unsuitable as a substitute for calibrated per-pixel uncertainty. The fitted planes describe these particular samples only.
+
+Across the eight quadrants the paired width ratios were 0.99741–0.99997, absolute mean flux bias at most 0.00321% and low-structure RMS ratios 0.99770–0.99998. The pooled RMS reductions were only 0.01069% and 0.00701% in the lower-structure patches. Bright structure dominates even after plane removal. No claim of substantial noise suppression in these fields.
+
+With the original sky, the fraction above half strength in the star mask rose from 0.0304% to 0.5784% and 0.0269% to 0.6380% in the high-structure patches. That includes real stars and possible nebulosity. The range mask exceeded half strength at zero low-structure sites and fewer than 0.001% of the high-structure sites. The paired median fraction of the injected 8 px signal in the stars layer was **0.0893% and 0.0769%**. The additive split provides editable detail. For photometry use the original linear pixels.
+
+Both Wasm paths matched the CLI for all five operations, refusals and FITS reopen. Two stored negative zeros per plane became positive on physical decode as in development. All four planes retained the same number of negatives as the corresponding original. Keep both earlier failures above. These results close the field validation, with no change to the final workflow comparisons.

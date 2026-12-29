@@ -930,3 +930,7 @@ Job 12041 at `6a3670b` reproduced all 40 file digests from the freeze and indepe
 ### BM-012 and BM-120 · Hardware availability
 
 Jobs 12114–12115 at `23ac21e`. The first disk listing had the options in the wrong order. The corrected physical-device query found no external physical device. No SMB, NFS, WebDAV or AFP filesystem was mounted. No disk was attached, filled, disconnected or modified. Keep both hardware rows open. [Setup and repetition steps](../docs/stable-setup.md#storage-and-interruption-checks) now specify the data, target volume and independent evidence. Existing disk-image, live-process and internal storage results remain separate.
+
+### BM-109 · field decision
+
+Jobs 11674–11687, 11787–11791, 11810–11836, 11895, 12187, 12195, 12200–12202 and 12210. [Both first failures, repairs and frozen measurements](tarantula.md#bm-109-decision). Mac and web suites passed on `44a52ab`. All 128 reserved injection pairs measured. Worst whole-field mean flux bias 0.002244% absolute, width within 0.16%, lower low-structure RMS, every recombined sample within one step. The small sky changes and very low stellar aperture fraction limit interpretation. **115/131, 16 open, 0/4 final checks.** Next check the [Helix calibration and matched reductions](helix.md) and retain the independent SWEEPS reference failure under BM-087.
