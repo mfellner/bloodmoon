@@ -84,8 +84,9 @@ priv fn review_observation(f:Frame) -> Vec<str> {
     let values=observation(f)
     if motion_clock(f) is .Some(t) {
         if values.len()==9 { values.push("1") }
-        values.push("${t.seconds}")
-        values.push("${t.ticks}")
+        if values.len()==10 { values.push(""); values.push("") }
+        values[10]="${t.seconds}"
+        values[11]="${t.ticks}"
     }
     move values
 }

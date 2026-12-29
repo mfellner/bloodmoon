@@ -257,6 +257,22 @@ test "session resolves shuffled files and rejects replaced and duplicate keys" {
     assert relink("[]",["a"]).is_none()
 }
 
+// Optional metadata follows the original nine fields, in order of read
+// count, two review clock fields, then the normalized ISOSPEED value.
+priv fn iso_speed(row:Vec<str>) -> str {
+    if row.len()>12 { row[12].clone() } else { "" }
+}
+
+priv fn iso_compatible(light:Vec<str>,other:Vec<str>,role:str) -> bool {
+    let a=iso_speed(light)
+    let b=iso_speed(other)
+    if a=="!" || b=="!" { return false }
+    if role=="L" || role=="D" { return a.is_empty() || b.is_empty() || a==b }
+    // A flat may have an independent bias. Resolve those two roles
+    // together only after the actual group and read counts are known.
+    true
+}
+
 // Target, observing date, filter, seconds, sensor, gain, geometry and temperature.
 pub fn group_label(meta: Vec<str>) -> str {
     if meta.len() < 8 { return "" }
@@ -265,6 +281,8 @@ pub fn group_label(meta: Vec<str>) -> str {
         if meta[i].is_empty() { continue }
         parts.push(if i == 3 { "${seconds_text(meta[i])} s" } else { meta[i].clone() })
     }
+    let iso=iso_speed(meta)
+    if !iso.is_empty() { parts.push(if iso=="!" { "Check ISO" } else { "ISO $iso" }) }
     if !parts.is_empty() {
         let n=read_count(meta)
         if n>1 { parts.push("$n reads") }
@@ -284,7 +302,7 @@ pub fn review_group(meta: Vec<str>, methods: Vec<str>) -> str {
 
 pub fn matches_group(light: Vec<str>, other: Vec<str>, role: str) -> bool {
     if light.len() < 8 || other.len() < 8 || group_label(light).is_empty() { return false }
-    if light[6].is_empty() { return false }
+    if light[6].is_empty() || !iso_compatible(light,other,role) { return false }
     if light[4] != other[4] || light[5] != other[5] || light[6] != other[6] { return false }
     if role == "L" {
         for i in 0..8 { if light[i] != other[i] { return false } }
@@ -447,7 +465,7 @@ test "session retains master settings across relinking" {
 pub fn across_nights(light: Vec<str>, other: Vec<str>, role: str) -> bool {
     if light.len() < 8 || other.len() < 8 || light[0].is_empty() || light[1].is_empty() { return false }
     if role != "L" { return matches_group(light,other,role) }
-    if !valid_date(light[1]) || !valid_date(other[1]) || light[6].is_empty() { return false }
+    if !valid_date(light[1]) || !valid_date(other[1]) || light[6].is_empty() || !iso_compatible(light,other,role) { return false }
     for i in 0..8 { if i != 1 && light[i] != other[i] { return false } }
     true
 }
@@ -539,7 +557,7 @@ pub fn selected_group(light: Vec<str>, other: Vec<str>, role: str, methods: Vec<
 pub enum GroupIssue {
     Roles, Lights, Scan, Date, Time, NoLight, Missing(u64), TooFew(u64),
     Object, Target, Camera, Gain, Geometry, Temperature, Exposure, Filter, Flat, Settings,
-    ReadCount, ReadBias
+    ReadCount, ReadBias, Iso
 }
 
 @derive(Show, Eq, Copy)
@@ -560,6 +578,7 @@ pub fn group_hint(issue: GroupIssue) -> str {
         .Target => "Choose lights of the same target."
         .Camera => "Check the camera (INSTRUME)."
         .Gain => "Check the camera gain (GAIN)."
+        .Iso => "Check ISO speed (ISOSPEED) against the matching frames."
         .Geometry => "Check binning, detector area, readout mode and duplicate FITS keys."
         .ReadCount => "Check SUBREAD and NSUBREAD in the original FITS file."
         .ReadBias => "Add bias frames. Lights and darks use different read counts."
@@ -582,6 +601,7 @@ priv fn group_difference(anchor: Vec<str>, row: Vec<str>, role: str) -> GroupIss
     if anchor[6].is_empty() || row[6]!=anchor[6] { return .Geometry }
     if row[4]!=anchor[4] || (role!="L" && anchor[4].is_empty()) { return .Camera }
     if row[5]!=anchor[5] || (role!="L" && anchor[5].is_empty()) { return .Gain }
+    if !iso_compatible(anchor,row,role) { return .Iso }
     if role=="F" { return .Flat }
     if role=="D" || role=="L" {
         if row[3]!=anchor[3] || (role=="D" && anchor[3].is_empty()) { return .Exposure }
@@ -590,10 +610,36 @@ priv fn group_difference(anchor: Vec<str>, row: Vec<str>, role: str) -> GroupIss
     .Settings
 }
 
-// A tenth field is present only for a summed exposure or an invalid
-// read count. Older observations and ordinary images are single reads.
+// Older observations without a tenth field are single reads.
 pub fn read_count(row: Vec<str>) -> u64 {
     if row.len()<=9 { 1 } else { std.num.parse_u64(row[9]) ?? 0 }
+}
+
+// Compare only operands combined in detector units. Raw darks matched
+// in read count already contain the pedestal. With a matching dark, the
+// bias only corrects the flat and the two ISO settings can differ.
+priv fn iso_problem(obs:Vec<Vec<str>>,roles:str,members:Vec<u64>,join_bias:bool) -> Option<GroupProblem> {
+    let light=""
+    let flat=""
+    // Visit lights before darks and flats before biases, independently
+    // of file order. Keep the original index of the conflicting frame.
+    for role in [76u8,68,70,66] {
+        for i in members {
+            if roles.byte(i)!=role { continue }
+            let iso=iso_speed(obs[i])
+            if iso.is_empty() { continue }
+            if iso=="!" { return .Some(GroupProblem {index:i,issue:.Iso}) }
+            if role==76 || role==68 || join_bias {
+                if !light.is_empty() && iso!=light { return .Some(GroupProblem {index:i,issue:.Iso}) }
+                light=iso.clone()
+            }
+            if role==70 || role==66 {
+                if !flat.is_empty() && iso!=flat { return .Some(GroupProblem {index:i,issue:.Iso}) }
+                flat=iso.clone()
+            }
+        }
+    }
+    .None
 }
 
 priv fn read_problem(obs:Vec<Vec<str>>,roles:str,members:Vec<u64>) -> Option<GroupProblem> {
@@ -601,7 +647,9 @@ priv fn read_problem(obs:Vec<Vec<str>>,roles:str,members:Vec<u64>) -> Option<Gro
     let dark=false
     let first=0u64
     let changed=obs.len()
+    let iso=false
     for i in members {
+        if obs[i].len()>12 { iso=true }
         let n=read_count(obs[i])
         if n==0 { return .Some(GroupProblem {index:i,issue:.ReadCount}) }
         let role=roles.byte(i)
@@ -612,6 +660,7 @@ priv fn read_problem(obs:Vec<Vec<str>>,roles:str,members:Vec<u64>) -> Option<Gro
         else if n!=first && changed==obs.len() { changed=i }
     }
     if !bias && dark && changed<obs.len() { return .Some(GroupProblem {index:changed,issue:.ReadBias}) }
+    if iso { return iso_problem(obs,roles,members,bias && (!dark || changed<obs.len())) }
     .None
 }
 
@@ -743,7 +792,7 @@ pub fn elapsed_minutes(a:MotionClock,b:MotionClock) -> Option<f64> {
 // Review metadata is ephemeral. Never serialize a computed instant
 // into the project or use it as a substitute for the source fingerprint.
 pub fn review_clock(obs:Vec<str>) -> Option<MotionClock> {
-    if obs.len()!=12 { return .None }
+    if obs.len()!=12 && obs.len()!=13 { return .None }
     let seconds=std.num.parse_u64(obs[10]) ?? { return .None }
     let ticks=std.num.parse_u64(obs[11]) ?? { return .None }
     if ticks>=2000000000 { return .None }

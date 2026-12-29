@@ -1,0 +1,113 @@
+namespace bloodmoon
+
+priv fn iso_frame(iso:str,x:f32,y:f32,count:u64=1) -> Frame {
+    let f=read_fixture(count,x,y)
+    if !iso.is_empty() { f.cards.push(sky_card("ISOSPEED",iso)) }
+    move f
+}
+
+test "ISO checks follow the raw dark and the bias used by the flat" {
+    let a=iso_frame("1600",11.0,4.0)
+    let b=iso_frame("'1600'",15.0,8.0)
+    let dark=iso_frame("1600.0",10.0,9.0)
+    let flat=iso_frame("200",3.0,9.0)
+    let bias=iso_frame("200",1.0,3.0)
+    let good:Vec<Frame>=[a.clone(),b.clone(),dark.clone(),flat.clone(),bias.clone()]
+    for m in ["median:median:median","mean:mean:mean:night"] {
+        let methods=master_methods(m) ?? { assert false; return }
+        assert calibrated(good.clone(),"LLDFB",.Off,"mean",methods)?.data==[6.0,-2.0]
+        for x in 0..5 {
+            let bad=good.clone()
+            bad[x]=iso_frame("800",1.0,1.0)
+            assert (try calibrated(move bad,"LLDFB",.Off,"mean",methods)) is .Err(.Grouping(_))
+        }
+    }
+    let old=read_fixture(1,10.0,9.0)
+    assert calibrated([a.clone(),b.clone(),old],"LLD",.Off,"mean")?.data==[3.0,-3.0]
+    assert (try calibrated([a.clone(),b.clone(),bias.clone()],"LLB",.Off,"mean")) is .Err(.Grouping(_))
+    let summed=iso_frame("1600",10.0,9.0,2)
+    assert (try calibrated([a.clone(),b.clone(),summed.clone(),bias.clone()],"LLDB",.Off,"mean")) is .Err(.Grouping(_))
+    assert calibrated([summed.clone(),summed.clone(),summed,flat,bias],"LLDFB",.Off,"mean")?.data==[0.0,0.0]
+    for v in ["0","-1","1.5","'invalid'","''","'16'00'"] {
+        let wrong=iso_frame(v,10.0,9.0)
+        assert (try calibrated([a.clone(),b.clone(),wrong],"LLD",.Off,"mean")) is .Err(.Grouping(_))
+    }
+    let dup=dark.clone()
+    dup.cards.push(sky_card("ISOSPEED","1600"))
+    assert (try calibrated([a.clone(),b.clone(),dup],"LLD",.Off,"mean")) is .Err(.Grouping(_))
+}
+
+test "ISO conflicts identify the incompatible input even if it precedes the light" {
+    let light=review_observation(iso_frame("1600",1.0,1.0))
+    let same=review_observation(iso_frame("1600",1.0,1.0,2))
+    let wrong=observation(iso_frame("200",1.0,1.0))
+    let m:Vec<str>=["median","median","median"]
+    assert read_count(same)==2 && read_count(light)==1
+    assert review_clock(light)==review_clock(review_observation(read_fixture(1,1.0,1.0)))
+    assert review_clock(light).is_some() && review_clock(wrong).is_none()
+    assert group_label(light).contains("ISO 1600")
+    assert !matches_group(light,wrong,"L") && !matches_group(light,wrong,"D")
+    assert !across_nights(light,wrong,"L")
+    for roles in ["DLL","BLL","LDL","LLD","LLFF","LLBB","LLDD","LLLLB"] {
+        let pos=if roles.len()==3 { roles.find("D") ?? 0 } else { 3u64 }
+        let rows:Vec<Vec<str>>=[]
+        for i in 0..roles.len() {
+            if i==pos { rows.push(wrong.clone()) } else { rows.push(light.clone()) }
+        }
+        let p=group_problem(rows,roles,m) ?? { assert false; return }
+        assert p.index==pos && group_hint(p.issue).contains("ISOSPEED")
+    }
+    let calibrated:Vec<Vec<str>>=[wrong.clone(),wrong.clone(),light.clone(),light.clone(),light.clone()]
+    assert group_problem(calibrated,"BFDLL",m).is_none()
+    let linked:Vec<Vec<str>>=[light.clone(),same.clone(),wrong.clone(),light.clone()]
+    let p=group_problem(linked,"LLBD",m) ?? { assert false; return }
+    assert p.index==2 && group_hint(p.issue).contains("ISO")
+}
+
+test "Mac keeps the selected light and last result when a dark has a different ISO" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let paths:Vec<str>=["/light_a.fit","/dark_wrong.fit","/light_b.fit","/dark_correct.fit"]
+        save(paths[0],iso_frame("1600",11.0,4.0),false)?
+        save(paths[1],iso_frame("200",1.0,3.0),false)?
+        save(paths[2],iso_frame("1600",15.0,8.0),false)?
+        save(paths[3],iso_frame("1600",10.0,9.0),false)?
+        add_exposures(mut s.review,paths)?
+        s.align=.Off
+        edit_selection(mut s.review,.Scan)
+        while s.review.scanning { scan_next(mut s.review) }
+        assert s.review.rows[1].role=="D" && s.review.rows[3].role=="D"
+        review_action(mut s,.Select(2))
+        review_action(mut s,.Reference)
+        review_action(mut s,.Select(0))
+        s.review.checkpoint="/iso.bmresume"
+        action(mut s,.Integrate)?
+        assert !s.job.active && s.review.notice.contains("2") && s.review.notice.contains("ISOSPEED")
+        assert s.review.current==0 && s.review.reference==2 && s.review.rows[1].included
+        assert s.frame.h==2 && s.frame.data[4]==5.0 && !std.sys.Fs.exists("/iso.bmresume")?
+        review_action(mut s,.Include(1))
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data==[3.0,-3.0] && std.sys.Fs.exists("/iso.bmresume")?
+        review_action(mut s,.Include(1))
+        action(mut s,.Integrate)?
+        assert !s.job.active && s.frame.data==[3.0,-3.0]
+    }
+}
+
+test "An unknown shared bias cannot bridge two incompatible ISO settings" {
+    let light=observation(iso_frame("1600",11.0,12.0))
+    let flat=observation(iso_frame("200",4.0,5.0))
+    let summed=observation(iso_frame("1600",2.0,3.0,2))
+    let bias=observation(read_fixture(1,1.0,1.0))
+    let methods:Vec<str>=["median","median","median"]
+    let rows:Vec<Vec<str>>=[light.clone(),light.clone(),flat.clone()]
+    assert group_problem(rows,"LLF",methods).is_none()
+    rows.push(bias)
+    let issue=GroupProblem {index:2,issue:.Iso}
+    assert group_problem(rows,"LLFB",methods)==.Some(issue)
+    rows.push(light)
+    assert group_problem(rows,"LLFBD",methods).is_none()
+    rows[4]=move summed
+    assert group_problem(rows,"LLFBD",methods)==.Some(issue)
+}
