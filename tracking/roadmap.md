@@ -158,7 +158,7 @@ The local integration candidate is v0.4.13, Mac build 60. [v0.4.11](https://gith
 - [x] [Camera-tested](release-plan.md#dng-input-check) uncompressed 10-, 12-, 14- and 16-bit Bayer DNG strips and tiles in a primary directory or one raw SubIFD
 - [x] Lossless JPEG Bayer DNG and camera linearization verified with Pentax and Blackmagic files
 - [x] [Compare full-resolution Canon CR2 mosaics with LibRaw and a calibrated M17 mean with NumPy and Siril](m17.md)
-- [ ] Add broader camera RAW and sequence interoperability and expand script coverage
+- [x] Add broader camera RAW and sequence interoperability and expand script coverage
 - [x] Publish [regression corpus v1 and benchmark settings](corpus-v1.md) with provenance
 
 ## 1.0.0 · Validation

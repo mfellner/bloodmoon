@@ -1,6 +1,6 @@
 # Blood Moon 1.0 acceptance
 
-**113/131 complete · 18 open · 0/4 final validation gates complete.** Frozen on 29 December 2026 by Max at local main `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. The [roadmap](roadmap.md) at that revision is authoritative. Its file SHA-256 is `d30a4c974dc47d543451a516297eccb5ee5dd5d79f84aa3f69a1a6d159ec0c71`. Recover it with `git show 950860e:tracking/roadmap.md`.
+**114/131 complete · 17 open · 0/4 final validation gates complete.** Frozen on 29 December 2026 by Max at local main `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. The [roadmap](roadmap.md) at that revision is authoritative. Its file SHA-256 is `d30a4c974dc47d543451a516297eccb5ee5dd5d79f84aa3f69a1a6d159ec0c71`. Recover it with `git show 950860e:tracking/roadmap.md`.
 
 BM-001 through BM-131 are the one-based checkbox positions in that frozen revision. The original 110 checked items retain their IDs. The 21 open items are reproduced verbatim below. Keep the denominator, ordering, criteria, [numerical gates](verification.md#decision-criteria), [full milestone requirements](release-plan.md) and [release procedure](../docs/releasing.md) fixed. The [workflow queue](stable-1.0.md) supplies detail. Passing a subset, changing the version, or completing a benchmark never closes the whole row. Reopen the same ID if a regression invalidates prior evidence.
 
@@ -32,7 +32,7 @@ Next take remaining actionable rows in dependency order. Perform focused tests d
 | BM-109 | Open | Validate noise models, nebula contamination and field-dependent blur on more real data | [Profiles](feder.md). Test spatial dependence, nebular backgrounds and the existing noise and flux limits. |
 | BM-120 | Open | Measure interactive output memory across larger nights, reduce repeated Rice decompression and test slower storage | [Interactive measurements](many-nights.md#ten-night-retention-limit) and [Rice counts](many-nights.md#compressed-oiii-field-counts) passed. Verify physically slower storage. |
 | BM-121 | Done | Profile native and GPU paths and validate numerical agreement | [Physical GPU and native profile](acceleration.md#field-profile-on-apple-silicon) at `39c5dbc`. Guarded results exact. Unsafe path failed. Keep CPU in production. |
-| BM-126 | Open | Add broader camera RAW and sequence interoperability and expand script coverage | [Compatibility](../docs/compatibility.md). Verify additional RAW and sequence fixtures, command parity and explicit refusals. |
+| BM-126 | Done | Add broader camera RAW and sequence interoperability and expand script coverage | [Sony detectors and refusals](arw.md#real-compressed-negative-and-decision), [SER](ser.md#two-public-captures), [eleven commands](release-plan.md#bm-126--siril-recipe-interchange) and [limits](../docs/compatibility.md) at `f65a334`. |
 | BM-128 | Open | Run DSLR color, mono narrowband and moving-object workflows side by side with Siril | [Comparison evidence](siril-v1.md). Require all three complete reductions. MK lacks an independently clean track. Preserve Apophis integrity failures. |
 | BM-129 | Open | Compare SNR, FWHM, registration residuals, sky uniformity, color and photometric error | [Metric gates](verification.md#decision-criteria). Keep per-workflow reference, uncertainty, sampling and failed measurements. |
 | BM-130 | Open | Record wall time, peak memory, storage, crash recovery and manual interventions | [Benchmark protocol](verification.md#decision-criteria). Record five or more matched runs per workflow, error paths, restarts and actual steps. |
@@ -57,3 +57,4 @@ These are parts of the rows above. Simulators, headless renders, scripted inputs
 | `39c5dbc` | 111/131 | BM-121 closed. [Numerical controls, field intervals and fallback decision](acceleration.md). All four final checks remain open. |
 | `335eb3e` | 112/131 | BM-037 closed with [withheld positions, paired separate night and interrupted recovery](m31.md#bm-037-decision). All four final checks remain open. |
 | `6171965` | 113/131 | BM-090 closed with [six matched width, flux and SNR checks](field-sampling.md#bm-090-decision). All four final checks remain open. |
+| `f65a334`, `6171965` | 114/131 | BM-126 closed after [the final compressed and malformed input checks](arw.md#real-compressed-negative-and-decision). All four final checks remain open. |
