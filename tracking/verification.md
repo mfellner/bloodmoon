@@ -954,3 +954,7 @@ Jobs 11963, 12169, 12194, 12199 and 12249. The [SWEEPS geometry](joint-sequences
 ### BM-102 and BM-128–130 · Didymos receipt controls
 
 Jobs 12010–12018, 12193. [Full and gap measurement checks](didymos.md#matched-receipt-checks) now bind every quality and recovery report to the protocol, selections and trials before review. Refused, blocked and produced paths tested on planted inputs. Preserve unknown scales and signed losses. The next step is to finish the 33 development integrity checks, run the signed CLI and independent positions, and evaluate all four stages before the reserved split.
+
+### BM-031 · no TrES-1b reversal
+
+Jobs 11974–12004 and 12189. The [complete raw orientation series](holomon.md#tres-1b-decision) at `cb8e5f7` failed the turn requirement, 111 of 111 upright. No calibration or stack comparison on this ineligible field. Preserve the WASP-11 fits and both HAT-P-32b coverage failures. Next apply the [unchanged predeclared screen](holomon.md#bm-031--wasp-21b-archive-lock) to one remaining candidate.
