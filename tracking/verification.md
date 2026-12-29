@@ -716,3 +716,7 @@ At `87cb101` the [trimmed detector test](../src/review_tests.blood) measured sev
 ## BM-052 and BM-062 · registered cross-host control
 
 On `0e3888a` the [NGC 896 synthetic sequence](ngc896.md#registered-session-controls) matched the declared roles and exclusions and exported exactly matching reports and linear data (9981, 9986). Retain the emulation and synthetic labels. Next run the development field stages on locked originals when the matched DSLR run is clear. No held-out images or scientific thresholds changed.
+
+## BM-037 and BM-129 · M31 signed edge
+
+The [six nonpositive sites](m31.md#signed-samples-at-the-lower-edge--bm-037-and-bm-129) agree in location after applying ROWORDER. Job 10004 checked the warm hashes, location, channel and coverage on `26740c0`. Keep the original N = 19/43 coverage failure. Next finish five matched pairs on the unchanged executable, run the full RGB reconstruction and the single declared rotation follow-up.
