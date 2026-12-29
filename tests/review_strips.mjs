@@ -38,7 +38,25 @@ for(const mode of [15,16,17]){
   assert.equal((await scan(mode,'probe\nauto',limit)).message,'packed')
 }
 const mosaic=new Blob([Buffer.from(header.toString().replace('END',"BAYERPAT= 'RGGB'".padEnd(80)+'END').slice(0,2880)),data])
-await assert.rejects(scan(16,'inspect\nauto',limit,0,mosaic),/mono FITS/)
+// A single Bayer overview must never be treated as a mono stack input.
+// Check its independent original export, including negative values and phase.
+assert.equal((await scan(16,'probe\nauto',limit,0,mosaic)).message,'packed')
+const bayer=(await scan(16,'inspect\nauto',limit,0,mosaic)).message.split('\n')
+assert.equal(bayer[4],'overview-bayer')
+assert.notEqual(bayer[3],before[3])
+const identity=(await scan(18,'source-key',0,0,mosaic)).message
+assert.equal(bayer[3],identity)
+const sensor=await scan(19,'linear\nverify='+identity,1048576,268435456,mosaic)
+const bytes=Buffer.from(await sensor.bytes.arrayBuffer())
+assert.match(bytes.toString('ascii',0,2880),/BAYERPAT\s*=\s*'RGGB'/)
+assert.ok(data.subarray(0,w*h*4).equals(bytes.subarray(2880,2880+w*h*4)))
+await assert.rejects(scan(19,'linear\nverify='+before[3],1048576,268435456,mosaic),/changed after review/i)
+await assert.rejects(execute(engine,{files:[mosaic,mosaic],symbol:'bm_ranges',a:14,b:93,header:8192,
+  argument:'mean,off\nverify='+identity+identity,capacity:1048576,ranges:limit,stream:268435456}),/mono FITS/)
+for(const tag of ["BAYERPAT= 'RGBX'","BAYERPAT= 'RGGB'".padEnd(80)+"BAYERPAT= 'BGGR'"]) {
+  const damaged=new Blob([Buffer.from(header.toString().replace('END',tag.padEnd(160)+'END').slice(0,2880)),data])
+  await assert.rejects(scan(16,'inspect\nauto',limit,0,damaged),/header/i)
+}
 const preview=await scan(16,'inspect\nauto',limit)
 const lines=preview.message.split('\n')
 assert.deepEqual(lines.slice(0,4),before.slice(0,4))
