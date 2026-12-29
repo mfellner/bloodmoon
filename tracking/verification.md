@@ -922,3 +922,7 @@ Jobs 11893, 11897, 11902 and 11903. [One SII night](helix.md), 95 public records
 ### BM-087 · Independent rotated sequence
 
 Jobs 11937–11961. [SWEEPS plan](joint-sequences.md#bm-087--sweeps-coverage-lock) frozen with CLI `ae3b848e`, Siril 1.4.6 and 19 scripts. Public metadata only. The previous missing corner is still a failure. The [new geometry](sweeps-plan.json) overlaps all 100 corner probes in the archive. Next compare the two independent downloads, test positions and the signed stack, then five paired trials. No scoring from overlap alone.
+
+### BM-087 · registered reference limit
+
+Jobs 11963, 12169, 12194, 12199 and 12249. The [SWEEPS geometry](joint-sequences.md#bm-087--sweeps-decision) passed on all five rotated exposures with and without coordinates. All five pairs completed. The reference export exceeded the original absolute tolerance even at the nearest representable scaled float32 value. No matched SNR, width or aperture result on that field. BM-087 stays open. Do not retry on these samples or alter the limit.
