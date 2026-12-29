@@ -156,7 +156,7 @@ def command(paths, roles, output, *options):
     return ['calibrate', roles, 'mean', output, CHOICE, *options, *paths]
 
 
-def failures(cli, paths, roles, root):
+def failures(cli, paths, roles, root, *, missing_bias_dark=None):
     def reject(name, args, reason):
         measure(cli, root, name, args, expected=1)
         assert reason in (root/(name+'.log')).read_text(), name
@@ -164,7 +164,10 @@ def failures(cli, paths, roles, root):
 
     first = {c: paths[roles.index(c)] for c in 'BDF'}
     short = [*paths[:2], first['B'], first['D'], first['F']]
-    reject('missing-bias', command(short[:2]+short[3:], 'LLDF', 'rejected.fit'), 'Add bias')
+    # Each tested light must differ in read count from the selected dark
+    # to require a bias. Single-read cameras supply a disposable summed dark.
+    missing = [*short[:2], missing_bias_dark or first['D'], first['F']]
+    reject('missing-bias', command(missing, 'LLDF', 'rejected.fit'), 'Add bias')
     separate = command(paths, roles, 'rejected.fit')
     separate[4] = CHOICE.replace(':night', ':date')
     reject('split-midnight', separate, 'Input')
