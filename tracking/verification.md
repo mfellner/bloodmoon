@@ -872,3 +872,7 @@ Job 11035 completed 48 fresh runs on `9484190`. Job 11048 checked all baseline h
 ### BM-037 · Independent transform audit
 
 Job 11157 recomputed all [five recorded position sets](m31.md#independent-check-of-both-dslr-transform-formats) from the retained coordinates and both native map formats. Six altered records were refused. Confirmed the historical headroom and coverage failures as well as both final positional results. Keep 111/131 while measuring the bounded projection and testing interrupted recovery. No new positional fit or change to the quality criteria.
+
+### BM-102 and BM-128 through BM-130 · Didymos metadata
+
+[Inputs fixed at `8f9401a`](didymos.md). Job 11251 found a [time and site discrepancy](didymos.md#bm-102--conflicting-clocks-and-site). On all 66 raw metadata records the shutter, DATE-OBS and PDS times agree to recorded precision but MJD-OBS is 11.603 to 13.301 seconds earlier. The resulting 0.48–0.57 px shift matters for identity. Retain the alternative prediction and no absolute clock claim. Jobs 11263, 11274, 11277, 11280 and 11284. Online and offline receipts identical. Next verify stored checksums, signed data and CLI reopen on the first w observation. Reserve rp images until development and reference lock. No gate change.

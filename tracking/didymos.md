@@ -21,3 +21,25 @@ Require the [existing identification tests](2024-on.md#independent-calibration-a
 Use the same [paired protocol](2024-on.md#matched-detector-workflow--bm-128-through-bm-130), full geometry and signed precision. One warm-up, five alternating pairs, plain and time-refined, launch through reopen. Record failures, position error, width, SNR, sky, flux, resource use, assisted stages, interventions, interruption, recovery and replay. Compare independent bilinear sampling with each application's actual transform. Distinguish scripted Siril assistance from the native GUI. Preserve all [fixed thresholds](verification.md#decision-criteria).
 
 Reproduce the metadata check with `python3 -B tests/didymos_inputs.py "$cache" --fetch`. Omit `--fetch` for offline use.
+
+## BM-102 · conflicting clocks and site
+
+Jobs 11242, 11249–11258, 11263, 11274 and 11277. The first 25,920-byte PDS FITS header identified request 2958450. Cross-check all 66 [raw observatory headers](https://archive-api.lco.global/frames/53015237/headers/) against all 66 PDS labels. These are metadata checks. Neither the other FITS arrays nor the rp pixels were required. The observatory's [FITS dictionary](https://lco.global/documentation/data/fits-headers/) specifies that MJD-OBS and DATE-OBS should agree. **They disagree on every frame.** On the first exposure, MJD-OBS is 12.75244 s earlier. DATE-OBS and UTSTART agree at the millisecond. UTSTOP minus UTSTART equals EXPTIME. Both PDS times are correct to the published hundredth of a second by truncation. These fields are internally consistent but may share one instrument clock.
+
+Use DATE-OBS plus half EXPTIME, as in the [existing UTC specification](NOTES.md), also for the independent prediction. Test sensitivity to MJD-OBS separately. Use the [LCO-assigned MPC code](https://lco.global/observatory/sites/mpccodes/) K91 for cpt, doma, 1m0a. The header latitude differs from the Horizons location by approximately 0.0332°. Compute positions using both locations and keep the geocenter control. No adjustments of timestamps or coordinates using the target fit.
+
+| Filter | MJD minus DATE, minimum / median / maximum s | Predicted angular shift from clock difference, arcsec | From site difference, arcsec |
+| --- | ---: | ---: | ---: |
+| w | −13.23636 / −12.60396 / −11.60296 | 0.18606 / 0.20442 / 0.22005 | 0.01597 / 0.01610 / 0.01615 |
+| rp | −13.30132 / −12.83000 / −12.10028 | 0.19635 / 0.20656 / 0.21582 | 0.01595 / 0.01611 / 0.01615 |
+
+Jobs 11280 and 11284. At 0.389 arcsec per pixel the clock disagreement alone shifts a prediction by about 0.48–0.57 pixel. The site changes it by up to 0.042 pixel. Geocentric predictions differ from K91 by 8.39–23.44 arcsec. This is separate from the reported orbit uncertainty. Keep absolute time uncertainty open. Compare displacement to independent detector fits, excluding manual marks, without weakening the 0.5-pixel RMS or any identity limit. These measurements do not certify instrument clock accuracy.
+
+[Clock audit](../tests/didymos_clock.py) and [sky references](../tests/didymos_sky.py). Ten altered shutter, clock, duration, site, label and band controls and five modified reference controls failed. Replaying offline reproduced both SHA-256 digests. The 573-star catalogue has 90 prospective control stars in the full cone. Per-frame support is unverified. Run in a new private folder, omitting `--fetch` on repeat.
+
+```sh
+python3 -B tests/didymos_clock.py "$cache" --fetch --record "$work/clocks.json"
+python3 -B tests/didymos_sky.py "$cache" "$work/sky.json" --fetch
+```
+
+Clock SHA-256 `61453b787887dc6f3beeeb5a17d32e7d62d073f81c260bab96fef7ad6ce9bbf1`. [Reference](didymos-sky.json) SHA-256 `02dd3de8ecf5c207be6d338cb4fcf3e929a86ded0e033ca15b6efca8b487073c`.

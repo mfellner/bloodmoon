@@ -1,0 +1,96 @@
+[
+  {
+    "band": "w",
+    "gaia": "ce7753ce9efafee739039c10b764a17182053173a16489b9fcdeae223bf2fc86",
+    "count": 573,
+    "controls": 90,
+    "midpoints": 33,
+    "max_three_sigma_arcsec": 0.001414213562373095,
+    "alternative_arcsec": {
+      "mjd": [
+        0.18606154788225637,
+        0.2044190073216745,
+        0.22004572063037398
+      ],
+      "header": [
+        0.01596691462263527,
+        0.01609779661075493,
+        0.016150815394481065
+      ],
+      "geo": [
+        9.112016027747693,
+        17.02056426457142,
+        23.436460836529154
+      ]
+    },
+    "ephemeris": {
+      "mpc": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "33ade93e9b9e05727446abfc5613c389d64bcf72b35f226cbc0675f476a7bd1a"
+      },
+      "mjd": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "c9dec73e02e2e3251dadacd4e630b1f5bbc6d6ae15cb083d955fbbea9f61dbb2"
+      },
+      "header": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "f510e8441198bcc98211da260034424cc6cae93f3ee76113de7c82780d7a7adc"
+      },
+      "geo": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "49693bd5b06fd0913175e07a67466cbedd943609a6335f1b1861fdc5b3fef1eb"
+      }
+    }
+  },
+  {
+    "band": "rp",
+    "gaia": "ce7753ce9efafee739039c10b764a17182053173a16489b9fcdeae223bf2fc86",
+    "count": 573,
+    "controls": 90,
+    "midpoints": 33,
+    "max_three_sigma_arcsec": 0.001414213562373095,
+    "alternative_arcsec": {
+      "mjd": [
+        0.1963549735621459,
+        0.20655635194224756,
+        0.21582154669010364
+      ],
+      "header": [
+        0.01595141324177983,
+        0.016106102317709634,
+        0.016150899859508787
+      ],
+      "geo": [
+        8.389230684942717,
+        16.285691243671852,
+        22.92457266506924
+      ]
+    },
+    "ephemeris": {
+      "mpc": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "cd5db8f04492654ab0360387d3fc5240b488c22c42e46d170bf6dfe36d237934"
+      },
+      "mjd": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "a80340ef717239ccd7bcef8bf85593a907da56b4d166070b504ec547f519204c"
+      },
+      "header": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "e0c53272ad88fb0738d57a6b99fc5a91b2b10a8674db715d41f97d98cfdf8e1e"
+      },
+      "geo": {
+        "orbit": "JPL#240",
+        "api": "1.2",
+        "data": "027fdd5054c5d106a1874d08b488ab91cc881571cee8beabef623f422af4b820"
+      }
+    }
+  }
+]
