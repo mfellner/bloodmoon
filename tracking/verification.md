@@ -922,3 +922,7 @@ Jobs 11893, 11897, 11902 and 11903. [One SII night](helix.md), 95 public records
 ### BM-087 · Independent rotated sequence
 
 Jobs 11937–11961. [SWEEPS plan](joint-sequences.md#bm-087--sweeps-coverage-lock) frozen with CLI `ae3b848e`, Siril 1.4.6 and 19 scripts. Public metadata only. The previous missing corner is still a failure. The [new geometry](sweeps-plan.json) overlaps all 100 corner probes in the archive. Next compare the two independent downloads, test positions and the signed stack, then five paired trials. No scoring from overlap alone.
+
+### BM-100 · Reserved input limit
+
+Job 12041 at `6a3670b` reproduced all 40 file digests from the freeze and independently compared all 20 excluded headers with the [public mirror](sky-index.md#bm-100--frozen-eligibility-check). Every permitted sector 15 camera 1 cadence still has `DQUALITY=2048`. The 23/24 requirement exceeds the 20 eligible fields. No exclusions changed, no flagged fit, no tuning. Leave BM-100 open pending a change to the underlying archive. Continue the matched comparisons and the predeclared detail check.
