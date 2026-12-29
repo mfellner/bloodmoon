@@ -1,0 +1,47 @@
+[
+  {
+    "id": 851,
+    "model": "ILCE-7M2",
+    "mode": "14bit 14bit uncompressed (3:2)",
+    "license": "CC0-1.0",
+    "split": "development",
+    "url": "https://raw.pixls.us/getfile.php/851/nice/Sony%20-%20ILCE-7M2%20-%2014bit%2014bit%20uncompressed%20%283%3A2%29.ARW",
+    "sha256": "a37752f65c1fabb48178bfbe2a81f1e7dc705a3363652e984792527b43700ada"
+  },
+  {
+    "id": 967,
+    "model": "ILCE-7M2",
+    "mode": "14bit 14bit compressed (3:2)",
+    "license": "CC0-1.0",
+    "split": "unsupported",
+    "url": "https://raw.pixls.us/getfile.php/967/nice/Sony%20-%20ILCE-7M2%20-%2014bit%2014bit%20compressed%20%283%3A2%29.arw",
+    "sha256": "891b098c6cad16f01af4cbbe229d89652008b0108ad343079a4fc688b320fa14"
+  },
+  {
+    "id": 1542,
+    "model": "ILCE-9",
+    "mode": "14bit 14bit uncompressed (3:2)",
+    "license": "CC0-1.0",
+    "split": "validation",
+    "url": "https://raw.pixls.us/getfile.php/1542/nice/Sony%20-%20ILCE-9%20-%2014bit%2014bit%20uncompressed%20%283%3A2%29.ARW",
+    "sha256": "22c2158c9796386dba28d7cf040a1ca70f4ec2c927ec50771b78bfb523e21c29"
+  },
+  {
+    "id": 2418,
+    "model": "ILCE-7M3",
+    "mode": "14bit 14bit uncompressed (3:2)",
+    "license": "CC0-1.0",
+    "split": "development",
+    "url": "https://raw.pixls.us/getfile.php/2418/nice/Sony%20-%20ILCE-7M3%20-%2014bit%2014bit%20uncompressed%20%283%3A2%29.ARW",
+    "sha256": "ece80551abf64949dbe826985a80f1d9b265401ee4ea6b989e1829549616fdcd"
+  },
+  {
+    "id": 5417,
+    "model": "ILCE-7SM3",
+    "mode": "14bit 14bit uncompressed (3:2)",
+    "license": "CC0-1.0",
+    "split": "validation",
+    "url": "https://raw.pixls.us/getfile.php/5417/nice/Sony%20-%20ILCE-7SM3%20-%2014bit%2014bit%20uncompressed%20%283%3A2%29.ARW",
+    "sha256": "876c7b74c957b6d8c7f9a1c285806d4a3f62269c1a3af070965bcc02fcf903f1"
+  }
+]
