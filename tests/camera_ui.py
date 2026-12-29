@@ -73,6 +73,8 @@ def main(cli, session, raw, case, work):
     paths = [raw/name for name, *_ in reversed(rows)]
     roles = ''.join(role if selected else role.lower() for _, _, role, selected in rows)
     registered = receipt.get('registered', False)
+    grouping = receipt.get('grouping', 'night')
+    assert grouping in ('date', 'night')
     assert digest(case/('master.fit' if registered else 'reference.fit')) == receipt['sha256']
     assert [digest(p) for p in paths] == [r[1] for r in reversed(rows)]
     build(work/'code', template='camera_ui.blood.in')
@@ -83,6 +85,8 @@ def main(cli, session, raw, case, work):
                 '--headless-render', 'view.png', '--frames', '8192', '--'+size]
         if registered:
             args.append('--registered')
+        if grouping == 'date':
+            args.append('--date')
         seconds, peak = measure(args[0], trial, 'run', args[1:])
         assert peak > 0 and seconds > 0
         latency = verify_host(trial, session, receipt['sha256'], registered)
