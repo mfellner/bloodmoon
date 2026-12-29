@@ -9,15 +9,18 @@ const path=require('node:path')
 const {execFileSync}=require('node:child_process')
 const withSite=require('./site.cjs')
 const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
-assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland','detector','ngc896'].includes(which))
+assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland','detector','ngc896','helix'].includes(which))
 const weighted=which==='weighted',method=weighted?'weighted':'mean'
 const rgb=which==='whirlpool',hol=which==='holomon'
-const nebula=which==='ngc896'
+const helix=which==='helix'
+const nebula=which==='ngc896'||helix
+const grouping=helix?'date':'night'
 const registered=align===(hol||nebula?'similarity':'shift')
 if(nebula)assert.ok(registered)
 assert.ok(registered||(!rgb&&align==='off'))
 const large=which==='detector'
 const south=which==='sutherland'||large||nebula?require(path.resolve(reportPath)):null
+if(helix)assert.equal(south.grouping,grouping)
 const fullNight=large&&south.field
 const stageLimit=fullNight?1500000:60000
 const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/41 of 43/:/52 of 52/
@@ -164,7 +167,7 @@ async function trial(base,page,dir){
     assert.ok(await id('alignmentReport').isHidden())
     assert.ok(await id('showResiduals').isHidden())
   }
-  await id('groupByDate').selectOption(rgb?'all':'night')
+  await id('groupByDate').selectOption(rgb?'all':grouping)
   if(rgb){
     const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
     const startFrame=await id('frameName').textContent()
@@ -210,7 +213,7 @@ async function trial(base,page,dir){
     assert.ok(await id('integrate').isDisabled())
     await click('workspace-1')
     if(!large&&!nebula)assert.match(await id('groupLabel').textContent(),/5 reads/)
-    if(nebula)assert.match(await id('groupLabel').textContent(),/NGC 896/i)
+    if(nebula)assert.match(await id('groupLabel').textContent(),helix?/NGC7293/i:/NGC 896/i)
     const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
     await click('groupOnly')
     assert.deepEqual(await flags(),rows.map(row=>row[3]))
@@ -220,7 +223,7 @@ async function trial(base,page,dir){
     await click('groupOnly')
     assert.deepEqual(await flags(),rows.map(row=>row[3]))
     await click('workspace-2')
-    assert.equal(await id('groupByDate').inputValue(),'night')
+    assert.equal(await id('groupByDate').inputValue(),grouping)
     console.log('Detector roster, match, undo and repeat passed')
     if(nebula&&process.env.NIGHT_RENDER){
       if(mobile)await page.setViewportSize(landscape)
@@ -308,6 +311,7 @@ async function trial(base,page,dir){
   const saved=JSON.parse(session)
   assert.deepEqual(saved[0].slice(0,5),[large?'Blood Moon 4':'Blood Moon 3',align,method,String(selected),String(reference)])
   assert.equal(saved[4].length,rows.length)
+  if(south)assert.equal(saved[0][5],'median:median:median:'+grouping)
   if(large)assert.deepEqual(saved[5],['trimsec','24,0,0,0'])
   const list=path.join(dir,'list.bmoon')
   await fs.writeFile(list,session,{flag:'wx'})
@@ -370,7 +374,7 @@ async function trial(base,page,dir){
         assert.equal(await id('margin-0').inputValue(),'24')
         assert.equal(await id('trimResult').textContent(),'Output · '+south.shape.join(' × ')+' pixels')
       }
-      assert.equal(await id('groupByDate').inputValue(),'night')
+      assert.equal(await id('groupByDate').inputValue(),grouping)
       assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(row=>row[3]))
     }
     const phases=weighted?['Measuring flats','Measuring sky noise']:

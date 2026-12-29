@@ -2,11 +2,11 @@ namespace bloodmoon
 
 // Exercise a saved browser session in the real Mac host with private
 // scratch paths. Use the same actions for the signed control and field.
-priv fn camera_selection(s:Studio,roles:str,pin:u64,registered:bool) fails {Problem} {
+priv fn camera_selection(s:Studio,roles:str,pin:u64,registered:bool,grouping:str) fails {Problem} {
     let r=s.review
     if r.rows.len()!=roles.len() || r.reference!=pin || r.current!=pin+1 { fail .Mismatch }
     if !r.detail || r.detail_zoom!=1.5 || stack_mode(s.mode)!="mean" { fail .Mismatch }
-    if r.masters!=["median","median","median","night"] { fail .Mismatch }
+    if r.masters!=["median","median","median",grouping.clone()] { fail .Mismatch }
     if registered {
         if !(s.align is .Similarity) || r.trim_section || !r.margins.is_empty() { fail .Mismatch }
     } else if !(s.align is .Off) || !r.trim_section || r.margins!="24,0,0,0" { fail .Mismatch }
@@ -16,7 +16,7 @@ priv fn camera_selection(s:Studio,roles:str,pin:u64,registered:bool) fails {Prob
     }
 }
 
-priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,registered:bool) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,registered:bool,grouping:str) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
     let pin=roles.find("L") ?? { fail .Mismatch }
     let width=if compact {760.0f32} else {1170.0f32}
     let height=if compact {590.0f32} else {800.0f32}
@@ -30,7 +30,7 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,reg
     add_exposures(mut s.review,paths)?
     begin_session(mut s,2,"camera.bmoon",text)?
     while s.job.active { stack_turn(mut s) }
-    camera_selection(s,roles,pin,registered)?
+    camera_selection(s,roles,pin,registered,grouping)?
     for i in 0..paths.len() { if s.review.rows[i].path!=paths[paths.len()-1-i] { fail .Mismatch } }
     s.review.pane=2
     review_preview(mut s.review,s.align,mut sh)
@@ -47,7 +47,7 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,reg
         print_line(s.review.notice)?
         if !s.review.notice.contains("flat") || s.frame.data!=old { fail .Mismatch }
         let _=change(mut s,.Review(.TrimSection),ui.Cmds.new<Msg>())
-        camera_selection(s,roles,pin,registered)?
+        camera_selection(s,roles,pin,registered,grouping)?
     }
     begin_session(mut s,1,"saved.bmoon","")?
     while s.job.active { stack_turn(mut s) }
@@ -77,7 +77,7 @@ priv fn camera_trial(paths:[str],roles:str,text:str,compact:bool,w:u64,h:u64,reg
                 break
             }
         }
-        camera_selection(s,roles,pin,registered)?
+        camera_selection(s,roles,pin,registered,grouping)?
         if phase!="Complete" && !stopped { fail .Mismatch }
     }
     if s.frame.w!=w || s.frame.h!=h || s.frame.data==old { fail .Mismatch }
@@ -97,7 +97,8 @@ pub fn main() -> u8 {
         let w=positive(a[1]) ?? { return 1 }
         let h=positive(a[2]) ?? { return 1 }
         let text=std.sys.Fs.read_text(a[3]) ?? { return 1 }
-        if (try camera_trial(a[4..4+a[0].len()],a[0],text,a.contains("--compact"),w,h,a.contains("--registered"))) is .Err(e) {
+        let grouping=if a.contains("--date") { "date" } else { "night" }
+        if (try camera_trial(a[4..4+a[0].len()],a[0],text,a.contains("--compact"),w,h,a.contains("--registered"),grouping)) is .Err(e) {
             std.sys.Stdio.eprintln(explain(e))
             return 1
         }

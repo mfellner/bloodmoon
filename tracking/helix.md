@@ -30,3 +30,14 @@ python3 -B tests/helix.py recovery "$cli" "$siril" "$lab"
 ```
 
 Jobs 11897 and 11903. A 20 × 20 Rice control with two lights, one bias, one flat and a dark on each side of UTC noon produced exactly 98 ADU in all 400 samples. Losing the later dark would give 100. All eight refusal cases passed including the noon split and output collision. The guards rejected the prior H-alpha SNR upper bound of 0.99844, both width failures and a missing audit. Synthetic evidence only.
+
+## Browser and Mac handoff
+
+The [replay check](../tests/helix_review.py) requires a verified audit, both sets of results and unchanged originals. Supply the CLI and Siril from the lock. Serve only the built local site. Require all 55 rows, exactly 51 matched, undo, repeat, pinned reference, detail zoom, the UTC date setting in the saved session and after reverse relink, signed export and both raw and calibrated reports. Exercise paused, cancelled and retried operations, CLI replay and master reopening. Run the existing 100 ms p95 keyboard and 500 ms cancellation limits. Record host versions and human checks separately.
+
+```sh
+python3 -B tests/helix_review.py "$cli" "$siril" "$lab" "$review"
+NIGHT_RENDER="$review/chrome" node tests/night_browser.cjs helix "$lab/raw" "$cli" "$review/master.fit" chrome desktop similarity "$review/check.json"
+NIGHT_RENDER="$review/webkit" node tests/night_browser.cjs helix "$lab/raw" "$cli" "$review/master.fit" webkit phone similarity "$review/check.json"
+python3 -B tests/camera_ui.py "$cli" "$review/chrome.bmoon" "$lab/raw" "$review" "$review/native"
+```
