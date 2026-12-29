@@ -1,13 +1,16 @@
 // Compare retouched and untouched science values with the CLI on each
-// plateau of the field protocol. Input FLTs never enter the web artifact.
+// visit in the field protocol. Input FLTs never enter the web artifact.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {readFile} from 'node:fs/promises'
+import {mkdtemp,readFile,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {execFileSync} from 'node:child_process'
 import path from 'node:path'
 import {execute} from '../build/site/host/task.mjs'
 
 const root=path.resolve(process.argv[2])
 const report=JSON.parse(await readFile(path.join(root,'report.json')))
+const cli=path.resolve(process.argv[3])
 const recipes={denoise:'denoise=0.5',stars:'stars=1',starless:'starless=1',starmask:'starmask=0.5',range:'range=0.5'}
 const digest=data=>createHash('sha256').update(data).digest('hex')
 const samples=1014*1014
@@ -19,6 +22,29 @@ function pixels(buf){
   assert.match(cards,/END {77}/)
   assert.ok(buf.length>=2880+samples*4)
   return buf.subarray(2880,2880+samples*4)
+}
+
+assert.equal(digest(await readFile(cli)),report.cli)
+async function reopen(image,kind,buf){
+  const temp=await mkdtemp(path.join(tmpdir(),'tarantula-'))
+  try{
+    const out=path.join(temp,'original.fit')
+    execFileSync(cli,['process',path.join(root,image.id,kind,'input.fit'),out],{cwd:temp,timeout:120000})
+    const converted=pixels(await readFile(out))
+    const stored=pixels(buf)
+    let zeroSigns=0
+    for(let i=0;i<stored.length;i+=4){
+      if(stored.readUInt32BE(i)!==converted.readUInt32BE(i)){
+        // Physical input is stored * BSCALE + BZERO, with omitted
+        // BZERO equal to +0. Preserve the raw difference in the log.
+        assert.equal(stored.readUInt32BE(i),0x80000000)
+        assert.equal(converted.readUInt32BE(i),0)
+        zeroSigns++
+      }
+    }
+    console.log(image.id,kind,'stored negative zeros converted to positive zero',zeroSigns)
+    return digest(converted)
+  } finally {await rm(temp,{recursive:true,force:true})}
 }
 
 for(const variant of ['web','site']){
@@ -48,7 +74,7 @@ for(const variant of ['web','site']){
       assert.ok(combined===sum.readFloatBE(i))
     }
     for(const {expr} of stamp.refusals)await assert.rejects(run(expr))
-    assert.equal(digest(pixels(Buffer.from((await run('')).bytes))),digest(pixels(input)))
+    assert.equal(digest(pixels(Buffer.from((await run('')).bytes))),await reopen(image,kind,input))
     console.log(image.id,kind,'five outputs, recombination, unsafe controls and reopen exact')
   }
 }
