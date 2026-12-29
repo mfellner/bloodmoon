@@ -748,3 +748,7 @@ The [complete inventories](holomon.md#bm-031--inventory-and-measurement-lock) co
 ### BM-031 · Insufficient independent stars
 
 Jobs 10144 and 10150. [Both HAT-P-32 exposure sets](holomon.md#bm-031--both-preliminary-checks-fail-star-coverage) confirm a turn. The first images supply 0 and 5 withheld stars against the required 8. This precludes full accuracy on either set. Both strict and manual wrong-window controls refused without output. Leave the gate open. Return to the comparison queue after the frozen DSLR pairs. Independent work meanwhile covers BM-121 and the locked Hubble transfer.
+
+### BM-121 · Hardware measurement plan
+
+[Profile the native mean and Metal](acceleration.md#scope-and-predeclared-test) with the existing error budget. The UI package simulator cannot provide this evidence. Keep the probe separate, build it with the pinned Blood toolchain and require actual GPU timing. Run the measurements outside the continuing M31 comparison.
