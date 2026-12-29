@@ -234,9 +234,10 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             s.cmd(["focus","source"])
             return
         }
-        if key=="stack" && s.reviewing && s.stack_problem(error) { return }
+        if (key=="stack" || (key=="report" && s.align=="joint-field")) && s.reviewing && s.stack_problem(error) { return }
         if key == "vectors" {
             let hint=if error.contains("changed after review") { error.clone() }
+                     else if s.align=="joint-field" { "No direct match. Check for 32 shared stars in this pair or use the joint report to check other links." }
                      else if s.align=="star-field" { "No reliable match. Check for 32 shared stars or try another reference." }
                      else { "No reliable match. Try another light or alignment method." }
             s.text("residualHint",hint)
@@ -277,7 +278,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.residuals = true
         s.text("showResiduals","Hide residuals")
         s.cmd(["html","residuals",v.render_html(.Static)])
-        let kind=if s.align=="field" || s.align=="star-field" { "check stars shown" } else { "matches" }
+        let kind=if s.align=="joint-field" { "check stars shown · Pair only" }
+            else if s.align=="field" || s.align=="star-field" { "check stars shown" } else { "matches" }
         s.text("residualHint","${points.len()} $kind · $rms px RMS. Mint rings mark stars. Coral shows the error at 16 screen pixels per image pixel.")
         return
     }

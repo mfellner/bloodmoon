@@ -57,6 +57,7 @@ priv fn progress(j: StackJob) -> str {
             if j.disk.align is .Off { return "Measuring sky noise · light $k of ${j.lights}" }
             return "Measuring and registering light $k of ${j.lights}"
         }
+        if (j.disk.align is .JointField) && j.disk.models.is_empty() { return joint_status(j.disk.reference.joint,j.lights) }
         if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return "Registering light ${j.disk.models.len()+1} of ${j.lights}" }
         if j.disk.output.data.is_empty() { return "Preparing output" }
         return "Combining pixels · ${100*combined_pixels(j.disk,j.lights)/j.disk.output.data.len()}%"
@@ -71,6 +72,7 @@ priv fn progress(j: StackJob) -> str {
             return "Preparing calibrated lights"
         }
         let r = j.reduction
+        if (j.stream.alignment is .JointField) && r.models.is_empty() { return joint_status(r.joint,j.lights) }
         if r.models.len() < j.lights { return "Registering light ${r.models.len()+1} of ${j.lights}" }
         if r.output.h == 0 {
             if j.mode == "weighted" && r.survey.levels.len() < j.lights*j.frames[0].planes {
@@ -120,12 +122,12 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
                 if j.roles.byte(index) != 76 { continue }
                 let light = std.mem.replace(mut j.frames[index],blank(1,1,1))
                 prepare_light(mut light,moves_samples(j.stream.alignment,j.mode))?
-                if j.mode == "mean" { j.stream.add(move light)? }
+                if stream_mean(j.mode,j.stream.alignment) { j.stream.add(move light)? }
                 else { j.calibrated_lights.push(move light) }
                 return false
             }
             j.frames = std.mem.replace(mut j.calibrated_lights,[])
-            j.incremental = j.mode == "mean"
+            j.incremental = stream_mean(j.mode,j.stream.alignment)
         }
         if !j.incremental && !reduction_step(mut j.reduction,j.frames,j.stream.alignment,j.mode)? { return false }
     }
@@ -224,9 +226,11 @@ priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
             if light!=number { continue }
             let i=j.order[p]
             s.review.suspect=.Some(i)
-            s.review.retry_report=false
+            s.review.retry=if j.report.target.path.is_empty() { RetryTarget.Stack }
+                else if j.roles.is_empty() { RetryTarget.RawReport } else { RetryTarget.CorrectedReport }
             let name=exposure_label(s.review.rows[i],22)
-            let hint=if j.stream.alignment is .StarField { "Need 32 shared stars." }
+            let hint=if j.stream.alignment is .JointField { "Check overlap with nearby lights." }
+                     else if j.stream.alignment is .StarField { "Need 32 shared stars." }
                      else if turned { "Try Rotation + scale." } else { "Check the reference." }
             s.review.notice="Frame ${i+1} · Couldn’t align $name. $hint"
             s.job=StackJob {}
@@ -338,6 +342,7 @@ priv fn phase_fraction(j: StackJob) -> f32 {
         if j.mode=="weighted" && j.disk.survey.levels.len()<j.lights*j.disk.output.planes {
             return survey_position(j.disk,j.lights)
         }
+        if (j.disk.align is .JointField) && j.disk.models.is_empty() { return joint_progress(j.disk.reference.joint,j.lights) }
         if !(j.disk.align is .Off) && j.disk.models.len() < j.lights { return j.disk.models.len().to_f32()/j.lights.to_f32() }
         if j.disk.output.data.is_empty() { return 0.0 }
         return combined_pixels(j.disk,j.lights).to_f32()/j.disk.output.data.len().to_f32()
@@ -347,6 +352,7 @@ priv fn phase_fraction(j: StackJob) -> f32 {
         return j.prepared.to_f32()/j.frames.len().to_f32()
     }
     let r = j.reduction
+    if (j.stream.alignment is .JointField) && r.models.is_empty() { return joint_progress(r.joint,j.lights) }
     if r.models.len() < j.lights { return r.models.len().to_f32()/j.lights.to_f32() }
     if r.output.h == 0 {
         if j.mode != "weighted" || j.frames.is_empty() { return 0.0 }
@@ -386,6 +392,10 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
 priv fn alignment_dialog(mut s: Studio,corrected:bool=false) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let n = included_count(s.review)
     if n < 2 || s.review.reference >= s.review.rows.len() { fail .Empty }
+    if (s.align is .JointField) && n<3 {
+        s.review.notice="Include at least 3 lights for Joint stars."
+        return
+    }
     let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some(if corrected { "Calibrated alignment.csv" } else { "Alignment.csv" }),allowed_extensions:["csv"]}) ?? { fail .Write }
     let .Some(path) = result else { return }
     begin_report(mut s,path,corrected)?

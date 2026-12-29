@@ -25,22 +25,19 @@ priv fn cli_field(paths:[str],details:bool,stars_only:bool=false) needs { std.sy
 
 priv fn cli_joint(paths:[str],details:bool) needs { std.sys.Fs,std.sys.Stdio } fails { Problem } {
     if paths.len()<3 { fail .Arguments }
-    let g=FieldGraph {}
+    let j=JointRun {}
     for path in paths {
         let f=load(path)?
         prepare_light(mut f)?
-        collect_field(mut g,f)?
+        collect_field(mut j.g,f)?
     }
-    while !link_step(mut g)? {}
-    field_tracks(mut g)?
-    let result=joint_fit(g)?
+    while !joint_turn(mut j)? {}
     if !details {
         print_line(JOINT_HEADER)?
-        for i in 0..paths.len() { print_line(joint_row(g,result,i))? }
-        return
-    }
-    if details {
+        for i in 0..paths.len() { print_line(joint_row(j.g,j.fit,i))? }
+    } else {
         print_line("first,second,track,role,x,y,u,v")?
+        let g=j.g
         for link in g.links {
             let rows=""
             for tie in link.ties {

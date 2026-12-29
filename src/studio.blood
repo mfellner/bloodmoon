@@ -380,7 +380,23 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             s.target = .Some(best)
             s.dirty = true
         }
-        .Review(event) => review_action(mut s,event)
+        .Review(event) => {
+            let open=s.review.choosing_alignment
+            let methods=s.review.choosing
+            review_action(mut s,event)
+            if s.review.pane==2 {
+                let setup=ui.key("root").child("stacking").child("settings").child("choices2")
+                if event is .ChooseAlignment && s.review.choosing_alignment {
+                    cmds.focus(setup.child("alignments").child(stack_alignment(s.align)).child("input"))
+                } else if event is .ChooseMethod && s.review.choosing {
+                    cmds.focus(setup.child("method${s.mode}").child("input"))
+                } else if open && (event is .ChooseAlignment | .Align(_)) {
+                    cmds.focus(setup.child("alignment").child("input"))
+                } else if methods && (event is .ChooseMethod | .Method(_)) {
+                    cmds.focus(setup.child("method").child("input"))
+                }
+            }
+        }
         .Group(i) => {
             s.group = if s.group == i { 0 } else { i }
             s.editing = 64

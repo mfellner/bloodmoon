@@ -33,6 +33,26 @@ priv fn observation_summary(mut v:ui.View<Msg>,obs:Vec<str>,methods:Vec<str>) {
     }
 }
 
+// Both fields have a single accessible button even when the value has
+// separate artwork. Keep the trigger in place while its list is open.
+priv fn setup_choice(mut v:ui.View<Msg>,key:str,title:str,value:str,action:ReviewAction,open:bool) {
+    let st=control_style(mut v,rgb(EDGE),ui.Color.clear(),false,true)
+    v.stack(key,ui.Box {h:.Fixed(30.0)}) { v =>
+        v.button_box("input","$title · $value",.Fill,.Fill,st,.Review(action))
+        v.describe(if open { ui.EXPANDED } else { 0u8 },if open { "Expanded" } else { "Collapsed" })
+        v.row("art",ui.Box {h:.Fill,align:.Center,pad:ui.Insets.xy(10.0,0.0)}) { v =>
+            label(mut v,"value",value,13.0,INK,ui.FACE_MEDIUM)
+            v.space()
+            label(mut v,"arrow",if open { "▴" } else { "▾" },14.0,INK,ui.FACE_SEMIBOLD)
+        }
+        v.decorative()
+    }
+}
+
+priv fn stack_alignment(a:Alignment) -> str {
+    if a is .Track(_,_) | .Follow(_,_,_,_) { "track" } else { alignment_key(a) }
+}
+
 priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
     v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
         v.row("workspaces",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
@@ -152,15 +172,15 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 }
             } else {
                 section(mut v,"registration","ALIGNMENT")
-                v.col("alignments",ui.Box {h:.Hug,gap:1.0}) { v =>
-                    choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true,28.0)
-                    choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true,28.0)
-                    choice_row(mut v,"correlation","Field correlation",.Review(.Align(.Correlation)),s.align is .Correlation,true,28.0)
-                    choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true,28.0)
-                    choice_row(mut v,"starField","Star patterns",.Review(.Align(.StarField)),s.align is .StarField,true,28.0)
-                    choice_row(mut v,"field","Solved field",.Review(.Align(.Field)),s.align is .Field,true,28.0)
-                    choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true,28.0)
-                    choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true,28.0)
+                setup_choice(mut v,"alignment","Alignment",alignment_title(stack_alignment(s.align)),.ChooseAlignment,s.review.choosing_alignment)
+                if s.review.choosing_alignment {
+                    v.col("alignments",ui.Box {h:.Hug,gap:1.0}) { v =>
+                        for a in [Alignment.Shift,Alignment.Subpixel,Alignment.Correlation,Alignment.Similarity,Alignment.StarField,
+                                  Alignment.JointField,Alignment.Field,Alignment.Off,Alignment.Track(0.0,0.0)] {
+                            let key=stack_alignment(a)
+                            choice_row(mut v,key,alignment_title(key),.Review(.Align(a)),key==stack_alignment(s.align),true,28.0)
+                        }
+                    }
                 }
                 if s.align is .Track(_,_) {
                     label(mut v,"rateTitle","Shift per light · X,Y",11.0,MUTED,ui.FACE_MEDIUM)
@@ -176,42 +196,44 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     .Correlation => "Faint fields · shifts up to 64 px."
                     .Similarity => "Match stars in a rotating field."
                     .StarField => "32+ shared stars · no plate needed."
+                    .JointField => "3+ lights · 32+ stars per link."
                     .Field => "Use TAN or SIP · 32+ star pairs."
                     .Off => "For aligned frames or star trails."
                 }
                 label(mut v,"help",hint,12.0,MUTED,ui.FACE_MEDIUM)
                 if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
-                    button(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { "Show residuals" },.Review(.Vectors),s.review.vectors)
+                    let show=if s.align is .JointField { "Show pair residuals" } else { "Show residuals" }
+                    command(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { show },.Review(.Vectors),232.0)
                     if s.review.vectors {
                         label(mut v,"legend",if field_alignment(s.align) { "Mint rings · check stars" } else { "Mint rings · matched stars" },11.0,MUTED,ui.FACE_MEDIUM)
                         label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
                     }
                     let masters=for row in s.review.rows { if row.included && row.role!="L" { break true } } else { false }
-                    button(mut v,"report",if masters { "Raw alignment report…" } else { "Alignment report…" },.Report,false)
-                    if masters { button(mut v,"corrected","Calibrated report…",.CalibratedReport,false) }
+                    command(mut v,"report",if masters { "Raw alignment report…" } else if s.align is .JointField { "Joint alignment report…" } else { "Alignment report…" },.Report,232.0)
+                    if masters { command(mut v,"corrected","Calibrated report…",.CalibratedReport,232.0) }
                 }
                 rule(mut v,"line")
                 section(mut v,"combine","COMBINE PIXELS")
                 let methods = ["Mean","Median","Trimmed mean","Sigma clipping","Maximum","Noise weighted","Rejection map","Drizzle 2×","SHO · S II / Hα / O III","HOO · Hα / O III / O III","RGB · separate filters"]
                 let hints = ["Average all samples to reduce noise.","Use the middle value at each pixel.","Drop the brightest and darkest of 3+.","Reject outliers around the median.","Keep bright points for star trails.","Match the reference sky level.","Count rejected samples per pixel.","Double resolution · 3 MP input limit.","Scan or assign S, H, O in Frames.","Scan or assign H, O in Frames.","Scan or assign R, G, B in Frames."]
-                button(mut v,"method",if s.review.choosing { "Close methods  ▴" } else { "${methods[s.mode]}  ▾" },.Review(.ChooseMethod),false)
+                setup_choice(mut v,"method","Combine pixels",methods[s.mode],.ChooseMethod,s.review.choosing)
                 if s.review.choosing {
                     for i in 0..methods.len() {
                         if i == 0 { section(mut v,"standard","INTEGRATION") }
                         if i == 8 { section(mut v,"channels","COLOR FROM MONO") }
-                        choice_row(mut v,methods[i],methods[i],.Review(.Method(i)),i == s.mode,true)
+                        choice_row(mut v,"method$i",methods[i],.Review(.Method(i)),i == s.mode,true)
                     }
                 }
                 label(mut v,"guide",if count == 2 && (s.mode == 2 || s.mode == 3 || s.mode == 6) { "Need 3 lights to reject outliers." } else { hints[s.mode] },12.0,MUTED,ui.FACE_MEDIUM)
                 if !s.review.checkpoint.is_empty() {
                     let name = std.path.file_name(s.review.checkpoint) ?? ""
                     label(mut v,"checkpointName",shorten(name,27),11.0,CORAL,ui.FACE_MONO)
-                    button(mut v,"detach","Disconnect checkpoint",.CheckpointFile(0),false)
+                    command(mut v,"detach","Disconnect checkpoint",.CheckpointFile(0),232.0)
                 } else if checkpoint_eligible(s) {
                     section(mut v,"checkpoint","RESTARTABLE STACK")
-                    v.row("restart",ui.Box {gap:5.0}) { v =>
-                        button(mut v,"new","New…",.CheckpointFile(1),false)
-                        button(mut v,"resume","Resume…",.CheckpointFile(2),false)
+                    v.row("restart",ui.Box {gap:8.0}) { v =>
+                        command(mut v,"new","New…",.CheckpointFile(1),112.0)
+                        command(mut v,"resume","Resume…",.CheckpointFile(2),112.0)
                     }
                     label(mut v,"cpHint","Saves each finished tile beside the file.",11.0,MUTED,ui.FACE_MEDIUM)
                 }
@@ -230,7 +252,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
         rule(mut v,"summaryRule")
         v.rect("summaryInset",ui.Box {h:.Fixed(8.0)})
         if count > 0 {
-            let alignment = if s.align is .Track(_,_) | .Follow(_,_,_,_) { "track" } else { alignment_key(s.align) }
+            let alignment = stack_alignment(s.align)
             let summary = "${alignment_title(alignment)} · ${method_title(stack_mode(s.mode))}"
             label(mut v,"summary",summary,12.0,INK,ui.FACE_MEDIUM)
             if total > 0.0 { label(mut v,"duration","Exposure · ${duration_label(total)}",11.0,MUTED,ui.FACE_MONO) }
@@ -243,10 +265,11 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 command(mut v,"replace","Replace & stack",.Integrate,142.0,true)
                 command(mut v,"cancel","Cancel",.Review(.Cancel),76.0)
             } else if s.review.suspect is .Some(i) {
-                let review=if s.review.retry_report && i>=999 { "Review #${i+1}" } else { "Review frame ${i+1}" }
-                let retry=if s.review.retry_report { "Retry report…" } else { "Retry" }
-                command(mut v,"review-failure",review,.Review(.Select(i)),if s.review.retry_report { 122.0 } else { 148.0 },true)
-                command(mut v,"retry",retry,retry_command(s.review),if s.review.retry_report { 104.0 } else { 72.0 })
+                let report=!(s.review.retry is .Stack)
+                let review=if report && i>=999 { "Review #${i+1}" } else { "Review frame ${i+1}" }
+                let retry=if report { "Retry report…" } else { "Retry" }
+                command(mut v,"review-failure",review,.Review(.Select(i)),if report { 122.0 } else { 148.0 },true)
+                command(mut v,"retry",retry,retry_command(s.review),if report { 104.0 } else { 72.0 })
             } else {
                 command(mut v,"go",if calibration > 0 { "Calibrate & stack $count lights" } else { "Stack $count lights" },.Integrate,232.0,true)
             }

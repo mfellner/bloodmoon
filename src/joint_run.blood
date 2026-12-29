@@ -1,0 +1,95 @@
+namespace bloodmoon
+
+// Only catalogs survive between detector reads. No identity transform
+// is published for a light waiting for an indirect path.
+@derive(Copy)
+priv enum JointPhase { Links, Tracks, Linear, Coordinates, Reverse, Select, Ready }
+
+priv struct JointRun {
+    g:FieldGraph=FieldGraph {}
+    phase:JointPhase=.Links
+    linear:JointFit=JointFit {}
+    positions:Vec<FieldMap>=[]
+    curve:JointFit=JointFit {}
+    fit:JointFit=JointFit {}
+}
+
+priv fn joint_turn(mut j:JointRun) -> bool fails {Problem} {
+    if j.g.catalogs.len()<3 { fail .Arguments }
+    match j.phase {
+        .Links=>{ if link_step(mut j.g)? { j.phase=.Tracks } }
+        .Tracks=>{ field_tracks(mut j.g)?;j.phase=.Linear }
+        .Linear=>{
+            j.linear=fit_network(j.g,shared_positions(j.g,3)?,1)?
+            j.phase=.Coordinates
+        }
+        .Coordinates=>{
+            j.positions=shared_positions(j.g,6)?
+            j.phase=.Reverse
+        }
+        .Reverse=>{
+            j.curve=fit_network(j.g,j.positions,2)?
+            j.phase=.Select
+        }
+        .Select=>{
+            let linear=std.mem.replace(mut j.linear,JointFit {})
+            let curve=std.mem.replace(mut j.curve,JointFit {})
+            j.fit=choose_joint(j.g,j.positions,move linear,move curve)?
+            j.positions=[]
+            j.phase=.Ready
+        }
+        .Ready=>{}
+    }
+    j.phase is .Ready
+}
+
+priv fn joint_models(mut j:JointRun,mut models:Vec<Transform>) -> bool fails {Problem} {
+    if !joint_turn(mut j)? { return false }
+    if !models.is_empty() || j.fit.maps.len()!=j.g.catalogs.len() { fail .Mismatch }
+    models.push(Transform {})
+    for i in 1..j.fit.maps.len() {
+        let map=std.mem.replace(mut j.fit.maps[i],FieldMap {})
+        models.push(Transform {field:.Some(move map),filtered:true})
+    }
+    j=JointRun {}
+    true
+}
+
+priv fn joint_report(mut j:JointRun,mut csv:str) -> bool fails {Problem} {
+    if !joint_turn(mut j)? { return false }
+    csv="$JOINT_HEADER\n"
+    for i in 0..j.g.catalogs.len() { csv.push("${joint_row(j.g,j.fit,i)}\n") }
+    j=JointRun {}
+    true
+}
+
+priv fn joint_status(j:JointRun,n:u64) -> str {
+    let count=j.g.catalogs.len()
+    if count<n { return "Finding stars · light ${count+1} of $n" }
+    match j.phase {
+        .Links=>"Matching stars · lights ${j.g.left+1} and ${j.g.right+1}"
+        .Tracks=>"Checking star identities"
+        .Linear=>"Measuring shifts and rotation"
+        .Coordinates=>"Fitting field distortion"
+        .Reverse=>"Mapping detector positions"
+        .Select | .Ready=>"Checking alignment"
+    }
+}
+
+priv fn joint_progress(j:JointRun,n:u64) -> f32 {
+    if n==0 { return 0.0 }
+    let count=j.g.catalogs.len()
+    if count<n { return 0.45*count.to_f32()/n.to_f32() }
+    match j.phase {
+        .Links=>{
+            let total=if n<=6 { n*(n-1)/2 } else { 3*n-6 }
+            0.45+0.4*j.g.attempted.to_f32()/std.num.max(1,total).to_f32()
+        }
+        .Tracks=>0.85
+        .Linear=>0.87
+        .Coordinates=>0.9
+        .Reverse=>0.93
+        .Select=>0.96
+        .Ready=>1.0
+    }
+}

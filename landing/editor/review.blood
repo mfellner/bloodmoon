@@ -72,6 +72,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         }
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
+    if run.lights == 2 && s.align=="joint-field" { run.message="Include at least 3 lights for Joint stars."; return run }
     if run.lights == 2 && s.method == "rejection" { run.message = "Include at least 3 lights for a rejection map."; return run }
     let roles = ""
     for f in run.files { roles.push(f.role) }
@@ -97,7 +98,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         if band_warning(s.method,bands) is .Some(message) { run.message=message.clone(); return run }
     }
     if s.method == "drizzle" && !run.files.is_empty() {
-        if s.align == "star-field" { run.message = "For star fields choose Mean or another method instead of Drizzle."; return run }
+        if s.align == "star-field" || s.align=="joint-field" { run.message = "For star fields choose Mean or another method instead of Drizzle."; return run }
         if s.align == "field" { run.message = "For solved fields choose a method other than Drizzle."; return run }
         let m = run.files[0].meta
         if m[0]*m[1] > 3000000.0 { run.message = "Drizzle supports inputs up to 3 MP."; return run }
@@ -161,7 +162,8 @@ pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
         if light!=number { continue }
         let row=s.position(f.id)+1
         s.failed_id=f.id.clone()
-        let hint=if s.align=="star-field" { "Check for 32 shared stars or choose another reference." } else { parts[1].clone() }
+        let hint=if s.align=="joint-field" { "Check for 32 shared stars with a nearby light or choose another reference." }
+            else if s.align=="star-field" { "Check for 32 shared stars or choose another reference." } else { parts[1].clone() }
         s.text("stackError","Couldn’t align ${f.name}. $hint")
         s.status("Frame $row · $hint",true)
         s.text("inspectFailure","Review frame $row")
@@ -276,11 +278,11 @@ pub fn Editor.recap(mut s: Editor) {
     let check = s.align != "off" && run.lights >= 2 && !run.reference.is_empty() && message.is_empty()
     let compare = check && index < amount && s.selected != run.reference && s.frames[index].role == "L" && s.frames[index].on && s.shown == s.selected
     s.flag("showResiduals","hidden",!compare)
-    s.text("showResiduals","Show residuals")
+    s.text("showResiduals",if s.align=="joint-field" { "Show pair residuals" } else { "Show residuals" })
     s.text("residualHint",if check && !compare { "Select another included light to see alignment errors." } else { "" })
     s.flag("alignmentReport","hidden",s.align == "track" || s.align == "off")
     s.flag("alignmentReport","disabled",run.lights < 2 || !message.is_empty())
-    s.text("alignmentReport",if n>run.lights { "Raw alignment report · CSV" } else { "Alignment report · CSV" })
+    s.text("alignmentReport",if n>run.lights { "Raw alignment report · CSV" } else if s.align=="joint-field" { "Joint report · CSV" } else { "Alignment report · CSV" })
     s.flag("calibratedReport","hidden",n==run.lights || s.align=="track" || s.align=="off")
     s.flag("calibratedReport","disabled",run.lights<2 || !message.is_empty())
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
@@ -308,6 +310,7 @@ pub fn Editor.recap(mut s: Editor) {
         "shift" => "Translation corrects small shifts between shots."
         "correlation" => "Match field brightness for shifts up to 64 pixels. Check the alignment report."
         "similarity" => "Rotation + scale matches a rotating star field."
+        "joint-field" => "Link 3 or more lights through overlapping stars. Each link needs 32 shared stars. See the report for the full sequence."
         "star-field" => "Correct distortion using 32 or more shared stars. No plate solution needed."
         "field" => "Correct distortion using 32 or more star pairs. Each light needs accurate TAN or TAN-SIP coordinates."
         _ => "Use matching pixel positions for aligned shots or trails."
@@ -592,7 +595,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         let ref = s.position(run.reference)
         if ref >= n || at >= n || ref == at || !s.task.is_empty() || !run.message.is_empty() { return true }
         let files: Vec<File> = [s.frames[ref].clone(),s.frames[at].clone()]
-        let method = s.align.clone()
+        let method = if s.align=="joint-field" { "star-field" } else { s.align.clone() }
         s.job("vectors","Measuring star offsets…",move files,9,"",method,0)
     }
     else if action=="alignmentReport" || action=="calibratedReport" {

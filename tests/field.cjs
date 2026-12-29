@@ -8,8 +8,21 @@ const path=require('node:path')
 const {chromium,webkit}=require('playwright')
 const withSite=require('./site.cjs')
 const mode=process.argv[4]||'field'
-assert.ok(['field','star-field','missing-sky'].includes(mode))
-const method=mode==='missing-sky'?'field':mode
+assert.ok(['field','star-field','missing-sky','joint-field','joint-before'].includes(mode))
+const joint=mode.startsWith('joint-')
+const method=mode==='missing-sky'?'field':mode==='joint-before'?'star-field':mode
+const compareReport=(rows,expected)=>{
+  assert.deepEqual(rows.slice(0,2),expected.slice(0,2))
+  assert.equal(rows.length,expected.length)
+  const columns=joint?30:20
+  const prefix=joint?7:5
+  for(let k=2;k<rows.length;k++){
+    const actual=rows[k].split(','),target=expected[k].split(',')
+    assert.deepEqual(actual.slice(0,prefix),target.slice(0,prefix))
+    assert.equal(actual.length,columns)
+    for(let i=prefix;i<columns;i++)assert.ok(Math.abs(+actual[i]-target[i])<1e-8)
+  }
+}
 const captures=process.argv[5]
 const dark=process.argv[6]
 const hash=data=>createHash('sha256').update(data).digest('hex')
@@ -48,7 +61,7 @@ async function test(page,base,mobile,files,expected,cli,dir) {
         }))
       if(label==='setup')console.log(width,JSON.stringify(controls))
       assert.ok(controls.length>=3)
-      if(mode==='star-field')for(const [id,w,h] of controls) {
+      if(mode==='star-field'||joint)for(const [id,w,h] of controls) {
         const min=mobile?44:32
         assert.ok(w>=min&&h>=min,`${width} ${id} measured ${w}×${h}`)
       }
@@ -60,8 +73,8 @@ async function test(page,base,mobile,files,expected,cli,dir) {
   await page.goto(base+'/app/')
   await click('stack')
   await by('multi').setInputFiles(files)
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[id^=desc-]'))
-    .filter(x=>x.textContent.includes('1014')).length===2)
+  await page.waitForFunction(n=>Array.from(document.querySelectorAll('[id^=desc-]'))
+    .filter(x=>x.textContent.includes('1014')).length===n,files.length)
   await ready()
   await click('workspace-2')
   await by('align').selectOption(method)
@@ -80,6 +93,14 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     await capture('overlay')
     return
   }
+  if(mode==='joint-before'){
+    await click('workspace-2')
+    await capture('setup')
+    await click('showResiduals')
+    await page.waitForFunction(()=>document.getElementById('residualHint').textContent.includes('check stars shown'))
+    await capture('overlay')
+    return
+  }
   await press(page.locator('summary').filter({hasText:'Session'}))
   const session=await download('saveList')
   const parsed=JSON.parse(session)
@@ -92,7 +113,7 @@ async function test(page,base,mobile,files,expected,cli,dir) {
   await page.reload()
   await click('stack')
   await by('multi').setInputFiles(files.toReversed())
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('[id^=desc-]')).filter(x=>x.textContent.includes('1014')).length===2)
+  await page.waitForFunction(n=>Array.from(document.querySelectorAll('[id^=desc-]')).filter(x=>x.textContent.includes('1014')).length===n,files.length)
   await ready()
   await by('manifest').setInputFiles(list)
   await page.waitForFunction(()=>document.getElementById('frameName').textContent==='source.fit'&&
@@ -103,21 +124,18 @@ async function test(page,base,mobile,files,expected,cli,dir) {
   await capture('setup')
   await click('showResiduals')
   await page.waitForFunction(()=>document.getElementById('residualHint').textContent.includes('check stars shown'))
+  if(joint)assert.match(await by('residualHint').textContent(),/Pair/)
   assert.equal(await by('residuals').locator('span').count(),60)
   await capture('overlay')
   console.log(page.viewportSize().width,await by('residualHint').textContent())
   const report=String(await download('alignmentReport')).trim().split('\n')
   const native=String(execFileSync(cli,['registration',method,...files])).trim().split('\n')
-  assert.deepEqual(report.slice(0,2),native.slice(0,2))
-  const actual=report[2].split(','),target=native[2].split(',')
-  assert.deepEqual(actual.slice(0,5),target.slice(0,5))
-  assert.equal(actual.length,20)
-  for(let i=5;i<20;i++) assert.ok(Math.abs(+actual[i]-target[i])<1e-8)
+  compareReport(report,native)
   await by('method').selectOption('drizzle')
   assert.match(await by('stackError').textContent(),/solved fields|star fields/i)
   await by('method').selectOption('mean')
   await ready()
-  if(mode==='star-field'){
+  if(mode==='star-field'||joint){
     await click('integrate')
     await by('cancel').waitFor({state:'visible'})
     const start=performance.now()
@@ -147,7 +165,7 @@ async function test(page,base,mobile,files,expected,cli,dir) {
 
   // Registration failure must identify the right file without silently
   // changing the review. Exercise keyboard and touch recovery separately.
-  if(mode==='star-field'){
+  if(mode==='star-field'||joint){
     const blank=await fs.readFile(files[1])
     // star_field.py creates a fresh, one-block header and a single SCI array.
     assert.match(blank.subarray(0,2880).toString('ascii'),/END {77}/)
@@ -157,8 +175,8 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     await page.reload()
     await click('stack')
     await by('multi').setInputFiles([...files,bad])
-    await page.waitForFunction(()=>Array.from(document.querySelectorAll('[id^=desc-]'))
-      .filter(el=>el.textContent.includes('1014')).length===3)
+    await page.waitForFunction(n=>Array.from(document.querySelectorAll('[id^=desc-]'))
+      .filter(el=>el.textContent.includes('1014')).length===n,files.length+1)
     await ready()
     await press(row('pin').first())
     await press(row('pickframe').nth(1))
@@ -174,9 +192,9 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     await by('inspectFailure').waitFor()
     assert.match(await by('stackError').textContent(),/empty\.fit.*32 shared stars/)
     assert.equal(await by('frameName').textContent(),'source.fit')
-    assert.ok(await row('include').nth(2).isChecked())
+    assert.ok(await row('include').nth(files.length).isChecked())
     assert.equal(await row('pin').first().getAttribute('aria-pressed'),'true')
-    assert.equal(await by('inspectFailure').textContent(),'Review frame 3')
+    assert.equal(await by('inspectFailure').textContent(),'Review frame '+(files.length+1))
     if(mobile)await click('inspectFailure')
     else await by('inspectFailure').press('Enter')
     await ready()
@@ -187,35 +205,35 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     await page.waitForFunction(()=>document.getElementById('residualHint').textContent.includes('32 shared stars'))
     await click('includeCurrent')
     await ready()
-    assert.ok(!await row('include').nth(2).isChecked())
+    assert.ok(!await row('include').nth(files.length).isChecked())
     await click('workspace-0')
     await click('undoChoice')
     await ready()
-    assert.ok(await row('include').nth(2).isChecked())
+    assert.ok(await row('include').nth(files.length).isChecked())
     await click('includeCurrent')
     await ready()
-    assert.ok(!await row('include').nth(2).isChecked())
+    assert.ok(!await row('include').nth(files.length).isChecked())
     await click('workspace-2')
     assert.equal(await by('align').inputValue(),method)
     await click('integrate')
     await click('saveMaster')
     assert.equal(hash(await download('download')),expected)
     assert.equal(hash(await fs.readFile(bad)),hash(blank))
-    console.log('Identified blank third light. Exclusion, undo, zoom, reference and retry passed.')
+    console.log('Identified blank final light. Exclusion, undo, zoom, reference and retry passed.')
     if(!dark)return
     const originalDark=hash(await fs.readFile(dark))
     const result=path.join(dir,'calibrated.fit')
-    execFileSync(cli,['calibrate','LLD','mean',result,'--'+method,...files,dark])
+    execFileSync(cli,['calibrate','L'.repeat(files.length)+'D','mean',result,'--'+method,...files,dark])
     const corrected=hash(await fs.readFile(result))
     assert.notEqual(expected,corrected)
     await page.reload()
     await click('stack')
     await by('multi').setInputFiles([...files,dark])
-    await page.waitForFunction(()=>Array.from(document.querySelectorAll('[id^=desc-]'))
-      .filter(el=>el.textContent.includes('1014')).length===3)
+    await page.waitForFunction(n=>Array.from(document.querySelectorAll('[id^=desc-]'))
+      .filter(el=>el.textContent.includes('1014')).length===n,files.length+1)
     await ready()
     await press(row('pin').first())
-    await press(row('pickframe').nth(2))
+    await press(row('pickframe').nth(files.length))
     await ready()
     await by('role').selectOption('D')
     await press(row('pickframe').nth(1))
@@ -224,13 +242,9 @@ async function test(page,base,mobile,files,expected,cli,dir) {
     await by('align').selectOption(method)
     await by('method').selectOption('mean')
     const table=String(await download('calibratedReport')).trim().split('\n')
-    const golden=String(execFileSync(cli,['registration',method,'--roles=LLD',...files,dark])).trim().split('\n')
+    const golden=String(execFileSync(cli,['registration',method,'--roles='+'L'.repeat(files.length)+'D',...files,dark])).trim().split('\n')
     assert.notDeepEqual(golden,native)
-    assert.deepEqual(table.slice(0,2),golden.slice(0,2))
-    const row2=table[2].split(','),row3=golden[2].split(',')
-    assert.deepEqual(row2.slice(0,5),row3.slice(0,5))
-    assert.equal(row2.length,20)
-    for(let i=5;i<20;i++) assert.ok(Math.abs(+row2[i]-row3[i])<1e-8)
+    compareReport(table,golden)
     await click('integrate')
     await click('saveMaster')
     assert.equal(hash(await download('download')),corrected)
@@ -244,15 +258,17 @@ withSite(async base=>{
   const cli=path.resolve(process.argv[3])
   try {
     const files=[]
-    for(const [id,name] of [['ibcj01ttq','ref.fit'],['ibcj04jdq','source.fit']]) {
+    const inputs=[['ibcj01ttq','ref.fit'],['ibcj04jdq','source.fit']]
+    if(joint)for(const id of ['ibcj01u9q','ibcj04jtq','ibcj07e0q','ibcj07elq'])inputs.push([id,id+'.fit'])
+    for(const [id,name] of inputs) {
       const file=path.join(dir,name)
       await fs.copyFile(path.join(process.argv[2],mode==='field'?'development':'',id,'input.fit'),file)
       files.push(file)
     }
     const result=path.join(dir,'mean.fit')
     const originals=await Promise.all(files.map(async file=>hash(await fs.readFile(file))))
-    if(mode!=='missing-sky')execFileSync(cli,['stack','mean',result,'--'+method,...files])
-    const expected=mode==='missing-sky'?null:hash(await fs.readFile(result))
+    if(mode!=='missing-sky'&&mode!=='joint-before')execFileSync(cli,['stack','mean',result,'--'+method,...files])
+    const expected=mode==='missing-sky'||mode==='joint-before'?null:hash(await fs.readFile(result))
     if(captures)await fs.mkdir(captures)
     for(const mobile of [false,true]) {
       const tmp=path.join(dir,mobile?'phone':'desktop')

@@ -11,7 +11,7 @@ priv struct FieldGraph {
     links:Vec<FieldLink>=[]
     neighbors:Vec<Vec<u64>>=[]
     depth:Vec<u64>=[]
-    left:u64=0,right:u64=1
+    left:u64=0,right:u64=1,attempted:u64=0
 }
 
 priv fn collect_field(mut g:FieldGraph,f:Frame) fails {Problem} {
@@ -86,6 +86,7 @@ priv fn link_step(mut g:FieldGraph) -> bool fails {Problem} {
         .Err(.Arguments)=>{}
         .Err(e)=>{ fail e }
     }
+    g.attempted+=1
     g.left+=1
     if n>6 && j>3 && g.left==1 { g.left=j-2 }
     if g.left==j { g.left=0;g.right+=1 }

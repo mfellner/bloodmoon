@@ -138,10 +138,7 @@ priv fn improves_link(trial:f64,base:f64) -> bool {
     trial<0.95*base && trial+0.001<base
 }
 
-priv fn joint_fit(g:FieldGraph) -> JointFit fails {Problem} {
-    let linear=fit_network(g,shared_positions(g,3)?,1)?
-    let positions=shared_positions(g,6)?
-    let curve=fit_network(g,positions,2)?
+priv fn choose_joint(g:FieldGraph,positions:Vec<FieldMap>,move linear:JointFit,move curve:JointFit) -> JointFit fails {Problem} {
     let baseline:Vec<f64>=[0.0]
     for i in 1..g.catalogs.len() {
         let e=linear.errors[i]

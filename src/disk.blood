@@ -162,7 +162,7 @@ priv fn light_samples(mut d:DiskStack,paths:[str],i:u64,stopped:() -> bool,limit
 }
 
 priv fn corrected_light(mut d:DiskStack,paths:[str],k:u64,stopped:() -> bool) -> Option<Frame> needs {std.sys.Fs} fails {Problem} {
-    let i=d.plan.lights[k]
+    let i=if d.plan.roles.is_empty() { k } else { d.plan.lights[k] }
     let .Some(pixels)=light_samples(mut d,paths,i,stopped)? else { return .None }
     let frame=registration_frame(d.layouts[i],move pixels)?
     if stopped() { fail .Read }
@@ -185,7 +185,7 @@ priv fn survey_light(mut d:DiskStack,paths:[str],lights:u64,stopped:() -> bool) 
     d.measuring.clear()
     if !(d.align is .Off) {
         if stopped() { fail .Read }
-        d.models.push(register_next(mut d.reference,move frame,d.align,k)?)
+        collect_transform(mut d.reference,mut d.models,move frame,d.align,k)?
         if d.models.len()==lights { d.reference=RegistrationReference {} }
     }
 }
@@ -206,10 +206,11 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     let checkpoints = !d.cp.path.is_empty()
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
-    if d.align is .StarField { key.push("/band85-8-64") }
+    if d.align is .JointField { key.push("/network1-band85-8-64") }
+    else if d.align is .StarField { key.push("/band85-8-64") }
     else if d.align is .Field { key.push("/cubic64") }
     else if aligned { key.push("/bilinear64-strict") }
-    if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty()) {
+    if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty() || (d.align is .JointField)) {
         d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?
         if weighted && detector_samples(d.layouts[0])>DETECTOR_BATCH { return false }
@@ -266,6 +267,17 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     let lights=if d.plan.roles.is_empty() { paths.len() } else { d.plan.lights.len() }
     if weighted && d.survey.levels.len()<lights*d.output.planes {
         survey_light(mut d,paths,lights,stopped)?
+        return false
+    }
+    if (d.align is .JointField) && d.models.is_empty() {
+        if lights<3 { fail .Arguments }
+        let k=d.reference.joint.g.catalogs.len()
+        if k<lights {
+            let .Some(frame)=corrected_light(mut d,paths,k,stopped)? else { return false }
+            collect_transform(mut d.reference,mut d.models,move frame,d.align,k)?
+        } else {
+            let _=joint_models(mut d.reference.joint,mut d.models)?
+        }
         return false
     }
     if aligned && d.models.len() < d.plan.lights.len() {
@@ -356,7 +368,7 @@ test "disk tiles agree with in-memory reducers across RGB planes and a short tai
 priv fn alignment_key(align: Alignment) -> str {
     match align {
         .Off => "off",.Shift => "shift",.Subpixel => "subpixel",.Correlation => "correlation",
-        .Similarity => "similarity",.Field => "field",.StarField => "star-field",.Track(x,y) => "track:$x:$y"
+        .Similarity => "similarity",.Field => "field",.StarField => "star-field",.JointField => "joint-field",.Track(x,y) => "track:$x:$y"
         .Follow(dx,dy,x,y) => "follow:$dx:$dy:$x:$y"
     }
 }

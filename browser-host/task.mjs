@@ -21,7 +21,7 @@ async function exchange(w, job, data, cmd, len, out, progress) {
     const response = new DataView(w.memory.buffer,out,header)
     const count = response.getUint32(0,true)
     const start = 4+12*count
-    if (!count || start>header) throw RangeError()
+    if (start>header) throw RangeError()
     const slices = []
     size = 0
     for (let i=4; i<start; i+=12) {
@@ -33,7 +33,11 @@ async function exchange(w, job, data, cmd, len, out, progress) {
       slices.push(file.slice(at,at+length))
     }
     const note = decoded(w,out+start,header-start)
+    // A compute-only turn must advance the progress message. The next
+    // input is empty, so this never slices or reuses stale file bytes.
+    if (!count && (!note || note === previous)) throw RangeError()
     if (note && note !== previous) { progress(note); previous = note }
+    if (!count) continue
     const bytes = await new Blob(slices).arrayBuffer()
     if (bytes.byteLength !== size) throw Error('Incomplete file read. Select the originals again.')
     new Uint8Array(w.memory.buffer,data,size).set(new Uint8Array(bytes))

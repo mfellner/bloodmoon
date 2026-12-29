@@ -194,7 +194,9 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
             while !survey_step(mut s.survey,f,s.plan.lights.len()) {}
             if s.align is .Off { return }
         }
-        if !s.csv.is_empty() {
+        if s.align is .JointField {
+            collect_transform(mut s.reference,mut s.models,move f,s.align,r.slot)?
+        } else if !s.csv.is_empty() {
             let line=measured_row(mut s.reference,move f,s.align,r.slot+1)?
             s.csv.push("\n")
             s.csv.push(line)
@@ -327,8 +329,12 @@ priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
         .Headers=>"Reading headers · ${s.next} of ${s.sizes.len()}"
         .Tables=>"Checking compressed rows…"
         .Register=>{
-            let label=if s.mode!="weighted" { "Registering" } else if s.align is .Off { "Measuring sky noise" } else { "Measuring and registering" }
-            "$label · ${s.requests[0].slot+1} of ${s.plan.lights.len()}"
+            if s.requests.is_empty() { joint_status(s.reference.joint,s.plan.lights.len()) }
+            else {
+                let label=if s.align is .JointField { "Finding stars" }
+                    else if s.mode!="weighted" { "Registering" } else if s.align is .Off { "Measuring sky noise" } else { "Measuring and registering" }
+                "$label · ${s.requests[0].slot+1} of ${s.plan.lights.len()}"
+            }
         }
         .Pixels=>{
             let label=if s.plan.measuring { "Measuring flats" } else if s.plan.building { "Building masters" } else { "Stacking" }
@@ -440,6 +446,20 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
             }
             .Tables=>{ range_tile(mut s) }
             .Register=>{
+                if s.align is .JointField {
+                    // A count of zero advances the model without requesting
+                    // unrelated detector bytes. Keep the next slot at EOF.
+                    if !joint_turn(mut s.reference.joint)? {
+                        s.next=range_slots(s)
+                        range_query(s,mut out)?
+                        return NEXT_READ
+                    }
+                    if !s.csv.is_empty() {
+                        let _=joint_report(mut s.reference.joint,mut s.csv)?
+                        return put(std.bytes.of_str(s.csv),mut out,HEADER)?
+                    }
+                    let _=joint_models(mut s.reference.joint,mut s.models)?
+                }
                 s.reference=RegistrationReference {}
                 if !s.csv.is_empty() {
                     s.csv.push("\n")

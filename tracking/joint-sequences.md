@@ -52,3 +52,33 @@ python3 tests/joint_fields.py "$cli" "$omega_stripped" "$tuc_development" "$tuc_
 ## Restart
 
 Local 93 completes the opt-in CLI geometry diagnostics. Next carry those maps through in-memory and disk stacking, calibrated reports, checkpoints and both editors. Keep the two corner failures open. Investigate correlated repeated detections, outlying centroids and model bias on the development fields. Freeze a candidate before opening any new exposure for validation.
+
+### Local 94 · Integration gate before implementation
+
+Start at `b30f4a1`. The CLI reports a bridge but cannot yet stack it. Require a three-light chain with the middle light in either position, repeated RGB and a real cubic example. Predict all output samples independently from the public models with the constrained 8-tap filter. Require at most 1 float32 ULP per output, exact reference-only borders, bit-for-bit disk, memory and checkpoint samples, matching stack and calibrated report identities, and unchanged input hashes. Reject modes that cannot honor the reference, disconnected sets, insufficient lights, changed originals, stale recipes and output collisions. Check raw and calibrated reports with different role orders and compare both editors' exports to the CLI. Reopen sessions with reversed picks and verify the pin, light order and chosen method. Do not label a pairwise residual overlay as a joint result.
+
+Use one star catalog per input, at most three attempted links per light and one final sampling map per detector. Yield between exposures, links, global model fits and output tiles on Mac. Release each tiled detector after measurement. Never integrate a light before the global solution. Preserve all earlier pairwise modes. Web uses the same Blood math in its existing worker. Jobs must be cancellable before publishing and leave the last good result recoverable. Keep the 100 ms p95 interaction and 500 ms maximum acknowledgement limits and distinguish virtual from physical hardware.
+
+### Local 94 · Sampling and editor integration
+
+Pilot 94e (CLI SHA-256 `045a50d616f6184e5c1db2f06391e3956f11c922c6590a5a95962cc79040c547`) passed `make mac-test web-test` with 307 tests. Mark the phase enumeration as copyable to clear the remaining lint advisory. Baseline 93g rejected `--joint-field`. The [pixel oracle](../tests/joint_stack.py) solves independent constrained interpolation weights, casts each light to float32 before reduction, and rejects any pixel outside one ULP. Use a fresh directory, the original Omega development inputs and the same software as [the pair trials](tucanae.md).
+
+```sh
+python3 tests/joint_stack.py "$cli" "$fresh" --omega "$omega_stripped"
+sh tests/access.sh
+python3 tests/star_ui.py "$cli" "$omega_stripped" "$mac_after" --joint --dark "$test_dark"
+node tests/field.cjs "$omega_stripped" "$cli" joint-field "$web_after" "$test_dark"
+python3 tests/compare_editor.py --joint "$mac_before" "$mac_after" "$web_before" "$web_after"
+```
+
+For the matched baseline, run the same Mac harness with `--before --source` pointing to the earlier source and serve its generated site using `joint-before`. Use the same six exposure IDs in both views. The synthetic dark comes from `tests/field_stack.py`. The compact Mac pilot had pushed the report below the fold. A shared Alignment and Combine pixels disclosure design now keeps both controls and the report visible. Open one at a time. Escape or choosing an option restores keyboard focus. The AppKit probe found the actual selected button and pressed through both alignment states at both sizes. This does not measure VoiceOver speech or physical input.
+
+- The three-frame bridge and its reverse each took 0.06 s. All 524,288 output pixels matched exactly, as did 786,432 samples of the eight-light green-only RGB control. The six-light Omega master took 0.40 s and peak RSS was 24,510,464 bytes in one local run. Of 1,028,196 output samples one differed by one ULP. All 303 samples covered by the reference alone were exact. Only a plate on the reference propagates.
+- Forced disk and memory results agreed for Mean, Median, Weighted, Sigma and Rejection. Both checkpoint passes reproduced the file. Changed originals, different alignment, too few lights, an extra blank, Drizzle and output collision failed safely. A structured synthetic dark changed the result. Precorrecting the inputs gave the same samples and rows. Wasm packed and bounded reads agreed for raw and calibrated bridge reports, Mean, Weighted and Median. Failed identity checks refused altered inputs.
+- Six Omega inputs in both editors, with and without a synthetic dark, reproduced the CLI masters. The direct pair preview showed 60 check stars at 0.069 px RMS and distinguishes that check from the full network. Session restore from reversed picks, reference, locked stretch, detail, failure identification, exclusion, undo, retry, export and reopen were tested in their respective harnesses. Cancelling raw and calibrated reports emitted no table. A changed pin invalidated a pending report. One regression test exposed a retry that would start a stack after a report failed. The retry now keeps the raw or calibrated request and opens the destination prompt.
+- Four offscreen Mac trials of detection, link matching, model fitting and tile integration had worst phase p95 82.50 ms and maximum cancellation 21.15 ms. Chrome and emulated mobile WebKit cancellations were 33.02 and 31.68 ms. These are local timings. They exclude actual phone hardware and physical display latency.
+- All sixteen matched Setup and overlay photos were pixel-identical. Mac 760 × 590 and 1170 × 800 had square photos of 424 and 830 physical pixels at 2×. Web 1440 × 900, 760 × 590, 390 × 844, 320 × 568, 844 × 390 and 568 × 272 measured 659, 349, 237, 116, 270 and 152 px square. Phone controls were at least 44 px tall. No outbound file requests. Check the original [control review](editor-controls.md) for broader coverage.
+
+### Next acceptance work
+
+Keep `b30f4a1` and local 94 as comparison points. Reproduce the two dither regressions before changing registration. Compare robust estimators on development-only observations with unmodified external masks and both linear references. Preserve the existing cubic and quadratic guards. Test a new held-out acquisition only after freezing a candidate. Measure a longer sequence and compare the resulting stars, sky and cost with Siril. The earlier failed fields, independent meridian flip, physical accessibility and clean distribution gates remain open.

@@ -20,6 +20,7 @@ def run_trial(exe,folder,paths,method,mode,compact,expected=None):
         trial.check_returncode()
     assert (folder/'view.png').is_file()
     if mode not in ('run','dark'):
+        if method=='joint-field' and mode=='overlay':assert 'Pair' in trial.stdout
         print(trial.stdout.strip())
         return
     times={}
@@ -30,7 +31,8 @@ def run_trial(exe,folder,paths,method,mode,compact,expected=None):
         label=label.split(' · ')[0].split(' light ')[0].split(' frame ')[0]
         times.setdefault(label,[]).append(int(ns)/1e6)
     assert len(times['Total'])==1
-    for phase in ['Registering','Combining pixels']:
+    detect=['Finding stars','Matching stars','Fitting field distortion'] if method=='joint-field' else ['Registering']
+    for phase in detect+['Combining pixels']:
         assert len(times['Cancel '+phase])==1
     for label,values in times.items():
         p95=sorted(values)[math.ceil(.95*len(values))-1]
@@ -45,6 +47,8 @@ def main():
     for name in ('cli','observations','out'):
         parser.add_argument(name,type=Path)
     parser.add_argument('--before',action='store_true')
+    parser.add_argument('--joint',action='store_true')
+    parser.add_argument('--source',type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument('--dark',type=Path,help='Synthetic dark from field_stack.py development')
     args=parser.parse_args()
     directory=args.out.resolve()
@@ -52,12 +56,15 @@ def main():
     root=args.observations.resolve()
     with tempfile.TemporaryDirectory() as working:
         app=Path(working)/'app'
-        build(app,template='star_ui.blood.in')
-        for label in ('solved','star'):
+        build(app,args.source,template='star_ui.blood.in')
+        for label in (['joint'] if args.joint else ['solved','star']):
             name='solved.fit' if label=='solved' else 'input.fit'
             files=[root/key/name for key in ('ibcj01ttq','ibcj04jdq')]
+            if args.joint:
+                files+=[root/key/name for key in ('ibcj01u9q','ibcj04jtq','ibcj07e0q','ibcj07elq')]
             original=[sha256(p) for p in files]
             method='field' if label=='solved' or args.before else 'star-field'
+            if args.joint:method='star-field' if args.before else 'joint-field'
             tests=['setup','overlay']
             expected=None
             if not args.before:
@@ -69,11 +76,11 @@ def main():
                 for mode in tests:
                     folder=directory/f'{label}-{mode}-{760 if compact else 1170}'
                     run_trial(app/'trial',folder,files,method,mode,compact,expected)
-            if label=='star' and args.dark and not args.before:
+            if label in ('star','joint') and args.dark and not args.before:
                 dark=args.dark.resolve()
                 prior=sha256(dark)
                 calibrated=directory/'corrected.fit'
-                subprocess.run([args.cli.resolve(),'calibrate','LLD','mean',calibrated,'--'+method,*files,dark],check=True)
+                subprocess.run([args.cli.resolve(),'calibrate','L'*len(files)+'D','mean',calibrated,'--'+method,*files,dark],check=True)
                 assert sha256(calibrated)!=expected
                 for compact in (True,False):
                     run_trial(app/'trial',directory/f'dark-{760 if compact else 1170}',files+[dark],

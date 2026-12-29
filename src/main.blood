@@ -17,12 +17,12 @@ bloodmoon session verify LIST.bmoon INPUT...
 bloodmoon session duration LIST.bmoon NEW.bmoon SECONDS INPUT...
 bloodmoon session stack LIST.bmoon OUTPUT.fit [--checkpoint=PATH.bmresume] INPUT...
     Use all originals with a version 3 list, in any order. Session outputs never overwrite.
-bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] FITS FITS...
+bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity|field|pairs|star-field|star-pairs REFERENCE LIGHT...
 bloodmoon registration joint-field|joint-pairs REFERENCE LIGHT LIGHT...    Link overlapping star fields
 bloodmoon registration METHOD --roles=LLDF [--masters=median:median:median[:date|:night]] INPUT...    Calibrated lights, first light is the reference
     field and pairs need sky coordinates. star-field and star-pairs use the stars alone.
-bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
+bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
@@ -32,8 +32,8 @@ bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
 bloodmoon migrate RECIPE.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] [@recipe.txt] --ser FILE FIRST COUNT
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]] [@recipe.txt] --ser FILE FIRST COUNT
 bloodmoon frame FILE.ser INDEX OUTPUT
 bloodmoon rgb OUTPUT RED GREEN BLUE
 
@@ -102,6 +102,7 @@ priv fn alignment_option(value: str) -> Alignment fails { Problem } {
     match value {
         "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--similarity" => .Similarity, "--field" => .Field
         "--star-field" => .StarField
+        "--joint-field" => .JointField
         _ => if value.starts_with("--track=") { motion(value[8..value.len()].clone())? }
             else if value.starts_with("--") { fail .Arguments } else { .Off }
     }
@@ -134,6 +135,7 @@ priv fn prepare_stack(a:Vec<str>,first:u64,end:u64,align:Alignment,mode:str,ops:
     if disk_ready(a[first..end],mode,ops) { return disk_stack(a[first..end],mode,131072,align)? }
     let frames: Vec<Frame> = []
     let stream = RunningMean { alignment:align }
+    let incremental=stream_mean(mode,align)
     if a[first] == "--ser" {
         if end != first+4 { fail .Arguments }
         let seq = sequence(a[first+1])?
@@ -144,17 +146,17 @@ priv fn prepare_stack(a:Vec<str>,first:u64,end:u64,align:Alignment,mode:str,ops:
             let f = read_ser(a[first+1],seq,i)?
             for op in ops { operation(mut f,op)? }
             prepare_light(mut f,moves_samples(align,mode))?
-            if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
+            if incremental { stream.add(move f)? } else { frames.push(move f) }
         }
     } else {
         for i in first..end {
             let f = load(a[i])?
             for op in ops { operation(mut f,op)? }
             prepare_light(mut f,moves_samples(align,mode))?
-            if mode == "mean" { stream.add(move f)? } else { frames.push(move f) }
+            if incremental { stream.add(move f)? } else { frames.push(move f) }
         }
     }
-    if mode == "mean" { return RunningMean.finish(move stream)? }
+    if incremental { return RunningMean.finish(move stream)? }
     stack(frames,align,mode)?
 }
 

@@ -143,10 +143,10 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Subpixel, Similarity, Field, StarField, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64) }
+pub enum Alignment { Off, Shift, Subpixel, Similarity, Field, StarField, JointField, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64) }
 
 priv fn field_alignment(mode:Alignment) -> bool {
-    (mode is .Field) || (mode is .StarField)
+    (mode is .Field) || (mode is .StarField) || (mode is .JointField)
 }
 
 pub fn motion(raw: str) -> Alignment fails { Problem } {
@@ -169,6 +169,7 @@ priv fn target_shift(dx: f64, dy: f64, k: u64, w: u64, h: u64) -> Transform fail
 // The interactive host yields between steps. CLI and Wasm drain the same
 // state machine in a tight loop so boundaries never change sample order.
 priv struct Reduction {
+    joint:JointRun=JointRun {}
     models: Vec<Transform> = []
     grid: CommonGrid = CommonGrid {}
     refs: Guides = Guides {}
@@ -202,6 +203,13 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         if compose { r.order = std.text.upper(spec[0]) }
         if mode == "drizzle" && field_alignment(align) { fail .Unsupported }
         if mode == "drizzle" && w*h > 3000000 { fail .Size }
+        if align is .JointField {
+            if frames.len()<3 { fail .Arguments }
+            let k=r.joint.g.catalogs.len()
+            if k<frames.len() { collect_field(mut r.joint.g,frames[k])? }
+            else { let _=joint_models(mut r.joint,mut r.models)? }
+            return false
+        }
         if uses_guides(align) { r.refs = guides(frames[0]) }
         if align is .Off { collect_grid(mut r.grid,frames[0]) }
         r.models.push(Transform {})
@@ -214,6 +222,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             .Track(_,_) | .Follow(_,_,_,_) => tile_transform(frames[0],frames[i],align,i)?
             .Off => Transform {}
             .Correlation => correlate(frames[0],frames[i])?
+            .JointField => { fail .Mismatch }
             .Field | .StarField => star_model(frames[0],frames[i],align,i+1)?
             .Shift | .Subpixel | .Similarity => guide_light(r.refs,guides(frames[i]),align,i+1)?
         }

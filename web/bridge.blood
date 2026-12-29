@@ -70,8 +70,9 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
             let pixels = fits_range(data,a,0,detector_samples(a))?
             apply_map(plan,i,0,mut pixels)?
             let f = registration_frame(a,move pixels)?
-            models.push(register_next(mut ref,move f,align,k)?)
+            collect_transform(mut ref,mut models,move f,align,k)?
         }
+        if align is .JointField { while !joint_models(mut ref.joint,mut models)? {} }
     }
     let offset: u64 = 0
     while offset < output.data.len() {
@@ -141,7 +142,7 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         let tiled = tiled_inputs(data,parts[0],align,move plan)?
         if tiled is .Some(f) { return f }
     }
-    let incremental = multiple && parts.len()==2 && parts[0]=="mean" &&
+    let incremental = multiple && parts.len()==2 && stream_mean(parts[0],align) &&
         !(align is .Track(_,_)) && !(align is .Follow(_,_,_,_))
     stream.alignment=align
     while pos < data.len() {
@@ -251,6 +252,8 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
                     let _ = put(std.bytes.of_str(data),mut out,0)?
                     return 1
                 }
+            } else if align is .JointField {
+                collect_field(mut report.joint.g,f)?
             } else { text.push("${measured_row(mut report,move f,align,n)?}\n") }
             pos += size
         }
@@ -261,9 +264,11 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
             for k in 0..calibration.lights.len() {
                 let f=std.mem.replace(mut frames[calibration.lights[k]],blank(1,1,1))
                 prepare_light(mut f)?
-                text.push("${measured_row(mut report,move f,align,k+1)?}\n")
+                if align is .JointField { collect_field(mut report.joint.g,f)? }
+                else { text.push("${measured_row(mut report,move f,align,k+1)?}\n") }
             }
         }
+        if align is .JointField { while !joint_report(mut report.joint,mut text)? {} }
         return put(std.bytes.of_str(text),mut out,HEADER)?
     }
     let f = inputs(data,lines[0])?

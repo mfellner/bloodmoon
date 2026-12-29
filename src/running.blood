@@ -16,7 +16,12 @@ pub struct RunningMean {
     channels: u64 = 0
 }
 
+priv fn stream_mean(mode:str,align:Alignment) -> bool {
+    mode=="mean" && !(align is .JointField)
+}
+
 pub fn RunningMean.add(mut s: RunningMean, move f: Frame) fails { Problem } {
+    if s.alignment is .JointField { fail .Unsupported }
     let n = f.w*f.h
     if s.alignment is .Off {
         let pattern = sensor_pattern(f)?

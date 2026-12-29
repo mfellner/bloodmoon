@@ -214,7 +214,7 @@ bloodmoon registration similarity --roles=DLLF --masters=median:median:median:ni
 bloodmoon calibrate DLLF mean master.fit --masters=median:median:median:night --similarity dark.fit ref.fit light.fit flat.fit
 ```
 
-Choose a fresh CSV name. The shell opens it before the command starts. The CLI writes the report only after checking all selected bytes again. Each light has one row. Missing or rotated matches remain visible in the report so you can inspect them before committing to a stack. Use `shift`, `subpixel`, `similarity`, `correlation`, `field` or `star-field`. For `pairs` and `star-pairs` use the original or separately calibrated lights.
+Choose a fresh CSV name. The shell opens it before the command starts. The CLI writes the report only after checking all selected bytes again. Each light has one row. Missing or rotated matches remain visible in the report so you can inspect them before committing to a stack. Use `shift`, `subpixel`, `similarity`, `correlation`, `field`, `star-field` or `joint-field`. For `pairs`, `star-pairs` and `joint-pairs` use the original or separately calibrated lights.
 
 For exposures on both sides of a meridian flip use `--similarity`. A `rotation` row means the star positions disagree with a simple shift. Inspect a frame reported as `unmatched` before changing your input list. Failed integration reports the one-based light number in processing order, with the reference first. Calibration exposures do not count toward that number. The command leaves the destination untouched. To inspect the candidate stars in zero-based coordinates, run `bloodmoon stars light02.fit --guides`. A `sparse` profile can include unresolved detector artifacts.
 
@@ -256,6 +256,19 @@ Read `status` and `depth` first. A `matched` light shares stars directly with th
 Each output row maps the original reference grid to one detector. Multiply coefficients for each of `u` and `v` by `1, x, y, x², xy, y², x³, x²y, xy², y³` using the suffixes in the header. Unused coefficients are zero. Pixel centers start at zero. This is a relative alignment only. Existing sky coordinates play no part in the fit.
 
 Each link needs at least 32 unambiguous stars spread across the image. With more than six lights the search considers the reference and the two previous lights for each exposure. A disconnected or inconsistent set stops the report before the first row. Inspect the indicated light, move a bridging exposure next to it, choose a reference with more overlap or exclude the problem light and retry. The [development comparison](../tracking/joint-sequences.md) found small corner regressions on two dithers. Inspect independent stars near the edges for precision work.
+
+Use the report to check the connections before stacking. `--joint-field` is available with `stack`, `calibrate` and `resume`. The last two examples use one matching dark. `joint-pairs` accepts lights alone. For calibrated links use separately calibrated light files.
+
+```sh
+bloodmoon stack mean combined.fit --joint-field reference.fit middle.fit far.fit
+bloodmoon resume mean joint.bmresume restarted.fit --joint-field reference.fit middle.fit far.fit
+bloodmoon registration joint-field --roles=LLLD reference.fit middle.fit far.fit dark.fit > corrected.csv
+bloodmoon calibrate LLLD mean calibrated.fit --joint-field reference.fit middle.fit far.fit dark.fit
+```
+
+The stack keeps the reference grid and its sky coordinates, if present. Each light contributes only where its detector covers the grid. The eight-sample filter reads the original or calibrated light once per resampling. Choose a method other than Drizzle. Keep alignment, settings, ordered inputs and bytes unchanged to reuse a checkpoint. Only compatible FITS reductions support tiled reads. Allow memory for the decoded sequence with a recipe, SER, other formats or channel composition.
+
+In **Stack → Setup**, choose **Joint stars** in **Alignment**. The pair preview checks the selected light against the reference alone. Use the alignment report for the full sequence. After a failure, inspect **Review frame**. On Mac **Retry report** repeats the same raw or calibrated check with a new destination prompt. Save a `.bmoon` list to keep your order and settings.
 
 ### Check distortion between solved exposures
 

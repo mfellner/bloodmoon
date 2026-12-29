@@ -76,6 +76,27 @@ priv fn bridge(width:f32,height:f32) -> u8 needs {AppKit,Probe,std.mem.Arena} {
         scene.input_with(mut s,.Activate {id},draw,change)
         if s.review.locked.is_none() || s.review.current!=i { return 13 }
     }
+    // Drive the real accessibility adapter through Setup and both
+    // stages of the alignment selector. Keep the same light and pin.
+    for title in ["Setup","Alignment · Translation","Joint stars","Alignment · Joint stars"] {
+        let item=element(Probe.children(host),ns(title)) ?? { return 45 }
+        if !AppKit.equal(Probe.role(item),ns("AXButton")) || !Probe.enabled(item) { return 46 }
+        AppKit.set_tag(sink,0)
+        if !Probe.press(item) { return 47 }
+        let id=ui.Id {bits:AppKit.tag(sink)}
+        if id==ui.Id.none() { return 48 }
+        scene.input_with(mut s,.Activate {id},draw,change)
+        let _=scene.step_with(s,mut sh,ui.OutlineText {advance:7.0},draw)
+        let _=scene.a11y.pack_update(mut nodes,mut removed,mut bytes)
+        if !Probe.update(host,nodes,removed,bytes,0,false) { return 49 }
+        if title=="Joint stars" {
+            let pair=element(Probe.children(host),ns("Show pair residuals")) ?? { return 50 }
+            let report=element(Probe.children(host),ns("Joint alignment report…")) ?? { return 51 }
+            if !Probe.enabled(pair) || !Probe.enabled(report) { return 52 }
+        }
+    }
+    let selected=element(Probe.children(host),ns("Joint stars")) ?? { return 53 }
+    if !Probe.selected(selected) || s.review.current!=1 || s.review.reference!=0 || !(s.align is .JointField) { return 54 }
     let develop=element(Probe.children(host),ns("Develop")) ?? { return 18 }
     if Probe.selected(develop) || !Probe.press(develop) { return 19 }
     s.hist=Vec.filled<u64>(192,0)

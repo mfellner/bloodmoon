@@ -3,11 +3,13 @@ namespace bloodmoon
 priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_px,field_score"
 
 priv fn registration_header(mode:Alignment) -> str {
+    if mode is .JointField { return JOINT_HEADER }
     if field_alignment(mode) { FIELD_HEADER } else { REGISTRATION_HEADER }
 }
 
 priv fn star_model(ref: Frame, f: Frame, mode: Alignment, light:u64=0) -> Transform fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
+    if mode is .JointField { fail .Arguments }
     if field_alignment(mode) {
         let ordinal=if mode is .StarField { light } else { 0 }
         let pairs=field_pairs(ref,f,mode is .StarField,ordinal)?
@@ -25,6 +27,7 @@ priv fn star_model(ref: Frame, f: Frame, mode: Alignment, light:u64=0) -> Transf
 
 priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> str fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
+    if mode is .JointField { fail .Arguments }
     if field_alignment(mode) {
         if index==1 { return FIELD_REFERENCE }
         match try field_table(ref,f,index,false,mode is .StarField) {
@@ -79,6 +82,7 @@ priv fn report_method(name: str) -> Alignment fails { Problem } {
         "similarity" => .Similarity
         "field" => .Field
         "star-field" => .StarField
+        "joint-field" => .JointField
         _ => { fail .Arguments }
     }
 }
@@ -106,6 +110,7 @@ pub fn residual_vectors(ref: Frame, f: Frame, mode: Alignment) -> Vec<Vec<f64>> 
         prepare_light(mut b)?
         return residual_vectors(a,b,mode)?
     }
+    if mode is .JointField { fail .Arguments }
     if field_alignment(mode) {
         let pairs=field_pairs(ref,f,mode is .StarField)?
         let fit=fit_pairs(pairs,ref.w,ref.h)?

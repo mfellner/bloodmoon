@@ -14,9 +14,12 @@ priv struct Exposure {
     obs: Vec<str> = []
 }
 
+@derive(Copy)
+priv enum RetryTarget { Stack, RawReport, CorrectedReport }
+
 priv struct Review {
     suspect:Option<u64> = .None
-    retry_report: bool = false
+    retry:RetryTarget=.Stack
     undo_match: MatchUndo = MatchUndo {}
     rows: Vec<Exposure> = []
     current: u64 = 0
@@ -44,6 +47,7 @@ priv struct Review {
     cx: f32 = 0.5
     cy: f32 = 0.5
     choosing: bool = false
+    choosing_alignment:bool=false
     notice: str = "Add two or more exposures of the same target."
     confirm: bool = false
     scanning: bool = false
@@ -100,7 +104,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
 
 priv fn update_review(mut r: Review, refresh_preview: bool) {
     r.suspect = .None
-    r.retry_report = false
+    r.retry=.Stack
     r.scanning = false
     r.confirm = false
     if r.rows.is_empty() {
@@ -130,7 +134,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    Previous, Next, Toggle, Fit, Inspect, Pan(f32,f32), Detail(f32,f32), LockStretch, ChooseMethod, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    Previous, Next, Toggle, Fit, Inspect, Pan(f32,f32), Detail(f32,f32), LockStretch, ChooseMethod, ChooseAlignment, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Duration, Match, UndoMatch, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -175,7 +179,8 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
     if event is .Role(_) { if r.current < r.rows.len() { r.rows[r.current].filtered = false } }
     let reload = false
     match event {
-        .ChooseMethod => { r.choosing = !r.choosing; return }
+        .ChooseMethod => { r.choosing = !r.choosing; r.choosing_alignment=false; return }
+        .ChooseAlignment => { r.choosing_alignment = !r.choosing_alignment; r.choosing=false; return }
         .Fit => {
             if r.detail { r.detail=false; r.dirty=true }
             return
@@ -241,7 +246,7 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
             }
             return
         }
-        .Pane(i) => { if i < 3 { r.pane = i }; return }
+        .Pane(i) => { if i < 3 { r.pane = i; r.choosing=false; r.choosing_alignment=false }; return }
         .Metric => { r.metric = (r.metric+1)%4; r.limit = ""; return }
         .Filter => {
             let value = quality_limit(r.metric,r.limit) ?? { r.notice = "Enter a valid cutoff for ${plot_title(r.metric)}."; return }
@@ -362,6 +367,7 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
             r.masters[i] = options[j].clone()
         }
         .Align(a) => {
+            r.choosing_alignment=false
             if a is .Track(_,_) || a is .Off { r.vectors=false }
             r.detail=false
             reload=true
@@ -402,18 +408,22 @@ priv fn scan_next(mut r: Review) needs { std.sys.Fs } {
 
 priv fn flag_group(mut r:Review,i:u64,issue:GroupIssue,report:bool) {
     r.suspect=.Some(i)
-    r.retry_report=report
+    r.retry=if report { RetryTarget.CorrectedReport } else { RetryTarget.Stack }
     r.notice="Frame ${i+1} · ${group_context(issue,r.rows[i].obs,r.masters)}"
 }
 
 priv fn retry_command(r:Review) -> Msg {
-    if r.retry_report { .CalibratedReport } else { .Integrate }
+    match r.retry { .Stack=>.Integrate, .RawReport=>.Report, .CorrectedReport=>.CalibratedReport }
 }
 
 priv fn integrate_selection(mut s: Studio) fails { Problem } {
     s.review.scanning = false
     let n = included_count(s.review)
     if n < 2 { fail .Empty }
+    if (s.align is .JointField) && n<3 {
+        s.review.notice="Include at least 3 lights for Joint stars."
+        return
+    }
     if !s.review.confirm && (s.at > 0 || s.path.is_empty()) {
         s.review.confirm = true
         s.review.notice = "Export your current edits first if you want to keep them."
@@ -424,7 +434,8 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     let first = if (align is .Track(_,_)) || (align is .Follow(_,_,_,_)) { 0u64 } else { s.review.reference }
     let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
     if field_alignment(align) && job.mode=="drizzle" {
-        s.review.notice=if align is .StarField { "Star patterns can’t use Drizzle. Choose Mean or another method." } else { "Use Mean or another reducer for solved fields." }
+        s.review.notice=if align is .JointField { "Joint stars can’t use Drizzle. Choose Mean or another method." }
+            else if align is .StarField { "Star patterns can’t use Drizzle. Choose Mean or another method." } else { "Use Mean or another reducer for solved fields." }
         return
     }
     job.tiled = tile_mode(job.mode)
@@ -467,9 +478,9 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     if job.tiled && job.order.len() > n {
         job.disk.plan = MasterTiles {roles:job.roles.clone(),methods:job.masters.clone()}
     }
-    job.incremental = job.mode == "mean" && job.order.len() == n
+    job.incremental = stream_mean(job.mode,align) && job.order.len() == n
     s.job = move job
     s.review.suspect = .None
-    s.review.retry_report = false
+    s.review.retry=.Stack
     s.review.notice = "Preparing stack"
 }

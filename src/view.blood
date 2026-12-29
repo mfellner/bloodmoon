@@ -559,6 +559,8 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         v.key(.Char { ch: 'o' },ui.Mods { cmd: true },.Open)
         v.key(.Char { ch: 's' },ui.Mods { cmd: true },.Export)
         if s.page == 1 {
+            if s.review.pane==2 && s.review.choosing_alignment { v.key(.Escape,ui.Mods {},.Review(.ChooseAlignment)) }
+            else if s.review.pane==2 && s.review.choosing { v.key(.Escape,ui.Mods {},.Review(.ChooseMethod)) }
             if !s.review.rows.is_empty() {
                 v.key(.Space,ui.Mods {},.Review(.Toggle))
                 v.key(.Up,ui.Mods {},.Review(.Previous))

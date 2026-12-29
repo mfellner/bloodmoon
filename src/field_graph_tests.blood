@@ -67,3 +67,132 @@ test "a cubic detector projection rejects an interior fold and a sliver of overl
     e.held+=1.0e-8
     assert !link_valid(e)
 }
+
+priv fn joint_chart(offset:u64) -> Frame {
+    let f=blank(256,256,1)
+    let seed=93851u64
+    for i in 0..22*36 {
+        seed=(1664525*seed+1013904223)%4294967296
+        let x=12*(i%36)+seed%5
+        seed=(1664525*seed+1013904223)%4294967296
+        let y=12*(i/36)+seed%5
+        seed=(1664525*seed+1013904223)%4294967296
+        let peak=70.0+(seed%40).to_f64()
+        if x<offset+7 || x>=offset+249 || y<7 || y>=249 { continue }
+        for j in 0..81 {
+            let dx=(j%9).to_f64()-4.0
+            let dy=(j/9).to_f64()-4.0
+            f.data[(y+j/9-4)*256+x-offset+j%9-4]=(peak*std.f64.exp(-(dx*dx+dy*dy)/2.8)).to_f32()
+        }
+    }
+    move f
+}
+
+test "joint stack never exposes an unfinished transform and calibrated reports keep light order" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        let mode=alignment_option("--joint-field")?
+        assert mode is .JointField && report_method("joint-field")? is .JointField
+        assert alignment_key(mode)=="joint-field" && alignment_title("joint-field")=="Joint stars"
+        let stream=RunningMean {alignment:mode}
+        assert (try stream.add(joint_chart(0))) is .Err(.Unsupported)
+        let a=joint_chart(0)
+        let b=joint_chart(76)
+        let c=joint_chart(153)
+        let frames:Vec<Frame>=[a.clone(),b.clone(),c.clone()]
+        let r=Reduction {}
+        let turns=0u64
+        let last=0.0f32
+        while r.models.is_empty() {
+            assert r.output.data.is_empty() && turns<24
+            let amount=joint_progress(r.joint,3)
+            assert (turns==0 || amount>last) && amount<=1.0
+            last=amount
+            assert !reduction_step(mut r,frames,mode,"mean")?
+            turns+=1
+        }
+        assert turns>=10 && r.models.len()==3 && r.joint.g.catalogs.is_empty()
+        assert r.models[0].field.is_none() && r.models[1].filtered && r.models[2].filtered
+        while !reduction_step(mut r,frames,mode,"mean")? {}
+        assert (try stack(frames,mode,"drizzle")) is .Err(.Unsupported)
+        save("/dark.fit",blank(256,256,1),false)?
+        save("/pin.fit",a,false)?
+        save("/bridge.fit",b,false)?
+        save("/last.fit",c,false)?
+        add_exposures(mut s.review,["/dark.fit","/bridge.fit","/last.fit","/pin.fit"])?
+        s.review.rows[0].role="D"
+        s.review.current=2
+        s.review.reference=3
+        s.review.detail=true
+        s.review.cx=0.36
+        s.align=mode
+        s.mode=0
+        for corrected in [false,true] {
+            let path=if corrected { "/after.csv" } else { "/before.csv" }
+            begin_report(mut s,path,corrected)?
+            while s.job.active && s.job.report.next<3 { tick_stack(mut s) }
+            assert s.job.active && s.job.report.csv.is_empty() && progress(s.job).starts_with("Matching stars")
+            let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+            assert !s.job.active && !(std.sys.Fs.exists(path) ?? true) && s.frame.data==old
+            begin_report(mut s,path,corrected)?
+            while s.job.active { tick_stack(mut s) }
+            let result=std.sys.Fs.read_text(path) ?? ""
+            assert result.starts_with(JOINT_HEADER) && result.contains("\n3,linked,1,2,")
+            assert s.frame.data==old && s.review.reference==3 && s.review.current==2 && s.review.detail
+        }
+        assert (std.sys.Fs.read_text("/before.csv") ?? "1")==(std.sys.Fs.read_text("/after.csv") ?? "2")
+        begin_report(mut s,"/stale.csv")?
+        while s.job.active && s.job.report.next<3 { tick_stack(mut s) }
+        s.review.reference=1
+        while s.job.active { tick_stack(mut s) }
+        assert !(std.sys.Fs.exists("/stale.csv") ?? true)
+        s.review.reference=3
+        s.review.rows[2].included=false
+        integrate_selection(mut s)?
+        assert !s.job.active && s.review.notice.contains("3 lights")
+        s.review.rows[2].included=true
+        integrate_selection(mut s)?
+        assert s.job.active
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data==r.output.data && s.review.cx==0.36 && s.review.reference==3 && s.review.current==2
+    }
+}
+
+test "joint report failure retains raw or calibrated retry and locates the actual light" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        save("/zero.fit",blank(256,256,1),false)?
+        save("/empty.fit",blank(256,256,1),false)?
+        save("/pin.fit",joint_chart(0),false)?
+        save("/b.fit",joint_chart(76),false)?
+        save("/c.fit",joint_chart(153),false)?
+        add_exposures(mut s.review,["/zero.fit","/b.fit","/empty.fit","/c.fit","/pin.fit"])?
+        s.review.rows[0].role="D"
+        s.review.current=1
+        s.review.reference=4
+        s.review.detail=true
+        s.review.cy=0.625
+        s.align=.JointField
+        for corrected in [false,true] {
+            begin_report(mut s,"/retry.csv",corrected)?
+            while s.job.active { tick_stack(mut s) }
+            assert s.review.suspect is .Some(2) && s.review.notice.contains("Frame 3")
+            if corrected { assert retry_command(s.review) is .CalibratedReport }
+            else { assert retry_command(s.review) is .Report }
+            assert !(std.sys.Fs.exists("/retry.csv") ?? true)
+            assert s.review.current==1 && s.review.reference==4 && s.review.detail && s.review.cy==0.625 && s.frame.data==old
+        }
+        integrate_selection(mut s)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.review.suspect is .Some(2) && retry_command(s.review) is .Integrate
+        assert s.frame.data==old
+        edit_selection(mut s.review,.Include(2))
+        assert included_count(s.review)==3 && s.review.suspect.is_none()
+        begin_report(mut s,"/retry.csv",true)?
+        while s.job.active { tick_stack(mut s) }
+        assert (std.sys.Fs.read_text("/retry.csv") ?? "").contains("3,linked,1,2,")
+        assert s.frame.data==old && s.review.current==1 && s.review.reference==4
+    }
+}

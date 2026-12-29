@@ -237,6 +237,7 @@ priv fn guide_light(refs:Guides,src:Guides,mode:Alignment,index:u64) -> Transfor
 // A star match needs the geometry and sparse fallback as well as the
 // resolved centers. Discard the first detector plane once they are known.
 priv struct RegistrationReference {
+    joint:JointRun=JointRun {}
     w:u64=0
     h:u64=0
     planes:u64=0
@@ -273,4 +274,13 @@ priv fn register_next(mut r:RegistrationReference,move f:Frame,align:Alignment,k
         return Transform {}
     }
     reference_transform(r,f,k)?
+}
+
+priv fn collect_transform(mut r:RegistrationReference,mut models:Vec<Transform>,move f:Frame,align:Alignment,k:u64) fails {Problem} {
+    if align is .JointField {
+        if k!=r.joint.g.catalogs.len() || !models.is_empty() { fail .Mismatch }
+        collect_field(mut r.joint.g,f)?
+    } else {
+        models.push(register_next(mut r,move f,align,k)?)
+    }
 }

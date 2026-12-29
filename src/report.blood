@@ -13,6 +13,7 @@ priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.
     let first=s.review.reference
     let n=included_count(s.review)
     if s.job.active || n<2 || first>=s.review.rows.len() { fail .Empty }
+    if (s.align is .JointField) && n<3 { fail .Arguments }
     if !s.review.rows[first].included || s.review.rows[first].role!="L" { fail .Mismatch }
     if (s.align is .Off) || (s.align is .Track(_,_)) || (s.align is .Follow(_,_,_,_)) { fail .Arguments }
     let j=StackJob {active:true,mode:"Alignment report",lights:n,stream:RunningMean {alignment:s.align}}
@@ -31,7 +32,7 @@ priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.
     if corrected { configure_report(mut j,s.review.masters)? }
     s.review.scanning=false
     s.review.suspect=.None
-    s.review.retry_report=false
+    s.review.retry=.Stack
     s.job=move j
 }
 
@@ -64,6 +65,11 @@ priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {s
         return true
     }
     let k=j.report.next
+    if k==j.lights && (j.stream.alignment is .JointField) {
+        if !joint_report(mut j.report.reference.joint,mut j.report.csv)? { return false }
+        originals_match(j,r)?
+        return true
+    }
     if k>=j.order.len() || j.order[k]>=r.rows.len() { fail .Mismatch }
     let row=r.rows[j.order[k]]
     if row.path!=j.paths[k] || row.index!=j.indices[k] { fail .Mismatch }
@@ -72,7 +78,7 @@ priv fn report_step(mut j:StackJob,r:Review,stopped:() -> bool) -> bool needs {s
     prepare_light(mut f)?
     if stopped() { fail .Read }
     add_measurement(mut j,move f)?
-    if j.report.next<j.order.len() { return false }
+    if j.report.next<j.order.len() || (j.stream.alignment is .JointField) { return false }
     originals_match(j,r)?
     true
 }
@@ -88,7 +94,7 @@ priv fn configure_report(mut j:StackJob,methods:Vec<str>) fails {Problem} {
         else if c!=66 && c!=68 && c!=70 { fail .Arguments }
         if !fits_source(j.paths[i]) { j.tiled=false }
     }
-    if j.lights<2 { fail .Arguments }
+    if j.lights<2 || ((j.stream.alignment is .JointField) && j.lights<3) { fail .Arguments }
     j.masters=methods.clone()
     if j.tiled {
         j.disk.align=j.stream.alignment
@@ -97,6 +103,9 @@ priv fn configure_report(mut j:StackJob,methods:Vec<str>) fails {Problem} {
 }
 
 priv fn report_status(j:StackJob) -> str {
+    if (j.stream.alignment is .JointField) && j.report.next==j.lights && j.report.csv.is_empty() {
+        return joint_status(j.report.reference.joint,j.lights)
+    }
     if !j.roles.is_empty() {
         if j.tiled && j.disk.layouts.len()<j.paths.len() { return "Reading header ${j.disk.layouts.len()+1} of ${j.paths.len()}" }
         if j.report.guard.is_empty() || j.report.next==j.lights {
@@ -111,6 +120,9 @@ priv fn report_status(j:StackJob) -> str {
 }
 
 priv fn report_progress(j:StackJob) -> f32 {
+    if (j.stream.alignment is .JointField) && j.report.next>0 && j.report.csv.is_empty() {
+        return joint_progress(j.report.reference.joint,j.lights)
+    }
     if !j.roles.is_empty() {
         let total=j.paths.len().to_f32()
         if j.tiled && j.disk.layouts.len()<j.paths.len() { return j.disk.layouts.len().to_f32()/total }
@@ -127,6 +139,11 @@ priv fn report_progress(j:StackJob) -> f32 {
 priv fn add_measurement(mut j:StackJob,move f:Frame) fails {Problem} {
     let k=j.report.next
     let mode=j.stream.alignment
+    if mode is .JointField {
+        collect_field(mut j.report.reference.joint.g,f)?
+        j.report.next+=1
+        return
+    }
     if k==0 { j.report.csv="${registration_header(mode)}\n" }
     let row=measured_row(mut j.report.reference,move f,mode,k+1)?
     j.report.csv.push("$row\n")
@@ -152,6 +169,9 @@ priv fn corrected_report_step(mut j:StackJob,stopped:() -> bool) -> bool needs {
     }
     let k=j.report.next
     if k==j.lights {
+        if (j.stream.alignment is .JointField) && j.report.csv.is_empty() {
+            if !joint_report(mut j.report.reference.joint,mut j.report.csv)? { return false }
+        }
         let empty:Vec<FitsLayout>=[]
         let result=scan_inputs(mut j.report.scan,j.paths,"alignment",0,mut empty)?
         if result is .Some(stamp) {

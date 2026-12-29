@@ -299,6 +299,8 @@ dialog .primary{width:100%;padding:11px}
 .stacking #residuals{display:block}
 #residuals span{position:absolute;height:2px;transform-origin:0 50%;background:#ff8061;box-shadow:0 0 3px #000}
 #residuals span::before{content:"";position:absolute;left:-7px;top:-6px;width:12px;height:12px;border:1px solid #4df2dd;border-radius:50%;box-shadow:0 0 2px #000}
+#alignmentActions{display:flex;flex-wrap:wrap;gap:8px}
+#alignmentActions button{margin:0}
 #residualHint:empty{display:none}
 
 /* Keep the reference and the intended integration visible across workspaces. */

@@ -260,6 +260,48 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
   for(const opts of ['mean,shift','trim,subpixel','sum,track:0.25:-0.8','rejection,correlation','sigma,similarity','weighted,shift','weighted,track:0.25:-0.8','weighted,similarity']) {
     assert.deepEqual((await streamed(triple,opts,np)).bytes,(await run(triple,4,'',np,opts)).bytes,opts)
   }
+  // Three unsolved lights, with less than 45% horizontal overlap
+  // between the first and last. The middle light is the only bridge.
+  {
+    const n=256, area=n*n
+    function chain(offset,dark=false){
+      const samples=Buffer.alloc(area*4)
+      let seed=93851
+      const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
+      for(let y=0;y<area;y++)samples.writeFloatBE(dark?2:10+rand()/10,y*4)
+      if(!dark)for(let y=0;y<22;y++)for(let x=0;x<36;x++){
+        const px=x*12+4*(rand()-.5)-offset,py=y*12+4*(rand()-.5)
+        const peak=70+40*rand()
+        if(px<7||py<7||px>n-7||py>n-7)continue
+        for(let j=Math.floor(py)-4;j<=Math.floor(py)+4;j++)for(let i=Math.floor(px)-4;i<=Math.floor(px)+4;i++){
+          const index=4*(i+n*j)
+          samples.writeFloatBE(samples.readFloatBE(index)+peak*Math.exp(-((i-px)**2+(j-py)**2)/2.8),index)
+        }
+      }
+      return new Blob([fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:n,NAXIS2:n}),samples])
+    }
+    const group=[chain(0),chain(76),chain(153)]
+    const baseline=updates.length
+    const dark=chain(0,true)
+    for(const [images,roles] of [[group,''],[[dark,...group],',DLLL']]){
+      const opt='joint-field'+roles
+      const csv=await streamed(images,opt,area,images,8)
+      const packed=await execute(wasm,{files:images,symbol:'bm_run',argument:opt,a:8,b:0,header:8192,capacity:16384})
+      assert.deepEqual(csv.bytes,packed.bytes)
+      assert.match(new TextDecoder().decode(csv.bytes),/^3,linked,1,2,/m)
+      for(const method of ['mean','weighted','median']){
+        const settings=method+','+opt
+        const direct=await run(images,4,'',area,settings)
+        assert.deepEqual((await streamed(images,settings,area)).bytes,direct.bytes)
+      }
+    }
+    const messages=updates.slice(baseline)
+    for(const stage of ['Finding stars','Matching stars','Checking star identities','Fitting field distortion','Checking alignment','Stacking'])
+      assert.ok(messages.some(text=>text.startsWith(stage)),stage)
+    await assert.rejects(streamed(group.slice(0,2),'mean,joint-field',area))
+    await assert.rejects(streamed([group[0],dark,group[2]],'mean,joint-field',area),/registration=2/)
+    await assert.rejects(streamed([group[0],group[2],group[1]],'mean,joint-field',area,group),changed)
+  }
   // A deep, clipped group must yield within one ordinary range tile.
   // Keep the two outliers on opposite sides of its 63 tied samples.
   {

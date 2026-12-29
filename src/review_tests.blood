@@ -1746,3 +1746,45 @@ test "Review keeps the target, UTC night, filter, time and reads visible above s
     }
     assert duration_button(300.0)=="Keep 300 s lights" && duration_button(0.125)=="Keep 0.125 s lights"
 }
+
+test "Mac stack setup returns focus to alignment and keeps reports and combine visible" {
+    let controls=ui.key("root").child("stacking").child("settings").child("choices2")
+    let alignment=controls.child("alignment").child("input")
+    let method=controls.child("method").child("input")
+    let joint=controls.child("alignments").child("joint-field").child("input")
+    for w in [760.0f32,1170.0] {
+        let s=review_fixture()
+        s.page=1
+        s.align=.Shift
+        s.review=Review {current:1,reference:0,pane:2}
+        for i in 0..3 { s.review.rows.push(Exposure {path:"image_$i.fit"}) }
+        let scene=ui.Scene.open<Msg>(1536,w,590.0)
+        let sh=ui.FakeShell {}
+        let text=ui.OutlineText {advance:7.0}
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert scene.a11y.speak(alignment).contains("Alignment") && scene.a11y.speak(alignment).contains("Translation")
+        for select in [false,true] {
+            scene.input_with(mut s,.Activate {id:alignment},draw,change)
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert scene.eph.focus==controls.child("alignments").child("shift").child("input")
+            assert scene.a11y.speak(joint).contains("Joint stars")
+            if select { scene.input_with(mut s,.Activate {id:joint},draw,change) }
+            else { scene.input_with(mut s,.Key {key:.Escape},draw,change) }
+            let _=scene.step_with(s,mut sh,text,draw)
+            assert scene.eph.focus==alignment && (s.align is .JointField)==select
+            assert s.review.current==1 && s.review.reference==0 && included_count(s.review)==3
+        }
+        assert scene.a11y.speak(alignment).contains("Joint stars")
+        for id in [alignment,controls.child("vectors"),controls.child("report"),method] {
+            let .Some(box)=scene.rect_of(id) else { assert false; return }
+            assert box.h>=28.0 && box.y+box.h<=455.0 && box.x>=w-264.0 && box.x+box.w<=w
+        }
+        assert scene.a11y.speak(controls.child("vectors")).contains("pair")
+        scene.input_with(mut s,.Activate {id:method},draw,change)
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert s.review.choosing
+        scene.input_with(mut s,.Key {key:.Escape},draw,change)
+        let _=scene.step_with(s,mut sh,text,draw)
+        assert !s.review.choosing && scene.eph.focus==method
+    }
+}

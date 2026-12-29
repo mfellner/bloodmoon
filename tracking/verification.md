@@ -465,4 +465,8 @@ A second clean output directory reproduced all four statistical summaries byte f
 
 [Active sequence queue and failure tests](joint-sequences.md). Begin with the CLI geometry diagnostics, then integrate the same fit on all paths and test independent scenes. Retain every direct mode and earlier result. This is local work.
 
-The [joint CLI diagnostic and development audit](joint-sequences.md#development-audit--local-93g) passed the bridge, conflict, negative, eight-light RGB, two disconnected HST fields and independent dense comparisons. Local 93g passed `make mac-test web-test` with 304 tests and zero lint findings. The external gate failed 7/9 passed, two dither corner regressions. No publication. Next integrate sampling and recovery in all clients and resolve those external failures before acceptance.
+The [joint CLI diagnostic and development audit](joint-sequences.md#development-audit--local-93g) passed the bridge, conflict, negative, eight-light RGB, two disconnected HST fields and independent dense comparisons. Local 93g passed `make mac-test web-test` with 304 tests and zero lint findings. Seven of nine passed the external gate. Two dithers regressed at the corners. No publication. Next integrate sampling and recovery in all clients and resolve those external failures before acceptance.
+
+## Local 94 · Overlapping stacks
+
+[Sampling, corrected reports, restart, failure recovery and matched editor captures](joint-sequences.md#local-94--sampling-and-editor-integration) passed the integrated pilot. One rounding-step difference over 2,338,916 samples. Mac and web preserved all 16 photo regions. The focused AppKit probe checks real accessibility roles and actions. VoiceOver and device checks remain distinct and open. Keep both dither regressions open. Rebuild the lint-clean candidate and compare with the pilot before continuing the accuracy work. No push or CI.
