@@ -30,9 +30,11 @@ def digest(p):
         return hashlib.file_digest(f,'sha256').hexdigest()
 
 
-def trial(root,paths,flag,baseline=False,expected=None):
+def trial(root,paths,flag,baseline=False,expected=None,detector=False):
     with tempfile.TemporaryDirectory() as work:
         cmd=['/usr/bin/time','-l',root/'sample',*paths,'--headless-render','view.png','--frames','1000',flag]
+        if detector:
+            cmd.append('--detector')
         p=subprocess.run(cmd,cwd=work,capture_output=True,timeout=140,text=True)
         if p.returncode:
             print(p.stdout[-520:],p.stderr[:220])
@@ -67,11 +69,19 @@ def main():
     arg.add_argument('--cli',type=Path)
     arg.add_argument('--baseline',type=Path)
     arg.add_argument('--before-only',action='store_true')
+    arg.add_argument('--detector',action='store_true',help='Use two full-size bias controls as weighted stress inputs')
     arg.add_argument('--trials',type=int,default=1)
     args=arg.parse_args()
     if args.trials<1:
         arg.error('Use at least one trial')
-    paths=reader.verify(args.raw.resolve())[:2]
+    def selected():
+        if args.detector:
+            from large_calibration import controls
+            return controls(args.raw.resolve())
+        return reader.verify(args.raw.resolve())[:2]
+    paths=selected()
+    if args.detector and (args.baseline or args.before_only):
+        arg.error('Use the weighted driver for detector checks')
     with tempfile.TemporaryDirectory() as td:
         root=Path(td)
         if args.baseline or args.before_only:
@@ -82,13 +92,14 @@ def main():
             if args.cli is None:
                 arg.error('--cli is required for comparison')
             reference=root/'reference.fit'
-            subprocess.run([args.cli.resolve(),'stack','mean',reference,'--align',*paths],check=True)
+            command = ['weighted',reference] if args.detector else ['mean',reference,'--align']
+            subprocess.run([args.cli.resolve(),'stack',*command,*paths],check=True)
             expected=digest(reference)
             print('CLI',expected)
             for i in range(args.trials):
                 for flag in ['--compact','--default'][::1 if i%2==0 else -1]:
-                    trial(root/'new',paths,flag,expected=expected)
-    assert paths==reader.verify(args.raw.resolve())[:2]
+                    trial(root/'new',paths,flag,expected=expected,detector=args.detector)
+    assert paths==selected()
 
 
 if __name__=='__main__':

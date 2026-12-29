@@ -47,7 +47,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
     let output = tiled_output(layouts,aligned,mode,plan.roles,sky)?
     plan_tiles(mut plan,obs,layouts.len(),layouts[0].planes,aligned)?
     let plane = output.w*output.h
-    let size = tile_limit(layouts.len())
+    let size = std.num.min(plan.sampling_limit,tile_limit(layouts.len()))
     while plan.measuring || plan.building {
         let start = plan.cursor
         let n = std.num.min(size,plane-start%plane)

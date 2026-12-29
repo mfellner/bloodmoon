@@ -25,6 +25,7 @@ priv struct MasterTiles {
     methods: Vec<str> = ["median","median","median"]
     groups: Vec<Vec<u64>> = []
     means: Vec<f64> = []
+    sampling_limit:u64 = 131072
     measuring: bool = false
     cursor: u64 = 0
 }
@@ -69,6 +70,26 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
             }
         }
     }
+    // MAD sorts twice and medians above the 64-frame network limit
+    // use a full sort. Bound their comparisons per work turn. This does
+    // not change the physical tile size recorded in a checkpoint.
+    let sorted=0u64
+    for group in plan.groups {
+        let counts:Vec<u64>=[0,0,0]
+        for i in group {
+            match plan.roles.byte(i) {
+                66 => counts[0]+=1
+                68 => counts[1]+=1
+                70 => counts[2]+=1
+                _ => {}
+            }
+        }
+        for k in 0..3 {
+            if plan.methods[k]=="mad" { sorted+=2*counts[k] }
+            else if plan.methods[k]=="median" && counts[k]>64 { sorted+=counts[k] }
+        }
+    }
+    if sorted>0 { plan.sampling_limit=std.num.max(1,std.num.min(plan.sampling_limit,524288/sorted)) }
     plan.measuring = plan.roles.contains("F")
     if aligned {
         plan.building = true

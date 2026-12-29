@@ -81,3 +81,9 @@ On Mac, consecutive in-memory chunks of one phase can share one redraw. Check el
 ## Detector positions
 
 [Detector windows](detector-window.md) use the original stored array as the coordinate system. Signed, orthogonal steps in `BMGRID` compose exactly through crops, reflections and quarter turns. Calibration compares positions independently of celestial WCS and the two-pixel Bayer repeat. Ambiguous maps and sections invalidate the matching key. Unknown locations in both acquisitions cannot prove a common sensor position.
+
+### Work limits during calibrated FITS reduction
+
+Native reads of a registration or weighted light yield every 1,048,576 detector samples. Complete the detector frame before RGB conversion or global sky measurement. Use the same detector offset for the calibration map, including a split across a row or color plane. A partial read belongs to exactly one source. Weight accumulation yields between sources after 2,097,152 input samples, including resampling margins. Keep the sum, any per-pixel coverage and the next source index together.
+
+Each master group contributes its median input count above 64 and twice its MAD input count to a work estimate. For a nonzero estimate `m`, use at most `max(1, floor(524288/m))` pixels per turn, subject to the smaller ordinary tile and plane limits. The native checkpoint continues to identify a whole original tile. Partial values remain private until the complete tile is available. See [measurements and restart checks](large-calibration.md).

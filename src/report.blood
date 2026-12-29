@@ -166,7 +166,7 @@ priv fn corrected_report_step(mut j:StackJob,stopped:() -> bool) -> bool needs {
             correction_step(mut j.disk,j.paths,std.num.min(131072,tile_limit(j.paths.len())),stopped)?
             return false
         }
-        let light=corrected_light(j.disk,j.paths,k,stopped)?
+        let .Some(light)=corrected_light(mut j.disk,j.paths,k,stopped)? else { return false }
         add_measurement(mut j,move light)?
     } else {
         if j.frames.len()<j.paths.len() {

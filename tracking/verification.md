@@ -388,3 +388,9 @@ Base `54cdac9c`. [Frozen Sutherland protocol and development evidence](independe
 - Next finish hashing the full-frame non-validation controls. Reconfirm the complete role manifest and preserve the original split. Freeze the tested code and protocol before the one-shot reserved evaluation. Keep larger group latency, physical accessibility and distribution gates open.
 
 Integrated `c37eb2107f67dbaee2cb616b01bf36e9d0eeeab9` locally, preserving the three files on main. Four matched Mac pairs verified locally. On the same 72 inputs the [Siril comparison](independent-nights.md#compare-the-input-scale-before-timing) separated a direct compressed round trip from five pairs on a common scale. Next measure [large group and full detector turns](large-calibration.md). Keep the held-out lights sealed and complete the role and timing checks with the remaining full-size negative controls.
+
+## Local 82 · Interrupt large calibrated stacks
+
+Base `c37eb210`. [Timing, references and recovery](large-calibration.md). A 61.65 MP detector initially blocked two turns for 615 and 567 ms and a 129-bias MAD group reached 111 ms. After splitting work, the longest read was 22.01 ms and the longest MAD integration turn 15.73 ms. Five cases matched their earlier FITS bytes and independent NumPy samples. Two additional red tests caught a skipped cursor update and an invalid source switch. Both now pass.
+
+`make mac-test web-test` passed, 283 native tests including the new failures. The relocated bundle, outside-checkout command, Rice corruption controls, median comparisons, native worker cancel and retry, desktop Chrome and phone WebKit, reversed session relink, landscape and group recovery passed locally. No CI, deployment or installation change in this batch. The user's toolbar brief and iOS files stay separate. Next bound the CLI output allocation and finish the Sutherland development inventory before opening any held-out images.

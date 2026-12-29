@@ -1,0 +1,38 @@
+namespace bloodmoon
+
+// External driver of the real native, interruptible disk processing step.
+// Use the exact same entry point for the baseline and the candidate.
+priv fn stress(paths:[str],method:str,roles:str) needs {FilePublication,std.sys.Stdio,std.sys.Clock,std.sys.Fs} fails {Problem} {
+    let weights=method=="weighted"
+    let mode=if weights {"weighted"} else {"mean"}
+    let job=DiskStack {align:.Off}
+    if !weights { job.plan=MasterTiles {roles:roles.clone(),methods:[method.clone(),"median","median"]} }
+    let timer=std.time.Timer.start()
+    while true {
+        let phase=if job.layouts.len()<paths.len() { "Headers" }
+            else if job.output.w==0 { "Prepare" }
+            else if weights && job.survey.levels.len()<paths.len() {
+                if job.measuring.is_empty() { "Read" } else { "Survey" }
+            } else { "Integrate" }
+        let start=std.time.Timer.start()
+        let done=disk_turn(mut job,paths,mode,131072,{ => false })?
+        let dt=start.elapsed_ns()
+        print_line("$phase,$dt")?
+        if done { break }
+    }
+    print_line("Total,${timer.elapsed_ns()}")?
+    let save_time=std.time.Timer.start()
+    save("result.fit",job.output,false)?
+    print_line("Save,${save_time.elapsed_ns()}")?
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host} {
+        let args=std.os.args()
+        if (try stress(args[2..args.len()],args[0],args[1])) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}

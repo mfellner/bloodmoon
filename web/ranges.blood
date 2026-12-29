@@ -274,7 +274,7 @@ priv fn range_tile(mut s:RangeStack) {
     }
     // At most 4M float samples across the input slots of a tile.
     let slots=range_slots(s)
-    let budget=std.num.min(131072,4194304/slots)
+    let budget=std.num.min(s.plan.sampling_limit,4194304/slots)
     s.count=std.num.min(budget,plane-s.offset%plane)
     for _ in 0..slots { s.pieces.push([]) }
 }

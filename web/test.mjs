@@ -245,6 +245,30 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
   for(const opts of ['mean,shift','trim,subpixel','sum,track:0.25:-0.8','rejection,correlation','sigma,similarity','weighted,shift','weighted,track:0.25:-0.8','weighted,similarity']) {
     assert.deepEqual((await streamed(triple,opts,np)).bytes,(await run(triple,4,'',np,opts)).bytes,opts)
   }
+  // A deep, clipped group must yield within one ordinary range tile.
+  // Keep the two outliers on opposite sides of its 63 tied samples.
+  {
+    const center=calibration(3)
+    const group=[light,other,calibration(-200),...Array(63).fill(center),calibration(900)]
+    const expected=await streamed([light,other,center],'mean,off,LLB',np)
+    for(const method of ['median','mad']) {
+      const plan='mean,off,LL'+'B'.repeat(65)+','+method+':median:median'
+      const begin=updates.length
+      const result=await streamed(group,plan,np)
+      const steps=updates.slice(begin).filter(v=>v.startsWith('Stacking'))
+      assert.ok(new Set(steps).size>=(method==='mad'?3:2),steps)
+      assert.deepEqual(result.bytes,expected.bytes)
+      // The packed fallback accepts 32 files. Use the same distribution.
+      const packed=[...group.slice(0,30),group.at(-1)]
+      const subset=plan.replace('B'.repeat(65),'B'.repeat(29))
+      assert.deepEqual((await run(packed,4,'',np,subset)).bytes,expected.bytes)
+      const late=swap(center,4,altered(Buffer.from(await center.arrayBuffer()),center.size-1))
+      const changedGroup=group.slice()
+      changedGroup[3]=late
+      await assert.rejects(streamed(changedGroup,plan,np,group),changed)
+      assert.deepEqual((await streamed(group,plan,np)).bytes,expected.bytes)
+    }
+  }
   const digits=Buffer.from(await light.arrayBuffer())
   for(const turn of [3,4]){
     const late=swap(light,turn,altered(digits,6000))
