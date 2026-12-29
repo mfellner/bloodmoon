@@ -58,3 +58,19 @@ The 72 selected originals occupy 313,957,440 bytes. Astropy and NumPy matched al
 | Mac headless host, 760 × 590 and 1170 × 800 | Same central roster, pinned light 8, selected light 9, locked stretch, 4× detail, wrong flat recovery and reverse relink. Mean retry 7.857 and 7.982 s. Weighted retry 8.894 and 9.169 s. Weighted noise p95 56.92 and 56.93 ms. Worst phase cancellation 31.27 ms. |
 
 The uninterrupted, resumed, replayed, Mac and both web means match SHA-256 `bc125638805baab383774292f99307b8c1f504d525499fc4babaf7cc852af27e`. The pinned weighted Mac and CLI result is `2b5d36d814215f582f1b3b872d2d1b7593d5ede4f24a6eb558765bbbf2467475`. The 75 full-frame exclusions still require an end-to-end native pass. They exceed the 12 MP per-image web limit. No physical phone, live VoiceOver or complete held-out claim follows from these runs.
+
+### Compare the input scale before timing
+
+Siril 1.4.6 CLI and Blood Moon `c37eb210` on the same Apple silicon Mac. Same 23 development lights, 34 biases, ten darks and five flats. Siril used a private configuration, `setcpu 1` and `set32bits`. No alignment, rejection, input normalization or output normalization requested. Both scripts built median masters, added four bias levels to the matched dark and calibrated each light. Siril applied the four additions with `iadd`. Blood Moon read the count from the camera.
+
+- **Direct Rice input.** One warm-up style run on each application. Blood Moon 7.024 s, 78,364,672 peak bytes. Siril 6.080 s, 1,167,622,144 peak bytes. Siril linked the originals during conversion. Loading the first linked image and saving float FITS mapped 2,211–327,670 ADU to 0–1. Using the source extrema to invert that map and rounding recovered all counts. The saved header omitted those extrema. Direct Siril calibration yielded 0.49948–1.0, with no negative samples. These outputs do not have a common physical scale.
+- **Matched scale.** Prepare one identical float32 FITS copy per original divided by 524,288, an exact power of two greater than five times 65,535. Independently re-read and invert all copies before starting either timer. Preparation took 7.560 s and 1,660,331,520 bytes on this run. Exclude preparation from both timers. Exclude the first full run of each program. Alternate order for five further pairs with fresh work folders and command logs. Use wall time and maximum resident bytes from `/usr/bin/time -l`.
+
+| Scaled input | Seconds, median [range] | Peak bytes, median [range] | Result and work files, bytes |
+| --- | --- | --- | --- |
+| Blood Moon | 1.949 [1.903–1.981] | 78,528,512 [74,186,752–78,626,816] | 23,042,880 |
+| Siril | 4.244 [4.189–4.969] | 1,140,883,456 [1,140,850,688–1,140,932,608] | 761,008,976 |
+
+Work bytes exclude input links, copies, command logs and configuration. This is the size remaining at completion, not a peak disk trace. Both applications repeated their own pixels exactly. Multiplying the Blood Moon result by the common scale reproduced the raw ADU result exactly in all five pairs.
+
+Independent inspection of Siril's scaled intermediates found identical median masters and identical `D + 4B`. Inferred first-light flat normalization from nonzero numerator pixels was 32,488.6582 ADU versus the specified whole-frame mean of 32,079.7194 ADU, a ratio of 1.01274758. With the common scale undone the Siril final median absolute difference was 1.10307 ADU, p99 3.31433, maximum 4,224.08740. Taking a signed mean of Siril’s calibrated frames restored all 1,475 negative pixels. Ignoring exact zeros and clipping negative means to zero reproduced its final pixels exactly. The final stack differed from the signed mean at 3,129 pixels. These observations describe this script and dataset. Do not extrapolate to other settings or treat this as the full DSLR, narrowband and moving-object comparison.
