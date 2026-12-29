@@ -9,6 +9,7 @@ All measurements here used one Apple silicon Mac, Siril 1.4.6 arm64, matched inp
 | [M31 DSLR](m31.md#locked-before-opening-m31-images), 44 retained lights | 1975.250 / 122.628 | 411.697 / 4580.246 | 7149 / 22472 | 0.151 / 0.129 | 2.606 / 2.376 | 55.96 / 54.12 |
 | [M31 bounded projection](m31.md#bounded-projection-on-the-same-inputs), same files | 326.338 / 112.048 | 415.990 / 4579.967 | 7149 / 22472 | 0.151 / 0.129 | 2.606 / 2.376 | 55.96 / 54.12 |
 | [NGC 896 Hα](ngc896.md#h-alpha-held-out-result), 3 lights | 6.325 / 4.554 | 104.038 / 619.233 | 23.043 / 346.040 | 0.108 / 0.108 | 4.350 / 4.353 | 57.47 / 58.71 |
+| [Helix SII](helix.md#held-out-sii-result), 3 lights | 6.221 / 4.327 | 106.562 / 721.191 | 23.043 / 345.971 | 0.135 / 0.136 | 3.637 / 3.633 | 38.94 / 39.83 |
 | [Apophis kb82](apophis.md#matched-held-out-reductions), full signed series, diagnostic only | 0.682 / 0.995 | 40.7 / 1085.2 | 24.9 / 399.5 | 0.036 / 0.047 | 3.392 / 3.398 | 52.56 / 52.14 |
 | [2024 MK](2024-mk.md#supplemental-mk-result--bm-102-and-bm-128-through-bm-130), full tracked series, failed | refused / 2.203 | unavailable / 469.271 | unavailable / 888.997 | unavailable / 2.202 | unavailable / 3.103 | unavailable / 6.14 |
 
@@ -21,6 +22,8 @@ Retain [all 63,078,912 signed comparisons](m31-reconstruction.json). Fifteen sam
 ## Narrowband · BM-062
 
 One warm-up and five pairs each for [OIII development](ngc896.md#development-oiii-comparison) and [Hα validation](ngc896.md#h-alpha-validation-lock) from matched calibrations. Hα at `335eb3e` preserved 7,066 negatives, with two registered samples differing from the reference by one step. 268 independent pairs but only two non-reference lights. Magnitude RMS 0.00932 / 0.00943 mag and bias −0.395% / −0.376%. Sky scatter 5.213 / 5.189 ADU. Paired SNR ratio 0.978 [0.960, 0.998] fails. Retain the OIII separation failure. Both are closed to further tuning. The Hα interrupted retries matched and [both Mac windows and both browser classes](ngc896.md#h-alpha-session-and-compact-mac-recovery) reproduced the CLI result. [61 MP](large-web.md#61-mp-mac-handoff) is a separate unaligned test.
+
+The [independent Helix SII acquisition](helix.md#held-out-sii-result) had 51 matched exposures. One warm-up and five pairs on `335eb3e` with two CLI launches versus one scripted Siril invocation. No interventions during timing. All 89 positions clear of guides. Paired FWHM ratio 1.00073 and SNR 0.97567 [0.95966, 1.00086]. SNR is lower, narrowly within the original uncertainty test. Aperture bias −0.795% versus −0.775%, magnitude RMS 0.01430 versus 0.01362, sky scatter 0.38477 versus 0.38829 ADU. Blood Moon preserved 6,427 negative samples and used less memory and storage, taking 1.894 s longer. Both [interruption and retry paths](helix.md#interrupted-reductions) reproduced the warm outputs. [Browser and native checks](helix.md#editor-replay) apply to the windowed SII observation. See the separate [full H-alpha detector](large-web.md) for the large-file checks.
 
 ## Moving target · BM-102
 

@@ -962,3 +962,7 @@ Jobs 11974–12004 and 12189. The [complete raw orientation series](holomon.md#t
 ### BM-062 · held-out mono comparison and replay
 
 Jobs 11905, 12208, 12216, 12231, 12234, 12241, 12242, 12245, 12254 and 12264–12267. [Helix results](helix.md#held-out-sii-result) at `335eb3e`. All embedded checks, 293,760,000 detector samples, 89 independent positions and 36 matched stars. SNR interval narrowly includes one, with a lower point estimate. Median peak RSS 106.562 versus 721.191 MB. Slower by 1.894 s including reopen. Interrupted and retried results matched. [Both web engines and both Mac sizes](helix.md#editor-replay) at `fbdef8b` reconstructed the same registered master. Preserve the timestamp precision difference, the NGC 896 failures and [the separate large-camera result](large-web.md). No tuning or replacement inputs.
+
+### BM-062 · decision
+
+[Helix and the large camera](helix.md#bm-062-decision) cover the registered mono workflow and separate full-frame H-alpha browser check. Registered measurements apply to the SII camera window only. **116/131, 15 open, 0/4 final checks.** Next finish interrupted DSLR replay on the matched-width build and the complete 210-file Sutherland checks. Keep the Didymos reserve closed until its development receipt is frozen.
