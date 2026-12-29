@@ -99,3 +99,7 @@ A [regional correction](many-nights.md) identifies an exact calibration group, a
 ## FITS summaries
 
 `info` and `header` follow the [same FITS validation and input probe](inspection.md) as the image reader. For `info` the first pass accumulates a float64 sum in sample order and finds the float32 limits. The second uses a 65,536-bin histogram and float64 squared deviations from that mean. Population sigma divides by the full plane length. A bin index is rounded to the nearest integer after scaling the sample between the limits. The reported approximate median uses the first cumulative count greater than the integer half-length. The region boundary never resets a running statistic. A constant plane keeps its exact level.
+
+## Relative star patterns · 29 December 2026
+
+[Star patterns](unsolved-fields.md) estimates a reference-to-light map from the mono or green plane. No sky metadata enters the estimate. Both field modes use the same per-star fit checks and cubic interpolation in zero-based detector coordinates. The first light owns the output grid. Propagating the second light's plate onto a reference without coordinates would be incorrect. The disk keys `star-field/cubic64` and `field/cubic64` keep restarts separate. Saved lists store the alignment name and recompute the model from linked files. The check RMS on the preview describes up to 60 stars. The CSV includes the full check set. Neither is an external accuracy estimate.

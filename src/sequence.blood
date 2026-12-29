@@ -143,7 +143,11 @@ priv fn reduce(mut values: Vec<f32>, mode: str) -> f32 {
 }
 
 @derive(Copy)
-pub enum Alignment { Off, Shift, Subpixel, Similarity, Field, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64) }
+pub enum Alignment { Off, Shift, Subpixel, Similarity, Field, StarField, Correlation, Track(f64,f64), Follow(f64,f64,f64,f64) }
+
+priv fn field_alignment(mode:Alignment) -> bool {
+    (mode is .Field) || (mode is .StarField)
+}
 
 pub fn motion(raw: str) -> Alignment fails { Problem } {
     let parts = raw.split(",")
@@ -196,7 +200,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         if !modes.contains(mode) && !compose { fail .Arguments }
         if compose && (spec.len() > 2 || (align is .Track(_,_)) || (align is .Follow(_,_,_,_))) { fail .Arguments }
         if compose { r.order = std.text.upper(spec[0]) }
-        if mode == "drizzle" && (align is .Field) { fail .Unsupported }
+        if mode == "drizzle" && field_alignment(align) { fail .Unsupported }
         if mode == "drizzle" && w*h > 3000000 { fail .Size }
         if uses_guides(align) { r.refs = guides(frames[0]) }
         if align is .Off { collect_grid(mut r.grid,frames[0]) }
@@ -210,7 +214,7 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
             .Track(_,_) | .Follow(_,_,_,_) => tile_transform(frames[0],frames[i],align,i)?
             .Off => Transform {}
             .Correlation => correlate(frames[0],frames[i])?
-            .Field => star_model(frames[0],frames[i],align)?
+            .Field | .StarField => star_model(frames[0],frames[i],align,i+1)?
             .Shift | .Subpixel | .Similarity => guide_light(r.refs,guides(frames[i]),align,i+1)?
         }
         if align is .Off { collect_grid(mut r.grid,frames[i]) }

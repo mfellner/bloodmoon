@@ -141,10 +141,9 @@ priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {
         let tiled = tiled_inputs(data,parts[0],align,move plan)?
         if tiled is .Some(f) { return f }
     }
-    let incremental = multiple && (options == "mean,off" || options == "mean,shift" || options == "mean,subpixel" || options == "mean,similarity" || options == "mean,field" || options == "mean,correlation")
-    stream.alignment = match options {
-        "mean,shift" => .Shift,"mean,subpixel" => .Subpixel,"mean,correlation" => .Correlation,"mean,similarity" => .Similarity,"mean,field" => .Field,_ => .Off
-    }
+    let incremental = multiple && parts.len()==2 && parts[0]=="mean" &&
+        !(align is .Track(_,_)) && !(align is .Follow(_,_,_,_))
+    stream.alignment=align
     while pos < data.len() {
         if pos+4 > data.len() || frames.len()+stream.count >= 32 { fail .Size }
         let size = std.bytes.load_u32_le(data,pos).to_u64()

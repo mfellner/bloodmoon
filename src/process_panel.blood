@@ -1,9 +1,9 @@
 namespace bloodmoon
 
 // One consistent hit area for a checkbox or radio choice, including the label.
-priv fn choice_row(mut v: ui.View<Msg>, key: str, name: str, msg: Msg, on: bool, radio: bool) {
+priv fn choice_row(mut v: ui.View<Msg>, key: str, name: str, msg: Msg, on: bool, radio: bool, height:f32=27.0) {
     let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)) })
-    v.stack(key,ui.Box { h: .Fixed(27.0), style: st }) { v =>
+    v.stack(key,ui.Box { h: .Fixed(height), style: st }) { v =>
         hit_target(mut v,name,msg)
         if radio { describe_choice(mut v,on) } else { v.describe_switch(on) }
         v.row("art",ui.Box { h: .Fill, align: .Center, gap: 8.0 }) { v =>

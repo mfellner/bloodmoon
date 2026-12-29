@@ -293,5 +293,5 @@ priv fn tile_transform(ref: Frame, f: Frame, align: Alignment, k: u64) -> Transf
         if !compatible(ref,f) { fail .Mismatch }
         return guide_light(guides(ref),guides(f),align,k+1)?
     }
-    star_model(ref,f,align)?
+    star_model(ref,f,align,k+1)?
 }

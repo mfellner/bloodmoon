@@ -113,7 +113,7 @@ priv fn read_session(text: str, keys: Vec<str>) -> Option<Session> {
     let n = keys.len()
     if (rows.len()<3 || rows.len()>5) || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
     let h = rows[0]
-    let aligns: Vec<str> = ["off","shift","similarity","subpixel","correlation","field"]
+    let aligns: Vec<str> = ["off","shift","similarity","subpixel","correlation","field","star-field"]
     let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle","sho","hoo","rgb"]
     let legacy = rows.len()==3 && h[0]=="Blood Moon 1"
     let verified=rows.len()==5 && h[0]=="Blood Moon 3"
@@ -220,7 +220,7 @@ pub fn alignment_title(align: str) -> str {
     match align {
         "off" => "No alignment", "shift" => "Translation", "subpixel" => "Subpixel",
         "correlation" => "Field correlation", "similarity" => "Rotation + scale",
-        "field" => "Solved field", "track" => "Moving target", _ => align.clone()
+        "field" => "Solved field", "star-field" => "Star patterns", "track" => "Moving target", _ => align.clone()
     }
 }
 

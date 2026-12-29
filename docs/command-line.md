@@ -212,7 +212,7 @@ bloodmoon registration similarity --roles=DLLF --masters=median:median:median:ni
 bloodmoon calibrate DLLF mean master.fit --masters=median:median:median:night --similarity dark.fit ref.fit light.fit flat.fit
 ```
 
-Choose a fresh CSV name. The shell opens it before the command starts. The CLI writes the report only after checking all selected bytes again. Each light has one row. Missing or rotated matches remain visible in the report so you can inspect them before committing to a stack. Use `shift`, `subpixel`, `similarity`, `correlation` or `field`. For `pairs` use the original or separately calibrated lights.
+Choose a fresh CSV name. The shell opens it before the command starts. The CLI writes the report only after checking all selected bytes again. Each light has one row. Missing or rotated matches remain visible in the report so you can inspect them before committing to a stack. Use `shift`, `subpixel`, `similarity`, `correlation`, `field` or `star-field`. For `pairs` and `star-pairs` use the original or separately calibrated lights.
 
 For exposures on both sides of a meridian flip use `--similarity`. A `rotation` row means the star positions disagree with a simple shift. Inspect a frame reported as `unmatched` before changing your input list. Failed integration reports the one-based light number in processing order, with the reference first. Calibration exposures do not count toward that number. The command leaves the destination untouched. To inspect the candidate stars in zero-based coordinates, run `bloodmoon stars light02.fit --guides`. A `sparse` profile can include unresolved detector artifacts.
 
@@ -228,6 +228,17 @@ bloodmoon registration star-pairs reference.fit light02.fit light03.fit > stars.
 ```
 
 The first report maps zero-based reference pixel centers onto each light. The second reports the measured pairs and signed errors. The model needs at least 32 distinct pairs distributed across the overlap. Every fourth pair checks the fit. Compare the check RMS in pixels and look at the errors near the edges. An `unmatched` row means the stars could not establish a reliable mapping. Inspect for saturation, repeating sensor patterns and limited overlap. Try another reference with more shared stars. This report does not determine celestial coordinates or write a plate solution.
+
+Choose **Star patterns** in either editor or pass `--star-field` when stacking. These commands create separate outputs. For the last two, supply a matching dark.
+
+```sh
+bloodmoon stack mean aligned.fit --star-field reference.fit light02.fit
+bloodmoon resume mean night.bmresume restarted.fit --star-field reference.fit light02.fit
+bloodmoon registration star-field --roles=LLD reference.fit light02.fit dark.fit > corrected.csv
+bloodmoon calibrate LLD mean master.fit --star-field reference.fit light02.fit dark.fit
+```
+
+The reference sets the output grid. Only its existing sky coordinates can carry over. A new light needs a good match to that reference even if it matches another light. Cubic resampling preserves floating-point values and can produce negative lobes near sharp edges. This mode does not support Drizzle. Keep a separate checkpoint if you change the alignment method. Changing a calibration frame or estimator can change the matches.
 
 ### Check distortion between solved exposures
 

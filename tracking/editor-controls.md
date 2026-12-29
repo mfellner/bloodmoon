@@ -114,3 +114,9 @@ Compare the [matched native views and browser test](weighted-nights.md#repeat-lo
 ## Further field review · Sutherland
 
 In the real 112-file review both Mac inspectors showed `WISE J151344.9-591600 · Night 2…` and hid the observing date, filter, exposure and five reads. The compact settings ended flush against the fixed summary. The regression checked each visible field and the footer gap at both sizes. Wrap between complete fields using the actual font width. Separate the action area from the scroller and use `300 s` instead of `300.0 s` without changing the saved value or truncating fractional exposure times. Repeat matched Frames and Quality renders on frame 9 with the same zoom, target and calibration selection. Check the browser label in the [same development sequence](independent-nights.md).
+
+## Star patterns · Local 87
+
+Acceptance remains the three-pass review. In Setup, the eighth alignment choice left Hide residuals clipped at 760 × 590. Group the choices at 28 points per row with 1 point between. Compare the solved and unsolved versions of the same WFC3/IR exposures, both with and without the overlay. A blank candidate must preserve the pin, last result and zoom. See [measurements and commands](unsolved-fields.md#development-and-recovery).
+
+The WebKit phone pickers measured 23 px high despite a CSS minimum of 44 px. Report and residuals buttons were 35 px. Keep native selects with a separate disclosure mark, wrap them into one column when two values cannot fit and measure each actual box. On 320 × 568, 390 × 844, 844 × 390 and 568 × 272 the active controls measured 44 px high. The narrowest picker was 142 px wide. Desktop Chrome at 1440 × 900 and 760 × 590 also kept both values visible without page overflow. These are emulated layouts and a headless Mac view.

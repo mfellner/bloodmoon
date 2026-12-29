@@ -152,13 +152,16 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 }
             } else {
                 section(mut v,"registration","ALIGNMENT")
-                choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true)
-                choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true)
-                choice_row(mut v,"correlation","Field correlation",.Review(.Align(.Correlation)),s.align is .Correlation,true)
-                choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true)
-                choice_row(mut v,"field","Solved field",.Review(.Align(.Field)),s.align is .Field,true)
-                choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true)
-                choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true)
+                v.col("alignments",ui.Box {h:.Hug,gap:1.0}) { v =>
+                    choice_row(mut v,"shift","Translation",.Review(.Align(.Shift)),s.align is .Shift,true,28.0)
+                    choice_row(mut v,"subpixel","Subpixel",.Review(.Align(.Subpixel)),s.align is .Subpixel,true,28.0)
+                    choice_row(mut v,"correlation","Field correlation",.Review(.Align(.Correlation)),s.align is .Correlation,true,28.0)
+                    choice_row(mut v,"similarity","Rotation + scale",.Review(.Align(.Similarity)),s.align is .Similarity,true,28.0)
+                    choice_row(mut v,"starField","Star patterns",.Review(.Align(.StarField)),s.align is .StarField,true,28.0)
+                    choice_row(mut v,"field","Solved field",.Review(.Align(.Field)),s.align is .Field,true,28.0)
+                    choice_row(mut v,"off","No alignment",.Review(.Align(.Off)),s.align is .Off,true,28.0)
+                    choice_row(mut v,"track","Moving target",.Review(.Align(.Track(0.0,0.0))),s.align is .Track(_,_),true,28.0)
+                }
                 if s.align is .Track(_,_) {
                     label(mut v,"rateTitle","Shift per light · X,Y",11.0,MUTED,ui.FACE_MEDIUM)
                     field(mut v,"Motion X,Y",s.review.motion,4)
@@ -172,6 +175,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     .Shift => "Match stars shifted between frames."
                     .Correlation => "Faint fields · shifts up to 64 px."
                     .Similarity => "Match stars in a rotating field."
+                    .StarField => "32+ shared stars · no plate needed."
                     .Field => "Use TAN or SIP · 32+ star pairs."
                     .Off => "For aligned frames or star trails."
                 }
@@ -179,7 +183,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 if count > 1 && !(s.align is .Off) && !(s.align is .Track(_,_)) {
                     button(mut v,"vectors",if s.review.vectors { "Hide residuals" } else { "Show residuals" },.Review(.Vectors),s.review.vectors)
                     if s.review.vectors {
-                        label(mut v,"legend",if s.align is .Field { "Mint rings · check stars" } else { "Mint rings · matched stars" },11.0,MUTED,ui.FACE_MEDIUM)
+                        label(mut v,"legend",if field_alignment(s.align) { "Mint rings · check stars" } else { "Mint rings · matched stars" },11.0,MUTED,ui.FACE_MEDIUM)
                         label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
                     }
                     let masters=for row in s.review.rows { if row.included && row.role!="L" { break true } } else { false }

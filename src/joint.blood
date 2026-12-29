@@ -218,7 +218,7 @@ priv fn field_plate(f:Frame) -> Frame fails { Problem } {
     Frame {w:f.w,h:f.h,planes:f.planes,data:[],cards:reorient_sky(f,"crop",0,0,f.w,f.h)?}
 }
 
-priv fn field_pairs(ref:Frame,f:Frame,stars_only:bool=false) -> Vec<FieldPair> fails { Problem } {
+priv fn field_pairs(ref:Frame,f:Frame,stars_only:bool=false,light:u64=0) -> Vec<FieldPair> fails { Problem } {
     if !compatible(ref,f) { fail .Mismatch }
     if ref.w<24 || ref.h<24 { fail .NoStars }
     if (f.planes!=1 && f.planes!=3) || f.data.len()!=f.planes*f.w*f.h || ref.data.len()!=f.data.len() { fail .Size }
@@ -228,7 +228,7 @@ priv fn field_pairs(ref:Frame,f:Frame,stars_only:bool=false) -> Vec<FieldPair> f
     let second=stats(f.data[base..base+n])
     let peaks=field_peaks(ref,base,first.median+2.5*first.sigma.to_f32())
     let level=second.median+1.5*second.sigma.to_f32()
-    let seed=field_seed(ref,f,base,peaks,second.median+2.5*second.sigma.to_f32(),stars_only)?
+    let seed=field_seed(ref,f,base,peaks,second.median+2.5*second.sigma.to_f32(),stars_only,light)?
     let pairs:Vec<FieldPair>=[]
     let eligible:u64=0
     for cell in 0..100 {
@@ -252,8 +252,8 @@ priv fn field_pairs(ref:Frame,f:Frame,stars_only:bool=false) -> Vec<FieldPair> f
             taken+=1
         }
     }
-    if pairs.len()<32 || 3*pairs.len()<eligible { fail .NoStars }
-    if stars_only && (repetitive_field(pairs,true) || repetitive_field(pairs,false)) { fail .NoStars }
+    if pairs.len()<32 || 3*pairs.len()<eligible { fail failed_field(light) }
+    if stars_only && (repetitive_field(pairs,true) || repetitive_field(pairs,false)) { fail failed_field(light) }
     pairs
 }
 

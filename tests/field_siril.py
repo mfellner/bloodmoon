@@ -53,7 +53,7 @@ def one(cli,siril,pair,folder,reverse,mode):
     (folder/'local.cfg').touch()
     script=SCRIPT if mode=='sip' else SCRIPT.replace(' -disto=image','')
     (folder/'compare.ssf').write_text(script)
-    ours=[cli,'stack','mean','blood.fit','--field',*paths]
+    ours=[cli,'stack','mean','blood.fit','--star-field' if mode=='stars' else '--field',*paths]
     theirs=[siril,'-d',folder,'-i',folder/'local.cfg','-s',folder/'compare.ssf']
     result={}
     for name in (['siril','blood'] if reverse else ['blood','siril']):
@@ -98,26 +98,35 @@ def independent_wcs(a,b):
     return out
 
 
-def evaluate(cli,root,a,b,folder,matched):
+def evaluate(cli,root,a,b,folder,matched,stars=False):
     images=[root/key/'input.fit' for key in (a,b)]
-    rows,_,_=field.table(cli,'pairs',*images)
+    rows,_,_=field.table(cli,'star-pairs' if stars else 'pairs',*images)
     xy,uv=[np.array([[float(r[k]) for k in cols] for r in rows]) for cols in [('x','y'),('u','v')]]
-    points,q=field.validation_points(root/a,root/b,xy,uv)
-    origin=WCS(fits.getheader(images[0]))
+    points,q=field_stack.external_points(root,a,b,xy,uv,stars)
+    solved=[root/key/'solved.fit' for key in (a,b)] if stars else images
+    if stars:
+        for copy,original in zip(images,solved):
+            assert not WCS(fits.getheader(copy)).has_celestial
+            np.testing.assert_array_equal(fits.getdata(copy),fits.getdata(original))
+    origin=WCS(fits.getheader(solved[0]))
     blood=fits.getdata(folder/'blood.fit')
-    control=independent_wcs(*images)
+    control=independent_wcs(*solved)
     arrays={'blood':(blood,points),'wcslib':(control,points)}
     if matched:
         raw,h=fits.getdata(folder/'average.fit',header=True)
-        s=WCS(h)
-        coords=s.all_world2pix(origin.all_pix2world(points,0),0)
-        arrays['siril_wcs']=(raw.astype(float)*65535,coords)
+        if stars:
+            # With no supplied plate, evaluate on the fixed reference grid.
+            assert not WCS(h).has_celestial
+        else:
+            s=WCS(h)
+            coords=s.all_world2pix(origin.all_pix2world(points,0),0)
+            arrays['siril_wcs']=(raw.astype(float)*65535,coords)
+            print('Predicted coordinate shift median',float(np.median(np.linalg.norm(coords-points,axis=1))))
         arrays['siril_pixel']=(raw.astype(float)*65535,points)
         native=fits.getdata(images[0]).astype(float)
         exported=fits.getdata(folder/'r_field_00001.fit').astype(float)*65535
         delta=np.abs(native-exported)
-        print('Reference p99.9 sample difference',float(np.percentile(delta,99.9)),
-              'predicted coordinate shift median',float(np.median(np.linalg.norm(coords-points,axis=1))))
+        print('Reference p99.9 sample difference',float(np.percentile(delta,99.9)))
     inside=lambda x:(x.min(axis=1)>16)&(x.max(axis=1)<997)
     mask=inside(q)
     for _,pos in arrays.values():
@@ -126,14 +135,19 @@ def evaluate(cli,root,a,b,folder,matched):
     data={name:field_stack.stars(array,pos[mask]) for name,(array,pos) in arrays.items()}
     f,g=[field_stack.stars(fits.getdata(path),pos[mask])[0] for path,pos in zip(images,[points,q])]
     valid=(f>0)&(g>0)
+    assert valid.sum()>=100
     widths={key:field_stack.widths(values[3]) for key,values in data.items()}
+    draw=np.random.default_rng(42).integers(valid.sum(),size=(2000,valid.sum()))
     result={}
     for name,(flux,snr,sky,_) in data.items():
         # Keep a reference comparison even when an external engine has
         # too few usable widths. Never report widths below the threshold.
         both=np.isfinite(widths[name])&np.isfinite(widths['blood'])
         paired=int(both.sum())
+        diff=(data['blood'][1]-snr)[valid]
+        ci=np.percentile(np.median(diff[draw],axis=1),[2.5,97.5])
         result[name]=dict(stars=int(valid.sum()),nwidth=paired,
+                          blood_snr_gain_95=np.round(ci,3).tolist(),
                           flux=round(float(np.median((2*flux/(f+g))[valid])),6),
                           snr=round(float(np.median(snr[valid])),3),
                           scatter=round(float(np.median(sky[valid])),4),
@@ -151,12 +165,12 @@ def main():
     for key in ('cli','siril','observations','work'):
         arg.add_argument(key,type=Path)
     arg.add_argument('--split',choices=['development','validation'],required=True)
-    arg.add_argument('--mode',choices=['sip','plain'],required=True)
+    arg.add_argument('--mode',choices=['sip','plain','stars'],required=True)
     arg.add_argument('--trials',type=int,default=5)
     arg.add_argument('--evaluate-only',action='store_true')
     args=arg.parse_args()
     cli,siril=(v.resolve(strict=True) for v in [args.cli,args.siril])
-    root=args.observations.resolve()/args.split
+    root=args.observations.resolve() if args.mode=='stars' else args.observations.resolve()/args.split
     folder=args.work.resolve()/args.split
     if not args.evaluate_only:
         folder.mkdir(parents=True)
@@ -182,7 +196,7 @@ def main():
         assert all(t['blood']['success'] for t in trials)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore',FITSFixedWarning)
-            metrics=evaluate(cli,root,a,b,target/'0',trials[0]['siril']['success'])
+            metrics=evaluate(cli,root,a,b,target/'0',trials[0]['siril']['success'],args.mode=='stars')
         (target/'statistics.json').write_text(json.dumps(metrics))
         print(metrics,flush=True)
         if not trials[0]['siril']['success'] or any(row['fwhm'] is None for row in metrics.values()):

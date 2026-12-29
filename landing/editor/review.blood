@@ -97,6 +97,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
         if band_warning(s.method,bands) is .Some(message) { run.message=message.clone(); return run }
     }
     if s.method == "drizzle" && !run.files.is_empty() {
+        if s.align == "star-field" { run.message = "For star fields choose Mean or another method instead of Drizzle."; return run }
         if s.align == "field" { run.message = "For solved fields choose a method other than Drizzle."; return run }
         let m = run.files[0].meta
         if m[0]*m[1] > 3000000.0 { run.message = "Drizzle supports inputs up to 3 MP."; return run }
@@ -160,8 +161,9 @@ pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
         if light!=number { continue }
         let row=s.position(f.id)+1
         s.failed_id=f.id.clone()
-        s.text("stackError","Couldn’t align ${f.name}. ${parts[1]}")
-        s.status("Frame $row · ${parts[1]}",true)
+        let hint=if s.align=="star-field" { "Check for 32 shared stars or choose another reference." } else { parts[1].clone() }
+        s.text("stackError","Couldn’t align ${f.name}. $hint")
+        s.status("Frame $row · $hint",true)
         s.text("inspectFailure","Review frame $row")
         s.flag("inspectFailure","hidden",false)
         s.text("integrate","Retry")
@@ -306,6 +308,7 @@ pub fn Editor.recap(mut s: Editor) {
         "shift" => "Translation corrects small shifts between shots."
         "correlation" => "Match field brightness for shifts up to 64 pixels. Check the alignment report."
         "similarity" => "Rotation + scale matches a rotating star field."
+        "star-field" => "Correct distortion using 32 or more shared stars. No plate solution needed."
         "field" => "Correct distortion using 32 or more star pairs. Each light needs accurate TAN or TAN-SIP coordinates."
         _ => "Use matching pixel positions for aligned shots or trails."
     }

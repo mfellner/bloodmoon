@@ -1,4 +1,4 @@
-"""Reproduce the solved-field mean with NumPy and measure stars excluded from all fits."""
+"""Reproduce a field mean with NumPy and measure stars excluded from all fits."""
 import argparse
 from pathlib import Path
 import re
@@ -106,22 +106,36 @@ def compare(img,affine,a,b,points,q):
     return abs(flux-1)<=.01 and ci[1]>=0 and both.sum()>=50
 
 
-def stack(cli,root,out,a,b,extra):
+def external_points(root,a,b,xy,uv,stars):
+    points,q=field.validation_points(root/a,root/b,xy,uv)
+    if stars:
+        from star_field import seed_exclusions
+        from scipy.spatial import cKDTree
+        ap,bp=seed_exclusions(root/a),seed_exclusions(root/b)
+        use=(cKDTree(ap).query(points)[0]>5.2)&(cKDTree(bp).query(q)[0]>5.2)
+        points,q=points[use],q[use]
+        assert len(points)>=250
+    return points,q
+
+
+def stack(cli,root,out,a,b,extra,stars=False):
+    method='star-field' if stars else 'field'
+    flag='--'+method
     files=(root/a/'input.fit',root/b/'input.fit')
     pre=[omega.sha(p) for p in files]
     raw=[fits.getdata(p) for p in files]
-    rows,_,_=field.table(cli,'field',*files)
+    rows,_,_=field.table(cli,method,*files)
     r=rows[1]
     coeff=np.array([[float(r[k+suffix]) for k in 'uv'] for suffix in ('0','x','y','xx','xy','yy')])
-    matches,_,_=field.table(cli,'pairs',*files)
+    matches,_,_=field.table(cli,'star-pairs' if stars else 'pairs',*files)
     xy,uv=[np.array([[float(row[k]) for k in cols] for row in matches])
            for cols in [('x','y'),('u','v')]]
     train=np.array([row['role']=='fit' for row in matches])
     linear=np.zeros((6,2))
     linear[:3]=np.linalg.lstsq(field.design(xy[train])[:,:3],uv[train],rcond=None)[0]
-    points,q=field.validation_points(root/a,root/b,xy,uv)
+    points,q=external_points(root,a,b,xy,uv,stars)
     product=out/(a+'-'+b+'.fit')
-    elapsed,rss=run(cli,'stack','mean',product,'--field',*files)
+    elapsed,rss=run(cli,'stack','mean',product,flag,*files)
     predicted,valid=independent(*raw,coeff)
     actual,h=fits.getdata(product,header=True)
     np.testing.assert_array_equal(actual[~valid],raw[0][~valid])
@@ -133,32 +147,88 @@ def stack(cli,root,out,a,b,extra):
         result=WCS(h)
         grid=field.design(points)[:,1:3]
         np.testing.assert_allclose(ref.all_pix2world(grid,0),result.all_pix2world(grid,0),atol=1e-10,rtol=0)
+    if stars:
+        assert not any(key.startswith(('CTYPE','CRVAL','CRPIX','CD1_','CD2_')) for key in h)
     if extra:
         cp=out/'field.bmresume'
         for i in [1,2]:
             target=out/f'replay{i}.fit'
-            run(cli,'resume','mean',cp,target,'--field',*files)
+            run(cli,'resume','mean',cp,target,flag,*files)
             assert omega.sha(product)==omega.sha(target)
         failed=out/'unsafe.fit'
         run(cli,'resume','mean',cp,failed,'--align',*files,ok=False)
         assert not failed.exists()
-        for bad in ['blank.fit','wrong.fit','sparse.fit','nowcs.fit','stale.fit']:
-            run(cli,'stack','mean',failed,'--field',files[0],root/bad,ok=False)
+        if stars:
+            run(cli,'resume','mean',cp,failed,'--field',*files,ok=False)
+            assert not failed.exists()
+            run(cli,'stack','drizzle',failed,flag,*files,ok=False)
+            assert not failed.exists()
+            controls=[]
+            for name,data in [('blank',np.zeros_like(raw[0])),
+                              ('sparse',np.where(np.indices(raw[0].shape)[1]<100,raw[0],0))]:
+                bad=out/(name+'.fit')
+                fits.writeto(bad,data)
+                controls.append(bad)
+        else:
+            controls=[root/b for b in ('blank.fit','wrong.fit','sparse.fit','nowcs.fit','stale.fit')]
+        for bad in controls:
+            run(cli,'stack','mean',failed,flag,files[0],bad,ok=False)
             assert not failed.exists()
         # Force the in-memory path through two horizontal reflections.
         recipe=out/'identity.txt'
         recipe.write_text('mirror\nmirror\n')
         memory=out/'memory.fit'
-        run(cli,'stack','mean',memory,'--field','@'+str(recipe),*files)
+        run(cli,'stack','mean',memory,flag,'@'+str(recipe),*files)
         np.testing.assert_array_equal(fits.getdata(memory),actual)
         median=out/'median.fit'
-        run(cli,'stack','median',median,'--field','@'+str(recipe),*files)
+        run(cli,'stack','median',median,flag,'@'+str(recipe),*files)
         np.testing.assert_array_equal(fits.getdata(median),actual)
         dark=out/'dark.fit'
         fits.writeto(dark,np.zeros_like(raw[0]),fits.getheader(files[0]))
         calibrated=out/'calibrated.fit'
-        run(cli,'calibrate','LLD','mean',calibrated,'--field',*files,dark)
+        run(cli,'calibrate','LLD','mean',calibrated,flag,*files,dark)
         np.testing.assert_array_equal(fits.getdata(calibrated),actual)
+        if stars:
+            # The reference sets the output grid even when the other light
+            # has no WCS. A solved source must never supply a missing grid.
+            for k,name in enumerate(('ref-only','source-only')):
+                inputs=list(files)
+                inputs[k]=inputs[k].with_name('solved.fit')
+                mixed=out/(name+'.fit')
+                run(cli,'stack','mean',mixed,flag,*inputs)
+                data,head=fits.getdata(mixed,header=True)
+                np.testing.assert_array_equal(data,actual)
+                if k:
+                    assert not any(key.startswith(('CTYPE','CRVAL','CRPIX','CD1_','CD2_')) for key in head)
+                else:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('ignore',FITSFixedWarning)
+                        native=WCS(fits.getheader(inputs[0]))
+                        sky=WCS(head)
+                        assert native.has_celestial and sky.has_celestial
+                        np.testing.assert_allclose(sky.all_pix2world(grid,0),native.all_pix2world(grid,0),
+                                                   atol=1e-10,rtol=0)
+
+            # A nonzero artificial detector pattern must change the
+            # registration inputs. Compare to independent float32 subtraction.
+            y,x=np.indices(raw[0].shape)
+            signal=(3+(x%64)*.08+(y%31)*.17).astype('f4')
+            bias=out/'pattern.fit'
+            fits.writeto(bias,signal)
+            corrected=[out/'corrected-a.fit',out/'corrected-b.fit']
+            for frame,path in zip(raw,corrected):
+                fits.writeto(path,(frame-signal).astype('f4'))
+            def report(*inputs):
+                return subprocess.check_output([cli,'registration',method,*inputs],timeout=60).strip()
+            rows=report('--roles=DLL',bias,*files)
+            assert rows==report(*corrected) and rows!=report(*files)
+            reference=out/'corrected.fit'
+            run(cli,'stack','mean',reference,flag,*corrected)
+            product2=out/'pattern-removed.fit'
+            run(cli,'calibrate','DLL','mean',product2,flag,bias,*files)
+            np.testing.assert_array_equal(fits.getdata(reference),fits.getdata(product2))
+            assert not np.array_equal(fits.getdata(product2),actual)
+            print('Mixed WCS, nonzero detector subtraction and calibrated report passed')
     assert pre==[omega.sha(p) for p in files]
     print(a,b,'covered',int(valid.sum()),'sample differences',int((predicted!=actual).sum()),
           'seconds',elapsed,'peak bytes',rss,'SHA-256',omega.sha(product))
@@ -174,15 +244,16 @@ def main():
     arg.add_argument('observations',type=Path)
     arg.add_argument('work',type=Path)
     arg.add_argument('--split',choices=['development','validation'],required=True)
+    arg.add_argument('--star-field',action='store_true',help='Point observations to a star_field.py output directory')
     args=arg.parse_args()
     cli=args.cli.resolve(strict=True)
-    root=args.observations.resolve()/args.split
+    root=args.observations.resolve() if args.star_field else args.observations.resolve()/args.split
     folder=args.work.resolve()/args.split
     folder.mkdir(parents=True)
     dev=args.split=='development'
     pairs=field.DEVELOPMENT if dev else field.VALIDATION
     print('CLI',omega.sha(cli),'test',omega.sha(__file__))
-    results=[stack(cli,root,folder,*pair,dev and i==0) for i,pair in enumerate(pairs)]
+    results=[stack(cli,root,folder,*pair,dev and i==0,args.star_field) for i,pair in enumerate(pairs)]
     assert all(results),results
 
 

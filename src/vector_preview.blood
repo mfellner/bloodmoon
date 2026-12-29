@@ -10,7 +10,7 @@ priv fn preview_dot(mut im: image.Image, x: i64, y: i64, tip: bool) {
     im.pixels[at+2] = if tip { 96 } else { 221 }
 }
 
-priv fn draw_residuals(mut im: image.Image, f: Frame, points: Vec<Vec<f64>>) -> str {
+priv fn draw_residuals(mut im: image.Image, f: Frame, points: Vec<Vec<f64>>,checks:bool=false) -> str {
     if points.is_empty() { return "No centroid matches within 1.5 px" }
     let unit = std.num.max(0.35,im.w.to_f64()/550.0)
     let sum: f64 = 0.0
@@ -38,7 +38,8 @@ priv fn draw_residuals(mut im: image.Image, f: Frame, points: Vec<Vec<f64>>) -> 
         }
     }
     let rms = std.text.fmt_f64_fixed(std.f64.sqrt(sum/points.len().to_f64()),3)
-    "${points.len()} matches · $rms px RMS"
+    let label=if checks { "checks" } else { "matches" }
+    "${points.len()} $label · $rms px RMS"
 }
 
 test "vector preview clips markers at the frame edge without changing the exposure" {

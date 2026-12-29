@@ -10,14 +10,14 @@ import tempfile
 from sutherland import ROOT, CHOICE, inventory, selection, check_roster, sha256
 
 
-def build(root, source=ROOT):
+def build(root, source=ROOT, template='sutherland_ui.blood.in'):
     root.mkdir()
     for name in ('package.blood', 'package.lock'):
         shutil.copyfile(source/name, root/name)
     shutil.copytree(source/'src', root/'src')
     main = root/'src/main.blood'
     main.write_text(main.read_text().split('pub fn main()')[0])
-    shutil.copyfile(ROOT/'tests/sutherland_ui.blood.in', root/'src/trial.blood')
+    shutil.copyfile(ROOT/'tests'/template, root/'src/trial.blood')
     subprocess.run(['blood','pkg','fetch'], cwd=root, check=True)
     subprocess.run(['blood','build','-o','trial'], cwd=root, check=True)
 

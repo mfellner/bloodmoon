@@ -128,11 +128,23 @@ priv fn repetitive_field(pairs:Vec<FieldPair>,reference:bool) -> bool {
     false
 }
 
-priv fn field_seed(ref:Frame,f:Frame,base:u64,peaks:Vec<Star>,level:f32,stars_only:bool) -> FieldSeed fails {Problem} {
+// Reports have no failing ordinal. A stack can direct recovery to the
+// failed light after calibration and reference reordering.
+priv fn failed_field(light:u64) -> Problem {
+    if light==0 { .NoStars } else { .Registration(light,false) }
+}
+
+priv fn field_seed(ref:Frame,f:Frame,base:u64,peaks:Vec<Star>,level:f32,stars_only:bool,light:u64) -> FieldSeed fails {Problem} {
     if !stars_only { return .Plates(field_plate(ref)?,field_plate(f)?) }
     let a=pattern_centers(ref,base,peaks)
     let b=pattern_centers(f,base,field_peaks(f,base,level))
-    .Stars(star_seed(a,b,ref.w,ref.h)?)
+    if a.is_empty() && b.is_empty() { fail .NoStars }
+    if light>0 && (a.is_empty() || (a.len()<12 && b.len()>=12)) { fail .Registration(1,false) }
+    match try star_seed(a,b,ref.w,ref.h) {
+        .Ok(model)=>.Stars(model)
+        .Err(.NoStars)=>{ fail failed_field(light) }
+        .Err(e)=>{ fail e }
+    }
 }
 
 test "a pattern seed follows the stars across a shear and refuses unrelated points" {

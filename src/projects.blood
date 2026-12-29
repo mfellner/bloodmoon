@@ -15,7 +15,7 @@ priv fn selection_text(s: Studio) -> str needs { std.sys.Fs } fails { Problem } 
 }
 
 priv fn verified_text(s:Studio, digests:Vec<str>) -> str needs { std.sys.Fs } fails { Problem } {
-    let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Field => "field", .Track(_,_) | .Follow(_,_,_,_) => "track:${track_settings(s.review.motion,s.review.anchor)}" }
+    let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Field => "field", .StarField => "star-field", .Track(_,_) | .Follow(_,_,_,_) => "track:${track_settings(s.review.motion,s.review.anchor)}" }
     let p = Session { digests:digests.clone(),keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,masters:s.review.masters.clone(),method:stack_mode(s.mode) }
     for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role,row.band)) }
@@ -77,7 +77,7 @@ priv fn apply_selection(mut s:Studio,p:Session) fails { Problem } {
         s.review.motion = rate
         s.review.anchor = anchor
         s.align = .Track(0.0,0.0)
-    } else { s.align = match p.align { "off" => .Off,"shift" => .Shift,"subpixel" => .Subpixel,"correlation" => .Correlation,"field" => .Field,_ => .Similarity } }
+    } else { s.align = match p.align { "off" => .Off,"shift" => .Shift,"subpixel" => .Subpixel,"correlation" => .Correlation,"field" => .Field,"star-field" => .StarField,_ => .Similarity } }
     update_review(mut s.review,true)
     s.review.notice = "Session restored"
 }

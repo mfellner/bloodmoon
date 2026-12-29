@@ -17,11 +17,11 @@ bloodmoon session verify LIST.bmoon INPUT...
 bloodmoon session duration LIST.bmoon NEW.bmoon SECONDS INPUT...
 bloodmoon session stack LIST.bmoon OUTPUT.fit [--checkpoint=PATH.bmresume] INPUT...
     Use all originals with a version 3 list, in any order. Session outputs never overwrite.
-bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] FITS FITS...
+bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity|field|pairs|star-field|star-pairs REFERENCE LIGHT...
 bloodmoon registration METHOD --roles=LLDF [--masters=median:median:median[:date|:night]] INPUT...    Calibrated lights, first light is the reference
     field and pairs need sky coordinates. star-field and star-pairs use the stars alone.
-bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
+bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
@@ -31,8 +31,8 @@ bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
 bloodmoon migrate RECIPE.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
 bloodmoon batch DIRECTORY TEMPLATE.EXT [OPERATIONS...] -- INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...
-bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--track=DX,DY[,X,Y]] [@recipe.txt] --ser FILE FIRST COUNT
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] [@recipe.txt] INPUT INPUT...
+bloodmoon stack MODE OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--track=DX,DY[,X,Y]] [@recipe.txt] --ser FILE FIRST COUNT
 bloodmoon frame FILE.ser INDEX OUTPUT
 bloodmoon rgb OUTPUT RED GREEN BLUE
 
@@ -100,6 +100,7 @@ priv fn recipe(path: str) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
 priv fn alignment_option(value: str) -> Alignment fails { Problem } {
     match value {
         "--align" => .Shift, "--subpixel" => .Subpixel, "--correlation" => .Correlation, "--similarity" => .Similarity, "--field" => .Field
+        "--star-field" => .StarField
         _ => if value.starts_with("--track=") { motion(value[8..value.len()].clone())? }
             else if value.starts_with("--") { fail .Arguments } else { .Off }
     }

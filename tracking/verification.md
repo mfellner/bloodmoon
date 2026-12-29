@@ -422,3 +422,9 @@ Base `eebd31dd`. [Protocol, paired data and hashes](many-nights.md). Prior code 
 [Protocol and development freeze](unsolved-fields.md). Local base `d0acb11`. CLI `star-field` and `star-pairs` recovered all five development pairs without sky metadata. External RMS 0.057602–0.090301 pixels after excluding all possible seed peaks. Fixed two false acceptances before freezing. Added both new Blood units to the web build after the first integrated check failed to resolve the shared seed. Repeated `make mac-test web-test` passed 294 native tests, checks, lint, Mac and web suites. Next score the frozen reports on the six validation pairs, then integrate applications of the map in the editors.
 
 [First evaluation](unsolved-fields.md#first-evaluation-of-the-frozen-star-only-model) on `2c63a02` passed all six prior WCS test pairs with the sky metadata removed. External RMS 0.052160–0.115829 pixels and no worse populated corner p95. Next expose the choice to the Mac, CLI stack operations and browser. Keep the existing Solved field command strict.
+
+## Local 87 · 29 December 2026
+
+[Star patterns](unsolved-fields.md#local-87--apply-the-map) covers raw and calibrated map application, mismatch rejection, [editor checks](editor-controls.md#star-patterns--local-87) and failure recovery. The next step is the six reused image-quality cases and five matched Siril trials per pair. Keep every failure visible. Global registration is still open.
+
+A second issue surfaced when replaying the old solved controls. The metadata reader and tiled stack disagree on a symbolic link to an intact FITS file. A regular APFS clone of the same bytes worked. Reproduce with relative, absolute, missing, cyclic and retargeted inputs. Require safe regular input reads or an explicit refusal, no stale checkpoint acceptance, no destination traversal and no changes to originals. Record this separately before proceeding to joint distortion.

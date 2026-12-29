@@ -64,3 +64,52 @@ test "subpixel solved fields reproduce planar gradients and finite detector extr
     assert (sample_at(b,0,p,true) ?? 0.0)==top
     assert (sample_at(a,1,Point {x:17.0,y:13.0},true) ?? 0.0)==a.data[503]
 }
+
+test "star patterns keep a distinct alignment key and require measured stars" {
+    let a=blank(128,128,1)
+    let frames:Vec<Frame>=[a.clone(),a.clone()]
+    let mode=alignment_option("--star-field")?
+    assert mode is .StarField
+    assert report_method("star-field")? is .StarField
+    assert alignment_key(mode)=="star-field" && alignment_title(alignment_key(mode))=="Star patterns"
+    assert registration_header(mode)==FIELD_HEADER
+    assert registration_row(a,a,mode,1)?==FIELD_REFERENCE
+    assert registration_row(a,a,mode,2)?.starts_with("2,unmatched,")
+    assert (try stack(frames,mode,"mean")) is .Err(.NoStars)
+    assert (try stack(frames,mode,"drizzle")) is .Err(.Unsupported)
+    assert (try stack(frames,.Field,"mean")) is .Err(.Header)
+    assert (try alignment_option("--star-pairs")) is .Err(.Arguments)
+}
+
+test "star patterns recovery keeps the reference and identifies the failed light" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        save("/dark.fit",blank(240,192,1),false)?
+        save("/empty.fit",blank(240,192,1),false)?
+        let pin=flip_chart(false,true,true)
+        let empty=blank(240,192,1)
+        assert (try tile_transform(empty,pin,.StarField,7)) is .Err(.Registration(1,false))
+        assert (try tile_transform(pin,empty,.StarField,7)) is .Err(.Registration(8,false))
+        assert (try stack([pin.clone(),empty],.StarField,"median")) is .Err(.Registration(2,false))
+        save("/pin.fit",pin,false)?
+        add_exposures(mut s.review,["/dark.fit","/empty.fit","/pin.fit"])?
+        s.review.rows[0].role="D"
+        s.review.current=1
+        s.review.reference=2
+        s.review.detail=true
+        s.review.cx=0.36
+        s.align=.StarField
+        integrate_selection(mut s)?
+        assert s.job.active
+        while s.job.active { tick_stack(mut s) }
+        assert s.review.suspect is .Some(1) && s.review.notice.contains("Frame 2")
+        assert s.review.notice.contains("32 shared stars")
+        assert s.frame.data==old && s.review.current==1 && s.review.reference==2
+        assert s.review.detail && s.review.cx==0.36 && included_count(s.review)==2
+        s.align=.Off
+        integrate_selection(mut s)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.status.contains("Stacked 2") && s.frame.data!=old
+    }
+}

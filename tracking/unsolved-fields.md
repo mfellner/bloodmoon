@@ -63,3 +63,32 @@ Local revision `2c63a02208bb9ecf4bd2387b21f63c05673e6d98`. All six pairs passed 
 | ibcj06zjq → ibcj08j0q | 346 | 788 | 5.144174 | 0.115829 | 0.105626–0.126219 | 30, 45, 25, 35 | 231 | 0.240540 |
 
 These are 4,299 external comparisons. Low-x low-y, high-x low-y, low-x high-y and high-x high-y counts total 106, 100, 142 and 227. A single star can recur across pairs. No case showed worse p95 in any populated corner. Empty corners and the partly shared corpus limit generalization. The CSV describes relative coordinates only. The first implementation neither connects a sequence through intermediate frames nor supplies an absolute sky solution.
+
+## Local 87 · Apply the map
+
+The CLI now accepts `--star-field` on `stack`, `calibrate` and `resume`. Choose **Star patterns** in **Stack → Setup** on Mac or web. The previous `26da799` CLI refused this flag. Solved field correctly failed on the stripped copies and remains a separate choice. Explicitly connecting an old solved-field checkpoint to a star-only job must fail. A preview or CSV never applies the map to the original.
+
+### Development and recovery
+
+- The integrated Mac and web suites passed with 296 tests. The CLI SHA-256 was `2976f2001f4521a7d7ecd18c1555aa07ab24d0bede08f95282bc8727c55b313b`. In [the NumPy comparison](../tests/field_stack.py) all 5 × 1,028,196 output samples matched exactly. All five median aperture ratios were 0.990416–1.000081. The dither's paired sky-only SNR difference included zero. Four rotations improved over the affine comparator on that metric. Three of five median fitted widths were broader than the affine baseline, so a signal gain alone is insufficient to claim improved resolution.
+- Tested the reference alone carrying coordinates and only the other light carrying coordinates. Kept only the reference grid. Tested two checkpoint replays, rejected method changes, blank and sparse lights and Drizzle, forced in-memory mean and median via a double mirror, applied a zero dark and a nonzero synthetic pattern. A separate float32 subtraction agreed with calibrated maps and output pixels. These detector corrections test the pipeline on real pixels. The calibration frame was synthetic.
+- The first recovery test lost the failed frame after a dark and a reference reorder. Preserve the ordinal of the unmatched light through the fit and flag a blank reference when it alone has no centers. On two blank images ask for more stars without accusing a particular frame. The regression checks retained zoom, reference and last good pixels, plus an explicit retry. The old solved-field development and six validation means were also checked using regular source files.
+- [Mac](../tests/star_ui.py) used the actual view and worker offscreen at 760 × 590 and 1170 × 800. Reloading a saved list against reversed paths, pausing and cancelling in registration and combination, retry, FITS save and reopen retained the pin, selection, stretch and detail. Star-only registration turns peaked at 40.03 ms and combination at 63.09 ms across the two raw and two calibrated trials. Escape took ≤6.43 ms in these trials. This measures the harness event loop, not input-to-photon latency on a physical display.
+- [Chrome and emulated WebKit](../tests/field.cjs) checked reverse relinking and cross-client session replay, 60 withheld check stars at 0.069 pixel RMS in the preview, full CSV agreement to 1e−8, cancellation in 37.22 and 29.01 ms, retry, export and reopen. A blank third light failed at its own row. Keyboard or touch review, exclusion, undo, re-exclusion and retry produced the two-light reference bytes. Both calibrated reports matched the CLI within tolerance and calibrated FITS matched byte-for-byte. The test rejected external requests or writes.
+- On the first one-trial, no-plate comparison, Blood Moon produced all five development means and Siril 1.4.6 completed the dither only. The comparison exited nonzero for the four missing outputs. This says nothing about alternative Siril settings or quality on missing results.
+
+### Image thresholds fixed before testing the six reused pairs
+
+Use the [previous mean protocol](omega-centauri.md#held-out-mean-stacks) and the extra exclusion around **all possible seed peaks** in both exposures. Use external positions beyond four pixels from fit and check positions and 5.2 pixels from seed candidates. Keep ≥250 positions, ≥100 valid paired apertures and ≥50 paired widths per comparison. Require every output sample within one float32 rounding step of independent cubic interpolation, and exact reference values outside valid coverage. Require median aperture ratio within 1% of unity. The paired median difference in sky-only SNR against a fitted affine must have a nonnegative upper 95% bootstrap bound (2,000 draws, seed 42). Report median widths, scatter, point counts and every failure. No width or SNR claim on rejected samples.
+
+Use [the comparison driver](../tests/field_siril.py) on the same stripped exposures. Five fresh alternating trials per pair, one CPU thread in Siril, homography with cubic interpolation, first image pinned, no normalization, no distortion from headers. Use sky headers only in a separate WCSLIB reference. Report all attempts, failures, timings, peak memory, retained files and the paired aperture, width and SNR data where both succeeded. Original pairs were already used for positional testing and the solved benchmark. A broader claim requires new fields. No physical input, signing, release or absolute astrometry gate closes from this experiment.
+
+```sh
+python3 tests/field_stack.py "$CLI" "$PIXELS" "$MEANS" --star-field --split development
+python3 tests/star_ui.py "$CLI" "$PIXELS" "$MAC" --dark "$MEANS/development/pattern.fit"
+node tests/field.cjs "$PIXELS" "$CLI" star-field "$CAPTURES" "$MEANS/development/pattern.fit"
+python3 tests/field_stack.py "$CLI" "$RESERVED" "$MEANS" --star-field --split validation
+python3 tests/field_siril.py "$CLI" "$SIRIL_CLI" "$RESERVED" "$COMPARISON" --mode stars --split validation
+```
+
+`PIXELS` and `RESERVED` are the respective outputs of `star_field.py`. Use new output directories. The frozen measurement scripts have SHA-256 `be3b8453ac773ac8cc4cbd2a7b3cb3f9aa88f2c1853333f40c331c4b8a236439` and `9f3669e6c598d23ee2629db38f47fc85e2089b68946609822028223e792dd06b`.

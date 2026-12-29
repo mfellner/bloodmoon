@@ -333,6 +333,19 @@ dialog .primary{width:100%;padding:11px}
 #masterBox{padding-top:10px;border-top:1px solid var(--line);margin-top:12px}
 #masterBox label{display:grid;align-items:center;grid-template-columns:1fr 54%;margin-bottom:6px;font-size:12px}
 #workspacePane2 .pair label{flex:1;min-width:0}
+/* Native iOS select chrome can constrain a 44px picker to 23px. Keep the
+   actual select, with the same disclosure mark as the export sheet. */
+#workspacePane2>.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+#workspacePane2>.pair label:has(select){position:relative}
+#workspacePane2>.pair label:has(select)::after{content:"";position:absolute;right:11px;bottom:18px;pointer-events:none;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#workspacePane2>.pair select{appearance:none;height:39px;padding-right:24px;text-overflow:ellipsis}
+@media(max-width:850px),(pointer:coarse){
+ #workspacePane2>.pair select,#workspacePane2 button{min-height:44px}
+ #workspacePane2>.pair label:has(select)::after{bottom:20px}
+}
+@media(max-height:320px){
+ #workspacePane2>.pair{margin-top:0}
+}
 @media(max-width:730px),(pointer:coarse){
  #reviewBody select{font-size:16px;min-height:44px}
  #reviewTabs{margin-bottom:4px}

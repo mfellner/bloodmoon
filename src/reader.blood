@@ -122,9 +122,9 @@ priv fn read_requested(q: FrameRequest, stop: std.sync.Atomic<bool>) -> FrameRep
     if q.compare {
         if q.reference.is_empty() { reply.residual="Select another light to compare" }
         else {
-            reply.residual="No reliable alignment"
+            reply.residual=if q.align is .StarField { "Need 32 shared stars" } else { "No reliable alignment" }
             if (try review_frame(q.reference[0],stop)) is .Ok(ref) && !stop.load(.Acquire) {
-                if (try residual_vectors(ref,f,q.align)) is .Ok(points) { reply.residual=draw_residuals(mut im,f,points) }
+                if (try residual_vectors(ref,f,q.align)) is .Ok(points) { reply.residual=draw_residuals(mut im,f,points,field_alignment(q.align)) }
             }
         }
     }

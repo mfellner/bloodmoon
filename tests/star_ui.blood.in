@@ -1,0 +1,118 @@
+namespace bloodmoon
+
+priv fn check_field_view(r:Review) fails {Problem} {
+    if r.current!=1 || r.reference!=0 || !r.detail || r.detail_zoom!=4.0 ||
+       r.cx!=0.25 || r.cy!=0.75 || r.locked.is_none() || (r.rows.len()!=2 && (r.rows.len()!=3 || r.rows[2].role!="D")) { fail .Mismatch }
+}
+
+priv fn session_drive(mut s:Studio,op:u64,text:str) needs {FilePublication,std.sys.Fs,std.sys.Clock,std.sys.Stdio} fails {Problem} {
+    begin_session(mut s,op,"selection.bmoon",text)?
+    while s.job.active {
+        let timer=std.time.Timer.start()
+        stack_turn(mut s)
+        print_line("Session $op,${timer.elapsed_ns()}")?
+    }
+}
+
+priv fn trial(paths:[str],method:str,mode:str,width:f32,height:f32) needs {FilePublication,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let sh=ui.Window.open(width,height,"Omega Centauri",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene=ui.Scene.open<Msg>(1536,width,height)
+    let f=load(paths[0])?
+    let m=stats(f.data)
+    let s=Studio {frame:move f,path:paths[0].clone(),name:"Omega Centauri",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+    s.mode=0
+    s.page=1
+    s.logo=upload_logo(mut sh)
+    add_exposures(mut s.review,paths)?
+    if paths.len()==3 {
+        edit_selection(mut s.review,.Select(2))
+        edit_selection(mut s.review,.Role(2))
+    }
+    edit_selection(mut s.review,.Select(0))
+    edit_selection(mut s.review,.Reference)
+    edit_selection(mut s.review,.Select(1))
+    s.review.pane=2
+    review_action(mut s,.Align(report_method(method)?))
+    if mode!="setup" { edit_selection(mut s.review,.Vectors) }
+    review_preview(mut s.review,s.align,mut sh)
+    if s.review.w!=1014 || s.review.h!=1014 || s.review.current!=1 || s.review.reference!=0 { fail .Mismatch }
+    if mode!="run" && mode!="dark" {
+        let kind=scene.step_host_with(s,mut sh,draw)
+        let _=sh.present(mut scene,kind,scene.wants_frame())
+        print_line(s.review.residual)?
+        sh.close()
+        return
+    }
+    if !s.review.residual.contains("60 checks") { fail .NoStars }
+    edit_selection(mut s.review,.Vectors)
+    review_preview(mut s.review,s.align,mut sh)
+    edit_selection(mut s.review,.LockStretch)
+    edit_selection(mut s.review,.Detail(0.25,0.75))
+    check_field_view(s.review)?
+    let old=s.frame.data.clone()
+    session_drive(mut s,1,"")?
+    let text=std.sys.Fs.read_text("selection.bmoon") ?? { fail .Read }
+    let prior=std.mem.replace(mut s.review.rows,[])
+    for i in 0..prior.len() { s.review.rows.push(prior[prior.len()-1-i].clone()) }
+    s.review.current=0
+    s.review.reference=0
+    s.review.locked=.None
+    s.review.detail=false
+    session_drive(mut s,2,text)?
+    check_field_view(s.review)?
+    for i in 0..paths.len() { if s.review.rows[i].path!=paths[i] { fail .Mismatch } }
+    if alignment_key(s.align)!=method { fail .Mismatch }
+    let phases:Vec<str>=["Registering","Combining pixels","Complete"]
+    for phase in phases {
+        let total=std.time.Timer.start()
+        integrate_selection(mut s)?
+        if !s.job.active || !s.job.tiled || s.job.mode!="mean" { fail .Mismatch }
+        let stopped=false
+        while s.job.active {
+            let label=progress(s.job)
+            let t=std.time.Timer.start()
+            stack_turn(mut s)
+            scene.invalidate()
+            if s.dirty { refresh(mut s,mut sh) }
+            let kind=scene.step_host_with(s,mut sh,draw)
+            if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+            if phase=="Complete" {
+                print_line("$label,${t.elapsed_ns()}")?
+            } else if label.starts_with(phase) && progress(s.job).starts_with(phase) && phase_fraction(s.job)>0.0 {
+                let fraction=phase_fraction(s.job)
+                let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+                tick_stack(mut s)
+                if !s.job.paused || fraction!=phase_fraction(s.job) { fail .Mismatch }
+                scene.input_with(mut s,.Key {key:.Escape},draw,change)
+                print_line("Cancel $phase,${t.elapsed_ns()}")?
+                check_field_view(s.review)?
+                if s.job.active || s.frame.data!=old { fail .Mismatch }
+                stopped=true
+                break
+            }
+            if !s.job.active {
+                if phase!="Complete" || s.frame.data==old || s.frame.data.len()!=1028196 { fail .Mismatch }
+                print_line("Total,${total.elapsed_ns()}")?
+                check_field_view(s.review)?
+                save("result.fit",s.frame,false)?
+                let reopened=load("result.fit")?
+                if reopened.data!=s.frame.data { fail .Mismatch }
+            }
+        }
+        if phase!="Complete" && !stopped { fail .Mismatch }
+    }
+    sh.close()
+}
+
+pub fn main() -> u8 {
+    provide { FilePublication,std.sys.Host,ui.WindowHost } {
+        let args=std.os.args()
+        let compact=args.contains("--compact")
+        let end=if args[1]=="dark" { 5u64 } else { 4u64 }
+        if (try trial(args[2..end],args[0],args[1],if compact {760.0} else {1170.0},if compact {590.0} else {800.0})) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}
