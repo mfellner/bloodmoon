@@ -1,0 +1,164 @@
+{
+  "RU149": {
+    "split": "development",
+    "center": [
+      111.06405,
+      -0.54664
+    ],
+    "frames": [
+      {
+        "id": 77949077,
+        "filename": "cpt1m013-fa01-20241213-0241-s91.fits.fz",
+        "DATE_OBS": "2024-12-14T02:37:35.666000Z",
+        "EXPTIME": 90.0,
+        "REQNUM": 3724354,
+        "FILTER": "B",
+        "md5": "0434d52b56d48f3ed4a1aed448f62abf"
+      },
+      {
+        "id": 77948997,
+        "filename": "cpt1m013-fa01-20241213-0239-s91.fits.fz",
+        "DATE_OBS": "2024-12-14T02:34:38.874000Z",
+        "EXPTIME": 60.0,
+        "REQNUM": 3724354,
+        "FILTER": "V",
+        "md5": "c31ce62f346eaeafe902321201160614"
+      }
+    ]
+  },
+  "L92": {
+    "split": "development",
+    "center": [
+      13.83912495,
+      0.764861
+    ],
+    "frames": [
+      {
+        "id": 77397972,
+        "filename": "elp1m006-fa08-20241126-0111-s91.fits.fz",
+        "DATE_OBS": "2024-11-27T03:05:10.259000Z",
+        "EXPTIME": 90.0,
+        "REQNUM": 3709033,
+        "FILTER": "B",
+        "md5": "72f42a13d4fb5bb0e094aeb2dbe9bba5"
+      },
+      {
+        "id": 77398024,
+        "filename": "elp1m006-fa08-20241126-0112-s91.fits.fz",
+        "DATE_OBS": "2024-11-27T03:07:10.857000Z",
+        "EXPTIME": 60.0,
+        "REQNUM": 3709033,
+        "FILTER": "V",
+        "md5": "310635dc2a5e470ea039a0f73299507d"
+      }
+    ]
+  },
+  "SA95": {
+    "split": "validation",
+    "center": [
+      58.76535,
+      0.05742
+    ],
+    "frames": [
+      {
+        "id": 68194040,
+        "filename": "elp1m006-fa08-20240204-0103-s91.fits.fz",
+        "DATE_OBS": "2024-02-05T03:03:38.109000Z",
+        "EXPTIME": 90.0,
+        "REQNUM": 3448845,
+        "FILTER": "B",
+        "md5": "6a4e98aed668028cb6cafb0460f02704"
+      },
+      {
+        "id": 68194154,
+        "filename": "elp1m006-fa08-20240204-0105-s91.fits.fz",
+        "DATE_OBS": "2024-02-05T03:07:42.350000Z",
+        "EXPTIME": 60.0,
+        "REQNUM": 3448845,
+        "FILTER": "V",
+        "md5": "c1c52da652380a9c693014ada8641bca"
+      }
+    ]
+  },
+  "SA104": {
+    "split": "validation",
+    "center": [
+      190.4347458,
+      -0.4754027
+    ],
+    "frames": [
+      {
+        "id": 71517399,
+        "filename": "tfn1m001-fa11-20240523-0089-s91.fits.fz",
+        "DATE_OBS": "2024-05-23T21:49:19.363000Z",
+        "EXPTIME": 90.0,
+        "REQNUM": 3544496,
+        "FILTER": "B",
+        "md5": "4a1a81669dc7af95011e3e395f4e5f71"
+      },
+      {
+        "id": 71517429,
+        "filename": "tfn1m001-fa11-20240523-0090-s91.fits.fz",
+        "DATE_OBS": "2024-05-23T21:51:20.539000Z",
+        "EXPTIME": 60.0,
+        "REQNUM": 3544496,
+        "FILTER": "V",
+        "md5": "1bebd8812951fb415cdfe9390ed8fc1f"
+      }
+    ]
+  },
+  "SA110": {
+    "split": "validation",
+    "center": [
+      280.8436708,
+      0.452575
+    ],
+    "frames": [
+      {
+        "id": 73267311,
+        "filename": "tfn1m014-fa20-20240717-0441-s91.fits.fz",
+        "DATE_OBS": "2024-07-18T04:20:59.898000Z",
+        "EXPTIME": 90.0,
+        "REQNUM": 3591765,
+        "FILTER": "B",
+        "md5": "3b93f378641e2392c5675f9c9fd6257d"
+      },
+      {
+        "id": 73267319,
+        "filename": "tfn1m014-fa20-20240717-0442-s91.fits.fz",
+        "DATE_OBS": "2024-07-18T04:23:01.327000Z",
+        "EXPTIME": 60.0,
+        "REQNUM": 3591765,
+        "FILTER": "V",
+        "md5": "eba4b7b5de1e91b6575c7681db25f6fa"
+      }
+    ]
+  },
+  "L113": {
+    "split": "validation",
+    "center": [
+      325.19745,
+      0.47642
+    ],
+    "frames": [
+      {
+        "id": 75189343,
+        "filename": "tfn1m014-fa20-20240920-0132-s91.fits.fz",
+        "DATE_OBS": "2024-09-20T22:39:12.105000Z",
+        "EXPTIME": 90.0,
+        "REQNUM": 3651895,
+        "FILTER": "B",
+        "md5": "9a68314901cc103801bd66b84e7ba4aa"
+      },
+      {
+        "id": 75189397,
+        "filename": "tfn1m014-fa20-20240920-0135-s91.fits.fz",
+        "DATE_OBS": "2024-09-20T22:44:36.804000Z",
+        "EXPTIME": 60.0,
+        "REQNUM": 3651895,
+        "FILTER": "V",
+        "md5": "745d6678b77f440c576789feb684d83e"
+      }
+    ]
+  }
+}
