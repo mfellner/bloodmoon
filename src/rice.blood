@@ -74,7 +74,10 @@ priv fn rice_row(bytes: [u8], width: u64, begin: u64, end: u64, scale: f64, zero
             if x >= begin && x < end {
                 let value = if stride!=1 && previous >= modulus/2 { previous.to_f64()-modulus.to_f64() } else { previous.to_f64() }
                 let unit=if quantized { value-sequence[next].to_f64()+0.5 } else { value }
-                let scaled = unit*scale+zero
+                // Match the single binary64 rounding in the reference
+                // dequantizer before rounding once to float32. Keeping a
+                // rounded product can flip the last bit near a midpoint.
+                let scaled = if quantized { std.f64.fma(unit,scale,zero) } else { unit*scale+zero }
                 let physical = scaled.to_f32()
                 if !std.f32.is_finite(physical) { fail .NonFinite }
                 // Refuse to merge different detector counts in the float
@@ -105,6 +108,23 @@ test "Dither formation and partial Rice rows preserve the file column" {
     rice_row([255,255,255,251,0],5,2,5,0.25,-2.125,mut out,32,4,v,9999)?
     assert out==[-3.341289520263672,-3.302879810333252,-3.499779224395752]
     assert (try rice_row([0,0,0,0,0],5,0,5,1.0,0.0,mut out,32,4,v,10000)) is .Err(.Header)
+}
+
+test "Dithered recovery rounds the scale and offset together before storing float32" {
+    // Two midpoint cases from LCO 38847870 at zero-based (148,1344)
+    // and (1672,1754). Substitute constant code words with identical
+    // phases and scales. This also exercises a one-column tile read.
+    let v=dither_sequence()
+    let row=Vec.filled<u8>(38,0)
+    let out:Vec<f32>=[]
+    row[3]=228
+    rice_row(row[0..8],149,148,149,0.21118101963481903,-48.14927247673874,mut out,32,4,v,3391)?
+    row[2]=1
+    row[3]=2
+    rice_row(row[0..38],1673,1672,1673,0.21917719746665953,-56.54771694639816,mut out,32,4,v,3801)?
+    assert out.len()==2
+    assert out[0].to_bits()==0x371e47b9
+    assert out[1].to_bits()==0xbdb3319f
 }
 
 test "Rice mask bytes are unsigned even above 127" {

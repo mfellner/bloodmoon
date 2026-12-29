@@ -40,6 +40,51 @@ def replace(raw,hdu,changes):
     return raw[:info['hdrLoc']]+h.tostring().encode('ascii')+raw[info['datLoc']:]
 
 
+def rounding(root,run,raw):
+    """Make cancellation expose a separately rounded product on any host."""
+    from decimal import Decimal,localcontext
+    import struct
+
+    src=root/'rounding.fits.fz'
+    src.write_bytes(raw)
+    seq=[]
+    seed=1
+    for _ in range(10000):
+        seed=16807*seed%2147483647
+        seq.append(float(np.float32(seed/2147483647)))
+    checks={}
+    with fits.open(src) as f:data=f['SCI'].data.copy()
+    # Preserve the heap and all descriptors verbatim. Updating a decoded
+    # table can also rewrite empty GZIP fallback descriptors in Astropy.
+    buf=bytearray(raw)
+    with fits.open(src,disable_image_compression=True) as hdus, localcontext() as ctx:
+        ctx.prec=120
+        h=hdus['SCI']
+        for y in range(3,573,11):
+            x=(37*y)%631
+            s=float(h.data['ZSCALE'][y])
+            z=float(h.data['ZZERO'][y])
+            offset=int(seq[(h.header['ZDITHER0']-1+y)%10000]*500)
+            d=seq[offset+x]
+            k=round((float(data[y,x])-z)/s+d-0.5)
+            u=k-d+0.5
+            new=-(u*s)
+            assert h.header['NAXIS1']==32
+            struct.pack_into('>d',buf,h.fileinfo()['datLoc']+32*y+24,new)
+            value=Decimal.from_float(u).fma(Decimal.from_float(s),Decimal.from_float(new))
+            checks[y,x]=np.float32(float(value))
+    src.write_bytes(buf)
+    with fits.open(src,disable_image_compression=True,mode='update') as hdus:
+        hdus['SCI'].add_checksum()
+    assert sum(v!=0 for v in checks.values())>=40
+    dest=root/'rounding.fit'
+    assert b'PASS' in run('plane',src,'SCI',dest)
+    found=fits.getdata(dest)
+    for pos,value in checks.items():
+        assert found[pos]==value,(pos,found[pos],value)
+    print('Single-rounding reconstruction matched',len(checks),'decimal checks')
+
+
 def trial(cli,root):
     def run(*cmd,expected=0):
         p=subprocess.run([cli,*cmd],cwd=root,capture_output=True,timeout=60)
@@ -64,6 +109,7 @@ def trial(cli,root):
             assert result==path.read_bytes()
             run('info',path)
             print(k,len(result),sha256(result).hexdigest())
+    rounding(root,run,raw)
     # Accepted version 1 is the FITS default. Keep checks valid on the
     # compressed tables. The ordinary image path must still refuse them.
     versioned=root/'versioned.fits.fz'

@@ -54,3 +54,20 @@ python3 tests/apophis_images.py "$bin" "$work/raw" "$work/first/receipts.json" "
 ```
 
 Omit `--first` on both Python archive steps and use fresh output directories for the full development group. Never count an exact decoding test as a tracking accuracy result.
+
+### Full development decode
+
+The first full run on `88433e0` stopped on exposure 38847870 at zero-based (148,1344) and (1672,1754). The separately rounded scale and offset gave float32 bit patterns `371e47ba` and `bdb331a0`. Independent decimal multiply-add, rounded first to binary64 and then binary32, gave `371e47b9` and `bdb3319f` as did Astropy on Apple silicon. The difference reached 7.45 × 10⁻⁹. Recover the dithered sample with `std.f64.fma`. Preserve the integer detector path. The original implementation also failed a generated cancellation case, returning zero for −1.752509 × 10⁻¹⁶.
+
+On [all 28 frames](apophis-development.json), 523,846,512 decoded samples matched Astropy exactly with the corrected build. All 84 native [FITS hashes and check states](apophis-development-audit.json) matched the browser engine. **56 embedded checks failed** on the 28 science images. All 56 mask and error images lack complete checks. No failed check was repaired. All headers report WCSERR 0. This needs an independent positional check. All 36 planes of the 12 B/V observations still matched their reference reader and the 12 reports matched their prior hashes. Preserve the failures in both sets.
+
+The corrected build passed 342 Blood tests, checking, lint, `make mac-test` and `make web-test`. Repeat the generated tests above, selecting exposure 38847870 in place of the first frame for the native and browser tests. The generated case checks 52 scaled samples with 120-digit decimal arithmetic. The full-frame browser test ran both Chrome and WebKit. Offscreen Mac at 760 and 1170 points matched all three exports, including after cancellation and retry. Highest paint p95 was 13.53 ms and cancel took at most 2.58 ms. These timings measure image extraction only.
+
+```sh
+python3 tests/apophis.py "$work/raw" "$work/development" --fetch
+python3 tests/apophis_images.py "$bin" "$work/raw" "$work/development/receipts.json" "$work/all"
+# The image audit above records 56 failed checks and returns nonzero.
+node tests/apophis_wasm.mjs "$work/raw"
+```
+
+Next verify the elapsed-time model on a generated sequence spanning midnight. Establish an independent positional reference on kb88. Keep all other cameras unopened.
