@@ -14,6 +14,7 @@ for asset in orion.jpg BloodMoon.icns Credits.rtf LICENSE; do
 done
 python3 tests/recovery.py "$bin"
 python3 tests/session.py "$bin"
+python3 -B tests/linked_inputs.py "$bin"
 python3 tests/calibrated_report.py "$bin"
 python3 tests/collision.py "$bin"
 cd "$scratch"

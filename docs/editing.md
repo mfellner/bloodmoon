@@ -33,7 +33,7 @@ Use **Blood Moon → About Blood Moon** to check your version. The [release hist
 
 Drag one local image into **Library** or an unedited **Develop** view at Fit. If you have edits, an active field, a zoomed view or an unsaved result, Blood Moon adds the incoming file to **Stack** so you can return to the same photo. Dropping the current image again leaves it alone.
 
-Several files, a SER capture or a folder always go to **Stack**. A folder contributes supported regular files at its top level in name order. Subfolders, hidden entries and links are skipped. A drop in **Stack** keeps your current row, reference, exclusions and detail view. Finish or cancel an active job or scan before dropping more files. If a drop fails, try the same local files with ⌘O or the folder picker.
+Several files, a SER capture or a folder always go to **Stack**. A folder contributes supported regular files at its top level in name order. Subfolders, hidden entries and links inside a dropped folder are skipped. You can drop a symbolic link to an individual image directly. If you repoint that link to another file, Blood Moon keeps each file’s recent edits separate in the current window. A drop in **Stack** keeps your current row, reference, exclusions and detail view. Finish or cancel an active job or scan before dropping more files. If a drop fails, try the same local files with ⌘O or the folder picker.
 
 ## Review a stack
 

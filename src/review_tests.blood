@@ -704,7 +704,7 @@ test "batch stops at pause, a changed source, and the final nonweighted tile" {
         stack_turn(mut s)
         assert s.job.reduction.row == row && s.frame.data == old
         s.job.paused = false
-        s.job.times[0]+=1
+        s.job.stamps[0].modified+=1
         while s.job.active { stack_turn(mut s) }
         assert s.frame.data == old && s.review.notice.contains("Integration")
         action(mut s,.Integrate)?
@@ -731,7 +731,7 @@ test "large result remains private until its statistics, preview and source chec
                 if progress(s.job).starts_with(phase) {
                     found = true
                     if phase == "Checking originals" {
-                        s.job.times[0]+=1
+                        s.job.stamps[0].modified+=1
                     } else {
                         let _ = change(mut s,.StopStack,ui.Cmds.new<Msg>())
                         break

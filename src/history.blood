@@ -53,7 +53,7 @@ priv fn history_dialog(mut s: Studio, save: bool) needs { std.sys.Fs, ui.desktop
         let result = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Choose history to replace current edits") }) ?? { fail .Read }
         let .Some(paths) = result else { return }
         if paths.is_empty() { return }
-        let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
+        let stat = input_stat(paths[0]) ?? { fail .Read }
         if stat.len > 262144 { fail .Size }
         let text = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
         if (try resume_edits(mut s,text)) is .Err(_) { s.status = "Invalid history or different original. Edits unchanged." }

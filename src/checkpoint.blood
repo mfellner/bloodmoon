@@ -33,7 +33,7 @@ priv fn scan_inputs(mut scan: InputScan, paths: [str], mode: str, size: u64, mut
     let stop = std.num.min(scan.index+8,paths.len())
     while scan.index < stop && left > 0 {
         let path = paths[scan.index]
-        let stat = std.sys.Fs.stat(path) ?? { fail .Read }
+        let stat = input_stat(path) ?? { fail .Read }
         if !layouts.is_empty() && left < VERIFY_BYTES && scan.at == 0 && left < stat.len { break }
         if scan.at == 0 {
             scan.length = stat.len
@@ -49,6 +49,7 @@ priv fn scan_inputs(mut scan: InputScan, paths: [str], mode: str, size: u64, mut
         if count > 0 {
             let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
             defer { let _ = try std.sys.Fs.close(move fd) }
+            if (std.sys.Fs.stat_fd(fd) ?? { fail .Read })!=stat { fail .Mismatch }
             let bytes = std.sys.Fs.read_exact_at(fd,scan.at,count) ?? { fail .Truncated }
             if !layouts.is_empty() {
                 record_blocks(mut scan,mut layouts[scan.index],bytes)?

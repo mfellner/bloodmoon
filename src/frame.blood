@@ -184,10 +184,44 @@ pub fn encode_fits(f: Frame) -> Vec<u8> fails { Problem } {
     std.bytes.Bytes.into_vec(move b)
 }
 
+// Compare the opened object as well as its size and timestamp. Never
+// serialize device or inode data in a portable observing list.
+@derive(Copy, Eq)
+priv struct InputStamp {
+    size:u64
+    modified:i64
+    id:Option<std.sys.FileId>
+}
+
+priv fn input_stamp(stat:std.sys.Stat) -> InputStamp {
+    InputStamp {size:stat.len,modified:stat.modified.ns,id:stat.file_id()}
+}
+
+// Match the regular file that an explicitly selected input opens. Keep
+// destination, checkpoint and temporary entry checks on the link itself.
+priv fn input_stat(path:str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    let st=std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) ?? { return .None }
+    if st.kind!=.File { return .None }
+    .Some(st)
+}
+
 pub fn load(path: str) -> Frame needs { std.sys.Fs } fails { Problem } {
-    if std.text.lower(path).ends_with(".ser") { return read_ser(path,sequence(path)?,0)? }
-    let bytes = std.sys.Fs.read(path) ?? { fail .Read }
-    decode_frame(bytes,67000000)?
+    let (frame,_)=load_stamped(path)?
+    move frame
+}
+
+// Keep the identity that was checked at read time. A later edit must
+// never be attached to a link target seen only after the load finished.
+priv fn load_stamped(path:str) -> (Frame,InputStamp) needs { std.sys.Fs } fails { Problem } {
+    let before=input_stamp(input_stat(path) ?? { fail .Read })
+    let frame=if std.text.lower(path).ends_with(".ser") { read_ser(path,sequence(path)?,0)? }
+    else {
+        let bytes=std.sys.Fs.read(path) ?? { fail .Read }
+        decode_frame(bytes,67000000)?
+    }
+    let after=input_stat(path) ?? { fail .ChangedInput }
+    if input_stamp(after)!=before { fail .ChangedInput }
+    (move frame,before)
 }
 
 // Probe only. The FITS reader must validate the full SIMPLE card.

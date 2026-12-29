@@ -10,8 +10,10 @@ priv fn fits_source(path: str) -> bool {
 }
 
 priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Problem } {
+    let input=input_stat(path) ?? { fail .Read }
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
+    if (std.sys.Fs.stat_fd(fd) ?? { fail .Read })!=input { fail .Mismatch }
     let header = std.bytes.Bytes.new()
     let extension = false
     while header.len() <= 8000000 {
@@ -27,8 +29,7 @@ priv fn disk_layout(path: str) -> FitsLayout needs { std.sys.Fs } fails { Proble
                         break
                     }
                     let layout = fits_layout(header.view_of(),67000000)?
-                    let info = std.sys.Fs.stat(path) ?? { fail .Read }
-                    fits_extent(layout,info.len)?
+                    fits_extent(layout,input.len)?
                     if layout.rice > 0 {
                         let table = std.sys.Fs.read_exact_at(fd,layout.at,layout.h*8) ?? { fail .Truncated }
                         let _ = rice_span(table,layout,0)?

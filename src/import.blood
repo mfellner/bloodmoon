@@ -27,7 +27,7 @@ priv fn receive_files(mut s:Studio, paths:Vec<str>) needs { std.sys.Fs } fails {
             }
             files.sort()
             for item in files { inputs.push(item.clone()) }
-        } else if (stat.kind is .File) && drop_image(std.path.file_name(path) ?? "") {
+        } else if input_stat(path).is_some() && drop_image(std.path.file_name(path) ?? "") {
             inputs.push(path.clone())
         } else { fail .Format }
     }

@@ -22,12 +22,11 @@ priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.
         let row=s.review.rows[i]
         if !row.included || (!corrected && row.role!="L") { continue }
         if corrected { j.roles.push(row.role) }
-        let stat=std.sys.Fs.stat(row.path) ?? { fail .Read }
+        let stat=input_stat(row.path) ?? { fail .Read }
         j.order.push(i)
         j.paths.push(row.path.clone())
         j.indices.push(row.index)
-        j.times.push(stat.modified.ns)
-        j.sizes.push(stat.len)
+        j.stamps.push(input_stamp(stat))
     }
     if corrected { configure_report(mut j,s.review.masters)? }
     s.review.scanning=false

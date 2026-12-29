@@ -24,7 +24,7 @@ priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {FileP
     for _ in 0..128 {
         if stop.load(.Acquire) { break }
         let models=packet.job.disk.models.len()
-        let reading=packet.job.times.len()<packet.job.paths.len()
+        let reading=packet.job.stamps.len()<packet.job.paths.len()
         match try prepare_result(mut packet.job,r,{ => stop.load(.Acquire) }) {
             .Err(e)=>{ packet.error=.Some(e); break }
             .Ok(true)=>{ packet.done=true; break }
@@ -32,7 +32,7 @@ priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {FileP
         }
         // Expose transitions into and between the slow registration steps.
         if packet.job.tiled && (models!=packet.job.disk.models.len() ||
-           (reading && packet.job.times.len()==packet.job.paths.len())) { break }
+           (reading && packet.job.stamps.len()==packet.job.paths.len())) { break }
         if start.elapsed_ns()>=24000000 { break }
     }
     packet.rows=std.mem.replace(mut r.rows,[])

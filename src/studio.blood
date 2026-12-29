@@ -25,7 +25,7 @@ pub struct Studio {
     base: Tune = Tune {}
     pixel_scale: f32 = 1.0
     saved: Vec<SavedEdit> = []
-    file_time: i64 = 0
+    source_stamp: Option<InputStamp> = .None
     thumbs: Vec<ui.ImageId> = []
     thumbs_for: Vec<str> = []
     original_tune: Tune = Tune {}
@@ -94,6 +94,7 @@ priv fn initial(s: Stats) -> Tune {
 
 priv fn replace_frame(mut s: Studio, move f: Frame, move name: str, measured: Option<Stats> = .None) {
     stash(mut s)
+    s.source_stamp = .None
     s.recovery = false
     s.checkpoint_pending = false
     s.source_id = ""
@@ -416,7 +417,7 @@ priv fn tool_name(i: u64) -> str {
 }
 
 priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fails { Problem } {
-    let f = match try load(path) {
+    let (f,stamp) = match try load_stamped(path) {
         .Ok(image) => move image
         .Err(e) => { s.failed_name = std.path.file_name(path) ?? "image"; fail e }
     }
@@ -424,7 +425,7 @@ priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fai
     s.path = path.clone()
     s.sample = demo
     s.screen = fits_preview(path,s.prefs)
-    resume_edit(mut s)
+    resume_edit(mut s,stamp)
     if !demo { recent(mut s,path) }
 }
 
@@ -493,7 +494,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.
             let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some(prompt) }) ?? { fail .Read }
             let .Some(paths) = files else { return }
             if paths.is_empty() { return }
-            let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
+            let stat = input_stat(paths[0]) ?? { fail .Read }
             if stat.len > 32768 { fail .Size }
             let data = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
             if msg is .FieldColor {
@@ -585,7 +586,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.
                 let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Bad pixel CSV · x,y or cfa_x,cfa_y") }) ?? { fail .Read }
                 let .Some(paths) = files else { return }
                 if paths.is_empty() { return }
-                let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
+                let stat = input_stat(paths[0]) ?? { fail .Read }
                 if stat.len > 32768 { fail .Size }
                 let data = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
                 op = pixel_recipe(data) ?? { s.status = "Choose a pixel CSV with x,y or cfa_x,cfa_y header."; return }
@@ -742,7 +743,7 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
         let home = std.sys.Env.var("HOME") ?? ""
         let demo = demo_image()
         let target = if path.is_empty() { demo } else { path.clone() }
-        let f = load(target) ?? {
+        let (f,stamp) = load_stamped(target) ?? {
             std.sys.Stdio.eprintln("Could not open $target")
             return 1
         }
@@ -766,7 +767,7 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
         if path.is_empty() { s.page = if s.prefs.develop { 2 } else { 0 } }
         else if !headless { recent(mut s,path) }
         s.original_tune = s.base
-        resume_edit(mut s)
+        resume_edit(mut s,stamp)
         if !panel.is_empty() {
             s.page = if panel == "stack" { 1 } else { 2 }
             if s.page == 1 && !paths.is_empty() {

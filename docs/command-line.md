@@ -6,6 +6,8 @@ Run `bloodmoon --version` to identify your installed release and `bloodmoon --he
 
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing image files are protected by default. If another export finishes first, the command exits with an error. Choose a new name and retry. The last argument `--force` permits replacement of an existing, independent export on commands that support it. An input, including a linked copy or a calibration image named in a recipe, stays protected. Keep source and destination folders stable during a run. If a volume cannot accept a new image safely, try a local folder.
 
+Explicit input paths can be symbolic links to regular images. This includes a link in a stack or an observing list. Keep the original file and its link stable while the job runs. If a link is broken, fix it and retry. A saved session checks the target image bytes. For a restart use the same paths and targets, and choose a regular checkpoint file in a writable folder.
+
 ### Save a large linear stack
 
 Use `.fit`, `.fits` or `.fts` for linear, planar float32 output. For example, from a folder of matched, prealigned light frames, run

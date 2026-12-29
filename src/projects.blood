@@ -3,7 +3,7 @@ namespace bloodmoon
 priv fn exposure_keys(r: Review) -> Vec<str> needs { std.sys.Fs } fails { Problem } {
     let keys: Vec<str> = []
     for row in r.rows {
-        let stat = std.sys.Fs.stat(row.path) ?? { fail .Read }
+        let stat = input_stat(row.path) ?? { fail .Read }
         let leaf = std.path.file_name(row.path) ?? { fail .Read }
         keys.push(identity(leaf,stat.len,"${stat.modified.ns/1000000}",row.index))
     }
@@ -103,7 +103,7 @@ priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Ho
         let result = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some("Restore selection for these exposures") }) ?? { fail .Read }
         let .Some(paths) = result else { return }
         if paths.is_empty() { return }
-        let stat = std.sys.Fs.stat(paths[0]) ?? { fail .Read }
+        let stat = input_stat(paths[0]) ?? { fail .Read }
         if stat.len > 4194304 { fail .Size }
         let text = std.sys.Fs.read_text(paths[0]) ?? { fail .Read }
         if (try begin_session(mut s,2,"",text)) is .Err(_) { s.review.notice = "Open the same exposures before restoring a session." }

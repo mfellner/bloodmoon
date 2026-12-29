@@ -1,0 +1,47 @@
+namespace bloodmoon
+
+// The caller owns a throwaway folder containing linked inputs with the same
+// dates and sizes. Change only the test links between the real worker steps.
+priv fn linked_trial() needs {std.sys.Fs,std.sys.Stdio} fails {Problem} {
+    let f=blank(3,2,1)
+    let m=stats(f.data)
+    let s=Studio {frame:move f,name:"test",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+    open_path(mut s,"first.fit",true)?
+    let original=s.frame.data.clone()
+    set_tool(mut s,"mirror",false)?
+    let edited=s.frame.data.clone()
+    if original==edited { fail .Mismatch }
+    open_path(mut s,"other light.fit",true)?
+    add_exposures(mut s.review,["first.fit","other light.fit"])?
+    let job=session_files(s.review)?
+    while !verify_files(mut job)? {}
+    originals_match(job,s.review)?
+    std.sys.Fs.rename("replacement.fit","first.fit") ?? { fail .Write }
+    let rejected=(try originals_match(job,s.review)) is .Err(.Mismatch)
+    open_path(mut s,"first.fit",true)?
+    let clean=s.frame.data==load("first.fit")?.data && s.at==0 && s.history.len()==1
+    print_line("Rejected changed source $rejected, opened replacement without stale edits $clean")?
+    if !clean || !rejected { fail .Mismatch }
+    set_tool(mut s,"flip",false)?
+    let changed=s.frame.data.clone()
+    open_path(mut s,"other light.fit",true)?
+    std.sys.Fs.rename("restore.fit","first.fit") ?? { fail .Write }
+    open_path(mut s,"first.fit",true)?
+    if s.frame.data!=edited || s.at!=1 { fail .Mismatch }
+    open_path(mut s,"other light.fit",true)?
+    std.sys.Fs.rename("again.fit","first.fit") ?? { fail .Write }
+    open_path(mut s,"first.fit",true)?
+    if s.frame.data!=changed || s.at!=1 { fail .Mismatch }
+    print_line("Recovered each target's edit independently")?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        if std.os.args()!=["--linked-fixtures"] { return 2 }
+        if (try linked_trial()) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}

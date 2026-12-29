@@ -16,8 +16,7 @@ priv struct StackJob {
     lights: u64 = 0
     order: Vec<u64> = []
     paths: Vec<str> = []
-    times: Vec<i64> = []
-    sizes: Vec<u64> = []
+    stamps: Vec<InputStamp> = []
     indices: Vec<u64> = []
     frames: Vec<Frame> = []
     reduction: Reduction = Reduction {}
@@ -43,7 +42,7 @@ priv fn progress(j: StackJob) -> str {
         if j.preview.is_empty() { return "Preparing preview" }
         return "Checking originals"
     }
-    if j.times.len() < j.order.len() { return "Reading frame ${j.times.len()+1} of ${j.order.len()}" }
+    if j.stamps.len() < j.order.len() { return "Reading frame ${j.stamps.len()+1} of ${j.order.len()}" }
     if j.tiled {
         if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
             let action = if j.disk.cp.manifest.is_empty() { "Checking" } else { "Rechecking" }
@@ -90,9 +89,9 @@ priv fn advance(mut j: StackJob, r: Review) -> bool needs { FilePublication, std
 }
 
 priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
-    let k = j.times.len()
+    let k = j.stamps.len()
     if k < j.paths.len() {
-        let stat = std.sys.Fs.stat(j.paths[k]) ?? { fail .Read }
+        let stat = input_stat(j.paths[k]) ?? { fail .Read }
         if j.tiled {
             let _ = disk_turn(mut j.disk,j.paths,j.mode,131072,stopped)?
         } else {
@@ -104,8 +103,7 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
                 j.frames.push(move f)
             }
         }
-        j.times.push(stat.modified.ns)
-        j.sizes.push(stat.len)
+        j.stamps.push(input_stamp(stat))
         return false
     }
     if j.tiled && !disk_turn(mut j.disk,j.paths,j.mode,131072,stopped)? { return false }
@@ -138,12 +136,12 @@ priv fn advance_job(mut j: StackJob, r: Review, stopped: () -> bool) -> bool nee
 priv fn originals_match(j: StackJob, r: Review) needs { std.sys.Fs } fails { Problem } {
     checkpoint_intact(j.disk.cp)?
     let n=j.paths.len()
-    if j.order.len()!=n || j.times.len()!=n || j.indices.len()!=n || j.sizes.len()!=n { fail .Mismatch }
+    if j.order.len()!=n || j.stamps.len()!=n || j.indices.len()!=n { fail .Mismatch }
     for i in 0..n {
         let k=j.order[i]
         if k>=r.rows.len() || r.rows[k].path!=j.paths[i] || r.rows[k].index!=j.indices[i] { fail .Mismatch }
-        let stat = std.sys.Fs.stat(j.paths[i]) ?? { fail .Read }
-        if stat.len!=j.sizes[i] || stat.modified.ns != j.times[i] { fail .Mismatch }
+        let stat = input_stat(j.paths[i]) ?? { fail .Read }
+        if input_stamp(stat)!=j.stamps[i] { fail .Mismatch }
     }
 }
 
@@ -235,7 +233,7 @@ priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
             return
         }
     }
-    let k=if j.report.target.path.is_empty() { j.times.len() } else { j.report.next }
+    let k=if j.report.target.path.is_empty() { j.stamps.len() } else { j.report.next }
     let label = if k < j.order.len() {
         let i = j.order[k]+1
         if err == .Read { "Cannot read frame $i" } else { "Frame $i" }
@@ -278,7 +276,7 @@ priv fn short_phase(j: StackJob) -> u64 {
         if j.mode=="weighted" && !j.disk.measuring.is_empty() && j.disk.align is .Off { return 3 }
         return 0
     }
-    if j.incremental || j.times.len() < j.paths.len() { return 0 }
+    if j.incremental || j.stamps.len() < j.paths.len() { return 0 }
     if j.frames.len() > j.lights {
         if j.calibrated || j.calibration.roles.is_empty() { return 0 }
         return if j.calibration.measuring { 1 } else { 2 }
@@ -330,7 +328,7 @@ priv fn phase_fraction(j: StackJob) -> f32 {
     if !j.report.target.path.is_empty() { return report_progress(j) }
     if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
     if !j.result.is_empty() { return summary_count(j).to_f32()/(2*j.result[0].data.len()).to_f32() }
-    if j.times.len() < j.order.len() { return j.times.len().to_f32()/j.order.len().to_f32() }
+    if j.stamps.len() < j.order.len() { return j.stamps.len().to_f32()/j.order.len().to_f32() }
     if j.tiled {
         if !j.disk.cp.path.is_empty() && (j.disk.cp.manifest.is_empty() || (j.disk.offset > 0 && j.disk.offset == j.disk.output.data.len())) {
             return j.disk.cp.scan.index.to_f32()/j.paths.len().to_f32()

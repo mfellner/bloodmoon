@@ -23,12 +23,11 @@ priv fn session_files(r:Review) -> StackJob needs { std.sys.Fs } fails { Problem
     let j=StackJob {active:true}
     for i in 0..r.rows.len() {
         let row=r.rows[i]
-        let stamp=std.sys.Fs.stat(row.path) ?? { fail .Read }
+        let stamp=input_stat(row.path) ?? { fail .Read }
         j.order.push(i)
         j.paths.push(row.path.clone())
         j.indices.push(row.index)
-        j.sizes.push(stamp.len)
-        j.times.push(stamp.modified.ns)
+        j.stamps.push(input_stamp(stamp))
     }
     j
 }
@@ -44,12 +43,13 @@ priv fn verify_files(mut j:StackJob) -> bool needs { std.sys.Fs } fails { Proble
             j.session.index+=1
             continue
         }
-        let stat=std.sys.Fs.stat(path) ?? { fail .Read }
-        if stat.len!=j.sizes[i] || stat.modified.ns!=j.times[i] { fail .Mismatch }
+        let stat=input_stat(path) ?? { fail .Read }
+        if input_stamp(stat)!=j.stamps[i] { fail .Mismatch }
         let count=std.num.min(left,stat.len-j.session.offset)
         if count>0 {
             let fd=std.sys.Fs.open(path,.Read) ?? { fail .Read }
             defer { let _=try std.sys.Fs.close(move fd) }
+            if (std.sys.Fs.stat_fd(fd) ?? { fail .Read })!=stat { fail .Mismatch }
             let data=std.sys.Fs.read_exact_at(fd,j.session.offset,count) ?? { fail .Truncated }
             j.session.hash.update(data)
             j.session.offset+=count
@@ -111,6 +111,6 @@ priv fn session_step(mut s:Studio) -> bool needs { FilePublication, std.sys.Fs }
 priv fn session_progress(j:StackJob) -> f32 {
     let i=j.session.index
     if i>=j.paths.len() { return 1.0 }
-    let partial=j.session.offset.to_f32()/std.num.max(1,j.sizes[i]).to_f32()
+    let partial=j.session.offset.to_f32()/std.num.max(1,j.stamps[i].size).to_f32()
     (i.to_f32()+partial)/j.paths.len().to_f32()
 }

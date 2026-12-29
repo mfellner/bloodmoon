@@ -4,8 +4,8 @@ namespace bloodmoon
 // follows its own decoder and a FITS file need not have an extension.
 priv fn inspection_source(path:str) -> bool needs {std.sys.Fs} {
     if std.text.lower(path).ends_with(".ser") { return false }
-    let file=std.sys.Fs.stat(path) ?? { return false }
-    if file.kind!=.File || file.len<2880 { return false }
+    let file=input_stat(path) ?? { return false }
+    if file.len<2880 { return false }
     let fd=std.sys.Fs.open(path,.Read) ?? { return false }
     defer { let _=try std.sys.Fs.close(move fd) }
     let start=std.sys.Fs.read_exact_at(fd,0,6) ?? { return false }

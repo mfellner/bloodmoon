@@ -181,7 +181,7 @@ priv fn process_file(move f: Frame, output: str, a: [str], force: bool) needs { 
         } else if a[i].starts_with("@") {
             if std.text.lower(a[i]).ends_with(".bmedits") {
                 let path = a[i][1..a[i].len()].clone()
-                let stat = std.sys.Fs.stat(path) ?? { fail .Read }
+                let stat = input_stat(path) ?? { fail .Read }
                 if stat.len > 262144 { fail .Size }
                 let rows = unpack_edits(recipe_text(path)?,source_key(f)) ?? { fail .Mismatch }
                 let row = rows[positive(rows[0][1])?+1]
@@ -401,7 +401,7 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
         }
         "identify" | "fitsip" => {
             if n != 4 { fail .Arguments }
-            let stat = std.sys.Fs.stat(a[2]) ?? { fail .Read }
+            let stat = input_stat(a[2]) ?? { fail .Read }
             if stat.len > 32768 { fail .Size }
             let f = load(a[1])?
             let csv = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
@@ -413,7 +413,7 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
         "fieldcolor" => {
             if n != 5 { fail .Arguments }
             let f = load(a[1])?
-            let stat = std.sys.Fs.stat(a[2]) ?? { fail .Read }
+            let stat = input_stat(a[2]) ?? { fail .Read }
             if stat.len > 32768 { fail .Size }
             let csv = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
             let op = color_recipe(csv,positive(a[3])?) ?? { fail .Arguments }

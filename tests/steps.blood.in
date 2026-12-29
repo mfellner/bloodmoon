@@ -42,7 +42,7 @@ priv fn step_trial(paths: [str]) needs { std.sys.Clock, std.sys.Stdio, std.sys.F
         integrate_selection(mut s)?
         if !s.job.active || !s.job.tiled || s.job.paths.len() != 368 { fail .Mismatch }
         while s.job.active {
-            let phase = if s.job.times.len() < s.job.paths.len() { "headers" }
+            let phase = if s.job.stamps.len() < s.job.paths.len() { "headers" }
                 else if s.job.disk.plan.measuring || s.job.disk.output.data.is_empty() { "flat" }
                 else { "combine" }
             let t = std.time.Timer.start()

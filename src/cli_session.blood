@@ -74,7 +74,7 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
         }
     }
     if a.len()<=start { fail .Arguments }
-    let stat=std.sys.Fs.stat(a[2]) ?? { fail .Read }
+    let stat=input_stat(a[2]) ?? { fail .Read }
     if stat.len>4194304 { fail .Size }
     let text=std.sys.Fs.read_text(a[2]) ?? { fail .Read }
     if text.len()>4194304 { fail .Size }
