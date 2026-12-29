@@ -43,3 +43,13 @@ python3 -B tests/didymos_sky.py "$cache" "$work/sky.json" --fetch
 ```
 
 Clock SHA-256 `61453b787887dc6f3beeeb5a17d32e7d62d073f81c260bab96fef7ad6ce9bbf1`. [Reference](didymos-sky.json) SHA-256 `02dd3de8ecf5c207be6d338cb4fcf3e929a86ded0e033ca15b6efca8b487073c`.
+
+## First development exposure
+
+Jobs 11228, 11298 and 11300. Product 0146 from the locked w group has 67,135,680 bytes and SHA-256 `3a39e856d71e696c26bcf983503ef366b8a2f982355a90f6386f20dd52623869`. The archive MD5 matched. Both stored FITS checks passed independently. The single primary 32-bit floating plane has 16,777,216 finite samples from −36.74756 to 163664.51563, including 26,506 negative values. The e92 file carries RLEVEL 91. Retain the filename, original header and signed data exactly. The PDS processing description notes the extra astrometric pipeline stage. An external digest alone did not authorize a corrupted image. A truncated product, substitution, altered exposure time and a payload mutation with and without a replacement MD5 all failed.
+
+Use [the integrity check](../tests/didymos_files.py) after the [clock audit](../tests/didymos_clock.py). The manifest requires full membership, all raw clock and site fields, archive and embedded checksums, signed geometry and WCS. Keep a download only after checks pass. Use the same command offline without `--fetch` and a fresh receipt path. Do not fetch rp before the code lock.
+
+```sh
+python3 -B tests/didymos_files.py "$cache" w "$work/w.json" --fetch
+```
