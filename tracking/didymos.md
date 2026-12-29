@@ -67,3 +67,40 @@ python3 -B tests/didymos_controls.py
 python3 -B tests/didymos_cli.py "$cli" "$cache" w "$work/w.json" "$work/w-cli.json"
 python3 -B tests/didymos_positions.py "$cache" w "$work/w.json" "$work/w-positions.json"
 ```
+
+## First development result and comparison controls
+
+Jobs 11345 and 11348 with `335eb3e`, CLI SHA-256 `3d3d19b91a0eaa33a0fde36064df734314d31d391b6b87094009b038d1af9435`. The first 16,777,216 detector samples, including 26,506 negatives, matched the reopened CLI result bit for bit. Output SHA-256 `5722f739cdbc0688bb0915bf173fff56c70b38a50dba58d2fbed0183f1da71d7`. Product 0146 passed all independent position checks with 23 fitted control stars. Fitted target SNR 99.18, FWHM 7.958 px, radial uncertainty 0.04789 px, raw prediction distance 0.2112 px and corrected distance 0.3188 px. These are one measurement and an estimated uncertainty. They cannot establish a track.
+
+Jobs 11338, 11351, 11356, 11360, 11370 and 11409. The first harness passed a calibration role argument despite using pre-calibrated data, which the CLI correctly refused. The [comparison](../tests/didymos_trial.py) now uses the direct registration report and `stack mean`. All four methods use the same two marked positions. Only a specific numbered target rejection counts as such. A generic process failure or partial report cannot pass. In the [planted series](../tests/didymos_trial_checks.py) the 45-second exposures span midnight with a 240-second gap. Ordinal drift failed. UTC constant and refined passed. Invalid endpoints prevented both tracks. A flagged interior measurement prevented a pass. Both programs produced full and gapped plain and tracked results. The signed Blood Moon means were within one float32 rounding step of the independent reference.
+
+Jobs 11420 and 11424. [Interruption](../tests/didymos_recovery.py) passed on both planted paths. Blood Moon was stopped after at least two published tiles. Reordering, corruption of a source copy with restored modification time and tile corruption each failed. Retry, collision check and full replay preserved the warm result. Stop Siril after its plain sequence appears or the first tracked plane is written. Start again from a fresh directory, including a new PSF measurement. Both retries matched the warm pixel digests. These are disposable test files. Report the observations separately.
+
+```sh
+python3 -B tests/didymos_trial_checks.py "$cli" "$siril"
+python3 -B tests/didymos_trial_checks.py "$cli" "$siril" --interruption
+```
+
+## Paired development protocol
+
+Use the [driver](../tests/didymos_workflow.py) on the original calibrated primary HDUs. There is no separate extraction, synthetic clock or fit to a measured brightness ratio. Require matching checksums, CLI digest, signed ingest results, independent positions and original order. Check the executable, helper scripts, input and report receipts before accepting a saved trial. Record an explicit slot and engine for each trial, verify the warm file and require identical pixel digests across that arm before reporting comparative timing. Never replace a failed attempt with a faster trial. Preserve interrupted trial directories.
+
+The [quality check](../tests/didymos_quality.py) uses the frozen Apophis aperture, background, width, bootstrap and shift controls. Compare signed means to SciPy bilinear interpolation at each engine's own offsets. Use the actual signed registration CSV for Blood Moon and the 3 × 3 Siril sequence matrix checked against the PSF measurements for assisted Siril. Use the existing 65,535 multiplier only for a tracked Siril result with a recorded range conversion per light. Report plain Siril against unchanged samples as written. Do not assign units or fit a normalization to force agreement. Missing endpoint fits block both tracked arms. A failed interior reference prevents a position pass, even when a diagnostic comparison can be measured. Preserve failed controls from either program.
+
+Jobs 11587, 11588 and 11595. The test initially lacked a driver and scoring module. The first scoring run read zero entries in the sequence matrix and missed the planted 18.01 px displacement. The corrected test reads the homogeneous matrix after `H` and verifies its linear terms, x polarity and y polarity. Jobs 11598, 11607 and 11612. [The synthetic regression](../tests/didymos_workflow_checks.py) ran both nine-light and six-light selections, plain and tracked, one warm and five pairs each. All 48 attempts completed. Both tracked arms met the synthetic position, width and flux limits. All Blood Moon signed means passed. Siril lost negative samples and failed the sampling check in all four cases. Plain scale remains unverified. Changed input order, altered positions, swapped trial evidence and a modified memory report were refused. Both interrupted paths recovered with the prior digests and intact inputs. These are harness controls, separate from the field comparison.
+
+Job 11304 failed on a stalled transfer after seven verified files. Job 11590 starts with those files, checking their length, archive MD5, embedded FITS checks and SHA-256. Retry only incomplete or stalled transfers up to three attempts total per invocation. Remove the partial temporary copy before another transfer. No retry on integrity failure. Preserve the same 33 w products. The rp pixels remain reserved.
+
+```sh
+python3 -B tests/didymos_workflow_checks.py "$cli" "$siril"
+python3 -B tests/didymos_files.py "$cache" w "$work/w.json" --fetch
+python3 -B tests/didymos_cli.py "$cli" "$cache" w "$work/w.json" "$work/w-cli.json"
+python3 -B tests/didymos_positions.py "$cache" w "$work/w.json" "$work/w-positions.json"
+for action in reports paired quality recovery
+do
+  python3 -B tests/didymos_workflow.py "$action" w "$cli" "$siril" "$cache" \
+    "$work/w.json" "$work/w-cli.json" "$work/w-positions.json" "$work/w-results" || break
+done
+```
+
+A completed driver only records measurements. Read both position and quality failures before drawing any conclusion. After checking the development run, freeze the executable, inputs, 48 local test scripts and measurement receipt before the first rp image transfer.
