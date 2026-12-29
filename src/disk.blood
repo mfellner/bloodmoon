@@ -175,12 +175,19 @@ priv fn detector_read(path:str,a:FitsLayout,b:TrimBox,start:u64,amount:u64,stopp
     kept_samples(b,a.w,start,amount,move stored)?
 }
 
+// Count samples in the active detector region. For Bayer registration
+// this is the single mosaic, even when the final image has three planes.
+priv fn correction_samples(d:DiskStack) -> u64 {
+    let b=d.trim.box
+    if b.w==0 { detector_samples(d.layouts[0]) } else { b.w*b.h }
+}
+
 priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
     let plane=d.output.w*d.output.h
     let start=d.plan.cursor
     let amount=std.num.min(d.plan.sampling_limit,std.num.min(size,plane-start%plane))
     if start==0 && d.plan.building && !d.plan.measuring {
-        d.window=prepare_maps(mut d.plan,detector_samples(d.layouts[0]),16777216)?
+        d.window=prepare_maps(mut d.plan,correction_samples(d),16777216)?
     }
     let raw:Vec<Vec<f32>>=[]
     for i in 0..paths.len() {
@@ -189,7 +196,7 @@ priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool)
         else { raw.push([]) }
     }
     let _=correct_tile(mut d.plan,move raw,plane,start,amount,d.window.limit==0)?
-    finish_preparation(mut d.plan,amount,if d.trim.box.w==0 { detector_samples(d.layouts[0]) } else { plane })
+    finish_preparation(mut d.plan,amount,correction_samples(d))
 }
 
 // A full detector read can take longer than a cancel gesture. Decode

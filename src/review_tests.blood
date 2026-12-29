@@ -1886,6 +1886,13 @@ test "trimmed detector sessions preserve the original grid through native and st
         let master=load("/stack.fit")?
         assert master.data==f.data && master.cards==f.cards
         assert wcs_card(master,"BMGRID").is_some()
+        let meter=StackJob {active:true,tiled:true,lights:2,paths:paths.clone(),
+            disk:DiskStack {trim:DetectorTrim {margins:p.margins.clone()},plan:MasterTiles {roles:"LLBF"}}}
+        while !meter.disk.plan.measuring || meter.disk.plan.cursor==0 {
+            assert !disk_step(mut meter.disk,paths,"mean",7)?
+        }
+        assert meter.disk.plan.cursor==7 && progress(meter)=="Measuring flats · 33%"
+        assert phase_fraction(meter)==7.0/21.0
         let cp="/border.bmresume"
         let first=DiskStack {trim:DetectorTrim {margins:p.margins.clone()},plan:MasterTiles {roles:"LLBF"},cp:Checkpoint {path:cp.clone()}}
         while first.offset==0 { assert !disk_step(mut first,paths,"mean",5)? }

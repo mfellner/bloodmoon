@@ -64,8 +64,8 @@ priv fn progress(j: StackJob) -> str {
             return "$action source ${j.disk.cp.scan.index+1} of ${j.paths.len()}"
         }
         if j.disk.cp.replaying { return "Restoring tiles · ${100*j.disk.offset/j.disk.output.data.len()}%" }
-        if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/detector_samples(j.disk.layouts[0])}%" }
-        if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/detector_samples(j.disk.layouts[0])}%" }
+        if j.disk.plan.measuring { return "Measuring flats · ${100*j.disk.plan.cursor/correction_samples(j.disk)}%" }
+        if j.disk.plan.building { return "Building masters · ${100*j.disk.plan.cursor/correction_samples(j.disk)}%" }
         if j.mode=="weighted" && j.disk.output.w==0 { return "Preparing weighted stack" }
         if j.mode=="weighted" && j.disk.survey.levels.len()<j.lights*j.disk.output.planes {
             let k=j.disk.survey.levels.len()/j.disk.output.planes+1
@@ -390,7 +390,7 @@ priv fn phase_fraction(j: StackJob) -> f32 {
             return j.disk.cp.scan.index.to_f32()/j.paths.len().to_f32()
         }
         if j.disk.cp.replaying { return j.disk.offset.to_f32()/j.disk.output.data.len().to_f32() }
-        if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/detector_samples(j.disk.layouts[0]).to_f32() }
+        if j.disk.plan.building || j.disk.plan.measuring { return j.disk.plan.cursor.to_f32()/correction_samples(j.disk).to_f32() }
         if j.mode=="weighted" && j.disk.survey.levels.len()<j.lights*j.disk.output.planes {
             return survey_position(j.disk,j.lights)
         }

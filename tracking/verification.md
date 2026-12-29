@@ -708,3 +708,7 @@ A [verified public 61.65 MP detector](large-web.md) fails both review and range 
 ## BM-062, BM-052 and BM-120 · portable detector crop
 
 On `4bf1e02` plus the [explicit detector section changes](large-web.md#cross-midnight-control), Mac, web and CLI agreed on all 12,456,000 signed control values. Local jobs 9931 and 9943 checked reverse order, cancellation, failures, retry, checkpoints and reopens. The failed native restore and append regressions are retained. The next check is the 111-file public NGC 1365 case against the pinned NumPy plane. Keep this separate from NGC 896 and wait for the matched M31 timings before another heavy reduction. No gate changed. Local work remains on the 110/131 baseline.
+
+## BM-052 and BM-062 · Mac progress on a selected section
+
+At `87cb101` the [trimmed detector test](../src/review_tests.blood) measured seven active flat samples out of 21. Job 9969 displayed 11%, seven of the 63 original detector samples. The label and bar now use the same sample count as the calibration pass. Job 9972 passed the exact 33% label and 7/21 fraction plus checkpoint, relink, interrupted publication and replay regressions. Uncropped work continues to use the acquired planes. This corrects feedback only. Keep the 111-file and physical checks open.
