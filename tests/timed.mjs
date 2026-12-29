@@ -20,6 +20,9 @@ async function stack(list,settings,ranges,reviewed=list,a=4){
 const timed='track-utc:12:-6'
 const follow=timed+':35:70'
 for(const ranges of [false,true]){
+  const order=await stack([await file('pedestal'),await file('grid'),await file('grid')],
+    'mean,track:0:0,DLL',ranges)
+  assert.deepEqual(order,await readFile(join(root,'grid-out.fit')),'registered RGB row order')
   for(const [name,mode,alignment,list] of [
     ['ordinal','mean','track:10:-5'],['timed','mean',timed],['follow','mean',follow],
     ['missed','mean',timed,[files[0],...files.slice(2)]],

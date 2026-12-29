@@ -113,6 +113,22 @@ priv fn mapped_sky(f:Frame,op:str,left:u64,top:u64,w:u64,h:u64) -> Vec<str> {
 // Only registration on fixed stars establishes the reference sky grid.
 // The combined image cannot claim a single exposure time or UTC date.
 priv fn stacked_sky(f:Frame,align:Alignment,mode:str) -> Vec<str> {
-    if (align is .Off) || moving(align) { return [] }
-    mapped_sky(f,if mode=="drizzle" { "drizzle" } else { "crop" },0,0,f.w,f.h)
+    if align is .Off { return [] }
+    let cards:Vec<str>=if moving(align) { [] } else {
+        mapped_sky(f,if mode=="drizzle" { "drizzle" } else { "crop" },0,0,f.w,f.h)
+    }
+    // A registered grid follows the reference light's storage order,
+    // including for moving targets without a single celestial solution.
+    // Unknown or contradictory metadata cannot establish an orientation.
+    let seen=false
+    for card in f.cards {
+        if card.len()!=80 || card[0..8].clone()!="ROWORDER" { continue }
+        if seen || card[8..10].clone()!="= " { return move cards }
+        seen=true
+    }
+    if seen {
+        let value=std.text.upper(wcs_card(f,"ROWORDER") ?? "")
+        if value=="'TOP-DOWN'" || value=="'BOTTOM-UP'" { cards.push(sky_card("ROWORDER",value)) }
+    }
+    move cards
 }

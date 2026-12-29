@@ -145,7 +145,7 @@ To [reuse a dark](tracking/detector-window.md#reuse-a-saved-dark), choose Median
 
 For a single Bayer FITS, choose **Process → Debayer → Use file pattern**. Blood Moon reads the sensor pattern, offsets and row direction. A manual choice describes the first two rows as stored. Crop, Mirror, Flip and quarter turns update the pattern for you. If two cards disagree, check the camera settings before choosing a pattern.
 
-To build a raw master dark or flat, combine matching FITS with **No alignment** and choose Mean or Median. **Save master** keeps the pattern so the file reopens as a mosaic. Alignment and drizzle convert each calibrated light to RGB before shifting or resizing it. Start a **fresh checkpoint** for aligned jobs from earlier builds. The [Whirlpool example](tracking/bayer.md) explains how to check the output.
+To build a raw master dark or flat, combine matching FITS with **No alignment** and choose Mean or Median. **Save master** keeps the pattern so the file reopens as a mosaic. Alignment and drizzle convert each calibrated light to RGB before shifting or resizing it. Registered FITS files keep the reference light’s valid `ROWORDER` value. Check orientation when opening the master in an editor that assumes bottom-up rows. Start a **fresh checkpoint** for aligned jobs from earlier builds. The [Whirlpool example](tracking/bayer.md) explains how to check the output.
 
 ## Open a digital negative
 

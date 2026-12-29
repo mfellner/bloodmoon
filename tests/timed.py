@@ -49,6 +49,21 @@ def trial(cli,root):
         out=root/(name+'.fit')
         invoke('stack',mode,out,flag,*inputs)
         return out
+    # A registered RGB image keeps the reference row order only. The
+    # first file here is a dark with the opposite FITS Bayer convention.
+    common = np.arange(72, dtype='f4').reshape(8, 9)-12.5
+    source = fits.Header({'BAYERPAT': 'GBRG', 'ROWORDER': 'TOP-DOWN', 'EXPTIME': 300})
+    calibration = fits.Header({'BAYERPAT': 'RGGB', 'ROWORDER': 'BOTTOM-UP'})
+    fits.writeto(root/'grid.fit', common, source)
+    fits.writeto(root/'pedestal.fit', np.zeros_like(common), calibration)
+    invoke('calibrate', 'DLL', 'mean', 'grid-out.fit', '--track=0,0',
+           'pedestal.fit', 'grid.fit', 'grid.fit')
+    rgb, hdr = fits.getdata(root/'grid-out.fit', header=True)
+    assert hdr['ROWORDER'] == 'TOP-DOWN' and hdr.count('ROWORDER') == 1
+    assert 'EXPTIME' not in hdr and 'BAYERPAT' not in hdr
+    assert rgb.shape == (3, 8, 9)
+    for row, col, channel in ((0, 0, 1), (0, 1, 2), (1, 0, 0), (1, 1, 1)):
+        np.testing.assert_array_equal(rgb[channel, row::2, col::2], common[row::2, col::2])
     paths=generate(root)
     originals=[digest(p) for p in paths]
     a=fits.getdata(paths[0])

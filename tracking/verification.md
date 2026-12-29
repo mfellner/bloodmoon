@@ -630,3 +630,11 @@ Current task BM-037 feeds the three comparison gates BM-128 to BM-130. Verify in
 ## BM-037 · local 127
 
 `950860e` application sources. [M17 development control](m17.md#bm-037--withheld-dslr-positions) reached 1,059 withheld pairs on 15/15 targets, including 322 corner pairs. RMS 0.19217 px and corner RMS 0.21204. Siril reached 0.11965 and 0.14357. Retain the nominal saturation and blended-pair failures. Stop M17 work here. No qualification on a new night yet. **110/131** remain complete. Next lock the M31 recipes and measurements for BM-037 and BM-128 through BM-130, then retrieve the previously reserved 3 September night. No new release or CI.
+
+## BM-037 and BM-126 · local 128
+
+A two-light Canon rehearsal for the paired DSLR reduction exposed missing `ROWORDER` after RGB integration at `4384d86`. A marked 96 × 64 frame confirmed the header loss. Siril 1.4.6 `savepng` rendered the bottom rows first for all three variants (top, bottom, absent metadata), so this card alone cannot control that export. The acquisition clock and exposure of a single frame correctly do not describe the combined master.
+
+The [shared output path](../src/sky_geometry.blood) now retains a unique valid row order from the reference light when registered, including a master before the light and a moving target without fixed-star WCS. Regression failed before the change at the missing card. All 18,432 RGB samples were identical before and after the repair. Native memory, incremental mean, tiled output, saved checkpoint, drizzle and moving controls passed. Invalid and conflicting orders on RGB did not create an order. Both Wasm paths matched the CLI. The marked PNG stayed identical. The two programs reopened 5616 × 3744 RGB from the eight-input rehearsal. Compare on a common detector grid by reversing the Siril bottom-up rows. This addresses the metadata defect only.
+
+`make mac-test web-test` passed 377 tests and lint with zero findings. Repeated web and both worker checks after editing the guide. Local arm64 CLI SHA-256 `f4dc86bf6373483a1c87da4a79f59b6d842928dfd5113354a0b8616808d1e204`. No change to 110/131 or to the last installed and public builds. Next freeze BM-037's M31 comparison scripts and then retrieve the reserved pixels. No remote verification in this iteration.

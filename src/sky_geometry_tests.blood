@@ -117,7 +117,7 @@ test "registered stack inherits the first light sky across memory, stream, disk 
             sky_card("A_1_1","3E-5"),sky_card("B_0_3","-1.6E-6"),
             sky_card("AP_ORDER","3"),sky_card("BP_ORDER","2"),
             sky_card("AP_1_1","-3E-5"),sky_card("BP_0_2","1.6E-6"),
-            sky_card("DATE-OBS","'2026-03-01'"),sky_card("EXPTIME","600")]
+            sky_card("DATE-OBS","'2026-03-01'"),sky_card("EXPTIME","600"),sky_card("ROWORDER","'TOP-DOWN'")]
         let b=a.clone()
         b.cards[4]=sky_card("CRVAL1","18")
         let d=blank(43,37,1)
@@ -133,6 +133,7 @@ test "registered stack inherits the first light sky across memory, stream, disk 
             assert wcs_card(result,"CTYPE1").is_some()
             assert wcs_card(result,"EXPTIME").is_none() && wcs_card(result,"DATE-OBS").is_none()
             assert wcs_ctype(result,"BMGRID")?=="PROCESSED"
+            assert wcs_ctype(result,"ROWORDER")?=="TOP-DOWN"
             let m=if mode=="drizzle" {2.0} else {1.0}
             let q=sky_position(result,15.75*m-0.5,28.625*m-0.5)?
             assert std.f64.abs(p.x-q.x)<1.0e-10 && std.f64.abs(p.y-q.y)<1.0e-10
@@ -153,5 +154,53 @@ test "registered stack inherits the first light sky across memory, stream, disk 
         let invalid=stack([move a,move b],.Shift,"median")?
         assert wcs_card(invalid,"CTYPE1").is_none()
         assert std.text.join(invalid.cards,"").contains("omitted")
+    }
+}
+
+test "registered frames retain only the reference row order on every output path" {
+    provide { FilePublication, std.sys.MemFs } {
+        let f=blank(9,8,1)
+        for i in 0..72 { f.data[i]=i.to_f32()-9.0 }
+        let order=sky_card("ROWORDER","'TOP-DOWN'")
+        let reverse=sky_card("ROWORDER","'BOTTOM-UP'")
+        let phase=sky_card("BAYERPAT","'GBRG'")
+        f.cards=[order.clone(),phase.clone(),sky_card("EXPTIME","60")]
+        let dark=blank(9,8,1)
+        // The opposite order and vertical phase describe the same
+        // physical color sites in storage. The dark is not our reference.
+        dark.cards=[reverse.clone(),sky_card("BAYERPAT","'RGGB'")]
+        let frame=debayer(f,"GBRG")?
+        let expected=frame.data.clone()
+        let paths: Vec<str> = ["/dark.fit","/first.fit","/second.fit"]
+        save(paths[0],dark,false)?
+        save(paths[1],f,false)?
+        save(paths[2],f,false)?
+        let mode=Alignment.Track(0.0,0.0)
+        let mem=calibrated([dark.clone(),f.clone(),f.clone()],"DLL",mode,"mean")?
+        assert mem.data==expected
+        assert wcs_card(mem,"ROWORDER")==.Some("'TOP-DOWN'")
+        assert wcs_card(mem,"BAYERPAT").is_none() && wcs_card(mem,"EXPTIME").is_none()
+        let mean=RunningMean {alignment:mode}
+        mean.add(frame.clone())?
+        mean.add(frame.clone())?
+        let running=mean.finish()?
+        assert running.data==mem.data && running.cards==mem.cards
+        for pass in 0..2 {
+            let disk=DiskStack {align:mode,plan:MasterTiles {roles:"DLL"},cp:Checkpoint {path:"/order.bmresume"}}
+            while !disk_step(mut disk,paths,"mean",11)? {}
+            let result=fits(encode_fits(disk.output)?)?
+            assert result.data==mem.data && result.cards==mem.cards
+            assert disk.cp.restored==pass*result.data.len()
+        }
+        let bottom=frame.clone()
+        bottom.cards=[reverse.clone()]
+        let checked=stack([bottom.clone(),frame.clone()],mode,"mean")?
+        assert wcs_ctype(checked,"ROWORDER")?=="BOTTOM-UP"
+        bottom.cards.push(order.clone())
+        assert stacked_sky(bottom,mode,"mean").is_empty()
+        bottom.cards=[sky_card("ROWORDER","'UNKNOWN'")]
+        assert stacked_sky(bottom,mode,"mean").is_empty()
+        bottom.cards=[]
+        assert stacked_sky(bottom,mode,"mean").is_empty()
     }
 }
