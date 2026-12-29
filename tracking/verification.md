@@ -824,3 +824,7 @@ Job 10517. [All 63,078,912 registered detector samples](m31.md#independent-rgb-r
 ### BM-062, BM-102 and BM-128 through BM-130 · Freeze the two independent checks
 
 Integrated job 10591 at `335eb3e` passed `make mac-test web-test`, 390/390 native tests and zero lint findings. Linked Wasm `d26cc1b92540b86cc07752c2e3013408d563517f7e3040b28f46b2f919ae404f`. Job 10600 repeated both empty primary extents, 15 refusals, active gains, motion and recovery controls, signed means and mono calibration plus receipt checks on this bundle. This is a fresh build. Use the actual [locked executable digests](field-lock.json) for validation. Job 10605 verified all 111 reserved files absent. Lock SHA-256 `a3db76fa698ab7a721aa78d81ecc67c8d682007696c5ffdc22322010d53fd53f`. Next ingest [Teide](2024-on.md#teide-validation-lock) and [H-alpha](ngc896.md#h-alpha-validation-lock) separately. No CI or publication.
+
+### BM-037 and BM-129 · One detector-only follow-up
+
+Job 10583. [Fixed rotated-field procedure](m31.md#rotated-field-result) passed the positional limits with 43/43 coverage and 39/43 corner coverage. This is supplementary evidence after the failed initial 19/43 blind check. Keep that failure, the blue flux deficit and the unmatched widths. No further orientation or M17 tuning. BM-129 remains open. Next complete interruption checks and compare the bounded projection with identical pixels.
