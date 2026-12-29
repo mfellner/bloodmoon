@@ -80,3 +80,27 @@ Jobs 11420 and 11424. [Interruption](../tests/didymos_recovery.py) passed on bot
 python3 -B tests/didymos_trial_checks.py "$cli" "$siril"
 python3 -B tests/didymos_trial_checks.py "$cli" "$siril" --interruption
 ```
+
+## Paired development protocol
+
+Use the [driver](../tests/didymos_workflow.py) on the original calibrated primary HDUs. There is no separate extraction, synthetic clock or fit to a measured brightness ratio. Require matching checksums, CLI digest, signed ingest results, independent positions and original order. Check the executable, helper scripts, input and report receipts before accepting a saved trial. Record an explicit slot and engine for each trial, verify the warm file and require identical pixel digests across that arm before reporting comparative timing. Never replace a failed attempt with a faster trial. Preserve interrupted trial directories.
+
+The [quality check](../tests/didymos_quality.py) uses the frozen Apophis aperture, background, width, bootstrap and shift controls. Compare signed means to SciPy bilinear interpolation at each engine's own offsets. Use the actual signed registration CSV for Blood Moon and the 3 × 3 Siril sequence matrix checked against the PSF measurements for assisted Siril. Use the existing 65,535 multiplier only for a tracked Siril result with a recorded range conversion per light. Report plain Siril against unchanged samples as written. Do not assign units or fit a normalization to force agreement. Missing endpoint fits block both tracked arms. A failed interior reference prevents a position pass, even when a diagnostic comparison can be measured. Preserve failed controls from either program.
+
+Jobs 11587, 11588 and 11595. The test initially lacked a driver and scoring module. The first scoring run read zero entries in the sequence matrix and missed the planted 18.01 px displacement. The corrected test reads the homogeneous matrix after `H` and verifies its linear terms, x polarity and y polarity. Jobs 11598, 11607 and 11612. [The synthetic regression](../tests/didymos_workflow_checks.py) ran both nine-light and six-light selections, plain and tracked, one warm and five pairs each. All 48 attempts completed. Both tracked arms met the synthetic position, width and flux limits. All Blood Moon signed means passed. Siril lost negative samples and failed the sampling check in all four cases. Plain scale remains unverified. Changed input order, altered positions, swapped trial evidence and a modified memory report were refused. Both interrupted paths recovered with the prior digests and intact inputs. These are harness controls, separate from the field comparison.
+
+Job 11304 failed on a stalled transfer after seven verified files. Job 11590 starts with those files, checking their length, archive MD5, embedded FITS checks and SHA-256. Retry only incomplete or stalled transfers up to three attempts total per invocation. Remove the partial temporary copy before another transfer. No retry on integrity failure. Preserve the same 33 w products. The rp pixels remain reserved.
+
+```sh
+python3 -B tests/didymos_workflow_checks.py "$cli" "$siril"
+python3 -B tests/didymos_files.py "$cache" w "$work/w.json" --fetch
+python3 -B tests/didymos_cli.py "$cli" "$cache" w "$work/w.json" "$work/w-cli.json"
+python3 -B tests/didymos_positions.py "$cache" w "$work/w.json" "$work/w-positions.json"
+for action in reports paired quality recovery
+do
+  python3 -B tests/didymos_workflow.py "$action" w "$cli" "$siril" "$cache" \
+    "$work/w.json" "$work/w-cli.json" "$work/w-positions.json" "$work/w-results" || break
+done
+```
+
+A completed driver only records measurements. Read both position and quality failures before drawing any conclusion. After checking the development run, freeze the executable, inputs, 48 local test scripts and measurement receipt before the first rp image transfer.

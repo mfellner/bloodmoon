@@ -79,10 +79,20 @@ def obtain(cache,row,download):
             part=Path(work)/'frame.part'
             url=BASE+GROUP+path.name
             start=time.monotonic()
-            subprocess.run(['curl','-q','--proto','=https','--fail','--silent','--show-error',
-                            '--connect-timeout','20','--max-time','1200','--speed-time','120',
-                            '--speed-limit','16384','--max-filesize',str(LENGTH),
-                            '--output',part,url],timeout=1220,check=True)
+            cmd=['curl','-q','--proto','=https','--fail','--silent','--show-error',
+                 '--connect-timeout','20','--max-time','1200','--speed-time','120',
+                 '--speed-limit','16384','--max-filesize',str(LENGTH),'--output',part,url]
+            for attempt in range(3):
+                try:
+                    subprocess.run(cmd,timeout=1220,check=True)
+                    break
+                except subprocess.CalledProcessError as e:
+                    # Only retry a dropped or stalled transfer. Never reuse
+                    # partial bytes, a bad digest or an unverified FITS.
+                    if attempt==2 or e.returncode not in (18,28,56):
+                        raise
+                    print('Incomplete transfer',n,'attempt',attempt+1,'code',e.returncode,flush=True)
+                    part.unlink(missing_ok=True)
             result=validate(part,row,header)
             part.chmod(stat.S_IRUSR)
             os.link(part,path)

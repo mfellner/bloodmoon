@@ -33,7 +33,7 @@ def reports(cli, files, frames, failures, folder):
     ids = [r['id'] for r in frames]
     refused = [v for v in failures if v[0] in ids]
     marks = sinistro_trial.endpoints(frames, refused)
-    out = dict(cli=sha(cli), ids=ids, reference_failures=refused, methods={})
+    out = dict(cli=sha(cli), ids=ids, inputs=list(map(sha,files)), reference_failures=refused, methods={})
     if marks is None:
         out['blocked'] = 'unverified endpoint'
     else:
@@ -74,6 +74,7 @@ def reports(cli, files, frames, failures, folder):
                     item.update(assess(job.stdout, pos, scale, unit, marks, velocity, refine))
                     item['passed'] = item['passed'] and not refused
             print(name, item['status'], item.get('failed_light', ''), item['passed'], flush=True)
+    assert out['inputs'] == list(map(sha,files))
     write(folder/'motion.json', out)
     return out
 
@@ -112,11 +113,13 @@ def siril_track(siril, folder, dest, files, steps, result):
     steps.append(timed(dest/'integrate.log', folder, cmd))
 
 
-def reduce(cli, siril, sources, result, engine, option, warm=False):
+def reduce(cli, siril, sources, result, engine, option, warm=False, provenance=None):
     """Measure only the reduction, including startup, assistance and reopen."""
     assert engine in ('blood', 'siril')
     result.mkdir()
     record = dict(produced=False, option=option, assisted=bool(engine == 'siril' and option))
+    if provenance is not None:
+        record['provenance'] = provenance
     with scratch(result, record) as folder:
         files = stage(folder, {'L': sources})['L']
         before = list(map(sha, files))
