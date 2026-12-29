@@ -372,8 +372,8 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
                 let d = DiskStack {align,plan:MasterTiles {roles:a[1].clone(),methods:methods.clone()},cp:Checkpoint {path:cp.clone()}}
                 if fits_name(a[3]) { linear_job(a[start..n],a[2],move d,a[3],replace)? }
                 else {
-                    while !disk_step(mut d,a[start..n],a[2])? {}
-                    save(a[3],d.output,replace)?
+                    let result=disk_result(move d,a[start..n],a[2])?
+                    save(a[3],result,replace)?
                 }
             } else {
                 if !cp.is_empty() { fail .Arguments }

@@ -52,6 +52,10 @@ priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool,move 
     if stopped() { fail .Read }
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
+    if a.direct_source is .Some(stamp) {
+        let stat=std.sys.Fs.stat_fd(fd) ?? { fail .Read }
+        if input_stamp(stat)!=stamp { fail .ChangedInput }
+    }
     if n == 0 { return [] }
     if index+n > a.w*a.h*a.planes { fail .Truncated }
     // Ordinary FITS rows are contiguous. Read at most one page of
@@ -111,7 +115,10 @@ priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u
     // Read each touched block once. Decode from the same verified bytes.
     let (first,last) = block_span(begin,end,fits_end(a))
     let data = std.sys.Fs.read_exact_at(fd,first,last-first) ?? { fail .Truncated }
-    if !matches_blocks(a.blocks,data,first) { fail .Mismatch }
+    if !matches_blocks(a.blocks,data,first) {
+        if a.direct_source.is_some() { fail .ChangedInput }
+        fail .Mismatch
+    }
     (move data,begin-first)
 }
 
@@ -463,9 +470,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
 }
 
 priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072, align: Alignment = .Off) -> Frame needs { FilePublication, std.sys.Fs } fails { Problem } {
-    let d = DiskStack {align}
-    while !disk_step(mut d,paths,mode,budget)? {}
-    std.mem.replace(mut d.output,blank(1,1,1))
+    disk_result(DiskStack {align},paths,mode,budget)?
 }
 
 test "disk tiles agree with in-memory reducers across RGB planes and a short tail" {

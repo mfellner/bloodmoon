@@ -10,6 +10,52 @@ priv fn linear_job(paths:[str],mode:str,move d:DiskStack,path:str,replace:bool) 
     stream_master(mut job,path,replace,Review {},"")?
 }
 
+// A direct tiled command has neither a reviewed selection nor a
+// checkpoint manifest. Share their block verification, but keep this
+// fingerprint private to the command. No extra files need to be created.
+priv fn direct_digest(paths:[str],mut layouts:Vec<FitsLayout>) -> str needs {std.sys.Fs} fails {Problem} {
+    let scan=InputScan {}
+    loop {
+        let result=try scan_inputs(mut scan,paths,"direct",0,mut layouts)
+        if result is .Err(.Mismatch) { fail .ChangedInput }
+        if result? is .Some(digest) { return digest.clone() }
+    }
+}
+
+priv fn direct_inputs(mut d:DiskStack,paths:[str],mode:str) -> str needs {std.sys.Fs} fails {Problem} {
+    if !d.cp.path.is_empty() { return "" }
+    if paths.is_empty() { fail .Empty }
+    while !read_layouts(mut d,paths,mode)? {}
+    for i in 0..paths.len() {
+        let stat=input_stat(paths[i]) ?? { fail .Read }
+        d.layouts[i].direct_source=.Some(input_stamp(stat))
+    }
+    direct_digest(paths,mut d.layouts)?
+}
+
+priv fn check_direct_bytes(paths:[str],before:str) needs {std.sys.Fs} fails {Problem} {
+    if before.is_empty() { return }
+    let empty:Vec<FitsLayout>=[]
+    if direct_digest(paths,mut empty)?!=before { fail .ChangedInput }
+}
+
+priv fn check_direct_sources(paths:[str],layouts:Vec<FitsLayout>,before:str) needs {std.sys.Fs} fails {Problem} {
+    if before.is_empty() { return }
+    for i in 0..paths.len() {
+        let stat=input_stat(paths[i]) ?? { fail .ChangedInput }
+        if layouts[i].direct_source!=.Some(input_stamp(stat)) { fail .ChangedInput }
+    }
+}
+
+// The same guarantee applies to tiled commands saving a raster.
+priv fn disk_result(move d:DiskStack,paths:[str],mode:str,budget:u64=131072) -> Frame needs {FilePublication,std.sys.Fs} fails {Problem} {
+    let before=direct_inputs(mut d,paths,mode)?
+    while !disk_step(mut d,paths,mode,budget)? {}
+    check_direct_bytes(paths,before)?
+    check_direct_sources(paths,d.layouts,before)?
+    std.mem.replace(mut d.output,blank(1,1,1))
+}
+
 priv fn stream_turn(mut j:StackJob,r:Review,session:bool) -> bool needs {FilePublication,std.sys.Fs} fails {Problem} {
     if session { return advance(mut j,r)? }
     disk_step(mut j.disk,j.paths,j.mode)?
@@ -67,6 +113,7 @@ priv fn stream_master(mut j:StackJob,path:str,replace:bool,r:Review,text:str) ne
     if !j.tiled || !fits_name(path) || (replace && !j.disk.cp.path.is_empty()) { fail .Arguments }
     let target=snapshot_target(path)?
     if target.prior.is_some()!=replace { fail .Exists }
+    let before=if text.is_empty() { direct_inputs(mut j.disk,j.paths,j.mode)? } else { "" }
     j.disk.streamed=true
     // Do not open a stage until layout, source and first-tile checks pass.
     let done=false
@@ -88,7 +135,9 @@ priv fn stream_master(mut j:StackJob,path:str,replace:bool,r:Review,text:str) ne
         if !text.is_empty() {
             if relink(text,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
         }
+        check_direct_bytes(j.paths,before)?
         verify_stage(temp,st,digest)?
+        check_direct_sources(j.paths,j.disk.layouts,before)?
         if !text.is_empty() { originals_match(j,r)? }
         checkpoint_intact(j.disk.cp)?
         if replace { replace_master(target,temp,st,j.paths)? }
@@ -171,5 +220,37 @@ test "streamed weighted tiles retain absolute offsets and protect the final name
         assert std.sys.Fs.read(out)?==encode_fits(full)?
         assert std.sys.Fs.read_text(older)?=="unrelated"
         assert std.sys.Fs.read(paths[0])?==encode_fits(source)?
+    }
+}
+
+test "Direct tiles refuse changed blocks and recheck consumed bytes without a checkpoint" {
+    provide { FilePublication, std.sys.MemFs } {
+        let paths:Vec<str>=["/light-a.fit","/light-b.fit","/dark.fit"]
+        let light=blank(128,96,1)
+        let dark=light.clone()
+        dark.data[0]=4.0
+        for p in paths { save(p,light,false)? }
+        save(paths[2],dark,true)?
+        let d=DiskStack {plan:MasterTiles {roles:"LLD"}}
+        let before=direct_inputs(mut d,paths,"mean")?
+        assert !before.is_empty()
+        for item in d.layouts { assert item.blocks.len()>1 && item.direct_source.is_some() }
+        while d.offset==0 { assert !disk_step(mut d,paths,"mean",512)? }
+        assert d.output.data[0]==-4.0
+        let changed=dark.clone()
+        changed.data[0]=126.0
+        save(paths[2],changed,true)?
+        assert (try check_direct_bytes(paths,before)) is .Err(.ChangedInput)
+        // Isolate the per-block check even if a writer can preserve the
+        // time and file identity. The block proof stays at its old value.
+        let stat=input_stat(paths[2]) ?? { assert false; return }
+        d.layouts[2].direct_source=.Some(input_stamp(stat))
+        assert (try disk_piece(paths[2],d.layouts[2],0,512)) is .Err(.ChangedInput)
+        save(paths[2],dark,true)?
+        let again=DiskStack {plan:MasterTiles {roles:"LLD"}}
+        let result=disk_result(move again,paths,"mean",512)?
+        assert result.data[0]==-4.0 && result.data[light.data.len()-1]==0.0
+        let resume=DiskStack {cp:Checkpoint {path:"/test.bmresume"}}
+        assert direct_inputs(mut resume,paths,"mean")?.is_empty() && resume.layouts.is_empty()
     }
 }

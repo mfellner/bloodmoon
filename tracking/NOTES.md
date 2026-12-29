@@ -115,6 +115,8 @@ Each master group contributes its median input count above 64 and twice its MAD 
 
 ## Linear CLI output
 
+Direct tiled CLI reductions use the same chunked input scan as checkpointed stacks. Record file identity and a transient full-set digest with 8192-byte block checks, verify the bytes being decoded, then rescan the sources after reduction. For streamed FITS, verify the stage and check source identity again before publishing. A direct run creates no checkpoint. Each input must stay stable until output appears. Separate files cannot be atomically snapshotted across volumes.
+
 In a streamed FITS stack, `output.w` identifies the prepared layout. The total sample count is `w × h × planes`. The absolute cursor identifies detector rows, the survey channel, the checkpoint filename and its tagged record. A separate local offset identifies the beginning of each contribution to the current output tile. Only a complete tile advances the absolute cursor. Use the same big-endian float32 encoder and 2,880-byte FITS alignment for both output paths. The CLI hashes the header, tiles and final padding incrementally and verifies the staged file with bounded reads before publication. See [measurements and forced failures](stream-output.md).
 
 ## Retained detector corrections

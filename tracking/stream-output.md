@@ -44,3 +44,28 @@ python3 tests/live_checkpoint.py "$cli" "$lco"
 python3 tests/media.py "$cli" "$hst_pairs"
 make mac-test web-test
 ```
+
+## Input changes during direct CLI output
+
+Local 121, 29 December 2026. A direct tiled `stack` or `calibrate` without a checkpoint did not have the session or checkpoint checks. The output stage itself was verified, which could not detect source drift. [stream_inputs.py](../tests/stream_inputs.py) uses only generated scratch files. It stops its own child after the first 131,072 samples are written, changes one float32 value without changing size, file identity or modification time and resumes. It restores the generated source for the retry and checks the original digests. No real exposure is ever modified or used as an overwrite destination.
+
+At `8639685` all five cases published. Changing an unread light produced −56 in place of 13, and an unread dark produced 140 in place of 3. Changes in a previously consumed part of a light, an existing destination case and the aligned case could also go unnoticed even where the inspected pixel happened to remain correct.
+
+Require five explicit refusals with a change warning, no new output or modified prior output, no temporary leaks, exact expected samples on retry and successful reopening. Keep the large compressed control under 64 MiB, keep all 35 historical FITS outputs identical and exercise prior publication faults. Report any additional time or space, including the cost of the new input scans.
+
+### Direct input verification results
+
+The direct command now captures header and block checks before reduction. It checks the opened object and each block being decoded. It verifies the complete ordered input digest again, then checks the staged export and file identities before publishing. Raster output from the same tiled engine uses the input checks before encoding. The existing session and checkpoint paths retain their own selection and manifest logic. The in-memory regression changes both a consumed sample and its file stamp separately to expose the difference between block and whole-set verification.
+
+Run `python3 tests/stream_inputs.py "$prior" --previous` against `8639685` and omit `--previous` for the new build. All five changes were refused in local 121, the three prior disposable exports stayed byte-identical, and no new destination or stage remained. All five retries produced every expected sample and reopened. [Prior stage faults](../tests/stream_output.py) also passed. All 35 outputs agreed byte for byte with both the preceding CLI and `e8a937a`. The suite binary SHA-256 was `764005ab80307ac637588dfe76ae5440e17c09a0d5c6d36f9d251998308a6a19`.
+
+Five alternating pairs after a warm-up on the same 9600 × 6422 controls with `/usr/bin/time -l` yielded the following. Both pairs use the same local build. Separate runs can give different resident peaks.
+
+| Comparison | Median seconds (range) | Median peak bytes (range) |
+| --- | ---: | ---: |
+| Previous streamed `8639685` | 1.5620 (1.5531–1.5740) | 10,551,296 (10,551,296–10,551,296) |
+| Local 121 | 1.6277 (1.6242–1.6405) | 14,057,472 (10,715,136–14,073,856) |
+| Earlier whole output `e8a937a` | 1.3688 (1.3617–1.3773) | 506,347,520 (502,988,800–506,363,904) |
+| Local 121 second series | 1.6363 (1.6348–1.6543) | 10,731,520 (10,715,136–14,106,624) |
+
+The two additional scans and read checks cost 4.2% median time against the preceding streamed build here. Keep the extra I/O visible for slow media. These are warm local tests. No method here atomically freezes external files during a multi-file acquisition. A writer can make a change after the final check. Acquire to a separate location and process stable files. Non-tiled paths, external media and physical interruption remain separate checks.
