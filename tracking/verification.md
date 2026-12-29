@@ -832,3 +832,7 @@ Job 10583. [Fixed rotated-field procedure](m31.md#rotated-field-result) passed t
 ### BM-052, BM-062 and BM-130 · Sessions and recovery
 
 Jobs 10612, 10624 and 10654. [OIII export, reopen and reverse relink](ngc896.md#oiii-session-through-the-three-hosts) matched the locked CLI on two browser engines and the Mac headless host. Job 10634. [M31 Siril interruption](m31.md#siril-interruption-result) reproduced the warm pixels. Next run the H-alpha comparison from the fixed manifests and verify the full-resolution NGC 1365 browser path. Measure the bounded M31 candidate and its interrupted checkpoint. Counts unchanged.
+
+### BM-052, BM-062, BM-102 and BM-120 · Large night and withheld endpoints
+
+Jobs 10663 and 10680 reproduced [all 61,018,176 signed pixels on desktop](large-web.md#ngc-1365--full-detector-from-disk-to-a-reopened-fits). Jobs 10608, 10755 and 10764 confirmed [both Teide marks failed](2024-on.md#teide-detector-and-positions). Keep BM-102 and BM-128 through BM-130 open. Check the original unregistered mean, retry and timing. Job 10697 passed H-alpha intake and controls. Next complete the locked H-alpha and Teide stages separately, then repeat the browser checks in phone emulation and through the Mac Metal host.

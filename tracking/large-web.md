@@ -60,3 +60,18 @@ python3 tests/camera_ui.py "$cli" "$out/chrome.bmoon" "$raw" "$case_dir" "$out/m
 ```
 
 For the real night prepare the fixture with `python3 tests/camera_inputs.py --field "$originals" "$historical/master.fit" "$out/field"`, using the [pinned 17-light plane](lco-night.md#all-17-lights). Set `raw` to the 111 originals, `case_dir` to `"$out/field"` and use fresh output names. The expected master includes only the original common CONFMODE and CCDSUM cards plus the independently specified detector transform and source CCDSEC. Before running, SHA-256 predicted from those cards and the prior exact NumPy plane was `a220c14e3c7f1613d15d84c14c0e9b3baa8d49e173af8522f2b138cef7ca4957` (9903). Keep the previous digest, the negative count and all unequal-pixel limits.
+
+## NGC 1365 · full detector from disk to a reopened FITS
+
+BM-052, BM-062 and BM-120, source `335eb3e`, [acquisition and calibration](lco-night.md#all-17-lights). This is an unaligned mean crossing UTC midnight. It covers the large-camera browser check separately from the [registered, independently calibrated night](ngc896.md). It uses the public archive sample and requires no image upload.
+
+Jobs 9903, 10663 and 10680. [Generate the reference](../tests/camera_inputs.py) with `--field`, the 111-file directory, original NumPy-verified master and new reference directory. The only change to the original master is four geometry cards in the first header block. TRIMSEC followed by removal of the left 24 columns retains a 9552 × 6388 detector. All 61,018,176 float32 values, including 726,434 negatives, are preserved. Require SHA-256 `a220c14e3c7f1613d15d84c14c0e9b3baa8d49e173af8522f2b138cef7ca4957`.
+
+With the [locked application](field-lock.json) and linked Wasm `d26cc1b92540b86cc07752c2e3013408d563517f7e3040b28f46b2f919ae404f`, [Node](../tests/night_ranges.mjs) checked 111 originals and included 17 lights, 30 biases, ten darks and five flats. The streamed result matched the reference in 90.303 s. The linear heap ended at 40,632,320 bytes (38.75 MiB). Host maximum resident size was 477,328 KiB including Node. 93,793 reads transferred 7,455,969,600 bytes in 1,987 batches with maximum read 524,288 bytes and maximum batch 16,777,216 bytes. The heap and batch limits apply to these separate measurements. Retain the host cost.
+
+[Editor](../tests/night_browser.cjs) on local desktop Chrome 158.0.8127.108, 1440 × 910. Two reviews took 187.176 s and 187.805 s. Reversed relink, exact control flags, match, undo, repeat, invalid margin, bad flat and shape recovery succeeded. Twenty arrow keys p95 7.02 ms and max 7.34 ms. The 13,213-byte session replayed through the CLI against files in reverse order. Cancel took 37.50 ms during flats and 37.41 ms in stacking. Retry took 106.459 s. Export, CLI inspection, fresh browser reopen, source hashes and local request checks passed. The visible setup showed the 24-pixel margin and 62/111 inputs with a 17-light action. One local run during a public download. No inference about physical phones, accessibility or performance on slower media.
+
+```sh
+node tests/night_ranges.mjs detector "$raw" "$reference/reference.fit" build/site/engine.wasm off "$reference/check.json"
+NIGHT_RENDER="$lab/desktop" node tests/night_browser.cjs detector "$raw" "$cli" "$reference/reference.fit" chrome desktop off "$reference/check.json"
+```
