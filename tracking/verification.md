@@ -848,3 +848,7 @@ Jobs 10785, 10789, 10795, 10798 and 10803 checked [both Teide selections](2024-o
 ### BM-052, BM-062 and BM-120 · Both Mac sizes
 
 Jobs 10802, 10807, 10810, 10812, 10814, 10816, 10819 and 10822. [H-alpha through both browsers and Metal](ngc896.md#h-alpha-session-and-compact-mac-recovery), including [early return found in the prior compact test](many-nights.md#interactive-output-protocol--bm-120). Next run the ten-night and full-resolution controls without changing the existing limits. No physical interaction inferred.
+
+### BM-102 and BM-126 · Independent inputs
+
+Jobs 10699, 10706, 10712, 10713, 10715, 10724, 10725, 10730, 10734–10738, 10744, 10747–10749 and 10834. [Independent MK request](2024-mk.md) fixed in `933bca4` before acquisition. Controls repeated both ON catalogues exactly after restoring the checked-in final newline on the temporary receipts. Original ON and H-alpha protocols frozen at `b285005`. Retrieve only the exact 124 files for MK. [Sony transfer failure and independent gallery](arw.md#supplemental-sony-sample-access) remain separate. Do not credit missing RAW PIXLS cameras.
