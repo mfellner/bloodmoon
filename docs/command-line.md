@@ -19,6 +19,10 @@ The CLI writes one complete tile at a time for supported FITS reductions in `sta
 
 If a write fails, leave the original images where they are. Free space or choose a destination on another volume, then retry with the same settings. After a forced termination the folder may contain a hidden `.blood-tmp-` file. It is an unfinished export. Resume from the `.bmresume` file and its companion tiles. Keep temporary files from other jobs intact.
 
+### Check a large master
+
+Use `bloodmoon info deep.fit` for the dimensions and each plane’s minimum, maximum, mean, approximate median and population standard deviation. Use `bloodmoon header deep.fit` for the retained metadata cards. Both commands check the full image before printing. For FITS they read small regions, so you can inspect a large master without loading every pixel into memory. Statistics take two passes, including two decompressions on Rice files. Leave the file unchanged until the command finishes.
+
 ### Read compressed FITS
 
 For a supported image in an empty working directory, use

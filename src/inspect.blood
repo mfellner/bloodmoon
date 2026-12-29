@@ -1,0 +1,138 @@
+namespace bloodmoon
+
+// Match the native decoder's signature check. A JPEG named .fits still
+// follows its own decoder and a FITS file need not have an extension.
+priv fn inspection_source(path:str) -> bool needs {std.sys.Fs} {
+    if std.text.lower(path).ends_with(".ser") { return false }
+    let file=std.sys.Fs.stat(path) ?? { return false }
+    if file.kind!=.File || file.len<2880 { return false }
+    let fd=std.sys.Fs.open(path,.Read) ?? { return false }
+    defer { let _=try std.sys.Fs.close(move fd) }
+    let start=std.sys.Fs.read_exact_at(fd,0,6) ?? { return false }
+    fits_candidate(start)
+}
+
+// Verify the descriptor and bind both passes to the same input blocks.
+// Extra data after an uncompressed primary image is outside its extent.
+priv fn inspection_layout(path:str) -> FitsLayout needs {std.sys.Fs} fails {Problem} {
+    let a=disk_layout(path)?
+    let fd=std.sys.Fs.open(path,.Read) ?? { fail .Read }
+    defer { let _=try std.sys.Fs.close(move fd) }
+    let end=fits_end(a)
+    let scan=InputScan {length:end}
+    while scan.at<end {
+        let n=std.num.min(1048576,end-scan.at)
+        let bytes=std.sys.Fs.read_exact_at(fd,scan.at,n) ?? { fail .Truncated }
+        record_blocks(mut scan,mut a,bytes)?
+        scan.at+=n
+    }
+    move a
+}
+
+// Header inspection also checks every sample, including the last plane.
+// Do not display anything until the complete image has passed validation.
+priv fn inspect_planes(path:str,a:FitsLayout,measure:bool,budget:u64=131072) -> Vec<Stats> needs {std.sys.Fs} fails {Problem} {
+    if budget==0 { fail .Arguments }
+    let size=a.w*a.h
+    let metrics:Vec<Stats>=[]
+    let limit=if a.rice>0 && budget>=a.w { budget/a.w*a.w } else { budget }
+    for plane in 0..a.planes {
+        let scan=StatsScan {}
+        while scan.cursor<size {
+            let at=plane*size+scan.cursor
+            let n=std.num.min(limit,size-scan.cursor)
+            let values=disk_piece(path,a,at,n)?
+            if measure {
+                if stats_region(mut scan,values,size) { metrics.push(stats_result(scan)) }
+            } else {
+                scan.cursor+=n
+            }
+        }
+    }
+    // A long header can occupy blocks that none of the pixels touch.
+    if disk_layout(path)?.header_digest!=a.header_digest { fail .Mismatch }
+    move metrics
+}
+
+priv fn print_inspection(w:u64,h:u64,cards:[str],metrics:[Stats]) needs {std.sys.Stdio} fails {Problem} {
+    if metrics.is_empty() {
+        for card in cards { print_line(card)? }
+        return
+    }
+    print_line("${w} x ${h} x ${metrics.len()}")?
+    for c in 0..metrics.len() {
+        let s=metrics[c]
+        print_line("plane ${c+1}  min ${s.low}  max ${s.high}  mean ${s.mean}  median ~${s.median}  sigma ${s.sigma}")?
+    }
+}
+
+test "FITS inspection uses the same statistics for complete rows and short regions" {
+    provide {std.sys.MemFs} {
+        let path="/master.data"
+        let frame=blank(43,37,3)
+        let size=frame.w*frame.h
+        for i in 0..size {
+            frame.data[i]=i.to_f32()/7.0-120.0
+            frame.data[i+size]=-4.125
+            frame.data[i+2*size]=if i%3==0 { -14.25 } else { (i%101).to_f32() }
+        }
+        frame.cards.push("OBJECT  = 'trial'                                                               ")
+        std.sys.Fs.write(path,encode_fits(frame)?)?
+        assert inspection_source(path)
+        let layout=inspection_layout(path)?
+        assert layout.cards==frame.cards
+        let budgets:Vec<u64>=[1,43,131,1591,262144]
+        for budget in budgets {
+            let measures=inspect_planes(path,layout,true,budget)?
+            assert measures.len()==3
+            for i in 0..3 {
+                let full=stats(frame.data[i*size..(i+1)*size])
+                let part=measures[i]
+                assert full.low==part.low && full.high==part.high
+                assert full.mean==part.mean && full.sigma==part.sigma
+                assert full.median==part.median && full.black==part.black && full.white==part.white
+            }
+        }
+        assert inspect_planes(path,layout,false,17)?.is_empty()
+        assert (try inspect_planes(path,layout,true,0)) is .Err(.Arguments)
+    }
+}
+
+test "FITS inspection refuses replacement and never skips the last plane for a header" {
+    provide {std.sys.MemFs} {
+        let path="/late.fit"
+        let frame=blank(47,51,3)
+        let bytes=encode_fits(frame)?
+        std.sys.Fs.write(path,bytes)?
+        let prior=inspection_layout(path)?
+        let at=prior.at+frame.data.len()*4-4
+        bytes[at]=127
+        bytes[at+1]=128
+        std.sys.Fs.write(path,bytes)?
+        for full in [false,true] {
+            assert (try inspect_planes(path,prior,full,113)) is .Err(.Mismatch)
+            let current=inspection_layout(path)?
+            assert (try inspect_planes(path,current,full,113)) is .Err(.NonFinite)
+        }
+        std.sys.Fs.write(path,[1u8,2])?
+        assert !inspection_source(path)
+    }
+}
+
+test "FITS inspection rejects a changed card outside the first pixel block" {
+    provide {std.sys.MemFs} {
+        let path="/many-cards.fit"
+        let frame=blank(43,37,1)
+        frame.cards.push("OBJECT  = 'first'                                                               ")
+        for _ in 0..130 {
+            frame.cards.push("HISTORY This header extends beyond the first block.                             ")
+        }
+        std.sys.Fs.write(path,encode_fits(frame)?)?
+        let layout=inspection_layout(path)?
+        assert layout.at>VERIFY_BYTES
+        frame.cards[0]="OBJECT  = 'other'                                                               "
+        std.sys.Fs.write(path,encode_fits(frame)?)?
+        assert (try inspect_planes(path,layout,false,43)) is .Err(.Mismatch)
+        assert (try inspect_planes(path,layout,true,43)) is .Err(.Mismatch)
+    }
+}

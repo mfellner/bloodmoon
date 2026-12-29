@@ -131,7 +131,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Interrupt large detector reads, deep median and clipped groups and long weighted tiles](large-calibration.md) with byte-identical restart
 - [x] [Stream CLI tiled FITS output, verify staged bytes and guard replacement](stream-output.md)
 - [x] [Bound retained corrections across ten nights](many-nights.md) for aligned and noise-weighted FITS
-- [ ] Measure interactive output and CLI inspection memory, and reduce the cost of rereading calibrated regions
+- [x] [Inspect restored FITS headers and statistics using regional reads](inspection.md)
+- [ ] Measure interactive output memory, reduce the cost of rereading calibrated regions and repeating Rice decompression
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

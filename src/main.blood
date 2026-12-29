@@ -370,23 +370,27 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
                 return
             }
             if n != 2 { fail .Arguments }
+            if a[0]!="stars" && inspection_source(a[1]) {
+                let layout=inspection_layout(a[1])?
+                let metrics=inspect_planes(a[1],layout,a[0]=="info")?
+                print_inspection(layout.w,layout.h,layout.cards,metrics)?
+                return
+            }
             let f = load(a[1])?
             if a[0] == "stars" {
                 print_line("x,y,peak")?
                 for s in stars(f) { print_line("${s.x},${s.y},${s.peak}")? }
-            } else if a[0] == "header" {
-                for card in f.cards { print_line(card)? }
             } else {
-                if std.text.lower(a[1]).ends_with(".ser") {
-                    let seq = sequence(a[1])?
-                    print_line("SER  ${seq.count} frames  ${seq.depth} bits  color ID ${seq.color}  statistics for frame 0")?
+                let metrics:Vec<Stats>=[]
+                if a[0]=="info" {
+                    if std.text.lower(a[1]).ends_with(".ser") {
+                        let seq = sequence(a[1])?
+                        print_line("SER  ${seq.count} frames  ${seq.depth} bits  color ID ${seq.color}  statistics for frame 0")?
+                    }
+                    let size=f.w*f.h
+                    for c in 0..f.planes { metrics.push(stats(f.data[c*size..(c+1)*size])) }
                 }
-                print_line("${f.w} x ${f.h} x ${f.planes}")?
-                let size = f.w*f.h
-                for c in 0..f.planes {
-                    let s = stats(f.data[c*size..(c+1)*size])
-                    print_line("plane ${c+1}  min ${s.low}  max ${s.high}  mean ${s.mean}  median ~${s.median}  sigma ${s.sigma}")?
-                }
+                print_inspection(f.w,f.h,f.cards,metrics)?
             }
         }
         "migrate" => {

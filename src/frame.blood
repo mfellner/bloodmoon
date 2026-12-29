@@ -190,8 +190,13 @@ pub fn load(path: str) -> Frame needs { std.sys.Fs } fails { Problem } {
     decode_frame(bytes,67000000)?
 }
 
+// Probe only. The FITS reader must validate the full SIMPLE card.
+priv fn fits_candidate(bytes:[u8]) -> bool {
+    bytes.len()>=6 && bytes[0]==83 && bytes[1]==73
+}
+
 priv fn decode_frame(bytes: [u8], limit: u64) -> Frame fails { Problem } {
-    if bytes.len() >= 6 && bytes[0] == 83 && bytes[1] == 73 { return fits_limited(bytes,limit)? }
+    if fits_candidate(bytes) { return fits_limited(bytes,limit)? }
     if bytes.len() >= 8 && (bytes[0] == 73 || bytes[0] == 77) && bytes[0] == bytes[1] { return tiff_limited(bytes,limit)? }
     if bytes.len() >= 33 && std.bytes.load_u32_be(bytes,0) == 0x89504e47 && std.bytes.load_u32_be(bytes,4) == 0x0d0a1a0a && bytes[24] == 16 && bytes[28] == 0 { return png_limited(bytes,limit)? }
     let im = image.decode(bytes, image.Caps { max_pixels: limit }) ?? { fail .Format }

@@ -33,13 +33,19 @@ priv struct StatsScan {
 }
 
 priv fn stats_step(mut scan: StatsScan, data: [f32], budget: u64) -> bool {
-    let n = data.len()
-    let end = std.num.min(n,scan.cursor+budget)
+    let end = std.num.min(data.len(),scan.cursor+budget)
+    stats_region(mut scan,data[scan.cursor..end],data.len())
+}
+
+// The cursor counts samples within one plane. A file-backed caller may
+// supply just this region, in the same order as the resident image.
+priv fn stats_region(mut scan: StatsScan, data: [f32], n: u64) -> bool {
+    let end=scan.cursor+data.len()
     if scan.hist.is_empty() {
         let lo = if scan.cursor == 0 { data[0] } else { scan.low }
         let hi = if scan.cursor == 0 { data[0] } else { scan.high }
         let sum = scan.sum
-        for x in data[scan.cursor..end] {
+        for x in data {
             if x < lo { lo = x }
             if x > hi { hi = x }
             sum += x.to_f64()
@@ -58,7 +64,7 @@ priv fn stats_step(mut scan: StatsScan, data: [f32], budget: u64) -> bool {
     let ss = scan.ss
     let lo = scan.low
     let hi = scan.high
-    for x in data[scan.cursor..end] {
+    for x in data {
         let d = x.to_f64()-mean
         ss += d*d
         let bin = histogram_bin(x,lo,hi)
