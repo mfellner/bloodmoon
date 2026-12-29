@@ -15,6 +15,9 @@ priv fn quantile(hist: Vec<u64>, rank: u64, lo: f32, hi: f32) -> f32 {
     hi
 }
 
+// The per-sample call becomes measurable on large detectors when both
+// interruptible and whole-image scans are linked.
+@inline(always)
 priv fn histogram_bin(x: f32, lo: f32, hi: f32) -> u64 {
     if hi > lo { (clamp((x-lo)/(hi-lo))*65535.0+0.5).to_u64() } else { 0 }
 }
@@ -76,6 +79,17 @@ priv fn stats_result(scan: StatsScan) -> Stats {
         black:quantile(scan.hist,n/1000,lo,hi)
         white:quantile(scan.hist,n-1-n/10000,lo,hi)
     }
+}
+
+// Same two passes and addition order as stats(). A cancelled scan cannot
+// return a partial sky estimate or cause a later selection to reuse it.
+priv fn stats_until(data:[f32],stopped:() -> bool) -> Option<Stats> {
+    if data.is_empty() { return .None }
+    let scan=StatsScan {}
+    while !stopped() {
+        if stats_step(mut scan,data,262144) { return .Some(stats_result(scan)) }
+    }
+    .None
 }
 
 pub fn stats(data: [f32]) -> Stats {

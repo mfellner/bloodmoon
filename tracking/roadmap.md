@@ -6,6 +6,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 
 ## 0.4 · Sessions and quality
 
+- [x] [Interrupt obsolete FITS reads, pause without losing results and bound peak ranking](lco-night.md#interrupt-a-superseded-frame--29-december-2026). Local checks on compressed and plain FITS, a whole observing night and dense synthetic fields.
 - [x] [Review the actual row behind an incompatible calibration group and retry without changing the pin](night-selection.md#diagnose-a-strict-group--29-december-2026)
 - [x] [Verify Develop, Stack and export controls locally on both hosts](editor-controls.md). Physical interaction and spoken accessibility remain separate checks.
 

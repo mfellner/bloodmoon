@@ -113,3 +113,39 @@ Use `python3 tests/stack_latency.py RAW --cli CLI --trials 3 --baseline PREVIOUS
 | 1170 × 800 | 3.106 ms | 54.381 ms | 2.496 ms | 9.928 ms | 14.888 ms | 712,474,624 B |
 
 All six retries kept the prior pixels, pin and detail position through cancellation and matched `bloodmoon stack mean OUTPUT --align FIRST SECOND` byte for byte, SHA-256 `da6c119cf46bb6f0ad52fa496aa691bb2ab5ce561965caea42af5d0c4b0e3a57`. Total time through the second result ranged from 4.014 to 4.154 s. The runs shared the Mac with other local tests. These interruptions fall in decompression. Whole-file system calls, centroid searches, debayering and other registration modes need separate interruption trials.
+
+## Interrupt a superseded frame · 29 December 2026
+
+On the Apple silicon development Mac, local changes over `6361765a`. Start from the eight verified development lights, keep the originals read-only and use separate checkouts. Build each CLI with Blood 0.0.25. The previous CLI was built at `7eebccd6`, with the same application sources as `6361765a`. The benchmark scripts require Astropy and NumPy.
+
+```sh
+python3 tests/reader_interrupt.py "$lco" --baseline "$previous"
+python3 tests/quality_budget.py "$lco" "$holomon" "$old_cli" "$new_cli"
+python3 tests/reader.py "$lco" --baseline "$synchronous" --trials 2
+python3 tests/rice.py "$new_cli"
+```
+
+The last two commands repeat the earlier offscreen exercise and the independent Rice interchange test. Use the same synchronous baseline as above. The first command makes a float FITS from the first development light with Astropy, warms a native worker and interrupts both preview and quality work 40, 125 and 190 ms after enqueue, five times each. Require 30 empty cancelled replies, p95 from stop to idle within 100 ms, worst within 500 ms and lower p95. Each retry must return exactly the same metrics, image, thumbnail, flat checks and observation fields. Both binaries must produce identical metrics. These intervals exclude file selection and screen updates.
+
+| Worker | Nonempty replies after stop | p95 ms | Maximum ms |
+| --- | ---: | ---: | ---: |
+| Previous | 10 of 30 | 101.352 | 109.922 |
+| Updated | 0 of 30 | 0.389 | 0.396 |
+
+The previous UI discarded late replies. The cost was waiting for obsolete work to finish. A compressed image named `.fits` also used to finish even after the caller requested interruption. It now stops just like `.fits.fz`. Reject an overlapping descriptor at row 64, missing final padding, a short header and a nonfinite sample. The SER regression selects the second frame of a file with an uppercase suffix. Cursor changes and rapid pause and resume between paints must leave the restarted scan in charge.
+
+The original eight compressed lights retained the exact quality digest `bd6c85bd56a79488338c51e89570422068f0efc7fb4c89352260fa34b53e3a2b` across both window sizes. Over two runs per size, maximum p95 paint was 5.221 ms, maximum navigation 5.236 ms, pause acknowledgement 4.709 ms and reader idle 9.541 ms. A selected photo took 817.759–836.061 ms after rapid keys. File I/O, other codecs, fine registration and final preview construction may still delay a new photo.
+
+### Count all peaks with bounded ranking memory
+
+A first attempt slowed one entire [Holomon night](holomon.md) from 3.511 to 4.007 s and the 61 MP sample from 0.262 to 0.299 s. Timing header decode and statistics separately isolated per-sample histogram work. Inline the bin calculation and retain both passes in the original order. Require byte-identical quality reports, exact candidate counts including 750,000 tied impulses, preservation of earlier ties across replacements and lower peak RSS on the dense pair.
+
+Five alternating pairs per case after one warm-up per executable. Each sample starts a new process. Wall times are median and range in seconds. RSS is median peak bytes from `/usr/bin/time -l`.
+
+| Inputs | Previous wall s | Updated wall s | Previous RSS | Updated RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Two synthetic 12 MP fields, tied and varied | 0.157 (0.155–0.158) | 0.103 (0.102–0.106) | 125,648,896 | 102,481,920 |
+| Plain 61 MP field | 0.268 (0.263–0.278) | 0.262 (0.260–0.269) | 501,137,408 | 499,679,232 |
+| 420 original Holomon files | 3.545 (3.474–3.632) | 3.555 (3.461–3.690) | 19,791,872 | 20,299,776 |
+
+All CSV bytes agreed. On the full night the median rose 10 ms and peak RSS rose about 0.5 MB. Timing ranges overlap. The repeatable gains here are reduced cancellation delay and bounded memory for dense candidate lists. A whole FITS snapshot and decoded image are still resident for review.

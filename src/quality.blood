@@ -9,12 +9,19 @@ pub fn frame_quality(f: Frame) -> Vec<f64> {
 // Display statistics span every channel. Reuse them only for a mono frame.
 // A color frame needs its own green-plane threshold and sky estimate.
 priv fn measure_quality(f: Frame, display: Option<Stats>) -> Vec<f64> {
+    quality_until(f,display,{ => false })
+}
+
+// Empty means interrupted. Blank sky is a completed four-field measurement.
+priv fn quality_until(f:Frame,display:Option<Stats>,stopped:() -> bool) -> Vec<f64> {
     let n = f.w*f.h
     if n == 0 || f.planes == 0 || f.data.len() < n*f.planes { return [0.0, 0.0, -1.0, -1.0] }
     let base = if f.planes == 3 { n } else { 0 }
-    let s = if f.planes == 1 { display ?? stats(f.data[base..base+n]) } else { stats(f.data[base..base+n]) }
-    let found = peaks_from_stats(f,base,s)
-    let count = found.len().to_f64()
+    let prior:Option<Stats> = if f.planes==1 { display } else { .None }
+    let s=prior ?? (stats_until(f.data[base..base+n],stopped) ?? { return [] })
+    let list=collect_peaks(f,base,s,0,100,stopped) ?? { return [] }
+    let found=std.mem.replace(mut list.points,[])
+    let count=list.total.to_f64()
     let sky = s.median.to_f64()
     if found.is_empty() || f.w < 9 || f.h < 9 { return [count, sky, -1.0, -1.0] }
     let fwhms: Vec<f64> = []
@@ -362,4 +369,73 @@ test "repeated invalid numeric values never make a strict calibration match" {
     assert selected_group(obs,observation(wrong),"D",m)
     light.cards.push(sky_card("GAIN","1.2"))
     assert !selected_group(obs,observation(light),"B",m)
+}
+
+test "all quality peaks are counted and the strongest hundred keep raster tie order" {
+    let f=blank(384,384,1)
+    for y in 0..96 {
+        for x in 0..96 {
+            f.data[(4*y+2)*384+4*x+2]=if (96*y+x)%11==3 { 200.0 } else { 190.0 }
+        }
+    }
+    let ordered=stars(f)
+    assert ordered.len()==9216
+    let q=frame_quality(f)
+    assert q[0]==9216.0
+    let .Some(summary)=collect_peaks(f,0,stats(f.data),0,100,{ => false }) else { assert false; return }
+    assert summary.total==9216 && summary.points.len()==100
+    for i in 0..100 {
+        let j=3+11*i
+        assert summary.points[i].x==ordered[i].x && summary.points[i].y==ordered[i].y
+        assert ordered[i].peak==200.0
+        assert ordered[i].x==(4*(j%96)+2).to_i64() && ordered[i].y==(4*(j/96)+2).to_i64()
+    }
+}
+
+test "obsolete quality work stops during both passes and peak collection" {
+    let f=blank(1024,701,3)
+    let n=f.w*f.h
+    for i in 0..n {
+        f.data[i]=5.0
+        f.data[i+n]=(i%239).to_f32()-140.25
+        f.data[i+2*n]=10.0
+    }
+    let baseline=frame_quality(f)
+    assert baseline.len()==4 && baseline[1]<0.0
+    // The mono plane spans three 262144-sample chunks in each pass.
+    for index in [0u64,1,3,5,7,9] {
+        let calls=std.sync.Atomic.new(0u64)
+        let result=quality_until(f,.None,{ =>
+            let n=calls.load(.Acquire)
+            calls.store(n+1,.Release)
+            n>=index
+        })
+        assert result.is_empty() && calls.load(.Acquire)==index+1
+    }
+    assert quality_until(f,.None,{ => false })==baseline
+    let .Some(actual)=stats_until(f.data,{ => false }) else { assert false; return }
+    let expected=stats(f.data)
+    assert actual.mean==expected.mean && actual.sigma==expected.sigma && actual.median==expected.median
+    assert actual.black==expected.black && actual.white==expected.white
+}
+
+test "late bright peaks displace earlier ties without reordering equally bright stars" {
+    let f=blank(510,420,3)
+    let n=f.w*f.h
+    for j in 0..5950 {
+        let i=(6*(j/85)+2)*f.w+6*(j%85)+2
+        f.data[i]=800.0
+        f.data[i+n]=200.0+(j/30).to_f32()
+        f.data[i+2*n]=1000.0
+    }
+    let ordered=stars(f)
+    let .Some(summary)=collect_peaks(f,n,stats(f.data[n..2*n]),0,100,{ => false }) else { assert false; return }
+    assert summary.total==5950 && summary.points.len()==100 && ordered.len()==5950
+    for i in 0..100 {
+        let p=summary.points[i]
+        assert p.x==ordered[i].x && p.y==ordered[i].y && p.peak==ordered[i].peak
+        let j=if i<10 { 5940+i } else { 5910-30*((i-10)/30)+(i-10)%30 }
+        assert p.x==(6*(j%85)+2).to_i64() && p.y==(6*(j/85)+2).to_i64()
+    }
+    assert frame_quality(f)[0]==5950.0
 }

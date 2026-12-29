@@ -360,3 +360,11 @@ Over `1b46323d`, [group recovery](night-selection.md#diagnose-a-strict-group--29
 ## Full-night asynchronous review · local 78
 
 Measured [all 420 exposures and the registration failure](holomon.md#foreground-results--29-december-2026) on `7eebccd6`. The two alternating pairs passed in both window sizes. Desktop Chrome and WebKit phone emulation matched the CLI. This covers the interactive queues with simulated events. Investigate obsolete plain FITS reads and busy detector quality scans next. Retain all measured exposure positions and exact flag, quality and result comparisons.
+
+## Cancel a superseded preview · local 79
+
+Base `6361765a`. The regression test for cancelling a plain FITS decode failed on the previous reader. The first implementation slowed the real night, and a native SER test in a shared module broke the web build. [Reader and peak measurements](lco-night.md#interrupt-a-superseded-frame--29-december-2026) include the failed timing and five-pair rerun. Keep the native index test in the native reader. The rebuilt candidate passed `make mac-test web-test` with 274 tests, checking, zero lint, relocated app, CLI, headless renders, Wasm, editor and worker plus the separate Astropy Rice check.
+
+Repeated [the 420-input trials](holomon.md#foreground-results--29-december-2026) once per size. In compact and default order, p95 navigation was 2.570 / 4.449 ms, p95 replacement photo 47.123 / 47.685 ms, cancellation 2.437 / 3.409 ms and idle 12.602 / 13.500 ms. Chrome desktop and WebKit phone emulation recovered from the failed light, reversed the source order for relinking, matched both reports and reopened the same master. Stack cancellation took 35.69 / 41.78 ms. All four masters matched `d84d3870b1cef1672c4a8f951f79e8e94aadb9a70b8ee13c80b51392986db39e`. These are local results. No install or remote activity for this change.
+
+Next reproduce the [noise-weighted memory and restart limits](weighted-nights.md) on the same inputs. Keep the second strict camera acquisition, physical interaction, accessibility, independent registration checks and distribution gates open.

@@ -72,20 +72,24 @@ priv fn read_frame(q: FrameRequest) -> FrameReply needs { std.sys.Fs } {
 }
 
 // Read one immutable snapshot. Validate the entire Rice table, including
-// the boundaries between batches. Stop obsolete large reads every 64 rows.
+// the boundaries between batches. Interrupt plain and Rice FITS even
+// when a compressed file was given a regular FITS extension.
 priv fn review_frame(row: Exposure, stop: std.sync.Atomic<bool>) -> Frame needs { std.sys.Fs } fails { Problem } {
     read_selected(row,{ => stop.load(.Acquire) })?
 }
 
 priv fn read_selected(row:Exposure,stopped:() -> bool) -> Frame needs {std.sys.Fs} fails {Problem} {
     if stopped() { fail .Read }
-    if !std.text.lower(row.path).ends_with(".fz") { return exposure_frame(row)? }
+    if std.text.lower(row.path).ends_with(".ser") { return exposure_frame(row)? }
     let bytes=std.sys.Fs.read(row.path) ?? { fail .Read }
     if stopped() { fail .Read }
     if bytes.len()<6 || bytes[0]!=83 || bytes[1]!=73 { return decode_frame(bytes,67000000)? }
     let a=fits_layout(bytes,67000000)?
     fits_extent(a,bytes.len())?
-    if a.rice==0 { return fits_limited(bytes,67000000)? }
+    if a.rice==0 {
+        let data=sample_rows(bytes,a.at,a,a.w*a.h*a.planes,stopped)?
+        return Frame {w:a.w,h:a.h,planes:a.planes,data,cards:a.cards.clone()}
+    }
     let heap=a.at+8*a.h
     let table=bytes[a.at..heap]
     let _=rice_span(table,a,0)?
@@ -97,10 +101,14 @@ priv fn read_requested(q: FrameRequest, stop: std.sync.Atomic<bool>) -> FrameRep
     let f = review_frame(q.row,stop) ?? { return FrameReply {} }
     if stop.load(.Acquire) { return FrameReply {} }
     let reply = FrameReply {w:f.w,h:f.h,channels:f.planes,obs:observation(f)}
-    if q.kind is .Quality { reply.metrics = frame_quality(f); return reply }
-    let m = stats(f.data)
-    if stop.load(.Acquire) { return FrameReply {} }
-    reply.metrics = measure_quality(f,.Some(m))
+    if q.kind is .Quality {
+        reply.metrics=quality_until(f,.None,{ => stop.load(.Acquire) })
+        if reply.metrics.is_empty() || stop.load(.Acquire) { return FrameReply {} }
+        return reply
+    }
+    let m=stats_until(f.data,{ => stop.load(.Acquire) }) ?? { return FrameReply {} }
+    reply.metrics=quality_until(f,.Some(m),{ => stop.load(.Acquire) })
+    if reply.metrics.is_empty() || stop.load(.Acquire) { return FrameReply {} }
     reply.displayed = review_tune(Review {stretch:q.stretch,locked:q.locked},m)
     let thumb = proxy(f,1.0,0.5,0.5,88,88,reply.displayed)
     reply.thumb = std.mem.replace(mut thumb.pixels,[])
@@ -148,6 +156,9 @@ test "browsing, relinking and cancelling reject late frame data" {
     edit_selection(mut r,.Scan)
     let scan = frame_request(r,.Off,.Quality,0)
     assert expects_frame(r,scan)
+    r.cursor=1
+    assert !expects_frame(r,scan)
+    r.cursor=0
     edit_selection(mut r,.Scan)
     assert !expects_frame(r,scan)
     edit_selection(mut r,.Scan)
@@ -310,5 +321,42 @@ test "clearing and readding a path before the next paint invalidates the display
         r.w=120
         edit_selection(mut r,.Remove)
         assert r.strip_keys.is_empty() && r.w == 0
+    }
+}
+
+test "an obsolete uncompressed FITS read stops before decoding all samples" {
+    provide {FilePublication,std.sys.MemFs} {
+        let f=blank(1024,701,1)
+        f.data[262144] = -12.25
+        f.data[f.data.len()-1] = 102345.125
+        let path="/large.fits"
+        save(path,f,false)?
+        let row=Exposure {path:path.clone()}
+        let checks=std.sync.Atomic.new(0u64)
+        let result=try read_selected(row,{ =>
+            let n=checks.load(.Acquire)
+            checks.store(n+1,.Release)
+            n>=3
+        })
+        assert result is .Err(.Read)
+        assert checks.load(.Acquire)==4
+        let full=read_selected(row,{ => false })?
+        assert full.data==f.data
+    }
+}
+
+test "the reader keeps the selected SER frame index" {
+    provide {std.sys.MemFs} {
+        let b=std.bytes.Bytes.new()
+        b.push_str("LUCAM-RECORDER")
+        for field in [0u32,0,0,2,1,8,2] { b.push_u32_le(field) }
+        while b.len()<178 { b.push_byte(0) }
+        for v in [4u8,7,231,141] { b.push_byte(v) }
+        std.sys.Fs.write("/tiny.SER",std.bytes.Bytes.into_vec(move b))?
+        let row=Exposure {path:"/tiny.SER",index:1}
+        let selected=read_selected(row,{ => false })?
+        assert selected.data==[231.0,141.0]
+        row.index=2
+        assert (try read_selected(row,{ => false })) is .Err(.Size)
     }
 }

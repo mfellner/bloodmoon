@@ -88,6 +88,29 @@ priv fn review_check(paths:[str], input:std.sync.Channel<FrameRequest>, output:s
         if (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
     }
     if !recovered { fail .Mismatch }
+
+    // Pause then resume between paints before the first delivery. Neither
+    // the old result nor its cancellation may end the restarted scan.
+    let restart=Studio {frame:blank(16,16,1),name:"Previous",measurements:stats([1.0]),tex:ui.ImageId.none()}
+    restart.page=1
+    restart.review.rows=[Exposure {path:paths[0].clone()}]
+    edit_selection(mut restart.review,.Scan)
+    if !review_turn(mut restart,mut sh,false,mut waiting,input,output,interrupt) || !waiting { fail .Mismatch }
+    edit_selection(mut restart.review,.Scan)
+    edit_selection(mut restart.review,.Scan)
+    let latest=restart.review.scan_epoch
+    let timeout=std.time.Timer.start()
+    let resumed=false
+    while waiting {
+        if timeout.elapsed_ns()>9000000000 { fail .Read }
+        if (try std.tasks.sleep(std.time.Duration {ns:1000000})) is .Err(_) { fail .Read }
+        let _=review_turn(mut restart,mut sh,false,mut waiting,input,output,interrupt)
+        if restart.review.pending_scan is .Some(epoch) && epoch==latest {
+            if !restart.review.rows[0].metrics.is_empty() || interrupt.load(.Acquire) { fail .Mismatch }
+            resumed=true
+        }
+    }
+    if !resumed || restart.review.scanning || restart.review.rows[0].metrics!=s.review.rows[0].metrics { fail .Mismatch }
     sh.close()
 }
 

@@ -1,0 +1,83 @@
+namespace bloodmoon
+
+// Exercise the real asynchronous delivery path. The timing starts at the
+// stop flag, after a warm successful preview has reached the same worker.
+priv fn interrupt_trial(path:str,input:std.sync.Channel<FrameRequest>,output:std.sync.Channel<FrameDelivery>,
+    stop:std.sync.Atomic<bool>) needs {std.tasks.Tasks,std.sys.Clock,std.sys.Stdio} fails {Problem} {
+    let full=FrameRequest {kind:.Preview,pos:0,row:Exposure {path:path.clone()},epoch:1}
+    if input.try_send(move full) is .Err(_) { fail .Read }
+    let warm=output.recv() ?? { fail .Read }
+    if warm.reply.w!=9600 || warm.reply.h!=6422 || warm.reply.pixels.is_empty() || warm.reply.metrics.len()!=4 { fail .Mismatch }
+    let epoch=2u64
+    for _ in 0..5 {
+        for delay in [40i64,125,190] {
+            for preview in [false,true] {
+                let kind:ReadKind=if preview { .Preview } else { .Quality }
+                let q=FrameRequest {kind,pos:0,row:Exposure {path:path.clone()},epoch}
+                if input.try_send(move q) is .Err(_) { fail .Read }
+                if (try std.tasks.sleep(std.time.Duration {ns:delay*1000000})) is .Err(_) { fail .Read }
+                if output.try_recv() is .Ok(_) { fail .Mismatch }
+                let t=std.time.Timer.start()
+                stop.store(true,.Release)
+                let packet=output.recv() ?? { fail .Read }
+                let ns=t.elapsed_ns()
+                if packet.request.epoch!=epoch { fail .Mismatch }
+                let empty=packet.reply.w==0 && packet.reply.metrics.is_empty() && packet.reply.pixels.is_empty() && packet.reply.thumb.is_empty()
+                let label=if preview { "Preview" } else { "Quality" }
+                print_line("$label,$delay,$ns,${if empty { 0u64 } else { 1 }}")?
+                stop.store(false,.Release)
+                epoch+=1
+            }
+        }
+        let retry=FrameRequest {kind:.Preview,pos:0,row:Exposure {path:path.clone()},epoch}
+        if input.try_send(move retry) is .Err(_) { fail .Read }
+        let packet=output.recv() ?? { fail .Read }
+        if packet.request.epoch!=epoch || packet.reply.pixels!=warm.reply.pixels || packet.reply.thumb!=warm.reply.thumb ||
+            packet.reply.metrics!=warm.reply.metrics || packet.reply.obs!=warm.reply.obs || packet.reply.flat!=warm.reply.flat { fail .Mismatch }
+        epoch+=1
+    }
+    let q=warm.reply.metrics
+    print_line("Metrics,${q[0]},${q[1]},${q[2]},${q[3]}")?
+}
+
+
+priv fn alternate_names(args:[str]) needs {std.sys.Fs,std.sys.Stdio} fails {Problem} {
+    let a=read_selected(Exposure {path:args[1].clone()},{ => false })?
+    let b=load(args[2])?
+    if a.data!=b.data || a.w!=b.w || a.h!=b.h || a.cards!=b.cards { fail .Mismatch }
+    let checks=std.sync.Atomic.new(0u64)
+    let interrupted=try read_selected(Exposure {path:args[1].clone()},{ =>
+        let i=checks.load(.Acquire)
+        checks.store(i+1,.Release)
+        i>=3
+    })
+    if interrupted is .Err(.Read) { print_line("Interrupted,1")? }
+    else if interrupted is .Ok(_) { print_line("Interrupted,0")? }
+    else { fail .Mismatch }
+    for i in 3..args.len() {
+        let q=FrameRequest {kind:.Quality,pos:0,row:Exposure {path:args[i].clone()},epoch:1}
+        let reply=read_frame(q)
+        if reply.w!=0 || !reply.metrics.is_empty() { fail .Mismatch }
+    }
+}
+
+pub fn main() -> u8 {
+    provide {std.sys.Host,std.tasks.PoolTasks} {
+        if (try alternate_names(std.os.args())) is .Err(_) { return 2 }
+        let input=std.sync.Channel.new<FrameRequest>(1)
+        let output=std.sync.Channel.new<FrameDelivery>(1)
+        let code:u8=0
+        let stop=std.sync.Atomic.new(false)
+        scope {
+            let worker=fork { frame_reader(input,output,stop) }
+            let result=try interrupt_trial(std.os.args()[0],input,output,stop)
+            std.sync.Channel.close(input)
+            std.sync.Channel.close(output)
+            std.tasks.Task.join_ok(move worker)
+            if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
+        }
+        std.sync.Channel.release(move input)
+        std.sync.Channel.release(move output)
+        code
+    }
+}

@@ -9,28 +9,55 @@ pub fn stars(f: Frame) -> Vec<Star> {
     peaks_from_stats(f,base,stats(f.data[base..base+n]))
 }
 
-priv fn peaks_from_stats(f: Frame, base: u64, s: Stats, limit:u64=0) -> Vec<Star> {
-    let threshold = s.median + 2.5*s.sigma.to_f32()
-    let found: Vec<Star> = []
-    for y in 1..f.h-1 {
-        for x in 1..f.w-1 {
-            let i = base+y*f.w+x
-            let v = f.data[i]
-            if v <= threshold { continue }
-            let peak = true
-            for j in 0..9 {
-                if j != 4 && f.data[i-f.w-1+(j/3)*f.w+j%3] >= v { peak = false }
-            }
-            if peak {
-                found.push(Star { x: x.to_i64(), y: y.to_i64(), peak: v })
-                if limit>0 && found.len()==limit { return found }
-            }
-        }
-    }
+priv struct PeakList {
+    total:u64
+    points:Vec<Star>
+}
+
+priv fn strongest(mut found:Vec<Star>,keep:u64) {
     found.sort_by { a, b =>
         if a.peak > b.peak { .Less } else if a.peak < b.peak { .Greater } else { .Equal }
     }
-    found
+    if keep>0 && found.len()>keep { found=found.slice(0,keep) }
+}
+
+// A limit is an early stop for the sparse detector. A retained count is
+// different: examine every peak but rank only a bounded batch for quality.
+// Stable ordering keeps earlier equal peaks ahead of later batches.
+priv fn collect_peaks(f:Frame,base:u64,s:Stats,limit:u64,keep:u64,stopped:() -> bool) -> Option<PeakList> {
+    let threshold=s.median+2.5*s.sigma.to_f32()
+    let found:Vec<Star>=[]
+    let count=0u64
+    let floor=threshold
+    for y in 1..f.h-1 {
+        if (y-1)%64==0 && stopped() { return .None }
+        for x in 1..f.w-1 {
+            let i=base+y*f.w+x
+            let v=f.data[i]
+            if v<=threshold { continue }
+            let peak=true
+            for j in 0..9 {
+                if j!=4 && f.data[i-f.w-1+(j/3)*f.w+j%3]>=v { peak=false }
+            }
+            if !peak { continue }
+            count+=1
+            if v<=floor { continue }
+            found.push(Star {x:x.to_i64(),y:y.to_i64(),peak:v})
+            if limit>0 && found.len()==limit { return .Some(PeakList {total:count,points:move found}) }
+            if keep>0 && found.len()==keep+1024 {
+                strongest(mut found,keep)
+                floor=found[keep-1].peak
+            }
+        }
+    }
+    if stopped() { return .None }
+    strongest(mut found,keep)
+    .Some(PeakList {total:count,points:move found})
+}
+
+priv fn peaks_from_stats(f: Frame, base: u64, s: Stats, limit:u64=0) -> Vec<Star> {
+    let list=collect_peaks(f,base,s,limit,0,{ => false }) ?? { return [] }
+    std.mem.replace(mut list.points,[])
 }
 
 @derive(Copy, Eq, Show)
