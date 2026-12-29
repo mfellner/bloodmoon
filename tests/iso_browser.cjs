@@ -70,6 +70,51 @@ async function check(browser,base,viewport,touch){
     await page.reload()
     await id('pick').setInputFiles({name:'retry.fits',mimeType:'application/fits',buffer:bytes})
     await page.waitForFunction(()=>!document.getElementById('cancel').offsetHeight && document.body.textContent.includes('retry.fits'))
+
+    if(process.argv[3]){
+      // Stack the two darks as inputs to a separate detector master.
+      // Its missing unanimous ISO must still be visible on re-import.
+      await page.reload()
+      await click('stack')
+      await id('multi').setInputFiles([file('dark'),file('wrong')])
+      await ready()
+      for(const i of [0,1]){
+        await press(row('pickframe',i))
+        await ready()
+        assert.equal(await id('role').inputValue(),'D')
+        await id('role').selectOption('L')
+      }
+      await click('workspace-2')
+      await id('align').selectOption('off')
+      await id('method').selectOption('median')
+      await click('integrate')
+      await id('saveMaster').waitFor()
+      await click('saveMaster')
+      const [master]=await Promise.all([page.waitForEvent('download'),click('download')])
+      const mixed=await fs.readFile(await master.path())
+      assert.ok(mixed.equals(await fs.readFile(path.join(process.argv[3],'mixed.fit'))))
+      await page.reload()
+      await click('stack')
+      const imports=await Promise.all(['first','second','dark'].map(async name=>({
+        name:name+'.fit',mimeType:'application/fits',buffer:await fs.readFile(file(name))
+      })))
+      imports.splice(1,0,{name:'master_dark.fit',mimeType:'application/fits',buffer:mixed})
+      await id('multi').setInputFiles(imports)
+      await ready()
+      await press(row('pickframe',1))
+      await ready()
+      await id('role').selectOption('D')
+      assert.match(await id('groupLabel').textContent(),/Check ISO/)
+      await click('workspace-2')
+      assert.match(await id('stackError').textContent(),/Frame 2 .*ISOSPEED/)
+      assert.ok(await id('integrate').isDisabled())
+      await click('workspace-0')
+      await click('includeCurrent')
+      await click('workspace-2')
+      assert.equal(await id('stackError').textContent(),'')
+      assert.ok(await id('integrate').isEnabled())
+      console.log('Mixed master warning survived download and re-import',viewport)
+    }
     assert.deepEqual(errors,[])
     console.log('ISO recovery, undo, pin, zoom, exact master and reopen',viewport)
   } catch(e) {

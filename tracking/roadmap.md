@@ -49,7 +49,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 
 - [x] [Recover a 16th DSLR light when the brightest stars change and reject a repeated field](m17.md#when-different-stars-stand-out)
 - [x] [Check additive ISO pairs in role-based calibration and recover the same selection in both editors](m17.md#checking-the-actual-additive-pairs)
-- [ ] [Retain ISO through separately saved raw masters and reject incompatible direct edits](m17.md#separate-master-and-recipe-baseline)
+- [x] [Retain ISO through separately saved raw masters and reject incompatible direct edits](m17.md#reopening-separate-masters)
 - [ ] Verify DSLR positions on stars excluded from matching and run the [separate night](m17.md#prospective-independent-dslr-night) against Siril.
 - [x] [Keep calibrated Bayer FITS in sensor coordinates until registration](bayer.md)
 

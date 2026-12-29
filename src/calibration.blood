@@ -65,13 +65,14 @@ priv fn calibrate_step(mut plan: MasterTiles, mut frames: Vec<Frame>, budget: u6
     let clear_reads=plan.roles.contains("B") || plan.roles.contains("D")
     for i in 0..frames.len() {
         if plan.roles.byte(i) != 76 { frames[i] = blank(1,1,1); continue }
-        // Corrected data no longer carries the raw read pedestal.
-        if clear_reads && (wcs_card(frames[i],"NSUBREAD").is_some() || wcs_card(frames[i],"SUBREAD").is_some()) {
+        // A corrected result must not masquerade as an unprocessed
+        // detector master when reused with a new set of lights.
+        if clear_reads {
             let cards=std.mem.replace(mut frames[i].cards,[])
             for card in cards {
                 if card.len()==80 {
                     let name=card[0..8].clone().trim()
-                    if name=="NSUBREAD" || name=="SUBREAD" { continue }
+                    if name=="NSUBREAD" || name=="SUBREAD" || name=="ISOSPEED" || name=="BMISO" { continue }
                 }
                 frames[i].cards.push(card.clone())
             }

@@ -15,7 +15,7 @@ pub struct Frame {
 pub enum Problem {
     Read, Write, Header, Unsupported, Truncated, NonFinite, Precision, Size, Format,
     CatalogOverlap(u64), Photometry(u64,StarIssue), ComparisonSet, Observation, ErrorPlane,
-    ChangedInput, Mismatch, PlateMismatch, SkyFile, SkyTable, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Timing(u64), ClockOrder(u64), LostTarget(u64), Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
+    ChangedInput, Mismatch, PlateMismatch, SkyFile, SkyTable, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Timing(u64), ClockOrder(u64), LostTarget(u64), Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer, MasterIso
 }
 
 @derive(Show, Eq, Copy)
@@ -44,6 +44,7 @@ priv struct FitsLayout {
     grid: str = ""
     reads: u64 = 1
     reported_reads: bool = false
+    iso: str = ""
     w: u64, h: u64, planes: u64, at: u64, bits: i64, stride: u64
     scale: f64, zero: f64, cards: Vec<str>
     header_digest: str = ""

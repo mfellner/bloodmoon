@@ -258,7 +258,10 @@ priv fn reduction_step(mut r: Reduction, frames: Vec<Frame>, align: Alignment, m
         }
         let raw = align is .Off && r.order.is_empty() && mode != "drizzle" && mode != "rejection"
         stack_grid(mut r.output,r.grid.cards,!r.grid.key.is_empty(),raw)
-        if raw { preserve_reads(mut r.output,r.grid.reads,mode) }
+        if raw {
+            preserve_reads(mut r.output,r.grid.reads,mode)
+            preserve_iso(mut r.output,r.grid.iso)
+        }
         for card in stacked_sky(frames[0],align,mode) { r.output.cards.push(card.clone()) }
         return false
     }

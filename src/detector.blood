@@ -186,7 +186,33 @@ priv fn preserve_reads(mut out:Frame,group:ReadHistory,mode:str) {
     }
 }
 
+// An ISO setting belongs to the whole raw stack only when every file
+// reports it. Do not lose evidence of a conflict when the master itself
+// is used as input or when the first input has no setting.
+priv struct IsoHistory {
+    value:str=""
+    seen:bool=false
+    missing:bool=false
+    mixed:bool=false
+}
+
+priv fn include_iso(mut group:IsoHistory,iso:str) {
+    if iso.is_empty() { group.missing=true; return }
+    group.seen=true
+    if iso=="?" { group.missing=true; return }
+    if iso=="!" || (!group.value.is_empty() && group.value!=iso) { group.mixed=true; return }
+    group.value=iso.clone()
+}
+
+priv fn preserve_iso(mut out:Frame,group:IsoHistory) {
+    if !group.seen { return }
+    if group.mixed { out.cards.push(sky_card("BMISO","'MIXED'")) }
+    else if group.missing { out.cards.push(sky_card("BMISO","'INCOMPLETE'")) }
+    else { out.cards.push(sky_card("ISOSPEED",group.value)) }
+}
+
 priv struct CommonGrid {
+    iso:IsoHistory=IsoHistory {}
     reads:ReadHistory=ReadHistory {}
     key:str=""
     cards:Vec<str> = []
@@ -194,6 +220,7 @@ priv struct CommonGrid {
 }
 
 priv fn collect_grid(mut g:CommonGrid,f:Frame) {
+    include_iso(mut g.iso,camera_iso(f))
     include_reads(mut g.reads,subreads(f),wcs_card(f,"NSUBREAD").is_some())
     if !g.seen {
         g.seen=true

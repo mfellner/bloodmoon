@@ -229,7 +229,22 @@ priv fn subreads(f:Frame) -> u64 {
 // must never appear in a group warning. Normalize quoted integers and the
 // equivalent numeric FITS values before comparing them.
 priv fn camera_iso(f:Frame) -> str {
-    let v=wcs_card(f,"ISOSPEED") ?? { return "" }
+    let found=false
+    let partial=false
+    for card in f.cards {
+        if card.len()!=80 { continue }
+        let name=card[0..8].clone().trim()
+        if name!="ISOSPEED" && name!="BMISO" { continue }
+        if found { return "!" }
+        found=true
+        if name=="BMISO" {
+            if wcs_card(f,"BMISO")!=.Some("'INCOMPLETE'") { return "!" }
+            partial=true
+        }
+    }
+    if !found { return "" }
+    if partial { return "?" }
+    let v=wcs_card(f,"ISOSPEED") ?? { return "!" }
     if v.len()>=2 && v.starts_with("'") && v.ends_with("'") { v=v[1..v.len()-1].clone().trim() }
     let .Ok(x)=try number(v) else { return "!" }
     if x<1.0 || x>9007199254740991.0 || x.to_u64().to_f64()!=x { return "!" }
@@ -245,11 +260,11 @@ priv fn observation(f: Frame) -> Vec<str> {
     let seen: Vec<str> = []
     let ambiguous = false
     let bad_time = false
-    let iso_count=0u64
+    let has_iso=false
     for card in f.cards {
         if card.len() != 80 { continue }
         let name = card[0..8].clone().trim()
-        if name=="ISOSPEED" { iso_count+=1 }
+        if name=="ISOSPEED" || name=="BMISO" { has_iso=true }
         if keys.contains(name) {
             if seen.contains(name) {
                 ambiguous=true
@@ -298,12 +313,13 @@ priv fn observation(f: Frame) -> Vec<str> {
     }
     fields.push(if std.text.lower(system) == "utc" { observing_date(stamp,12) } else { "" })
     let reads=subreads(f)
-    if reads!=1 || iso_count>0 { fields.push("$reads") }
-    if iso_count>0 {
+    if reads!=1 || has_iso { fields.push("$reads") }
+    if has_iso {
         // Leave the two optional review-clock positions empty here.
         fields.push("")
         fields.push("")
-        fields.push(if iso_count==1 { camera_iso(f) } else { "!" })
+        let iso=camera_iso(f)
+        fields.push(if iso=="?" { "!" } else { iso.clone() })
     }
     fields
 }

@@ -111,3 +111,97 @@ test "An unknown shared bias cannot bridge two incompatible ISO settings" {
     rows[4]=move summed
     assert group_problem(rows,"LLFBD",methods)==.Some(issue)
 }
+
+test "An independent master keeps one ISO or an explicit warning through a second stack" {
+    provide { FilePublication, std.sys.MemFs } {
+        let a=iso_frame("1600",11.0,12.0)
+        let same=iso_frame("'1600'",9.0,14.0)
+        let unknown=iso_frame("",9.0,14.0)
+        let low=iso_frame("200",9.0,14.0)
+        let bad=iso_frame("1600",9.0,14.0)
+        bad.cards.push(sky_card("ISOSPEED","1600"))
+        let cases:Vec<Frame>=[same,unknown.clone(),low,bad]
+        for i in 0..cases.len() {
+            let b=cases[i]
+            let one="/one$i.fit"
+            let two="/two$i.fit"
+            save(one,a,false)?
+            save(two,b,false)?
+            let stream=RunningMean {}
+            stream.add(a.clone())?
+            stream.add(b.clone())?
+            let mean=RunningMean.finish(move stream)?
+            for mode in ["mean","median","sum","min","max","weighted"] {
+                let direct=stack([a.clone(),b.clone()],.Off,mode)?
+                let tiled=disk_stack([one.clone(),two.clone()],mode,5)?
+                assert encode_fits(direct)?==encode_fits(tiled)?
+                if mode=="mean" { assert encode_fits(mean)?==encode_fits(tiled)? }
+                let master=fits(encode_fits(tiled)?)?
+                if i==0 {
+                    assert wcs_num(master,"ISOSPEED")?==1600.0 && wcs_card(master,"BMISO").is_none()
+                } else {
+                    assert wcs_card(master,"ISOSPEED").is_none()
+                    assert wcs_ctype(master,"BMISO")?==(if i==1 { "INCOMPLETE" } else { "MIXED" })
+                    let again=stack([master.clone(),master.clone()],.Off,mode)?
+                    assert wcs_card(again,"BMISO").is_some()
+                    assert (try calibrated([a.clone(),a.clone(),again],"LLD",.Off,"mean")) is .Err(.Grouping(_))
+                }
+            }
+        }
+        let plain=stack([unknown.clone(),unknown],.Off,"mean")?
+        let shifted=stack([a.clone(),a.clone()],.Track(0.5,0.0),"mean")?
+        let map=stack([a.clone(),a.clone()],.Off,"rejection")?
+        for output in [plain,shifted,map] {
+            assert wcs_card(output,"ISOSPEED").is_none() && wcs_card(output,"BMISO").is_none()
+        }
+    }
+}
+
+test "Direct dark and bias edits reject the wrong ISO before changing the first pixel" {
+    provide { FilePublication, std.sys.MemFs } {
+        let original=iso_frame("1600",8.0,7.0)
+        let wrong=iso_frame("200",2.0,9.0)
+        let right=iso_frame("1600",2.0,9.0)
+        save("/wrong.fit",wrong,false)?
+        save("/right.fit",right,false)?
+        for key in ["dark","bias"] {
+            let current=original.clone()
+            assert (try operation(mut current,"$key=/wrong.fit")) is .Err(_)
+            assert encode_fits(current)?==encode_fits(original)?
+            operation(mut current,"$key=/right.fit")?
+            assert current.data==[6.0,-2.0]
+        }
+        let diff=original.clone()
+        operation(mut diff,"sub=/wrong.fit")?
+        assert diff.data==[6.0,-2.0]
+        let flat=original.clone()
+        operation(mut flat,"flat=/wrong.fit")?
+        assert flat.data[0]==22.0
+    }
+}
+
+test "Replacing the dark in Develop keeps the previous recipe and image on ISO failure" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f=iso_frame("1600",11.0,12.0)
+        let m=stats(f.data)
+        let s=Studio {frame:move f,name:"test",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+        save("/good.fit",iso_frame("1600",13.0,2.0),false)?
+        save("/wrong.fit",iso_frame("200",8.0,3.0),false)?
+        save("/next.fit",iso_frame("1600",10.0,9.0),false)?
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/good.fit"]))
+        action(mut s,.Apply(9))?
+        assert s.frame.data==[-2.0,10.0] && s.steps==["dark=/good.fit"]
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/wrong.fit"]))
+        assert (try action(mut s,.Apply(9))) is .Err(.MasterIso)
+        assert s.frame.data==[-2.0,10.0] && s.steps==["dark=/good.fit"]
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/next.fit"]))
+        action(mut s,.Apply(9))?
+        assert s.frame.data==[1.0,3.0] && s.steps==["dark=/next.fit"]
+        action(mut s,.Undo)?
+        assert s.frame.data==[-2.0,10.0] && s.steps==["dark=/good.fit"]
+        action(mut s,.Step(0,0))?
+        assert s.frame.data==[11.0,12.0]
+        action(mut s,.Step(0,0))?
+        assert s.frame.data==[-2.0,10.0]
+    }
+}

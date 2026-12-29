@@ -36,6 +36,7 @@ pub fn explain(e: Problem) -> str {
         .Negative => "Deconvolution requires non-negative samples."
         .Bayer => "No usable Bayer pattern. Choose the pattern at the first stored pixel or check the file header."
         .BadFlat => "Invalid divisor or non-positive flat sample."
+        .MasterIso => "Check ISO speed (ISOSPEED) on the image and the selected dark or bias."
         .NoStars => "No reliable star signal. Check alignment or aperture."
         .Timing(i) => "Light $i · ${clock_issue(false)}"
         .ClockOrder(i) => "Light $i · ${clock_issue(true)}"

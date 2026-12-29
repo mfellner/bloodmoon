@@ -66,6 +66,7 @@ priv fn retain_phase(mut a: FitsLayout, index:u64, roles:str, align:Alignment, m
     a.pattern = sensor_pattern(f)?
     a.grid = camera_geometry(f)
     a.reads = subreads(f)
+    if align is .Off { a.iso=camera_iso(f) }
     a.reported_reads = wcs_card(f,"NSUBREAD").is_some()
     if !a.grid.is_empty() { a.cards = footprint(f) }
     if (align is .Timed(_,_,_)) && (roles.is_empty() || (index<roles.len() && roles.byte(index)==76)) {
@@ -106,10 +107,15 @@ priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: 
     stack_grid(mut out,a.cards,common,raw)
     if raw && !roles.contains("B") && !roles.contains("D") {
         let group=ReadHistory {}
+        let iso=IsoHistory {}
         for i in 0..layouts.len() {
-            if roles.is_empty() || (i<roles.len() && roles.byte(i)==76) { include_reads(mut group,layouts[i].reads,layouts[i].reported_reads) }
+            if roles.is_empty() || (i<roles.len() && roles.byte(i)==76) {
+                include_reads(mut group,layouts[i].reads,layouts[i].reported_reads)
+                include_iso(mut iso,layouts[i].iso)
+            }
         }
         preserve_reads(mut out,group,mode)
+        preserve_iso(mut out,iso)
     }
     for card in sky { out.cards.push(card.clone()) }
     out

@@ -133,6 +133,8 @@ Use the Mac app or CLI to **edit** images above the web limit of 12 megapixels. 
 
 Use the same [detector window](tracking/detector-window.md) for all lights, bias, darks and flats. If calibration reports a mismatch, check binning and repeat the same crop and orientation from the originals. A shift of two columns can keep the Bayer pattern unchanged while moving every hot pixel.
 
+When saving a raw master, choose **No alignment**. Use one ISO throughout each set. Blood Moon keeps the ISO when every input reports the same value. If only some of the files report ISO or the settings conflict, rebuild the master from matching files before using it as a dark or bias. Keep the FITS header with the file.
+
 Use darks at the **same ISO** as your lights. A flat can use a different ISO if its own bias matches and the lights have matching raw darks. If one bias corrects both, use the same ISO throughout. After scanning, select a frame to check its ISO. If `ISOSPEED` is missing, verify the camera setting in your acquisition log. [How the check works](tracking/m17.md#iso-safety-baseline-and-decision).
 
 For [cameras that sum several reads](tracking/independent-nights.md), check the read count beside the exposure time after scanning. Match darks to the **total** exposure. Include bias frames when lights and darks use different read counts. A 300 s light made from five reads needs four more bias levels removed than a single-read 300 s dark supplies. Blood Moon applies that correction when stacking. Keep the raw masters and use the same camera mode and detector window throughout.

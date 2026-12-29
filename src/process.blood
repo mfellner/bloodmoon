@@ -166,6 +166,12 @@ pub fn compatible(a: Frame, b: Frame) -> bool {
 
 pub fn combine(mut f: Frame, b: Frame, op: str) fails { Problem } {
     if !compatible(f,b) { fail .Mismatch }
+    if op=="dark" || op=="bias" {
+        let a=camera_iso(f)
+        let master=camera_iso(b)
+        if a=="!" || a=="?" || master=="!" || master=="?" { fail .MasterIso }
+        if !a.is_empty() && !master.is_empty() && a!=master { fail .MasterIso }
+    }
     let n = f.w*f.h
     for c in 0..f.planes {
         let start = n*c
@@ -220,7 +226,7 @@ priv fn oriented_sensor(mut out: Frame, f: Frame, op: str, left: u64, top: u64, 
         for j in cell { stored.push(pattern[j..j+1].clone()) }
         tag_sensor(mut out,stored)
     }
-    let keep: Vec<str> = ["OBJECT","DATE-OBS","TIME-OBS","TIMESYS","DATE-LOC","MJD-OBS","DATE-END","MJD-END","MJD-AVG","DATE-AVG","TIMEUNIT","OBSGEO-X","OBSGEO-Y","OBSGEO-Z","OBSGEO-L","OBSGEO-B","OBSGEO-H","ISOSPEED","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","CCDSUM","CONFMODE","NSUBREAD","SUBREAD","BMREADS","CCDSTEMP","CCDATEMP","BUNIT","BMLINEAR","GAIN","EGAIN","RDNOISE","DARKCURR","SATURATE","MAXLIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
+    let keep: Vec<str> = ["OBJECT","DATE-OBS","TIME-OBS","TIMESYS","DATE-LOC","MJD-OBS","DATE-END","MJD-END","MJD-AVG","DATE-AVG","TIMEUNIT","OBSGEO-X","OBSGEO-Y","OBSGEO-Z","OBSGEO-L","OBSGEO-B","OBSGEO-H","ISOSPEED","BMISO","INSTRUME","EXPOSURE","EXPTIME","XBINNING","YBINNING","CCDSUM","CONFMODE","NSUBREAD","SUBREAD","BMREADS","CCDSTEMP","CCDATEMP","BUNIT","BMLINEAR","GAIN","EGAIN","RDNOISE","DARKCURR","SATURATE","MAXLIN","CCD-TEMP","SET-TEMP","FILTER","IMAGETYP","OBSTYPE","FRAME","TELESCOP","OBSERVER","HISTORY"]
     for card in f.cards {
         if card.len() == 80 && keep.contains(card[0..8].clone().trim()) { out.cards.push(card.clone()) }
     }
