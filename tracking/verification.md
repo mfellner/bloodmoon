@@ -796,3 +796,7 @@ Jobs 9283 and 10436. [All 12 process chains](m31.md#first-five-paired-reductions
 ### BM-126 · Field clips and integrated build
 
 [Two public captures](ser.md#two-public-captures). Job 10439 failed at the reference application's file-open step. Jobs 10445 and 10446 verified isolated copies, read-only decoding and 58,880,000 exact words from 225 frames. `make mac-test web-test` at `39c5dbc` (10450) passed all 390 native tests and both hosts, with a large-copy advisory. Removed the unnecessary Copy derivation on the 104-byte sequence descriptor. Job 10465 passed the changed-input test and zero lint findings. Repeat the batch suites and verify the actual built executable before the next lock.
+
+### BM-087 and BM-120 · Real sequence checks
+
+Job 10441 [completed five pairs](joint-sequences.md#rotated-sequence-quality-and-repeatability) and failed four-corner coverage. Preserve that verdict. Job 10467 [reduced actual decoded rows](many-nights.md#compressed-oiii-field-counts) for both OIII paths with identical files. No further tuning on either field. Job 10474 at `ebe7afb` passed `make mac-test web-test`, 390/390 native, zero lint findings, installed-layout checks, CLI round trip, headless renders and web suites. CLI `1e4e4eb7b6398f557e9b5a198ab82a233dc9a049f8ba57c4ae74b361d03e4637` and linked Wasm `e1bd9d762eda097658a05b91453d45a2e2fa627c458dfc619a9442b8d1215239` match job 10450. Neither a system installation nor remote verification was done here.

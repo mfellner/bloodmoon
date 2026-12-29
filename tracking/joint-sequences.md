@@ -365,3 +365,18 @@ With the selection at `7c60205`, job 10082 obtained the seven [source digests](j
 | ibbw09mvq | 741 | 4.016741 / 4.005699 | 0.095202 [0.084701, 0.108187] | 263 | 30 / 0 / 23 / 17 | −3.997415 |
 
 Each light passed its position gates. Across all five, none had a witness in the `x > 760, y < 253` corner after matching and exclusions. The process exited 1 on the required four-corner check. Retain the exclusion masks, reference and all five failures of coverage. Keep the prior failed field. Use the same frozen comparison for the paired quality measurements after the M31 run. It cannot certify this field. A full pass still needs a disjoint sequence with independent anchors in every required region.
+
+## Rotated sequence quality and repeatability
+
+Job 10441 completed five alternating pairs on the same six F160W lights. The locked CLI `ae3b848e464a99b830a8e2b335f2ad5fc814b96d3f0d8d803c48ec9aed8a771c` and Siril 1.4.6 each returned one repeatable pixel digest. Median process times 0.36 s and 0.86 s (ranges 0.36–0.36 and 0.84–0.86 s), RSS 16,809,984 and 74,334,208 bytes, retained 4,118,400 and 28,831,900 bytes. These small registration tests are separate from the three full workflow comparisons.
+
+| Result on 231 common positive stars | Median relative flux | Sky scatter | SNR | Median paired SNR change from control to Blood Moon [95%] | Control / Blood Moon FWHM (px) | Pairs |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| Blood Moon | 1.0017986 | 0.11141 | 162.31948 | — | 1.466352 / 1.466352 | 128 |
+| Affine | 0.5963261 | 0.14926 | 51.82794 | 78.190043 [61.944183, 93.340950] | 1.196866 / 1.460098 | 56 |
+| Sky spline | 1.0006147 | 0.11427 | 160.64053 | 1.579914 [0.556633, 3.284507] | 1.499098 / 1.466352 | 128 |
+| Siril | 0.5050519 | 0.15865 | 50.63646 | 83.529860 [63.041138, 100.177630] | 1.318307 / 1.464404 | 109 |
+
+Paired widths use the intersection of valid fits for that comparison. The uncertainty comes from 2,000 resampled stellar lists with seed 42. Every single-support site (72,576) matched the reference. One other sample differed within one float32 rounding step. Blood Moon retained 2,373 negatives. Siril left no negative output, including 957 negative nonzero means reconstructed from the registered files. Its output matched the nonnegative nonzero-only rule. These sampling differences limit interpretation of the width and SNR ratios.
+
+The final assertion failed solely on the missing corner. Preserve the full failure. BM-087 needs a disjoint sequence with coverage in all four corners. Do not tune against these exposures.

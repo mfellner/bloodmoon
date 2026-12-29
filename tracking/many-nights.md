@@ -79,3 +79,14 @@ python3 -B tests/rice_reads.py check "$old_probe" "$new_probe" "$cli" "$fresh_fi
 ```
 
 Run each command with fresh destinations. The last needs the [development folder](ngc896.md) containing `raw` and `development.json`. Only use the ordinary CLI for user work or timing.
+
+## Compressed OIII field counts
+
+Job 10467 used the 56-file development receipt and the same three-light, 49-calibration-input selection in all arms. Probes `c6574adfe61d15a865076722bdc512ad7a21f1c46e141a21d33b09ae55ef445d` and `7997f426f3e94cf597836e04a789f765d2b09410ff21c0c3d03330ac24fed082`, ordinary CLI `26f0a790590d99121858f3b57bd9f1874bc98b83ca617cc97bdeed96e3dcd046`.
+
+| Reduction | Before → after Rice row decodes | Range per row index before → after | Negative values | File SHA-256, all three binaries |
+| --- | ---: | ---: | ---: | --- |
+| Direct | 231,322 → 218,400 | 91–182 → 91–91 | 15,011 | `7a38b5c536828a20fec1c482e30c9aa94f92dbfb58f4998c6c6c4c76d133a429` |
+| Similarity | 237,847 → 226,040 | 94–188 → 94–97 | 11,025 | `033cdfdda9d25ba91445414a4ef397dc7de7c16a6170993e7d814c1161c203e0` |
+
+The ordinary binary does not emit counters. The two measured decreases meet the repeated-decoding part of BM-120. Interactive memory and slower storage remain open.
