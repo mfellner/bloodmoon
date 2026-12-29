@@ -160,3 +160,23 @@ Run `python3 tests/m83.py CLI CACHE NEW_DIR --band B --mac` on the public data. 
 Development CLI `72a9f7907a018fdafa66be27400bd983c26c33791da071e7cd9a37c4d3df2e9f` decoded all 2,074,617,984 integers within the fixed rectangle exactly. The NumPy comparison found zero differences in 61,018,176 output pixels, including 11,676 negative results. There were 19,966 input light samples at or above 60,000 ADU. Calibration took 11.314 s with 32,489,472 peak bytes during other local work. This was an exploratory run. The two Mac sizes both stopped and retried, retained the earlier image on a wrong flat and preserved the selection, lock and view across two session opens. The slowest verification turn was 57.68 ms. Cancellation during combination took 8.53 and 8.27 ms. Each Mac export, CLI restart and subsequent replay matched `f30eb7a019cf16131a28106da56851e10eaafba283e94d795ae4e7d3a32af301`. A collision, reordered files, new settings, a changed input and a corrupt tile were refused.
 
 Next run all eligible development groups on the integrated revision and retain their results before freezing validation. Do not mix the 35 reserved lights into this pilot.
+
+### M83 development result and validation freeze
+
+Freeze the source, test harness and geometry from `858cf7d52e21ccea81ae87ae90ea320d834a4f96`. CLI SHA-256 `01e99aa33ebf12cf2d56e5486981a3502dd90b43472a90388f6746610e61a96f`. The 78 [development and control receipts](m83-files.json) cover 4,337,000,640 bytes. Their SHA-256 values matched after use. The [preselected plan](m83-plan.json) and the [rectangle](#m83-common-rectangle-on-development-data) remain unchanged. No reserved exposures opened at this point.
+
+Each of B, V and rp passed all three integer comparisons on 34 frames. The original and camera grids were both refused on non-positive divisors. No pixel differed across the three corrected 61,018,176-pixel masters. The six other rejection controls also passed. Peak light value was 65,534 ADU in each band. Counting median flat values ≥60,000 ADU on the common rectangle gave 0 B, 2 V, 3 rp and 17 H-Alpha. These values require scrutiny in any later photometry. Use this experiment for detector arithmetic only.
+
+| Band | Saturated light samples | Negative results | CLI seconds | CLI peak bytes | Mac seconds compact / default | Max cancel, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 19,966 | 11,676 | 10.699 | 33,046,528 | 12.451 / 12.800 | 8.00 |
+| V | 38,602 | 6,973 | 10.639 | 31,932,416 | 12.558 / 12.856 | 8.36 |
+| rp | 43,633 | 5,958 | 10.629 | 31,948,800 | 12.513 / 13.011 | 8.42 |
+
+Timing covers one detector run per band, excluding conversion, sessions, exports and recovery. Other local work overlapped. Each .bmresume interruption after one and five tiles retained exact pixels. Changed input, changed settings, reordering and a changed tile were refused before retry. The slowest offscreen Mac turn was 55.94 ms. All six Mac exports and reopen checks, restarts and replays matched these SHA-256 values.
+
+- B `f30eb7a019cf16131a28106da56851e10eaafba283e94d795ae4e7d3a32af301`
+- V `3580c1e3772b0c46275362dd46b146ddc9facf7b942eba209d9e756e07e7ff5d`
+- rp `48ab6954800e6510d04ac777f2acda4ce6b8949131561b6dc829727cf94ccef2`
+
+Next retrieve the 35 reserved lights and record their hashes against the original plan. Use a separate clean checkout of the frozen source, `--split validation --band all --mac` followed by `--split combined --band all --mac`. Do not select another region or new thresholds. H-Alpha remains a control only. Keep the 1 ULP limit, exact restart, zero role errors, p95 ≤100 ms, cancellation ≤500 ms and unmodified input requirement.
