@@ -692,3 +692,7 @@ The [2024 ON synthetic checks](2024-on.md#independent-calibration-and-position-p
 ## BM-128 through BM-130 · controlled signed and interrupted motion
 
 The [2024 ON detector driver](2024-on.md#matched-detector-workflow--bm-128-through-bm-130) passed its planted timing, detector, signed and failed-recovery controls on Blood Moon. Retain the eleven-minute fixture discrepancy, the unsupported batch extension and the Siril final signed-sample failures. No field or human pass. M31 first measured pair complete, second underway. Do not mix the later application build into these results. Next complete the prepared field runs and address [large-camera web processing](independent-nights.md) in BM-062. 110/131 unchanged.
+
+## BM-062 and BM-120 · full-camera browser baseline
+
+A [verified public 61.65 MP detector](large-web.md) fails both review and range integration at the 12 MP limit. Keep the existing 256 MiB mono and 16 MiB read bounds. Next exercise incomplete output rejection, then the tiled engine and rendered controls. No validation gate changed.
