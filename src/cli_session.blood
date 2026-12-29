@@ -82,7 +82,8 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
     listed_inputs(text,inputs)?
     let s=Studio {frame:blank(1,1,1),name:"Session",measurements:stats([0.0]),tex:ui.ImageId.none()}
     add_exposures(mut s.review,inputs)?
-    resume_session(mut s,text)?
+    let pins=if stack && cp.is_empty() { open_stack_session(mut s,text)? }
+        else { resume_session(mut s,text)?; SessionTiles {} }
     if duration { save_duration(s.review,text,seconds,a[3])?; return }
     let n=s.review.rows.len()
     let lights=included_count(s.review)
@@ -97,7 +98,10 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
         std.sys.Stdio.eprintln(s.review.notice)
         fail .Arguments
     }
-    if s.job.tiled { stream_master(mut s.job,a[3],false,s.review,text)? }
+    if s.job.tiled {
+        s.job.session.tiles=move pins
+        stream_master(mut s.job,a[3],false,s.review,text)?
+    }
     else {
         while !advance(mut s.job,s.review)? {}
         let f=collect_result(mut s.job)?

@@ -123,3 +123,16 @@ python3 -B tests/session_inputs.py "$prior" --previous
 python3 -B tests/session_inputs.py "$cli"
 python3 -B tests/session_cost.py "$prior" "$cli" "$holomon" "$historical_mean" "$lab/times.json"
 ```
+
+### Sharing the first session read
+
+Local 125 after `08fe0cd`. For an ordinary tiled FITS stack, the first complete version 3 check now records read checks from the same bytes that verify each file. Only selected FITS need a layout. A changed header, wrong row, file identity, digest or missing block list prevents reuse. The command still checks every file, including the excluded rows, before publishing. Checkpoints use their own verified manifest. The test covers reordered dark and light paths, a later reference, an excluded non-image and reads spanning several chunks.
+
+[The same 420-file cost comparison](session-reuse-cost.json) now passes both budgets. Original input length 1,828,872,000 bytes. Five measured pairs after one warm-up, with all 12 reopened files byte-identical to the historical master. No trial changed an input.
+
+| CLI | Median s (range) | Median peak bytes (range) |
+| --- | ---: | ---: |
+| Local 123, before block checks | 5.556 (5.529–5.575) | 26,853,376 (26,820,608–26,869,760) |
+| Shared first read | 5.616 (5.603–5.649) | 28,688,384 (28,655,616–28,868,608) |
+
+The elapsed-time increase fell from 23.3% to 1.1%, with 6.8% higher peak memory than local 123. These warm local results cover the stated list and file sizes. The cost of the check on an external drive or a much larger night remains unmeasured.

@@ -126,6 +126,13 @@ priv fn pin_session_tiles(mut j:StackJob,r:Review,text:str) needs {FilePublicati
         if i>=saved.keys.len() || saved.keys[i]!="$i" || r.rows[i].path!=j.paths[k] { fail .Mismatch }
         j.disk.layouts[k].direct_source=.Some(j.stamps[k])
         j.disk.layouts[k].session_digest=saved.digests[i].clone()
+        if !j.session.tiles.items.is_empty() {
+            take_verified_blocks(mut j.session.tiles,j.paths[k],mut j.disk.layouts[k])?
+        }
+    }
+    if !j.session.tiles.items.is_empty() {
+        j.session.tiles=SessionTiles {}
+        return
     }
     // A checkpoint will scan these layouts itself before restoring
     // any output or recording its manifest.

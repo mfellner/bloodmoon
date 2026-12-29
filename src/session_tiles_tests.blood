@@ -42,3 +42,47 @@ test "A saved stack rejects an unverified master before creating any tile" {
         }
     }
 }
+
+test "Relinking records complete checked blocks only for the chosen FITS files" {
+    provide {FilePublication,std.sys.MemFs,ui.desktop.Host.Memory} {
+        let s=review_fixture()
+        let paths:Vec<str>=["/first.fit","/unused.fit","/ref.fit","/dark.fit"]
+        for i in 0..paths.len() {
+            let frame=blank(550,550,1)
+            frame.data[17]=i.to_f32()+1.0
+            save(paths[i],frame,false)?
+        }
+        add_exposures(mut s.review,paths)?
+        s.review.rows[1].included=false
+        s.review.rows[3].role="D"
+        s.review.reference=2
+        s.align=.Off
+        let text=selection_text(s)?
+        let other=review_fixture()
+        add_exposures(mut other.review,[paths[2].clone(),paths[3].clone(),paths[0].clone(),paths[1].clone()])?
+        let pins=open_stack_session(mut other,text)?
+        assert pins.items.len()==3 && (try pins.by_path.get(paths[1])) is .Err(_)
+        assert other.review.reference==2 && !other.review.rows[1].included && other.review.rows[3].role=="D"
+        let entry=pins.by_path.get(paths[2]) ?? { assert false; return }
+        let a=disk_layout(paths[2])?
+        a.session_digest=pins.items[entry].session_digest.clone()
+        assert a.session_digest.len()==64
+        assert (try take_verified_blocks(mut pins,paths[2],mut a)) is .Err(.ChangedInput)
+        a.direct_source=pins.items[entry].direct_source
+        let header=a.header_digest.clone()
+        a.header_digest="wrong"
+        assert (try take_verified_blocks(mut pins,paths[2],mut a)) is .Err(.ChangedInput)
+        a.header_digest=move header
+        assert (try take_verified_blocks(mut pins,paths[3],mut a)) is .Err(.ChangedInput)
+        let digest=a.session_digest.clone()
+        a.session_digest="wrong"
+        assert (try take_verified_blocks(mut pins,paths[2],mut a)) is .Err(.ChangedInput)
+        a.session_digest=move digest
+        assert a.blocks.is_empty()
+        take_verified_blocks(mut pins,paths[2],mut a)?
+        assert a.blocks.len()==(fits_end(a)+VERIFY_BYTES-1)/VERIFY_BYTES && pins.items[entry].blocks.is_empty()
+        assert (try take_verified_blocks(mut pins,paths[2],mut a)) is .Err(.ChangedInput)
+        let block=disk_piece(paths[2],a,0,550*550)?
+        assert block[17]==3.0 && block[302499]==0.0
+    }
+}

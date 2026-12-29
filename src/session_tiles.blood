@@ -1,0 +1,50 @@
+namespace bloodmoon
+
+// Associate each included FITS file with the block checks computed from
+// exactly the bytes used to verify its saved digest. Key by the opened
+// path because relinking and moving a reference can both reorder rows.
+priv struct SessionTiles {
+    by_path:Map<str,u64>=Map.new<str,u64>()
+    items:Vec<FitsLayout>=[]
+}
+
+priv fn open_stack_session(mut s:Studio,text:str) -> SessionTiles needs {std.sys.Fs} fails {Problem} {
+    let keys=exposure_keys(s.review)?
+    let plan=read_session(text,keys) ?? { fail .Mismatch }
+    if plan.digests.is_empty() { fail .Mismatch }
+    let tiled=tile_mode(plan.method)
+    for i in 0..plan.keys.len() {
+        let k=positive(plan.keys[i])?
+        if plan.flags[i].starts_with("on") && !fits_source(s.review.rows[k].path) { tiled=false }
+    }
+    if !tiled {
+        resume_session(mut s,text)?
+        return SessionTiles {}
+    }
+    // Before relink the untrusted list can only select which of the
+    // caller's current files need a layout. Apply no settings yet.
+    let j=session_files(s.review)?
+    for i in 0..plan.keys.len() {
+        if !plan.flags[i].starts_with("on") { continue }
+        let k=positive(plan.keys[i])?
+        let path=j.paths[k]
+        let item=disk_layout(path)?
+        item.cards=[]
+        item.direct_source=.Some(j.stamps[k])
+        j.session.tiles.by_path.insert(path.clone(),j.session.tiles.items.len())
+        j.session.tiles.items.push(move item)
+    }
+    while !verify_files(mut j)? {}
+    originals_match(j,s.review)?
+    let verified=relink(text,keys,j.session.digests) ?? { fail .Mismatch }
+    apply_selection(mut s,verified)?
+    std.mem.replace(mut j.session.tiles,SessionTiles {})
+}
+
+priv fn take_verified_blocks(mut pins:SessionTiles,path:str,mut layout:FitsLayout) fails {Problem} {
+    let at=pins.by_path.get(path) ?? { fail .ChangedInput }
+    let prior=pins.items[at]
+    if prior.direct_source!=layout.direct_source || prior.header_digest!=layout.header_digest ||
+       prior.session_digest!=layout.session_digest || prior.blocks.is_empty() { fail .ChangedInput }
+    layout.blocks=std.mem.replace(mut pins.items[at].blocks,[])
+}

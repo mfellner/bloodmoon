@@ -11,6 +11,7 @@ priv struct SessionCheck {
     hash: std.hash.Blake3 = std.hash.Blake3.new()
     seen: Map<str,str> = Map.new<str,str>()
     digests: Vec<str> = []
+    tiles: SessionTiles = SessionTiles {}
 }
 
 priv fn file_stamp(path:str) -> Option<(u64,i64)> needs { std.sys.Fs } {
@@ -46,17 +47,29 @@ priv fn verify_files(mut j:StackJob) -> bool needs { std.sys.Fs } fails { Proble
         let stat=input_stat(path) ?? { fail .Read }
         if input_stamp(stat)!=j.stamps[i] { fail .Mismatch }
         let count=std.num.min(left,stat.len-j.session.offset)
+        let n=j.session.tiles.items.len()
+        let pin=if n==0 { n } else { j.session.tiles.by_path.get(path) ?? n }
+        if pin<n && count<stat.len-j.session.offset {
+            count=count/VERIFY_BYTES*VERIFY_BYTES
+            if count==0 { break }
+        }
         if count>0 {
             let fd=std.sys.Fs.open(path,.Read) ?? { fail .Read }
             defer { let _=try std.sys.Fs.close(move fd) }
             if (std.sys.Fs.stat_fd(fd) ?? { fail .Read })!=stat { fail .Mismatch }
             let data=std.sys.Fs.read_exact_at(fd,j.session.offset,count) ?? { fail .Truncated }
+            if pin<n {
+                j.guard.scan.at=j.session.offset
+                j.guard.scan.length=stat.len
+                record_blocks(mut j.guard.scan,mut j.session.tiles.items[pin],data)?
+            }
             j.session.hash.update(data)
             j.session.offset+=count
             left-=count
         }
         if j.session.offset==stat.len {
             let digest=std.enc.hex_32(j.session.hash.finish())
+            if pin<n { j.session.tiles.items[pin].session_digest=digest.clone() }
             j.session.seen.insert(path.clone(),digest.clone())
             j.session.digests.push(move digest)
             j.session.index+=1
