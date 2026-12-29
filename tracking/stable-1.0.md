@@ -21,7 +21,11 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
-## Local integration · 0.4.13 build 59
+## Local integration · 0.4.13 build 60
+
+This candidate adds [bounded detector reuse](m17.md#calibrated-projection-results), [Mac verification through resume](stream-output.md#mac-checks-and-recovery) and [read checks for saved CLI sessions](stream-output.md#sharing-the-first-session-read). Keep the [failed verification trial](stream-output.md#saved-session-substitutions) and the [held-out moving object evidence](apophis.md#held-out-cameras--29-december-2026). Next check a clean build and install on the available Mac, then establish independent DSLR positions. Preserve the remaining v1 gates above.
+
+### Earlier local integration · build 59
 
 [Builds 43–59](verification.md#local-development-phase) cover native controls, responsive reading, recoverable observing lists across all three hosts, atomic image export, detector identity, calibration matching, replay and plate geometry. These build numbers also identify development trials. Local test versions are independent of release tags. Subsequent [local checks](verification.md) cover [solved field registration](omega-centauri.md), cancellable Mac registration and reports, guarded checkpoint publication and [large FITS stacks on the web](web-ux.md#large-fits-stacks). Finish safe full-night selection, test altered files and extend field registration to joint fits and unsolved inputs. Physical input, spoken feedback and distribution checks remain open.
 

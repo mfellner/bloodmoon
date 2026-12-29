@@ -2,7 +2,7 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) is the last verified release. Build 42 reached main and Pages without a release tag. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+The local integration candidate is v0.4.13, Mac build 60. [v0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) is the last verified release. Build 42 reached main and Pages without a release tag. See the [evidence ledger](verification.md). The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
 
@@ -148,7 +148,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Refuse an input changed during a direct tiled CLI reduction](stream-output.md#input-changes-during-direct-cli-output)
 - [x] [Bound retained corrections across ten nights](many-nights.md) for aligned and noise-weighted FITS
 - [x] [Inspect restored FITS headers and statistics using regional reads](inspection.md)
-- [ ] Measure interactive output memory, reduce the cost of rereading calibrated regions and repeating Rice decompression
+- [x] [Reuse bounded correction ranges in calibrated projection](m17.md#calibrated-projection-results) and [verify saved session tiles while checking the list](stream-output.md#sharing-the-first-session-read)
+- [ ] Measure interactive output memory across larger nights, reduce repeated Rice decompression and test slower storage
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

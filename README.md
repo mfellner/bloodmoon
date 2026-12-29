@@ -40,7 +40,7 @@ The web app needs JavaScript and WebAssembly. Mixed formats and other methods ta
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-This checkout targets Blood Moon 0.4.13 (build 59), in local development. The download below installs [preview 0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) (build 41) from source. Both builds use local signatures. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+This checkout targets Blood Moon 0.4.13 (build 60), in local development. The download below installs [preview 0.4.11](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.11) (build 41) from source. Both builds use local signatures. Developer ID signing and notarization are still pending. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 

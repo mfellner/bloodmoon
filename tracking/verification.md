@@ -183,7 +183,7 @@ On the clean revision 177 Blood tests, type checking, lint, Mac, web, local brow
 
 The installed CLI agreed with all 1,277,900,544 sensor samples of the 58-file M17 selection. Using 48 frames, every one of 1,009,262,592 crop samples agreed with the independent readers and all 21,026,304 mean samples matched NumPy. Blood Moon kept 15 negative values and Siril 1.4.6 kept zero in the final image. In one run with concurrent verification the time through calibration was 26.452 s vs 27.935 s. These results do not establish a speed advantage. NGC 1365 trimming took 48.253 s, calibration 30.139 s, replay 19.450 s and reopen 0.245 s. All 61,018,176 output values matched and all 111 original hashes were unchanged. These local and live checks do not certify a tagged release.
 
-Builds 43–59 identify local trials. Temporary version strings in individual experiments identify their binaries. The combined local candidate uses 0.4.13 build 59.
+Builds 43–59 identify local trials. Temporary version strings in individual experiments identify their binaries. The first combined local candidate used 0.4.13 build 59.
 
 ## Background review · build 44
 
@@ -606,3 +606,7 @@ Held-out local 116 [camera and matched Siril results](apophis.md#held-out-camera
 Local 124 after `eb15117` [stopped transient substitutions in a verified CLI session](stream-output.md#saved-session-substitutions). All 373 tests, lint, Mac and web suites, two substitution challenges, forced termination, linked inputs and the 420-file night passed. The first cost comparison failed the elapsed-time budget by 13.3 percentage points. Keep it as a local checkpoint. Next remove the duplicate read and repeat the same five pairs against `245a38a` before integration.
 
 Local 125 after `08fe0cd`. [A shared session scan](stream-output.md#sharing-the-first-session-read) reduced the median increase to 1.1% time and 6.8% peak memory against `245a38a`. Preserved the failed trial and both budgets. Integrated Mac and web suites passed with 374 tests and zero lint findings. All 12 master digests matched. The changed-source, excluded row, checkpoint interruption and retry controls passed. Next integrate the local Mac, CLI and web candidate from a clean checkout. Recheck the installed app, UI latency, historical master and local web revision, then compare DSLR registration against withheld stars before opening the new M31 night.
+
+### Local candidate · 0.4.13 build 60
+
+Combines the previous local changes through verified tile reuse. This is a new local Mac build with the same development version. Keep downloads pointed at the last verified public preview. Verify the clean revision, isolated bundle and installed CLI separately. No tag, published artifact, CI or production rollout for this build.
