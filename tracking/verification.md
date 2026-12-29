@@ -720,3 +720,7 @@ On `0e3888a` the [NGC 896 synthetic sequence](ngc896.md#registered-session-contr
 ## BM-037 and BM-129 · M31 signed edge
 
 The [six nonpositive sites](m31.md#signed-samples-at-the-lower-edge--bm-037-and-bm-129) agree in location after applying ROWORDER. Job 10004 checked the warm hashes, location, channel and coverage on `26740c0`. Keep the original N = 19/43 coverage failure. Next finish five matched pairs on the unchanged executable, run the full RGB reconstruction and the single declared rotation follow-up.
+
+## BM-081 · geometry baseline
+
+[All four known 47 Tucanae failures](tucanae.md#bm-081--check-the-four-existing-failures) reproduced using CLI from job 9943 and the original catalogs (10018 and 10021). Test the two fixed detector-profile controls on development. No change to external coverage, the affine comparison, model selection or corner limits. This is independent of the continuing DSLR comparison.

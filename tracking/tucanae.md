@@ -176,3 +176,18 @@ python3 tests/field_cost.py "$FROZEN" "$OPTIMIZED" "$OMEGA" "$TUC" "$NEW" --tria
 A separate 12-pair rerun with `--different-kernel` against the historical six-tap binary measured 52.058 → 51.903, 82.166 → 86.860 and 59.383 → 66.535 ms for the three stack cases. The new sampler remains 5.7% and 12.0% slower respectively on the two real pairs, with 196,608 bytes higher median RSS on the latter. The older method failed the four development SNR checks. Cross-kernel trials require different masters but identical reports. Retain the cost alongside the accuracy results.
 
 `make mac-test web-test` passed 301 Blood tests with no large-copy advisory. Synthetic dither, turn, reflection and flip passed, with blank, sparse, unrelated, grid, duplicated, symmetric, shuffled and truncated inputs rejected. The calibrated Mac and web replays passed again. Headless Mac cancellation took 2.40–3.40 ms during registration and 4.98–8.38 ms during combination. Browser cancellations took 36.37 and 32.57 ms. No physical touch or spoken accessibility claim.
+
+## BM-081 · check the four existing failures
+
+29 December 2026. A [current geometry rerun](../tests/field.py) of the four problem pairs with `registration star-field` and `star-pairs` on the coordinate-free SCI inputs reproduced every failure. CLI SHA-256 `ae3b848e464a99b830a8e2b335f2ad5fc814b96d3f0d8d803c48ec9aed8a771c`. The two former validation pairs are now known cases. Do not recast these measurements as a new independent validation.
+
+| Split and pair | Internal affine → quadratic check RMS, px | External affine → selected RMS, px | Outcome |
+| --- | ---: | ---: | --- |
+| Development 1 | 0.051645 → 0.051304 | 0.075520 → 0.075520 | Affine tie |
+| Development 4 | 0.064534 → 0.061118 | 0.064603 → 0.063141 | Corner 4 p95 grew from 0.113146 to 0.119115 |
+| Validation 1 | 0.149817 → 0.151741 | 0.055172 → 0.055172 | Affine tie |
+| Validation 2 | 0.206828 → 0.205007 | 0.062658 → 0.062658 | Affine tie |
+
+For the first two validation pairs the largest internal discrepancies were 0.9211 and 1.0362 px. Their median internal distances were 0.0379 and 0.0465 px. Both largest discrepancies are in check rows. Never select stars by the error in a fit or check row.
+
+Bound the next test to cleaner measurements of already identified stellar peaks. Use the same input pixels, initial seed and candidate order. Compare a five-parameter circular Gaussian plus local sky with a circular Moffat profile of fixed index 2.5 integrated over each pixel. Model the central 5 × 5 signal, require a positive source, source width between one and twelve pixels, profile RMS ≤5% of fitted peak and movement under 1.1 pixels. Reject a pair whose sky-subtracted aperture ratio differs from the common median by over a factor of two. Do this before assigning every fourth retained pair to the check set. No sky positions, plate metadata, cross-filter measurements or transform residuals may affect that choice. Include planted phase, contamination and sparse controls. Keep the 5% and 0.001 pixel improvements and all [original numerical conditions](#measurement-protocol). Evaluate the development screen first. Do not advance a failing method to the other fields. Preserve the existing affine fallback when evidence does not justify a curve.
