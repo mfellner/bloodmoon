@@ -1,0 +1,103 @@
+{
+  "cli": "ae3b848e464a99b830a8e2b335f2ad5fc814b96d3f0d8d803c48ec9aed8a771c",
+  "cases": [
+    {
+      "case": 1,
+      "inputs": [
+        "8f53aecf4ee03ff8b5af0ccbef90ddc793fa1195155eef939445e277a682a9aa",
+        "7312609ac4098523c837d8621a119c6c13fc3526fdb55515ecc7c08be6e8f8ab"
+      ],
+      "result": {
+        "profile_rejections": 6,
+        "contrast_rejections": 0,
+        "retained": 117,
+        "pass_internal": false,
+        "reason": "rejected profile refinement"
+      }
+    },
+    {
+      "case": 2,
+      "inputs": [
+        "8f53aecf4ee03ff8b5af0ccbef90ddc793fa1195155eef939445e277a682a9aa",
+        "0258e09bde0862b7891923d219ef1b456b0bbfb696d73533082009fadc26df96"
+      ],
+      "result": {
+        "profile_rejections": 6,
+        "contrast_rejections": 0,
+        "retained": 113,
+        "pass_internal": false,
+        "reason": "rejected profile refinement"
+      }
+    },
+    {
+      "case": 3,
+      "inputs": [
+        "0258e09bde0862b7891923d219ef1b456b0bbfb696d73533082009fadc26df96",
+        "57212cb48f436d1d7ea389c71ec5065f6b2d0385935eedeb65d49c9365b47283"
+      ],
+      "result": {
+        "profile_rejections": 6,
+        "contrast_rejections": 0,
+        "retained": 101,
+        "matched": 101,
+        "fit": 0.04011351859530526,
+        "affine": 0.20571598265151225,
+        "check": 0.039338357039872617,
+        "worst": 0.14569933283239253,
+        "pass_internal": true,
+        "templates": [
+          [
+            1.0,
+            0.13343882314799896,
+            -0.029252135405989293,
+            0.07765146114918701,
+            -0.11234236617414384,
+            0.0011207956500232255,
+            -0.20850534259185102,
+            0.014086465885099674,
+            -0.0842410861268639,
+            0.016876097721743737,
+            0.0006609450387275258,
+            0.06101369658697817,
+            -0.004387832878687979,
+            0.05489706757455266,
+            -0.0012578759591111866,
+            0.012302122371370775
+          ],
+          [
+            1.0,
+            0.12382301792494123,
+            -0.002441309831879098,
+            0.06400441611175162,
+            -0.10401276982520903,
+            -0.008728403600783485,
+            -0.21768269216831534,
+            -0.003682715298464027,
+            -0.07992063681061469,
+            0.015606016015890125,
+            0.002305706147200375,
+            0.06381135296462404,
+            -0.00010125688118393731,
+            0.05763029451179673,
+            6.373094267899591e-05,
+            0.011781529392816369
+          ]
+        ]
+      }
+    },
+    {
+      "case": 4,
+      "inputs": [
+        "57212cb48f436d1d7ea389c71ec5065f6b2d0385935eedeb65d49c9365b47283",
+        "ee638f328b83bc0510911f7e17ff9379201eb6bdd68d14f004888c2e25f8ca22"
+      ],
+      "result": {
+        "profile_rejections": 6,
+        "contrast_rejections": 0,
+        "retained": 120,
+        "pass_internal": false,
+        "reason": "rejected profile refinement"
+      }
+    }
+  ]
+}

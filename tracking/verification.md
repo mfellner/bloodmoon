@@ -942,3 +942,7 @@ Jobs 12069, 12075 and 12084. No corrected archive version found for the original
 ### Integrated local Mac and web check
 
 Job 12205 at `fbdef8be96dadbdc7486d3ef3d3a8a7930e6dad4`. `make mac-test web-test` passed, 401 of 401 tests and zero lint findings. Mac executable SHA-256 `bf758d12c6276347b52d7df372a9368a13cf76aa8a49e69ddc7fa5957ee68d46`. Wasm SHA-256 `06988347cdd889c3cccf6330b188e82559c153c1fa8e8db94a2165e7da2cdc31`. Integrated the reserved detail decision after that suite, with no executable changes. Local main `56867c9`. Next repeat full Sutherland selection, calibration and export from the complete input list with those binaries. No remote verification in this iteration.
+
+### BM-081 · development stop
+
+Jobs 12057–12062, 12190, 12192. [Symmetric empirical template](tucanae.md#bm-081--template-result) at `ff849d5` passed the synthetic phase checks, then failed on three of four development pairs. No held-out retest or production change. Preserve both ties and the earlier regression. Move to the complete comparison workflows.
