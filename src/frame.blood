@@ -157,8 +157,7 @@ priv fn card(mut b: std.bytes.Bytes, key: str, value: str) {
     b.push_str(std.text.repeat(" ", 50))
 }
 
-pub fn encode_fits(f: Frame) -> Vec<u8> fails { Problem } {
-    let b = std.bytes.Bytes.with_capacity(5760 + f.data.len()*4)
+priv fn fits_prefix(mut b:std.bytes.Bytes,f:Frame) {
     card(mut b, "SIMPLE", "T")
     card(mut b, "BITPIX", "-32")
     card(mut b, "NAXIS", if f.planes == 1 { "2" } else { "3" })
@@ -168,10 +167,19 @@ pub fn encode_fits(f: Frame) -> Vec<u8> fails { Problem } {
     for c in f.cards { b.push_str(c) }
     b.push_str("END")
     while b.len()%2880 != 0 { b.push_byte(32) }
-    for x in f.data {
+}
+
+priv fn put_fits_samples(mut b:std.bytes.Bytes,values:[f32]) fails {Problem} {
+    for x in values {
         if !std.f32.is_finite(x) { fail .NonFinite }
         b.push_u32_be(x.to_bits())
     }
+}
+
+pub fn encode_fits(f: Frame) -> Vec<u8> fails { Problem } {
+    let b = std.bytes.Bytes.with_capacity(5760 + f.data.len()*4)
+    fits_prefix(mut b,f)
+    put_fits_samples(mut b,f.data)?
     while b.len()%2880 != 0 { b.push_byte(0) }
     std.bytes.Bytes.into_vec(move b)
 }

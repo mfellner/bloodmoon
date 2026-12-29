@@ -127,11 +127,16 @@ def low_space(cli,tool,paths,job):
     assert 0<capacity<min(paths[0].stat().st_size,4*MIB)
     cmd=[cli,'process',paths[0],image]
     before=digest(original)
-    for operation in (cmd,[tool,'overlap','4',*paths]):
+    stack=[cli,'stack','mean',image,*paths]
+    for operation in (cmd,stack,[tool,'overlap','4',*paths]):
         p=subprocess.run(operation,cwd=job,capture_output=True,timeout=60)
         assert p.returncode==1 and not image.exists() and digest(original)==before and not stages(job), (p.returncode,p.stderr[:100])
         print('Write refused',p.stderr.decode()[:110].strip())
     fill.unlink()
+    subprocess.run(stack,cwd=job,check=True,timeout=60)
+    assert not stages(job)
+    print('Streamed stack retried',digest(image))
+    image.unlink()
     subprocess.run(cmd,cwd=job,check=True,timeout=60)
     p=subprocess.run([cli,'info',image],cwd=job,capture_output=True,timeout=15)
     assert p.returncode==0

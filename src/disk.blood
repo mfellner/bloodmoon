@@ -85,6 +85,8 @@ priv struct DiskStack {
     measuring:Vec<Frame> = []
     reading:Vec<f32> = []
     reading_index:u64=0
+    // Only the CLI linear FITS sink consumes the current tile immediately.
+    streamed:bool=false
     plan: MasterTiles = MasterTiles {}
     obs: Vec<Vec<str>> = []
     cp: Checkpoint = Checkpoint {}
@@ -202,8 +204,8 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
     if d.align is .Field { key.push("/cubic64") } else if aligned { key.push("/bilinear64-strict") }
-    if d.output.data.is_empty() && (weighted || !aligned || !d.plan.roles.is_empty()) {
-        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
+    if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty()) {
+        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?
         if weighted && detector_samples(d.layouts[0])>DETECTOR_BATCH { return false }
     }
@@ -216,7 +218,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     }
     // Register uncalibrated lights only after verification. Release both
     // working frames before allocating the output plane.
-    if d.output.data.is_empty() {
+    if d.output.w==0 {
         if d.models.len() < paths.len() {
             let k = d.models.len()
             let a = d.layouts[k]
@@ -227,12 +229,17 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
             if d.models.len() == paths.len() { d.reference = RegistrationReference {} }
             return false
         }
-        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
+        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
     }
-    if checkpoints && d.offset == d.output.data.len() { return checkpoint_finish(mut d.cp,paths,key,size)? }
-    let n = std.num.min(size,d.output.data.len()-d.offset)
     let plane = d.output.w*d.output.h
+    let total = plane*d.output.planes
+    if checkpoints && d.offset == total { return checkpoint_finish(mut d.cp,paths,key,size)? }
+    let n = std.num.min(size,total-d.offset)
     if weighted || aligned || !d.plan.roles.is_empty() { n = std.num.min(n,plane-d.offset%plane) }
+    // The sample's detector location and checkpoint key stay absolute.
+    // Only the destination buffer moves back to zero for the next tile.
+    if d.streamed && d.output.data.len()!=n { d.output.data=Vec.filled<f32>(n,0.0) }
+    let dest=if d.streamed { d.filled } else { d.offset+d.filled }
     // Restored pixels already include detector correction and registration.
     // Wait for the first gap before reading masters or aligning these lights.
     let path = resume_tile_path(d.cp.path,d.offset)
@@ -241,7 +248,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         if d.filled>0 || d.source>0 { fail .Exists }
         let bytes = checkpoint_record(path,24+4*n)?
         if stopped() { fail .Read }
-        resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag)?
+        resume_tile_apply(mut d.output,bytes,d.offset,n,d.cp.tag,d.streamed)?
         d.cp.restored += n
         d.offset += n
         return false
@@ -296,22 +303,22 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         } else { samples.push(move piece) }
     }
     if weighted {
-        finish_weighted(d.pending,mut d.output,start)?
+        finish_weighted(d.pending,mut d.output,dest)?
         d.pending=WeightedTile {}
         d.source=0
     } else {
         let corrected=if mapped { move samples } else { correct_tile(mut d.plan,move samples,plane,start,amount)? }
-        reduce_tile(mut d.output,start,corrected,mode)
+        reduce_tile(mut d.output,dest,corrected,mode)
         d.filled+=amount
         if d.filled<n { return false }
         d.filled=0
     }
     if checkpoints {
-        let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag)
+        let bytes = resume_tile_bytes(d.output,d.offset,n,d.cp.tag,d.streamed)
         checkpoint_publish(d.cp,path,bytes)?
     }
     d.offset += n
-    !checkpoints && d.offset == d.output.data.len()
+    !checkpoints && d.offset == total
 }
 
 priv fn disk_stack(paths: [str], mode: str, budget: u64 = 131072, align: Alignment = .Off) -> Frame needs { FilePublication, std.sys.Fs } fails { Problem } {

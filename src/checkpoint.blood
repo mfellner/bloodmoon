@@ -167,25 +167,27 @@ priv fn resume_tile_path(checkpoint: str, index: u64) -> str {
     "$checkpoint.tile.$index"
 }
 
-priv fn resume_tile_bytes(f: Frame, offset: u64, n: u64, tag: u32) -> Vec<u8> {
+priv fn resume_tile_bytes(f: Frame, offset: u64, n: u64, tag: u32, streamed:bool=false) -> Vec<u8> {
+    let start=if streamed { 0u64 } else { offset }
     let b = std.bytes.Bytes.with_capacity(24+n*4)
     b.push_u64_le(offset)
     b.push_u64_le(n)
-    for i in 0..n { b.push_u32_le(f.data[offset+i].to_bits()) }
+    for i in 0..n { b.push_u32_le(f.data[start+i].to_bits()) }
     b.push_u32_le(tag)
     let crc = std.hash.crc32(b.view_of())
     b.push_u32_le(crc)
     std.bytes.Bytes.into_vec(move b)
 }
 
-priv fn resume_tile_apply(mut f: Frame, bytes: [u8], offset: u64, n: u64, tag: u32) fails { Problem } {
+priv fn resume_tile_apply(mut f: Frame, bytes: [u8], offset: u64, n: u64, tag: u32, streamed:bool=false) fails { Problem } {
+    let start=if streamed { 0u64 } else { offset }
     if bytes.len() != 24+n*4 { fail .Truncated }
     if std.bytes.load_u32_le(bytes,16+n*4) != tag || std.bytes.load_u32_le(bytes,20+n*4) != std.hash.crc32(bytes[0..20+n*4]) { fail .Mismatch }
     if std.bytes.load_u64_le(bytes,0) != offset || std.bytes.load_u64_le(bytes,8) != n { fail .Mismatch }
     for i in 0..n {
         let v = std.f32.from_bits(std.bytes.load_u32_le(bytes,16+i*4))
         if !std.f32.is_finite(v) { fail .NonFinite }
-        f.data[offset+i] = v
+        f.data[start+i] = v
     }
 }
 

@@ -6,6 +6,19 @@ Run `bloodmoon --version` to identify your installed release and `bloodmoon --he
 
 Only `bloodmoon` without arguments and `bloodmoon gui` open the window. All processing commands run headlessly. Paths are relative to the current directory. Existing image files are protected by default. If another export finishes first, the command exits with an error. Choose a new name and retry. The last argument `--force` permits replacement of an existing, independent export on commands that support it. An input, including a linked copy or a calibration image named in a recipe, stays protected. Keep source and destination folders stable during a run. If a volume cannot accept a new image safely, try a local folder.
 
+### Save a large linear stack
+
+Use `.fit`, `.fits` or `.fts` for linear, planar float32 output. For example, from a folder of matched, prealigned light frames, run
+
+```sh
+bloodmoon stack mean deep.fit light-*.fits
+bloodmoon info deep.fit
+```
+
+The CLI writes one complete tile at a time for supported FITS reductions in `stack`, `calibrate`, `resume` and `session stack`. Before publication it reads the staged file back and verifies the bytes. Keep enough free space beside the destination for one entire new master, even when replacing an older export. A checkpoint needs additional space for its manifest and completed tiles. Detector maps, registration and noise measurements still need working memory. An operation recipe, mixed formats, other output formats and the interactive editors can require the full image in memory.
+
+If a write fails, leave the original images where they are. Free space or choose a destination on another volume, then retry with the same settings. After a forced termination the folder may contain a hidden `.blood-tmp-` file. It is an unfinished export. Resume from the `.bmresume` file and its companion tiles. Keep temporary files from other jobs intact.
+
 ### Read compressed FITS
 
 For a supported image in an empty working directory, use

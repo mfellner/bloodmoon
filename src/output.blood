@@ -51,7 +51,7 @@ priv fn publish_stage(path:str,temp:str,native:bool,permissions:u32) needs {File
 
 // Stage beside the destination, never in the directory of a source file by
 // implication. A failed write cannot leave a partial file at the chosen name.
-priv fn stage_output(path:str, bytes:[u8], permissions:u32) -> (str,bool) needs { std.sys.Fs } fails { Problem } {
+priv fn open_stage(path:str,permissions:u32) -> (str,std.os.Fd) needs {std.sys.Fs} fails {Problem} {
     let leaf=std.path.file_name(path) ?? { fail .Write }
     let dir=std.path.parent(path) ?? ""
     let (pid,nonce)=std.sys.Fs.temp_seed(leaf)
@@ -66,16 +66,21 @@ priv fn stage_output(path:str, bytes:[u8], permissions:u32) -> (str,bool) needs 
                 fail .Write
             }
         }
-        let native=std.sys.Fs.native_fd(fd).is_some()
-        let written=try std.sys.Fs.write_all(fd,bytes)
-        let closed=try std.sys.Fs.close(move fd)
-        if written is .Err(_) || closed is .Err(_) {
-            std.sys.Fs.remove_os(source) ?? { fail .Write }
-            fail .Write
-        }
-        return (move temp,native)
+        return (move temp,move fd)
     }
     fail .Write
+}
+
+priv fn stage_output(path:str, bytes:[u8], permissions:u32) -> (str,bool) needs { std.sys.Fs } fails { Problem } {
+    let (temp,fd)=open_stage(path,permissions)?
+    let native=std.sys.Fs.native_fd(fd).is_some()
+    let written=try std.sys.Fs.write_all(fd,bytes)
+    let closed=try std.sys.Fs.close(move fd)
+    if written is .Err(_) || closed is .Err(_) {
+        std.sys.Fs.remove(temp) ?? { fail .Write }
+        fail .Write
+    }
+    (move temp,native)
 }
 
 priv fn existing_id(path:str) -> Option<std.sys.FileId> needs { std.sys.Fs } {

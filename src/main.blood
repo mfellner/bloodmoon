@@ -106,6 +106,11 @@ priv fn alignment_option(value: str) -> Alignment fails { Problem } {
 }
 
 priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str, replacing:str = "") -> Frame needs { FilePublication, std.sys.Fs } fails { Problem } {
+    let (first,ops)=cli_stack_options(a,start,end,replacing)?
+    prepare_stack(a,first,end,align,mode,ops)?
+}
+
+priv fn cli_stack_options(a:Vec<str>,start:u64,end:u64,replacing:str) -> (u64,Vec<str>) needs {std.sys.Fs} fails {Problem} {
     let first = start
     let ops: Vec<str> = []
     if first < end && a[first].starts_with("@") {
@@ -114,10 +119,17 @@ priv fn prepare(a: Vec<str>, start: u64, end: u64, align: Alignment, mode: str, 
         first += 1
     }
     if first+2 > end { fail .Empty }
-    if ops.is_empty() && tile_mode(mode) {
-        let tiled = for i in first..end { if !fits_source(a[i]) { break false } } else { true }
-        if tiled { return disk_stack(a[first..end],mode,131072,align)? }
-    }
+    (first,move ops)
+}
+
+priv fn disk_ready(paths:[str],mode:str,ops:Vec<str>) -> bool {
+    if !ops.is_empty() || !tile_mode(mode) { return false }
+    for p in paths { if !fits_source(p) { return false } }
+    true
+}
+
+priv fn prepare_stack(a:Vec<str>,first:u64,end:u64,align:Alignment,mode:str,ops:Vec<str>) -> Frame needs {FilePublication,std.sys.Fs} fails {Problem} {
+    if disk_ready(a[first..end],mode,ops) { return disk_stack(a[first..end],mode,131072,align)? }
     let frames: Vec<Frame> = []
     let stream = RunningMean { alignment:align }
     if a[first] == "--ser" {
@@ -308,8 +320,9 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
             let align = alignment_option(a[4])?
             let start: u64 = if align is .Off { 4 } else { 5 }
-            let d=checkpoint_stack(a[start..n],a[1],a[2],align)?
-            checkpoint_master(d.cp,a[3],d.output)?
+            if a[2].is_empty() { fail .Arguments }
+            let d=DiskStack {align,cp:Checkpoint {path:a[2].clone()}}
+            linear_job(a[start..n],a[1],move d,a[3],false)?
         }
         "calibrate" => {
             if n < 6 { fail .Arguments }
@@ -330,9 +343,11 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             for i in start..n { if !fits_source(a[i]) { tiled = false } }
             if tiled {
                 let d = DiskStack {align,plan:MasterTiles {roles:a[1].clone(),methods:methods.clone()},cp:Checkpoint {path:cp.clone()}}
-                while !disk_step(mut d,a[start..n],a[2])? {}
-                if cp.is_empty() { save(a[3],d.output,replace)? }
-                else { checkpoint_master(d.cp,a[3],d.output)? }
+                if fits_name(a[3]) { linear_job(a[start..n],a[2],move d,a[3],replace)? }
+                else {
+                    while !disk_step(mut d,a[start..n],a[2])? {}
+                    save(a[3],d.output,replace)?
+                }
             } else {
                 if !cp.is_empty() { fail .Arguments }
                 let frames = read_many(a[start..n])?
@@ -449,8 +464,12 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
             if !replace && (std.sys.Fs.exists(a[2]) ?? true) { fail .Exists }
-            let result = prepare(a,start,n,align,a[1],if replace { a[2].clone() } else { "" })?
-            save(a[2],result,replace)?
+            let (first,ops)=cli_stack_options(a,start,n,if replace { a[2].clone() } else { "" })?
+            if fits_name(a[2]) && disk_ready(a[first..n],a[1],ops) {
+                linear_job(a[first..n],a[1],DiskStack {align},a[2],replace)?
+            } else {
+                save(a[2],prepare_stack(a,first,n,align,a[1],ops)?,replace)?
+            }
         }
         "rgb" => {
             if n != 5 { fail .Arguments }

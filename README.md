@@ -207,6 +207,8 @@ Check each role before stacking. Filenames with separate **dark**, **flat** or *
 
 On Mac or the web, open **Stack** and add files or a folder. **Save** in Session downloads or writes a small `.bmoon` file with the list order, selection, exclusions, reference, integration settings, zoom, position and any locked preview stretch. Older sessions open at Fit. In the web editor, change **Preview stretch** in **Session & folder import** to release the lock and switch between automatic and linear previews. To resume, add the same exposures and choose **Restore**. New sessions verify file contents as well as filename, size, modification time and frame index. Include the excluded files too. If an older session opens by name and date, check the originals and save again. On Mac you can pause or cancel the file checks. Keep the originals and save developed images and recipes separately.
 
+For a large night, use the [headless FITS workflow](docs/command-line.md#save-a-large-linear-stack). The CLI writes finished tiles to disk as it works and checks the file before publishing the master. Allow space for a complete new FITS file and any checkpoints.
+
 For a headless run, [verify and replay the session](docs/command-line.md#replay-a-saved-observing-session) with `bloodmoon session verify Night.bmoon incoming/*.fit` and `bloodmoon session stack Night.bmoon result.fit incoming/*.fit`. Supply every original once. A browser that reports whole seconds can relink only when the file match is unique and the full digest agrees.
 
 1. Press **⌘2** and choose **Add frames…**. Select matching shots of the same target or a SER capture. If you already opened a file, **Use open file** adds its original exposures.

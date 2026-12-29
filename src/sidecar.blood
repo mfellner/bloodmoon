@@ -41,6 +41,10 @@ priv fn sidecar_hash(fd:std.os.Fd,t:Sidecar) -> str needs {std.sys.Fs} fails {Pr
 
 priv fn sidecar_target(s:Studio,path:str) -> Sidecar needs {std.sys.Fs} fails {Problem} {
     if path.is_empty() || source_path(s,path) { fail .Exists }
+    snapshot_target(path)?
+}
+
+priv fn snapshot_target(path:str) -> Sidecar needs {std.sys.Fs} fails {Problem} {
     let t=Sidecar {path:path.clone(),prior:sidecar_stamp(path)?}
     if t.prior.is_some() {
         let fd=std.sys.Fs.open(path,.Read) ?? { fail .Read }
@@ -53,11 +57,23 @@ priv fn sidecar_target(s:Studio,path:str) -> Sidecar needs {std.sys.Fs} fails {P
 // A writer that chose the old file while we were working may finish first.
 // Lock that inode only for verification and publication. Recheck the pathname
 // after acquiring the lock because the previous claimant may have renamed it.
-priv fn replace_sidecar(s:Studio,t:Sidecar,temp:str) needs {std.sys.Fs} fails {Problem} {
+priv fn lock_target(t:Sidecar) -> std.os.Fd needs {std.sys.Fs} fails {Problem} {
     let fd=std.sys.Fs.open(t.path,.Read) ?? { fail .Exists }
+    let claim=try {
+        std.sys.Fs.lock(fd,.ExclusiveNonBlocking) ?? { fail .Exists }
+        if sidecar_hash(fd,t)?!=t.digest { fail .Exists }
+    }
+    if claim is .Err(err) {
+        std.sys.Fs.close(move fd) ?? { fail .Read }
+        fail err
+    }
+    move fd
+}
+
+priv fn replace_sidecar(s:Studio,t:Sidecar,temp:str) needs {std.sys.Fs} fails {Problem} {
+    let fd=lock_target(t)?
     defer { let _=try std.sys.Fs.close(move fd) }
-    std.sys.Fs.lock(fd,.ExclusiveNonBlocking) ?? { fail .Exists }
-    if source_path(s,t.path) || sidecar_hash(fd,t)?!=t.digest { fail .Exists }
+    if source_path(s,t.path) { fail .Exists }
     std.sys.Fs.rename(temp,t.path) ?? { fail .Publish }
 }
 

@@ -97,9 +97,12 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
         std.sys.Stdio.eprintln(s.review.notice)
         fail .Arguments
     }
-    while !advance(mut s.job,s.review)? {}
-    let f=collect_result(mut s.job)?
-    save_session_master(a[3],f,text,s.review,s.job.disk.cp)?
+    if s.job.tiled { stream_master(mut s.job,a[3],false,s.review,text)? }
+    else {
+        while !advance(mut s.job,s.review)? {}
+        let f=collect_result(mut s.job)?
+        save_session_master(a[3],f,text,s.review,s.job.disk.cp)?
+    }
     print_line("Stacked $lights lights · ${stack_mode(s.mode)} · linear FITS")?
 }
 

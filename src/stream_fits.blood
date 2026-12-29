@@ -1,0 +1,175 @@
+namespace bloodmoon
+
+// A headless linear stack needs no editable output frame. The CLI drains
+// one complete tile at a time. Verification, alignment and reduction all
+// run on the same DiskStack as the interactive job.
+priv fn linear_job(paths:[str],mode:str,move d:DiskStack,path:str,replace:bool) needs {FilePublication,std.sys.Fs} fails {Problem} {
+    if paths.len()<2 || !tile_mode(mode) { fail .Arguments }
+    let job=StackJob {tiled:true,mode:mode.clone(),disk:move d}
+    for p in paths { job.paths.push(p.clone()) }
+    stream_master(mut job,path,replace,Review {},"")?
+}
+
+priv fn stream_turn(mut j:StackJob,r:Review,session:bool) -> bool needs {FilePublication,std.sys.Fs} fails {Problem} {
+    if session { return advance(mut j,r)? }
+    disk_step(mut j.disk,j.paths,j.mode)?
+}
+
+priv fn write_part(fd:std.os.Fd,mut hash:std.hash.Blake3,bytes:[u8]) needs {std.sys.Fs} fails {Problem} {
+    std.sys.Fs.write_all(fd,bytes) ?? { fail .Write }
+    hash.update(bytes)
+}
+
+priv fn write_master(fd:std.os.Fd,mut j:StackJob,r:Review,text:str,complete:bool) -> str needs {FilePublication,std.sys.Fs} fails {Problem} {
+    let hash=std.hash.Blake3.new()
+    let header=std.bytes.Bytes.with_capacity(2880)
+    fits_prefix(mut header,j.disk.output)
+    write_part(fd,mut hash,header.view_of())?
+    let written=0u64
+    let done=complete
+    while true {
+        if written<j.disk.offset {
+            let frame=j.disk.output
+            let count=frame.data.len()
+            if written+count!=j.disk.offset { fail .Mismatch }
+            let bytes=std.bytes.Bytes.with_capacity(4*count)
+            put_fits_samples(mut bytes,frame.data)?
+            write_part(fd,mut hash,bytes.view_of())?
+            written+=count
+        }
+        if done { break }
+        done=stream_turn(mut j,r,!text.is_empty())?
+    }
+    if written!=j.disk.output.w*j.disk.output.h*j.disk.output.planes { fail .Mismatch }
+    let pad=(2880-4*written%2880)%2880
+    if pad>0 { write_part(fd,mut hash,Vec.filled<u8>(pad,0))? }
+    std.enc.hex_32(hash.finish())
+}
+
+priv fn verify_stage(temp:str,stamp:std.sys.Stat,digest:str) needs {std.sys.Fs} fails {Problem} {
+    let fd=std.sys.Fs.open(temp,.Read) ?? { fail .Write }
+    defer { let _=try std.sys.Fs.close(move fd) }
+    let entry=Sidecar {path:temp.clone(),prior:.Some(stamp)}
+    if sidecar_hash(fd,entry)?!=digest { fail .Write }
+}
+
+priv fn replace_master(target:Sidecar,temp:str,stamp:std.sys.Stat,paths:[str]) needs {std.sys.Fs} fails {Problem} {
+    let fd=lock_target(target)?
+    defer { let _=try std.sys.Fs.close(move fd) }
+    let id=existing_id(target.path)
+    if id.is_none() { fail .Exists }
+    for p in paths { if existing_id(p)==id { fail .Source } }
+    if sidecar_stamp(temp)?!=.Some(stamp) || sidecar_stamp(target.path)?!=target.prior { fail .Exists }
+    std.sys.Fs.rename(temp,target.path) ?? { fail .Publish }
+}
+
+priv fn stream_master(mut j:StackJob,path:str,replace:bool,r:Review,text:str) needs {FilePublication,std.sys.Fs} fails {Problem} {
+    if !j.tiled || !fits_name(path) || (replace && !j.disk.cp.path.is_empty()) { fail .Arguments }
+    let target=snapshot_target(path)?
+    if target.prior.is_some()!=replace { fail .Exists }
+    j.disk.streamed=true
+    // Do not open a stage until layout, source and first-tile checks pass.
+    let done=false
+    while j.disk.offset==0 && !done { done=stream_turn(mut j,r,!text.is_empty())? }
+    let permissions=if j.disk.cp.path.is_empty() { 420u32 } else { 384u32 }
+    let (temp,fd)=open_stage(path,permissions)?
+    let native=std.sys.Fs.native_fd(fd).is_some()
+    let written=try write_master(fd,mut j,r,text,done)
+    let stamp=try std.sys.Fs.stat_fd(fd)
+    let closed=try std.sys.Fs.close(move fd)
+    // Never rename or unlink a file that has replaced our staging entry.
+    let .Ok(st)=stamp else { fail .Write }
+    let file=std.sys.Fs.stat(temp) ?? { fail .Write }
+    if file.kind!=.File || file.file_id()!=st.file_id() { fail .Exists }
+    let result=try {
+        let digest=written?
+        if closed is .Err(_) || file!=st { fail .Write }
+        // A changed original invalidates a saved selection even if excluded.
+        if !text.is_empty() {
+            if relink(text,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
+        }
+        verify_stage(temp,st,digest)?
+        if !text.is_empty() { originals_match(j,r)? }
+        checkpoint_intact(j.disk.cp)?
+        if replace { replace_master(target,temp,st,j.paths)? }
+    }
+    if result is .Err(err) {
+        if (std.sys.Fs.stat(temp) ?? { fail err }).file_id()==st.file_id() {
+            std.sys.Fs.remove(temp) ?? { fail .Write }
+        }
+        fail err
+    }
+    if !replace {
+        if sidecar_stamp(temp)?!=.Some(st) { fail .Exists }
+        publish_stage(path,temp,native,permissions)?
+    }
+}
+
+test "a streamed master drains one tile across plane boundaries and replays unchanged" {
+    provide {FilePublication,std.sys.MemFs} {
+        let paths:Vec<str>=["/one.fit","/two.fit","/bias.fit"]
+        for k in 0..paths.len() {
+            let frame=blank(9,7,3)
+            for i in 0..frame.data.len() { frame.data[i]=(i*k).to_f32()*0.5-2.0 }
+            save(paths[k],frame,false)?
+        }
+        let full=DiskStack {align:.Off,plan:MasterTiles {roles:"LLB"}}
+        while !disk_step(mut full,paths,"mean",11)? {}
+        for pass in 0..2 {
+            let d=DiskStack {align:.Off,streamed:true,plan:MasterTiles {roles:"LLB",sampling_limit:3},cp:Checkpoint {path:"/test.bmresume"}}
+            let count=0u64
+            while true {
+                let done=disk_step(mut d,paths,"mean",11)?
+                assert d.output.data.len()<=11
+                if d.offset>count {
+                    assert d.offset==count+d.output.data.len()
+                    for value in d.output.data {
+                        assert full.output.data[count]==value
+                        count+=1
+                    }
+                }
+                if done { break }
+            }
+            assert count==189 && d.cp.restored==pass*count
+        }
+        let out="/master.fits"
+        let job=StackJob {tiled:true,paths:paths.clone(),mode:"mean",disk:DiskStack {plan:MasterTiles {roles:"LLB",sampling_limit:3}}}
+        stream_master(mut job,out,false,Review {},"")?
+        let expected=encode_fits(full.output)?
+        assert std.sys.Fs.read(out)?==expected
+        let again=DiskStack {plan:MasterTiles {roles:"LLB"}}
+        assert (try linear_job(paths,"mean",move again,out,false)) is .Err(.Exists)
+        assert std.sys.Fs.read(out)?==expected
+    }
+}
+
+test "streamed weighted tiles retain absolute offsets and protect the final name" {
+    provide {FilePublication,std.sys.MemFs} {
+        let source=blank(19,5,3)
+        for i in 0..source.data.len() { source.data[i]=(i%13).to_f32()-5.0 }
+        save("/light.fit",source,false)?
+        let paths:Vec<str>=["/light.fit","/light.fit"]
+        let full=disk_stack(paths,"weighted",17)?
+        let d=DiskStack {streamed:true}
+        let count=0u64
+        while true {
+            let done=disk_step(mut d,paths,"weighted",17)?
+            assert d.output.data.len()<=17
+            if count!=d.offset {
+                for sample in d.output.data {
+                    assert sample==full.data[count]
+                    count+=1
+                }
+            }
+            if done { break }
+        }
+        assert count==full.data.len()
+        let out="/sum.fts"
+        let older="/.blood-tmp-0-0"
+        std.sys.Fs.write(older,std.bytes.of_str("unrelated"))?
+        linear_job(paths,"weighted",DiskStack {},out,false)?
+        assert std.sys.Fs.read(out)?==encode_fits(full)?
+        assert std.sys.Fs.read_text(older)?=="unrelated"
+        assert std.sys.Fs.read(paths[0])?==encode_fits(source)?
+    }
+}
