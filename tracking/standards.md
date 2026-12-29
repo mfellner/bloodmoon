@@ -155,3 +155,27 @@ Chrome and WebKit ran local file pickers and downloads using the four public dev
 Freeze `466110553083b429fafaf18ac6914da699d5643b`, the checked-in tests, [planned IDs](standards-plan.json), [catalogue split](#local-102--plan-fixed-before-reading-image-data) and radius 6 before any reserved observations are retrieved. The exact packaged executable chosen above was reproduced twice in three consecutive clean-source relinks. SHA-256 `7b1e872a58b9030e036597e18969039a72d4c216d3cd5ec6de5898829b8ba157`. The clean copy passed 340 Blood tests, checking, lint, Mac and web suites, all four development reports, the generated controls and both desktop and emulated mobile browser paths.
 
 **Build reproducibility issue.** The first clean app had digest `ef7f8cc78d262b545f8b65c1347d3b74d4cdce53e32f641dc006330986c3b8d8`. The same source reproduced this variant as well. A byte inspection found identical compiled text, data and dynamic bindings. One import stub and 434 Objective-C stubs selected between two slots both bound to `libobjc/_objc_msgSend`. The other differences were the UUID and signature. Both variants produced identical development reports, including the first clean build. Keep the originally selected digest for this study. Verify the actual installed binary by digest. Do not assume successive ad-hoc builds always have one file digest.
+
+### Held-out B and V observations
+
+On the frozen build at radius 6, all 15 independent targets were measured in both bands from the [eight original files](standards-validation.json). All four fields met the declared RMS limits in both bands and B−V. Each cell below shows RMS / signed mean residual / largest absolute residual in magnitudes. Positive means a fainter measurement than the catalogue.
+
+| Field | Targets | B | V | B−V |
+| --- | ---: | --- | --- | --- |
+| SA95 | 5 | 0.023319 / −0.007919 / 0.033151 | 0.013076 / +0.007234 / 0.023389 | 0.023414 / −0.015153 / 0.044506 |
+| SA104 | 3 | 0.031469 / +0.027158 / 0.041527 | 0.024997 / +0.000103 / 0.034000 | 0.048979 / +0.027055 / 0.067064 |
+| SA110 | 3 | 0.040552 / +0.012320 / 0.065753 | 0.030270 / −0.006713 / 0.037902 | 0.021427 / +0.019032 / 0.032845 |
+| L113 | 4 | 0.021475 / +0.003429 / 0.029633 | 0.012096 / −0.002308 / 0.017588 | 0.014941 / +0.005737 / 0.022642 |
+
+Pooled RMS was 0.028830 / 0.020106 / 0.028528. The [full results](standards-validation-report.json) include residuals, sample scatter, reference errors, slopes and hashes. Catalogue error RMS ranged from 0.007129 to 0.013042 in B, 0.004510 to 0.010714 in V and 0.008435 to 0.015970 for B−V assuming independent errors. The largest absolute slopes were 0.181 mag per thousand x pixels, 0.052 per thousand y pixels and 0.145 per mag of B−V. With three to five targets per field these are diagnostics. Stars share a fitted zero point, and catalogue, flat and color errors may correlate. Individual absolute errors exceeded 0.05 in SA104 color and SA110 B. Do not promise this precision for every star or extend this result to DSLR color, other filters, or other cameras.
+
+All 92 star measurements matched the separate WCS, aperture and noise calculation. The SA95 B report excluded one reference and used ten. No target was removed. Original CLI wall time ranged from 0.0589 to 0.0825 s per file, median 0.06885 s, peak 45,432,832 resident bytes. One pass with concurrent local work, with no speed comparison. At both Mac offscreen sizes the eight observations and two generated controls matched after cancel, bad list, retry, undo and redo. Highest paint p95 was 53.99 ms and maximum cancel 3.49 ms. Chrome and WebKit matched all eight downloads and one control each. The worker also matched the low-count control.
+
+**Integrity failed.** Archive MD5 and local SHA-256 matched. All 402,653,184 SCI, BPM and ERR samples agreed exactly with Astropy. All eight SCI extensions failed both embedded checks, and BPM and ERR lacked complete checks. All reports exposed these states. Keep this failure separate from the accuracy measurement. No revised estimator was tried on these data.
+
+After [acquiring the sample](#reproduce-the-sample), set `bin` to the packaged executable. Run the tests separately. The second command should report 16 failures after 24 exact comparisons. When using the frozen checkout itself, supply `--receipts withheld/receipts.json` to both commands.
+
+```sh
+python3 tests/standard_reports.py "$bin" originals reports --split validation --observation --radius 6
+python3 tests/standard_images.py "$bin" originals --split validation
+```
