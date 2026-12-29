@@ -650,3 +650,7 @@ The [shared output path](../src/sky_geometry.blood) now retains a unique valid r
 ## BM-037 · independent night intake
 
 Preserve the [short exposure rejection](m31.md#intake--bm-037). The two interrupted controls were already marked bad. Only their expected exposure checks changed, before geometry or reduction. Same `26740c0` application, same 85 source hashes on both attempts. Next verify all decoded sites, quality report and withheld-star measurements, then carry out the paired reduction and restart. BM-128 through BM-131 remain open.
+
+## BM-037, BM-129 and BM-130 · geometry and recovery
+
+At `f4511f8` the [first M31 run](m31.md#m31-geometry--first-measurement) verified detector values and registration completeness, but failed independent coverage (19/43, required ≥35). No full-night astrometry or camera-color pass. Preserve the original test. Run the fixed end-to-end trials with the separate [recovery harness](m31.md#interruption-protocol--bm-130). The planted interruption and collision checks passed. To measure missing independent anchors use one bounded detector-only follow-up with the same acceptance limits. 110/131 unchanged. Continue BM-062 and the moving comparison in parallel preparation. No remote verification in this iteration.
