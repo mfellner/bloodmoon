@@ -890,3 +890,7 @@ Job 11430. Integrated native and linked/unlinked browser checks reached [the str
 ### BM-037 · separate DSLR comparison complete
 
 Jobs 11343 and 11456. [Original and resumed results](m31.md#bm-037-decision) byte identical on `335eb3e`. Full checkpoint replay 6.641 s. All original hashes unchanged. The separate Siril restart matched its original pixel digest. The accepted detector-only measurements passed the frozen position limits for M17 and M31 including corners and each target. Preserve all prior failures and leave the separate quality and human gates open. **112/131 complete, 19 open, 0/4 final validation gates complete.** Next verify BM-126 fixtures on the integrated revision and complete the development reference for BM-102.
+
+### BM-090 · Solved field repeat
+
+Jobs 11475–11538 at `6171965`. [Protocol, paired widths and exact repeat instructions](field-sampling.md#bm-090-decision). All six widths narrower on the common sample, maximum absolute aperture bias 0.5453%, no measured sky-only SNR failure. One output pixel differed by one float32 step from the independent solution. The integrated bundle reproduced all six files exactly. Both Siril comparison commands exited 1 for the recorded missing registrations and insufficient sky-projected widths. Keep those comparisons incomplete. Offscreen Mac, Chrome, WebKit and old-checkpoint protection passed. **113/131, 18 open, 0/4 final checks.** Stop sampling work. Next verify the real compressed Sony refusal for BM-126 and finish the BM-102 pre-impact protocol.

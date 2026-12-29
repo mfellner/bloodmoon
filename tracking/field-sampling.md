@@ -83,3 +83,42 @@ Jobs 11492 and 11493 confirmed the old CLI failed the new numerical test and acc
 Jobs 11497, 11499 and 11501. Five original development pairs matched all 5,140,980 pixels from the separate reference calculation. Median aperture ratios 0.993623, 1.002611, 0.999653, 1.000806, 0.995439. All affine and WCS tests passed. 127–128 paired WCS widths per image. All narrower. One plain Siril 1.4.6 run per pair failed on pairs 2–5. The comparison exited 1, with no numerical failure on measured cases. The interval against the successful Siril result was −0.147 to 0.151.
 
 Freeze this commit, CLI SHA-256 `a2b9b48cccfe6eb7c10c652d85c774772e4e9acd6bca3a6aec246a677f8a13f7`, [field stack](../tests/field_stack.py) `7b4799916191317fa8083671b1d63d1825235bc8f7de73752a39bc9e1dd7b7ab`, [paired check](../tests/field_siril.py) `8329b10aa6f156465d9abbfe31297e320b7cb18980d26041b67a42b581749b9c`, independent [solver](../tests/passband.py) `3e69df07381b755182ef88343ccab9cca4b90dc4c5ea6d84d69b24c1be09e6ad`. Do not select or refit the kernel using the six known comparison pairs.
+
+### BM-090 decision
+
+Closed for Solved field at `6171965b289844bda5810fba274b32a6f5d39b40`. The measured core-width gap decreased on every pair. The aperture and paired sky-only SNR criteria passed. Stop here. These are repeated measurements on the six known Omega Centauri pairs. They do not establish an independent workflow result for BM-128 or BM-129. The [original deficits and missing Siril controls](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference) remain in the record.
+
+Job 11504 found that the development directory lacked the comparison products. Job 11508 checked all eight distinct input hashes against the two archived Siril workspaces before using the existing comparison split. The frozen candidate differed from the independent solution by one float32 step at one of 6,169,176 output pixels, in pair 4. Every reference-only sample was unchanged. No altered fit, plate or star selection. All five development and all six comparison pairs passed the [independent sample check](../tests/field_stack.py).
+
+The first three FWHM values in each row are in pixels on the **same stars** with valid fits in the previous mean, WCSLIB with a SciPy cubic spline and the new mean. The count is out of 128 fit attempts. The original two-way test uses 127, 127, 128, 127, 127, 125 stars respectively. It passes in all six rows. The last two columns give the paired sky-only SNR difference interval against the affine and WCSLIB controls. These intervals include neither shot noise nor interpolation covariance.
+
+| Pair | Stars | Aperture ratio | Width count | Previous | WCSLIB | New | Affine 95% | WCSLIB 95% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| 1 | 807 | 0.994905 | 127 | 1.41691 | 1.37854 | 1.35801 | −0.058 to 0.067 | −0.085 to 0.147 |
+| 2 | 889 | 1.004681 | 127 | 1.43741 | 1.41511 | 1.39008 | 12.828 to 16.062 | −0.096 to 0.146 |
+| 3 | 821 | 1.001208 | 128 | 1.46713 | 1.44157 | 1.41698 | 5.365 to 7.522 | −0.071 to 0.233 |
+| 4 | 858 | 1.001854 | 127 | 1.46786 | 1.44061 | 1.41251 | 13.499 to 16.454 | −0.087 to 0.224 |
+| 5 | 868 | 0.997492 | 127 | 1.47139 | 1.44459 | 1.42648 | 5.909 to 7.767 | −0.051 to 0.176 |
+| 6 | 926 | 1.005453 | 124 | 1.45449 | 1.40882 | 1.37775 | 16.604 to 20.391 | −0.126 to 0.125 |
+
+Five alternating pairs per setting on the same Mac, warm file cache, same [timing and retained-file rules](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference). Times include startup. The values in this table describe completed commands only. Compare like pairs using [all individual trials, hashes, statistics and failures](solved-sampling.json).
+
+| Mode | Program | Completed | Median seconds (range) | Max RSS bytes | Max retained bytes |
+| --- | --- | ---: | --- | ---: | ---: |
+| Plain | Blood Moon | 30/30 | 0.09 (0.07–0.09) | 22,953,984 | 4,121,280 |
+| Plain | Siril 1.4.6 | 15/30 | 0.47 (0.47–0.48) | 58,228,736 | 12,376,711 |
+| SIP | Blood Moon | 30/30 | 0.09 (0.07–0.09) | 22,970,368 | 4,121,280 |
+| SIP | Siril 1.4.6 | 25/30 | 0.49 (0.48–0.51) | 75,055,104 | 12,373,842 |
+
+Both comparison commands exited 1. Plain Siril missed pairs 2, 3 and 6. The distortion run missed pair 3 and had only 42, 30, 18, 25 and 28 usable sky-referenced widths on pairs 1, 2, 4, 5 and 6. These widths remain unreported. The smallest upper endpoint against a measured Siril SNR control was +0.140. Keep the distinction between pixel-grid and sky-projected diagnostics. No speed or quality claim for the missing comparisons.
+
+Job 11514 passed `make mac-test web-test`, 393 native tests and zero lint findings. Mac CLI SHA-256 `eaa40fe1192c2bfe9f7a562fffe4baaec2c097aaa77bd9f7f0fdb25f7e7e9fa7`, Wasm `cfc4515e5b12bd980af7840b5649a14b9df0a705c6284cc9277c703db54bb06c`. Job 11538 [checked all repeated pixels and replayed the six files](../tests/solved_summary.py) byte-for-byte with this bundle's executable. Job 11522 [Chrome and emulated WebKit](../tests/field.cjs) showed 60 check stars and 0.069 px RMS on the first development pair, with reports, saved list, means and reopen matching the CLI. Jobs 11525 and 11529 supplied a zero dark and then a missing pattern to the separate Star patterns control. Retain both setup failures. Job 11531 used the required nonzero `pattern.fit`. [Offscreen Mac](../tests/star_ui.py) at 760 × 590 and 1170 × 800 passed overlay, reload, cancellation, retry and exact mean checks. Solved field worst per-phase p95 was 45.00 ms, maximum cancellation 8.36 ms. Both producers recovered their own checkpoints and refused the other key without mutation. No physical input claim.
+
+To reproduce, use the same [prepared inputs and archived original comparisons](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference). Keep each output root separate. Check the two nonzero exits against the failures above before summarizing.
+
+```sh
+python3 -B tests/field_stack.py "$candidate" "$sources" "$repeat/repeat-stack" --split validation
+python3 -B tests/field_siril.py "$candidate" "$siril" "$sources" "$repeat/repeat-plain" --split validation --mode plain
+python3 -B tests/field_siril.py "$candidate" "$siril" "$sources" "$repeat/repeat-sip" --split validation --mode sip
+python3 -B tests/solved_summary.py "$cli" "$candidate" "$siril" "$sources" "$repeat" "$archive_plain" "$archive_sip" "$out"
+```
