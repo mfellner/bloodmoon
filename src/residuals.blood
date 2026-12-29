@@ -4,8 +4,16 @@ priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_
 
 priv const MOTION_HEADER:str="light,status,unit,step,predicted_x_px,predicted_y_px,measured_x_px,measured_y_px,dx_px,dy_px"
 
+// Keep the familiar fixed columns whenever they represent the exact
+// number. Interpolation near zero can reveal even sub-nanopixel loss.
+priv fn motion_number(x:f64) -> str {
+    let short=std.text.fmt_f64_fixed(x,9)
+    let parsed=std.num.parse_f64(short) ?? { return "$x" }
+    if parsed==x { short } else { "$x" }
+}
+
 priv fn motion_pair(x:f64,y:f64) -> str {
-    "${std.text.fmt_f64_fixed(x,9)},${std.text.fmt_f64_fixed(y,9)}"
+    "${motion_number(x)},${motion_number(y)}"
 }
 
 // The transform maps the first light's pixel into the current source.
@@ -41,7 +49,7 @@ priv fn motion_row(mut r:RegistrationReference,move f:Frame,mode:Alignment,index
         predicted=motion_pair(a.x+rate.x*step,a.y+rate.y*step)
         measured=motion_pair(r.track.start.x+shift.dx,r.track.start.y+shift.dy)
     }
-    "$index,$status,$unit,${std.text.fmt_f64_fixed(step,9)},$predicted,$measured,${motion_pair(shift.dx,shift.dy)}"
+    "$index,$status,$unit,${motion_number(step)},$predicted,$measured,${motion_pair(shift.dx,shift.dy)}"
 }
 
 priv fn registration_header(mode:Alignment) -> str {

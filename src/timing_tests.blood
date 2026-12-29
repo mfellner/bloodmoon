@@ -310,3 +310,14 @@ test "Rate summaries retain both axes while only the original values reach the e
     assert std.f64.abs(dx*937.963/60.0+5.0)<1.0e-12
     assert std.f64.abs(dy*937.963/60.0-2.0)<1.0e-12
 }
+
+test "Motion report numbers round-trip the applied double precision shifts" {
+    let shifts:Vec<f64>=[-0.31984204067751243,0.12793681627100498,1.0/3.0,1.0e-12,0.0,12345.12345678912,1.5,-100000.0]
+    for x in shifts {
+        let pair=motion_pair(x,-x).split(",")
+        assert pair.len()==2
+        let dx=std.num.parse_f64(pair[0])?
+        let dy=std.num.parse_f64(pair[1])?
+        assert dx==x && dy == -x
+    }
+}

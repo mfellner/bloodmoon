@@ -36,6 +36,12 @@ for(const ranges of [false,true]){
     }
   }
   await assert.rejects(stack(files,'off',ranges,files,8))
+  for(const cal of [false,true]){
+    const list=cal?[await file('bias'),...files]:files
+    const flag='track:1e-12:-0.31984204067751243'+(cal?',BLLLL':'')
+    const data=await stack(list,flag,ranges,list,8)
+    assert.deepEqual(data,await readFile(join(root,'precise.csv')))
+  }
   const lost=files.with(2,await file('lost'))
   await assert.rejects(stack(lost,follow,ranges,lost,8),/Light 3 .*target/)
   if(ranges)await assert.rejects(stack(lost,follow,ranges,files,8),/changed after review/i)

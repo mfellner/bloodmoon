@@ -187,3 +187,23 @@ Single local runs including event dispatch, not latency distributions. The first
 Native SHA-256 `addae7f1e3050d140472fcf5dbb5d5283c1299513e785dad4ee3fcf8289f8974` after `b3735df`. Integrated `make mac-test web-test` passed 350 cases, zero lint, packaging, relocation, CLI round trip, native renders, both WebAssembly builds and worker checks. Repeated both synthetic profiles, 35 negative controls, UTC and ordinal restart, relink, memory, range and eight real CSV comparisons including the expected refusals. Unmodified full FITS SHA-256 `e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f`, gapped `835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897`. The earlier and new CLI executables agreed. Known limitations include the embedded checksums and the bias above.
 
 After revising the browser guide, the local web suite and the same four flows passed again. Cancellation ranged from 36.53 to 43.45 ms. Each downloaded CSV and FITS matched the new executable. Next compare raw signed means with Siril and record its input scaling explicitly.
+
+### Recreate every science sample from the report
+
+Local 113 after `cc6db27`. Compare the signed mean to a separate SciPy implementation using the exported offsets. Require every sample within one float32 rounding step, including partial coverage. Apply order-one interpolation with a constant NaN outside the image, round each light to float32, count finite samples, sum in float64 and round the mean once. Require the exact status for a refusal and no partial FITS. Preserve the existing CLI outputs.
+
+The nine-decimal CSV failed on both kb88 cases. The new report uses round-tripping numbers for every motion column and preserves the nine-place representation where exact. This changes neither the transformation nor the stack. [The independent comparison](../tests/apophis_means.py) checks the source hashes, camera lists, CSV, command status, FITS type and all pixels. The regression also exercises 10⁻¹² pixel per light and a non-terminating fraction with and without a bias.
+
+| Case | Previous exact | Previous >1 step | Largest difference, steps | Now exact | Negative samples | Lights per pixel |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full | 6,207,585 | 12 | 105 | 6,236,268 | 1,285 | 1–28 |
+| Gap | 6,208,549 | 26 | 57 | 6,236,268 | 1,372 | 1–18 |
+
+```sh
+python3 tests/apophis_motion.py "$bin" "$work/all" "$work/positions" "$work/precise"
+python3 tests/apophis_means.py "$bin" "$work/all" "$work/precise" "$work/means-precise"
+```
+
+Packaged CLI SHA-256 `1fa9aa8fc071c48a77de2ecd097b135618f9357c8373b08619a585978230e9b5`. The [master hashes](#field-review-cancel-and-retry) were unchanged. Integrated Mac and web suites passed 351 tests, zero lint, packaging, relocation, renders, both WebAssembly builds and worker checks. Native and both Wasm paths matched all synthetic CSVs, including calibrated and uncalibrated tiny shifts. The range engine repeated all eight kb88 cases. Chrome and touch WebKit repeated the two field cases each, with exact CSV and FITS and cancellation in 38.13–45.26 ms.
+
+The first offscreen compact Mac run passed cancellation, retry, CSV and every pixel after reopening. Its FITS digest differed. A repeat isolated an additional HISTORY card describing generic export choices. Preserve both the failure and the original metadata in the next check. No validation pixels opened.

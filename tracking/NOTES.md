@@ -66,7 +66,7 @@ Only a marked UTC trajectory uses [windowed refinement](../src/motion_fit.blood)
 
 At least four of nine central samples must exceed two local deviations. Select a circular Gaussian window by the largest sky-subtracted dot product divided by its Euclidean norm. Reject widths ≥4.2 pixels and scores ≤10 local sky deviations. Iterate signed weighted first moments, multiplying each correction by 1.5. Stop below 10⁻⁸ pixel or refuse after 48 iterations. Reject movement over two pixels from the smoothed seed or above 12 pixels from the prediction. Require positive trace and a second-moment eigenvalue difference ≤30% of trace. A close blend can still pass. These are quality gates for compact images. They cannot establish object identity, deblend arbitrary profiles, estimate celestial motion or replace photometry.
 
-The first measured center defines the output grid. A report stores the prediction, centroid and source displacement at nine decimal places. Reduction uses the full double-precision displacement. The `window1` checkpoint key applies only to marked UTC paths. Prior per-light and constant checkpoints remain valid. See the [development evidence](apophis.md).
+The first measured center defines the output grid. A motion report writes the elapsed step, prediction, centroid and source displacement with enough digits to read back the same double. Nine fixed decimals are retained when exact. For replay, use dx_px and dy_px directly. Subtracting printed positions can change the final rounding step. The `window1` checkpoint key applies only to marked UTC paths. Prior per-light and constant checkpoints remain valid. See the [development evidence](apophis.md).
 
 ## Compressed FITS
 

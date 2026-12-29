@@ -219,7 +219,7 @@ bloodmoon registration --track-utc=12,-6,35,70 t1.fit t2.fit t4.fit
 bloodmoon registration --track=2,-1 --roles=BLLL bias.fit a.fit b.fit c.fit
 ```
 
-`light` counts included lights from 1. `step` starts at zero and increases in included-light intervals (`light`) or elapsed minutes (`utc_minute`). `dx_px` and `dy_px` map a point on the first light to its source position on that row. For example, an offset of 2,−1 samples two pixels to the right and one up. The stack moves those samples back to the first light's grid.
+`light` counts included lights from 1. `step` starts at zero and increases in included-light intervals (`light`) or elapsed minutes (`utc_minute`). `dx_px` and `dy_px` map a point on the first light to its source position on that row. For example, an offset of 2,−1 samples two pixels to the right and one up. The stack moves those samples back to the first light's grid. Read the numeric columns as double precision, including values in scientific notation. To reproduce the transform, use `dx_px` and `dy_px` directly. Keep all digits.
 
 With a first mark, `predicted_x_px` and `predicted_y_px` follow the entered rate. `measured_x_px` and `measured_y_px` show the measured position, including on the reference. Coordinates start at (0,0). A large difference calls for checking the image. This is a detector measurement, without an orbit fit or a guarantee of identity. With no mark, the four position columns are empty. `status` is `reference` for light one, then `constant` or `refined`. Calibration frames only contribute to corrections. On failure check the named light, the clock and the mark before retrying.
 

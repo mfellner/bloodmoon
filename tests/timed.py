@@ -91,7 +91,7 @@ def trial(cli,root):
             assert row['unit']==('utc_minute' if timed else 'light')
             assert row['status']==('reference' if i==0 else 'refined' if follow else 'constant')
             step=[0,20/60,1.5,2.5][i] if timed else i
-            assert abs(float(row['step'])-step)<1e-8
+            assert float(row['step'])==step
             predicted=step*np.array([12,-6] if timed else [10,-5])
             actual=np.array([0,4,18,30])[i]*np.array([1,-.5])
             offset=lambda a,b:np.array([float(row[a]),float(row[b])])
@@ -110,6 +110,15 @@ def trial(cli,root):
             (root/(title+('-follow' if refine else '')+'.csv')).write_bytes(raw)
             (root/(title+('-follow' if refine else '')+'-cal.csv')).write_bytes(corrected)
     print('All four motion modes reported predicted and measured offsets, raw and calibrated')
+    # A report must describe even shifts too small for nine fixed decimals.
+    rate=np.array([1.e-12,-0.31984204067751243],dtype=float)
+    flag='--track='+','.join(map(str,rate))
+    micro=report(flag,paths)
+    for i,r in enumerate(csv.DictReader(micro.decode().splitlines())):
+        np.testing.assert_array_equal([float(r['dx_px']),float(r['dy_px'])],i*rate)
+    assert report(flag,[bias,*paths],['--roles=BLLLL'])==micro
+    (root/'precise.csv').write_bytes(micro)
+    print('Exact non-integral motion numbers, raw and calibrated')
     # A completed checkpoint cannot be reused with changed units or input bytes.
     ck=root/'clock.bmresume'
     invoke('resume','mean',ck,'resume.fit',opt,*paths)
