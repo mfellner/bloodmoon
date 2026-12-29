@@ -7,6 +7,7 @@ pub struct File {
     modified: str = ""
     digest: str = ""
     bayer: bool = false
+    overview: bool = false
     role: str = "L"
     assigned: bool = false
     band: str = ""
@@ -43,6 +44,7 @@ pub struct Editor {
     large_reply: str = ""
     current: File = File {}
     opening: File = File {}
+    fallback: DetectorRetry = DetectorRetry {}
     sample: bool = false
     opening_sample: bool = false
     stretch: bool = true
@@ -231,7 +233,8 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     } else if kind == "change" && id == "stretchPref" {
         s.stretch = val == "true"
         s.cmd(["store","autoFits",if s.stretch { "on" } else { "off" }])
-    } else if kind == "click" && id.starts_with("tab-") { s.switch_tab(id[4..id.len()].clone()) }
+    } else if kind=="click" && id.starts_with("tab-") && s.current.overview && id!="tab-light" { return }
+    else if kind == "click" && id.starts_with("tab-") { s.switch_tab(id[4..id.len()].clone()) }
     else if kind == "click" && id.starts_with("close-") {
         s.cmd(["close",id[6..id.len()].clone()])
         if s.task == "review" { s.cancel() }
@@ -262,7 +265,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         } else if id == "format" || id == "exportForm" || id == "export" || id == "source" || id == "filename" { s.output(e) }
         else if kind == "click" && (id == "minus" || id == "plus" || id == "fit") {
             s.zoom(if id == "plus" { 1.5 } else if id == "minus" { 1.0/1.5 } else { 0.0 })
-        } else { s.adjust(e) }
+        } else if !s.current.overview || id=="before" || id=="screen" { s.adjust(e) }
     }
 }
 

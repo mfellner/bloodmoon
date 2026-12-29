@@ -112,6 +112,7 @@ priv fn Editor.anchored_zoom(mut s: Editor, factor: f64, x: f64, y: f64) {
 }
 
 pub fn Editor.pixel_view(mut s: Editor, star: bool) {
+    if s.showing_overview() { return }
     let info = if s.reviewing { s.frame_info() } else { s.info.clone() }
     if info.is_empty() || s.viewport.width < 13.0 || s.viewport.height < 3.0 { return }
     let fit = std.num.min((s.viewport.width-12.0)/info[0],(s.viewport.height-2.0)/info[1])

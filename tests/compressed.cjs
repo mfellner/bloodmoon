@@ -1,6 +1,8 @@
 // Browser checks on the public LCO controls. See tracking/lco-night.md.
 const assert = require('node:assert/strict')
-const {readFile} = require('node:fs/promises')
+const {readFile,mkdtemp,rm} = require('node:fs/promises')
+const {tmpdir} = require('node:os')
+const {createReadStream} = require('node:fs')
 const {createHash} = require('node:crypto')
 const {join,resolve} = require('node:path')
 const {chromium,webkit} = require('playwright')
@@ -36,16 +38,65 @@ async function check(p,base,mobile,files) {
   const output = await save('100492869-input.fits')
   assert.equal(sha(output),'10552f2f4254329311921a471a9205b3561218a50709031e3748954762475019')
   const truncated = (await readFile(files[1])).subarray(0,32000)
-  for (const bad of [{name:'truncated.fits.fz',mimeType:'application/fits',buffer:truncated},files[2]]) {
+  const invalid=Object.entries({SIMPLE:'T',BITPIX:8,NAXIS:2,NAXIS1:8001,NAXIS2:8000})
+    .map(([k,v])=>(k.padEnd(8)+'= '+String(v).padStart(20)).padEnd(80)).join('').concat('END').padEnd(2880)
+  const oversized={name:'too-wide.fits',mimeType:'application/fits',buffer:Buffer.from(invalid)}
+  for (const bad of [{name:'truncated.fits.fz',mimeType:'application/fits',buffer:truncated},oversized]) {
     await open(bad)
     await p.waitForFunction(()=>document.getElementById('status').classList.contains('error'))
     const error = await by('status').textContent()
     console.log('Refused',error)
-    if (bad===files[2]) assert.match(error,/12 MP/)
+    if (bad===oversized) assert.match(error,/64 MP/)
     await loaded('100492869.fits.fz')
   }
+  // Halt before publication. Only the replacement should be released.
+  await open(files[2])
+  await by('cancel').waitFor({state:'visible'})
+  await click('cancel')
+  await loaded('100492869.fits.fz')
+  assert.match(await by('status').textContent(),/Cancelled/)
+  await open(files[2])
+  async function overview(name){
+    await p.waitForFunction(value=>document.getElementById('title').textContent===value &&
+      document.getElementById('canvas').width===1920 && document.getElementById('cancel').hidden,name)
+    assert.equal(await by('canvas').getAttribute('height'),'1285')
+    assert.match(await by('dimensions').textContent(),/9600 × 6422/)
+    assert.equal(await by('tab-measure').isDisabled(),true)
+    assert.equal(await by('tab-process').isDisabled(),true)
+    assert.equal(await by('actual').isDisabled(),true)
+    assert.equal(await by('sliders').isVisible(),false)
+    assert.equal(await by('overviewHint').isVisible(),true)
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    if(process.env.BM_CAPTURE_DIR)await p.screenshot({path:join(process.env.BM_CAPTURE_DIR,'overview-'+p.viewportSize().width+'.png')})
+  }
+  await overview('100512263.fits.fz')
+  if(mobile){
+    await p.setViewportSize({width:844,height:390})
+    await overview('100512263.fits.fz')
+    await p.setViewportSize({width:390,height:844})
+  }
+  await click('export')
+  assert.equal(await by('source').isDisabled(),true)
+  assert.equal(await by('source').inputValue(),'original')
+  assert.equal(await by('format').inputValue(),'4')
+  assert.match(await by('exportHint').textContent(),/9600 × 6422/)
+  const [big]=await Promise.all([p.waitForEvent('download'),click('download')])
+  assert.equal(big.suggestedFilename(),'100512263-input.fits')
+  // Independently encoded by the native CLI from the same verified exposure.
+  const hash=createHash('sha256')
+  for await(const data of createReadStream(await big.path()))hash.update(data)
+  assert.equal(hash.digest('hex'),'ffdead1f85dc346f8d47d2bdfe6f88357772ec1b27743c70174331e34e94a895')
+  const scratch=await mkdtemp(join(tmpdir(),'bloodmoon-control-'))
+  try{
+    const reopened=join(scratch,big.suggestedFilename())
+    await big.saveAs(reopened)
+    await open(reopened)
+    await overview(big.suggestedFilename())
+  } finally { await rm(scratch,{recursive:true}) }
   await open({name:'reopened.fits',mimeType:'application/fits',buffer:output})
   await loaded('reopened.fits')
+  assert.equal(await by('tab-measure').isDisabled(),false)
+  assert.equal(await by('sliders').isVisible(),true)
   await click('stack')
   await by('multi').setInputFiles(files.slice(0,2))
   await p.waitForFunction(()=>Array.from(document.querySelectorAll('[id^=desc-]')).filter(
@@ -97,7 +148,7 @@ withSite(async base=>{
     const p = await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile})
     try {
       await check(p,base,mobile,files)
-      console.log(viewport.width,'FZ uncompressed export, rejection, reopen and mean passed')
+      console.log(viewport.width,'FZ 61.65 MP cancel, linear export, rejection, reopen and small mean passed')
     } catch (e) {
       console.error('Editor status',await p.locator('#status').textContent({timeout:1500}).catch(()=>''))
       throw e

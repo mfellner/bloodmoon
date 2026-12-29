@@ -114,7 +114,11 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
 // Single-source work for large mono FITS. Preserve the content digest
 // and validate every block again as the detector strips are consumed.
 priv fn start_review(mut s:RangeStack,lines:Vec<str>) fails {Problem} {
-    if lines.is_empty() || lines.len()>2 { fail .Arguments }
+    if lines.is_empty() || lines.len()>3 { fail .Arguments }
+    if lines.len()==3 {
+        if s.single!=17 || lines[0]!="view" || !lines[2].starts_with("verify=") || lines[2].len()!=71 { fail .ChangedInput }
+        s.wanted=lines[2].clone()
+    }
     if s.single==18 {
         if lines[0]!="source-key" { fail .Arguments }
         return
@@ -127,7 +131,7 @@ priv fn start_review(mut s:RangeStack,lines:Vec<str>) fails {Problem} {
     }
     s.probe=lines[0]=="probe"
     if !s.probe && lines[0]!=(if s.single==17 { "view" } else { "inspect" }) { fail .Arguments }
-    if lines.len()==2 && !lines[1].is_empty() {
+    if lines.len()>=2 && !lines[1].is_empty() {
         let op=lines[1]
         if op=="auto" { s.auto=true }
         else if op.starts_with("develop=") {

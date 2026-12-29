@@ -34,6 +34,8 @@ For a sequence, choose **Stack → Add frames**. Preview each exposure, exclude 
 
 For a [full night in the browser](docs/web.md#large-fits-stacks), add up to 512 FITS files of up to 12 megapixels each. Choose a reference and alignment method, then Mean, Median, Maximum, Sigma clipping, Trimmed mean, Noise weighted or Rejection map. Choose **No alignment** for registered data or a detector master. Include matching calibration frames if needed. The editor checks that the files still match your review, then reads them in small batches. Cancel leaves your choices in place.
 
+For a larger **mono FITS** file, the [overview](docs/web.md#limits) shows the whole frame. Review and stack up to 64 megapixels and 256 MiB per file using **No alignment** and an unweighted method. Quality measurements and float32 FITS downloads use the original resolution. Use Mac for registration, pixel inspection or edits above 12 megapixels.
+
 The web app needs JavaScript and WebAssembly. Mixed formats and other methods take up to 32 files, 24 megapixels combined and 160 MiB of input. Use the Mac app or CLI for larger exposures, restartable integrations, SER captures or batch exports. Select the version and eight-character revision at the bottom of the editor to see the exact source commit. See the [web guide](https://bloodmoonastro.com/docs/) or [build the site locally](landing/README.md).
 
 ## Install on macOS

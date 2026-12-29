@@ -12,22 +12,74 @@ priv fn Editor.lock(mut s: Editor, on: bool) {
     s.flag("main","inert",on)
 }
 
+// Probe a large FITS before allocating a packed input. Small compressed
+// exposures can cross the pixel cap too. Retry in one direction only.
+pub struct DetectorRetry {
+    file:File=File {}
+    stretch:str=""
+    probe:bool=false
+}
+
+priv fn fits_name(name:str) -> bool {
+    let ext=std.text.lower(std.path.extension(name) ?? "")
+    ext=="fits" || ext=="fit" || ext=="fts" || ext=="fz"
+}
+
+priv fn Editor.detector_job(mut s:Editor,key:str,f:File,recipe:str,route:str) -> u64 {
+    if key=="sourceKey" && f.size>16777216 { return 18 }
+    if key=="export" && f.overview { return 19 }
+    if key=="preview" && f.overview { return 17 }
+    if key!="read" && key!="review" && key!="validate" { return 0 }
+    if route=="packed" || !fits_name(f.name) { return 0 }
+    if route.is_empty() && !f.overview {
+        let probe=f.size>16777216
+        s.fallback=DetectorRetry {file:f.clone(),stretch:recipe.clone(),probe}
+        if !probe { return 0 }
+    }
+    if key=="read" { 17 } else if key=="review" { 16 } else { 15 }
+}
+
+priv fn Editor.retry_detector(mut s:Editor,key:str,error:str,header:str) -> bool {
+    let retry=std.mem.replace(mut s.fallback,DetectorRetry {})
+    if retry.file.id.is_empty() { return false }
+    if retry.probe {
+        if header!="packed" || !error.is_empty() { return false }
+    } else if !error.contains("12 MP per file") { return false }
+    let mode=if key=="review" { 1u64 } else { 0 }
+    let options=if key=="read" { "mean,off" } else { "inspect" }
+    let route=if retry.probe { "packed" } else { "strips" }
+    s.job(key,"Preparing image…",[retry.file.clone()],mode,retry.stretch,options,12000000,93,false,route)
+    true
+}
+
 pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, mode: u64,
-    recipe: str, options: str = "mean,off", pixels: u64 = 12000000, quality: u64 = 93, ranges: bool = false) {
+    recipe: str, options: str = "mean,off", pixels: u64 = 12000000, quality: u64 = 93, ranges: bool = false, route:str="") {
     let ids: Vec<str> = []
     let size: u64 = 0
     for f in files { ids.push(f.id.clone()); size += f.size+4 }
     s.task = key.clone()
-    let invalid=if ranges {
-        !((key=="stack" && mode==4) || (key=="report" && mode==8)) || files.len()>512 || files.len()<2 || files[0].meta.len()<3
+    s.fallback=DetectorRetry {}
+    let detector=if files.len()==1 { s.detector_job(key,files[0],recipe,route) } else { 0u64 }
+    let stream=detector==19 || (key=="stack" && mode==14)
+    let action=if detector!=0 { detector } else { mode }
+    let invalid=if detector!=0 { files[0].size>268435456 } else if ranges {
+        !((key=="stack" && (mode==4 || mode==14)) || (key=="report" && mode==8)) || files.len()>512 || files.len()<2 || files[0].meta.len()<3
     } else { files.len()>32 || size>160*1024*1024 }
     if files.is_empty() || invalid || recipe.len() > 32768 {
         s.cmd(["stop",""])
-        s.finish(key,if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
+        s.finish(key,if detector!=0 { "Use a FITS file up to 256 MiB or open it on Mac." } else if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
         return
     }
     let argument = "$options\n${recipe.trim()}"
-    if key=="stack" || key=="vectors" || key=="report" {
+    if detector==19 { argument="linear\n" }
+    else if detector==18 { argument="source-key" }
+    else if detector!=0 {
+        let method=if s.fallback.probe { "probe" } else if detector==17 { "view" } else { "inspect" }
+        let stretch=if key=="read" && s.stretch { "auto" } else { recipe.trim() }
+        argument="$method\n$stretch"
+        if key=="preview" { argument.push("\n") }
+    }
+    if key=="stack" || key=="vectors" || key=="report" || detector==19 || (detector==17 && key=="preview") {
         argument.push("verify=")
         for f in files {
             if f.digest.len()!=64 {
@@ -38,7 +90,9 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
             argument.push(f.digest)
         }
     }
-    let capacity: u64 = if ranges {
+    let capacity: u64 = if stream { 9*1024*1024 }
+    else if detector!=0 { if detector==17 || detector==16 { 16777216 } else { 0 } }
+    else if ranges {
         let m=files[0].meta
         let planes=if files[0].bayer && s.align!="off" { 3.0 } else { m[2] }
         if mode==8 { 8192+files.len()*512 } else { (m[0]*m[1]*planes).to_u64()*4+8*1024*1024 }
@@ -46,9 +100,11 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
     s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog" || key=="blind" || key=="planeCheck" || key=="planeSave" || key=="observed")
     s.status(message)
     s.flag("cancel","hidden",false)
-    let symbol=if ranges { "bm_ranges" } else { "bm_run" }
-    let buffer=if ranges { "16777216" } else { "0" }
-    s.cmd(["run",key.clone(),"/engine.wasm",symbol,std.text.join(ids,","),move argument,"$mode","$quality","8192","$capacity",buffer])
+    let symbol=if ranges || detector!=0 { "bm_ranges" } else { "bm_run" }
+    let buffer=if ranges || detector!=0 { "16777216" } else { "0" }
+    let cmd:Vec<str>=["run",key.clone(),"/engine.wasm",symbol,std.text.join(ids,","),move argument,"$action","$quality","8192","$capacity",buffer]
+    if stream { cmd.push("268435456") }
+    s.cmd(move cmd)
 }
 
 priv fn Editor.modes(mut s: Editor) {
@@ -61,12 +117,12 @@ priv fn Editor.modes(mut s: Editor) {
     s.flag("identifyButton","disabled",view == "original")
     s.flag("blindButton","disabled",view=="original")
     s.press("screen",view == "screen")
-    let mode = if view == "original" { "Original" } else { "Edited" }
+    let mode = if view == "original" { "Original" } else if s.current.overview { "Linear" } else { "Edited" }
     s.text("displayMode",if view == "screen" { "Preview stretch · Preview only" } else { mode })
     s.text("displayShort",if view == "screen" { "Preview only" } else { mode })
     let custom = s.history.edit.tone != defaults(s.base).tone
     s.text("auto",if view != "screen" { "Auto tone" } else if custom { "Return to my edits" } else { "Use stretch as edit" })
-    s.flag("previewHint","hidden",view != "screen")
+    s.flag("previewHint","hidden",view != "screen" || s.current.overview)
     s.text("previewHint","Display only. Moving a slider returns to your Light settings.")
 }
 pub fn Editor.render(mut s: Editor) {
@@ -188,6 +244,12 @@ priv fn Editor.begin(mut s: Editor) {
         s.cmd(["release",move old])
     }
     s.current = s.opening.clone()
+    let overview=s.current.overview
+    for id in ["tab-process","tab-measure","actual"] { s.flag(id,"disabled",overview) }
+    for id in ["toneHeading","sliders","channelHeading","curveDetails","editHistory","developResult"] {
+        s.flag(id,"hidden",overview)
+    }
+    s.flag("overviewHint","hidden",!overview)
     s.recovery = false
     s.flag("autoEdits","checked",false)
     s.sample = s.opening_sample
@@ -217,8 +279,16 @@ priv fn Editor.begin(mut s: Editor) {
     s.sync()
 }
 
+pub fn Editor.paint_frame(mut s:Editor,id:str,fields:Vec<str>,meta:Vec<f64>) {
+    let shape=std.json.decode<Vec<u64>>(field(fields,5)) ?? []
+    let w=if shape.len()==2 { shape[0] } else { meta[0].to_u64() }
+    let h=if shape.len()==2 { shape[1] } else { meta[1].to_u64() }
+    s.cmd(["paint",id.clone(),"$w","$h"])
+}
+
 pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key != s.task { return }
+    if s.retry_detector(key,error,header) { return }
     s.task = ""
     s.lock(false)
     s.flag("cancel","hidden",true)
@@ -236,7 +306,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             s.text("exportError","Could not prepare the download. $error")
             s.flag("exportError","hidden",false)
             s.cmd(["show","output"])
-            s.cmd(["focus","source"])
+            s.cmd(["focus",if s.current.overview { "filename" } else { "source" }])
             return
         }
         if (key=="stack" || key=="report") && s.reviewing && s.stack_problem(error,key=="report") { return }
@@ -333,7 +403,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     }
     let fields = header.lines()
     let meta = std.json.decode<Vec<f64>>(field(fields,0)) ?? []
-    if meta.len() < 6 { s.recover(key); s.status("Invalid engine response.",true); return }
+    let stream=meta.len()==4 && (key=="stack" || key=="export")
+    if meta.len() < 6 && !stream { s.recover(key); s.status("Invalid engine response.",true); return }
     if key == "measure" {
         let noise = meta.len() == 9 || meta.len() == 11
         let valid = noise && meta[meta.len()-1] > 0.0
@@ -349,8 +420,14 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     let h = meta[1].to_u64()
     if key == "read" {
         s.incoming = meta.clone()
-        let ext = std.text.lower(std.path.extension(s.opening.name) ?? "")
-        s.screen = s.stretch && (ext == "fits" || ext == "fit" || ext == "fts" || ext == "fz")
+        s.screen = s.stretch && fits_name(s.opening.name)
+        if field(fields,4)=="mono" && field(fields,3).len()==64 {
+            s.opening.overview=true
+            s.opening.digest=field(fields,3)
+            s.task="open"
+            s.finish("open","",header)
+            return
+        }
         let recipe = if s.screen { "auto" } else { "" }
         let file = s.opening.clone()
         s.job("open","Preparing preview…",[move file],1,recipe,"mean,off",w*h)
@@ -358,7 +435,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let name = s.name.clone()
         let id = "master-${s.request}"
         s.cmd(["retain",id.clone(),name.clone()])
-        s.read_file(File {id,name})
+        let size=if stream { meta[3].to_u64() } else { 0u64 }
+        s.read_file(File {id,name,size,overview:stream})
     } else if key == "export" {
         let name = s.name.clone()
         let mime = s.mime.clone()
@@ -419,12 +497,12 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             s.save_edits(true)
         }
         s.displayed = s.history.clone()
-        s.cmd(["paint","canvas","$w","$h"])
+        s.paint_frame("canvas",fields,meta)
         s.loupe()
         s.cmd(["html","hist",histogram(field(fields,1))])
         if !before { s.cmd(["html","stats",table(["Mean","Std. deviation"],meta.slice(3,5))]) }
         let planes = if meta[2] == 3.0 { "RGB" } else { "Mono" }
-        s.text("dimensions","$w × $h  ·  $planes")
+        s.text("dimensions",if s.current.overview { "$w × $h · Overview" } else { "$w × $h  ·  $planes" })
         s.flag("export","disabled",false)
         s.layout()
         if s.history.view == "original" { s.status("Original image") }

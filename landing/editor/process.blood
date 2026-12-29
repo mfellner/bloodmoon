@@ -264,6 +264,7 @@ pub fn Editor.recipe(s: Editor, source: str) -> str {
 }
 
 pub fn Editor.load_recipe(mut s: Editor, text: str) {
+    if s.current.overview { s.status("Open this full-size image on Mac to apply edits.",true); return }
     if s.base.is_empty() { return }
     let next = defaults(s.base)
     let developed = false

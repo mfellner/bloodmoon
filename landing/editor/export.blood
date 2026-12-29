@@ -59,6 +59,9 @@ priv fn Editor.summary(mut s: Editor) {
     s.text("exportType",if s.format == 0 { "Recipe · text" } else { "${intent.title} · $format" })
     s.text("exportHint",intent.steps)
     s.text("exportRange",intent.range)
+    if s.current.overview {
+        s.text("exportHint","Full resolution · ${s.base[0].to_u64()} × ${s.base[1].to_u64()}. Preview stretch stays on screen.")
+    }
     s.text("download",if s.format == 0 { "Download recipe" } else { "Download ${format.split(" ")[0]}" })
 }
 
@@ -71,7 +74,7 @@ priv fn Editor.purpose_controls(mut s: Editor, purpose: str) {
         v.el("option") { v => v.attr("value","0"); v.text("Text · .txt") }
     } else if floating {
         v.el("option") { v => v.attr("value","4"); v.text("FITS · 32-bit float") }
-        v.el("option") { v => v.attr("value","5"); v.text("TIFF · 32-bit float") }
+        if !s.current.overview { v.el("option") { v => v.attr("value","5"); v.text("TIFF · 32-bit float") } }
     } else {
         v.el("option") { v => v.attr("value","2"); v.text("PNG · 16-bit") }
         v.el("option") { v => v.attr("value","3"); v.text("JPEG · 8-bit") }
@@ -93,10 +96,13 @@ pub fn Editor.output(mut s: Editor, e: Vec<str>) {
         if !s.task.is_empty() { s.status("Wait for the current preview or cancel it before exporting.",true); return }
         s.flag("exportError","hidden",true)
         s.named = false
-        s.value("source","edited")
-        s.purpose_controls("edited")
+        let source=if s.current.overview { "original" } else { "edited" }
+        s.flag("source","disabled",s.current.overview)
+        s.value("source",source)
+        s.purpose_controls(source)
         s.cmd(["show","output"])
     } else if e[0] == "input" && e[1] == "filename" { s.named = true }
+    else if s.current.overview && e[0]=="change" { return }
     else if e[0] == "change" && e[1] == "format" {
         s.format = std.num.parse_u64(e[2]) ?? 2
         if s.format > 5 { s.format = 2 }
@@ -105,6 +111,7 @@ pub fn Editor.output(mut s: Editor, e: Vec<str>) {
     else if e[0] == "submit" && e[1] == "exportForm" {
         if !s.task.is_empty() { return }
         let mode = std.num.parse_u64(e[5]) ?? 99
+        if s.current.overview && (mode!=4 || e[6]!="original") { return }
         if mode > 5 || mode == 1 || mode != s.format || e[6] != s.purpose { return }
         let ext: Vec<str> = ["txt","","png","jpg","fits","tif"]
         let mime: Vec<str> = ["text/plain","","image/png","image/jpeg","application/fits","image/tiff"]

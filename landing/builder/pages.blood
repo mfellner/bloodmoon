@@ -321,7 +321,13 @@ priv fn app_page() -> web.Document {
                         v.attr("aria-label","Sampled RGB preview histogram")
                     }
                     v.p { v => v.id("previewHint"); v.bool_attr("hidden",true) }
+                    v.p { v =>
+                        v.id("overviewHint")
+                        v.bool_attr("hidden",true)
+                        v.text("Large image overview. Use Preview stretch to inspect it. Export keeps every pixel in a linear FITS file. Open it on Mac to edit or measure stars.")
+                    }
                     v.el("div") { v =>
+                        v.id("toneHeading")
                         v.class("heading")
                         v.el("h2") { v =>
                             v.text("Tone")
@@ -339,6 +345,7 @@ priv fn app_page() -> web.Document {
                         v.id("sliders")
                     }
                     v.el("div") { v =>
+                        v.id("channelHeading")
                         v.class("heading")
                         v.el("h3") { v =>
                             v.text("Output · RGB or grayscale")
@@ -349,6 +356,7 @@ priv fn app_page() -> web.Document {
                         }
                     }
                     v.el("details") { v =>
+                        v.id("curveDetails")
                         v.el("summary") { v =>
                             v.text("Curves & hyperbolic stretch")
                         }
@@ -591,6 +599,7 @@ priv fn app_page() -> web.Document {
                     }
                 }
                 v.el("details") { v =>
+                    v.id("editHistory")
                     v.el("summary") { v => v.text("Edit history") }
                     v.p { v => v.text("Return to an earlier edit. Making a new change replaces later edits.") }
                     v.p { v => v.text("Keep the original image. History saves adjustments and undo steps only.") }
@@ -916,7 +925,7 @@ priv fn docs_page() -> web.Document {
             v.text("A mean or median of matching Bayer FITS with no alignment keeps the raw pattern for later Debayer. Alignment and drizzle convert each light to RGB after calibration and before moving any pixels. Registered FITS files keep the reference light’s row direction when the header specifies it. All calibration frames must match the sensor pattern. Use a fresh checkpoint on Mac for aligned stacks from older versions. Choose star translation for small shifts or rotation and scale for a rotating field. Use no alignment for prealigned frames or star trails. Mean reduces random noise. Median and sigma clipping reduce outliers with enough samples. Maximum preserves bright trails. Stack at least two matching exposures. Save master opens a 32-bit FITS download of the integrated samples before edits. Develop result returns to Light. Review frames reopens the selection to refine it.")
         }
         v.el("p") { v =>
-            v.text("For up to 512 FITS files, choose a reference and alignment, then Mean, Median, Maximum, Trimmed mean, Sigma clipping, Noise weighted or Rejection map. Noise weighted favors quieter lights. Pin a reference to match its sky level, even with No alignment. For moving targets the first light sets the level. Use No alignment for raw masters. Check stars before and after a field rotation. Each file can have up to 12 million pixels. Save the session before stacking. If a file changed since review, restore the original and retry or choose the files again. Cancel keeps your choices so you can start again. Other stacks take up to 32 files, 24 million pixels and 160 MiB combined. Use fewer frames on devices with limited memory.")
+            v.text("For up to 512 FITS files, choose a reference and alignment, then Mean, Median, Maximum, Trimmed mean, Sigma clipping, Noise weighted or Rejection map. Noise weighted favors quieter lights. Pin a reference to match its sky level, even with No alignment. For moving targets the first light sets the level. Use No alignment for raw masters. Check stars before and after a field rotation. For alignment or weighting, each file can have up to 12 million pixels. Larger mono FITS files up to 64 million pixels and 256 MiB each open as overviews. Choose No alignment and an unweighted method to stack them on their original grid. Export saves every sample as float32 FITS. Use Mac for full-size edits and measurement. Save the session before stacking. If a file changed since review, restore the original and retry or choose the files again. Cancel keeps your choices so you can start again. Other stacks take up to 32 files, 24 million pixels and 160 MiB combined. Use fewer frames on devices with limited memory.")
         }
         v.el("h2") { v =>
             v.text("Save your work")
@@ -1307,7 +1316,7 @@ priv fn review_controls(mut v:web.View<web.NoMsg>) {
                     v.button { v => v.id("calibratedReport"); v.bool_attr("hidden",true); v.text("Calibrated report · CSV") }
                 }
                 v.p { v => v.id("residualHint"); v.attr("role","status") }
-                v.p { v => v.text("Up to 512 FITS with Mean, Median, Maximum, Trimmed mean, Sigma clipping, Noise weighted or Rejection map. Other stacks use up to 32 files, 24 MP and 160 MiB combined. Check roles and match darks to lights.") }
+                v.p { v => v.text("Up to 512 FITS with Mean, Median, Maximum, Trimmed mean, Sigma clipping, Noise weighted or Rejection map. Over 12 MP per file, use mono FITS up to 64 MP, No alignment and an unweighted method. Other stacks use up to 32 files, 24 MP and 160 MiB combined. Check roles and match darks to lights.") }
                 v.a("/docs/#stack") { v => v.attr("target","_blank"); v.attr("rel","noopener"); v.text("Stacking guide ↗") }
             }
         }

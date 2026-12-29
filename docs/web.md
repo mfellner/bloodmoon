@@ -27,7 +27,9 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 ## Limits
 
-Allow up to 12 million pixels per frame, 32,768 pixels per side and under 160 MiB per file. Mixed formats, color composition and drizzle take up to 32 files, 24 million pixels and 160 MiB combined. Drizzle needs additional space for the larger result. Decoding, registration, previews and export all need memory beyond the encoded file size.
+For editing, alignment and weighting, allow up to 12 million pixels per frame, 32,768 pixels per side and under 160 MiB per file. Mixed formats, color composition and drizzle take up to 32 files, 24 million pixels and 160 MiB combined. Drizzle needs additional space for the larger result. Decoding, registration, previews and export all need memory beyond the encoded file size.
+
+**Larger mono FITS files** open as an overview up to 2,048 pixels per side. The original can contain up to 64 million pixels, 32,768 pixels per side and 256 MiB per file. Use **Preview stretch** for display only. Stack measures every frame at full resolution. Choose **No alignment** and an unweighted method such as Mean or Median. Only combine frames on the same detector grid. For stars that moved between exposures, use the Mac or CLI for registration. **Export** and **Save master** write all linear float32 samples to FITS. Use Mac for 1:1 inspection, pixel edits and photometry. See [measurements and limits](../tracking/large-web.md).
 
 For an observatory product with [SCI, CAT, BPM and ERR](command-line.md#extract-one-image-from-an-observation), use **Measure → Extract or measure FITS**. Choose a separate local observation, read the checksum message, select one image, then choose **Save**. **Clear observation** releases the browser’s reference to that file. Cancelling leaves the open edit and last accepted file intact. This separate download path handles up to 16,777,216 pixels per image in one observation under 160 MiB. To edit a 4096 × 4096 result, use the Mac app or CLI.
 

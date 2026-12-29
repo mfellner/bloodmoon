@@ -10,6 +10,7 @@ priv struct Selection {
     lights: u64 = 0
     size: u64 = 0
     ranges: bool = false
+    overview: bool = false
 }
 
 priv fn shape(f: File) -> str {
@@ -21,6 +22,12 @@ priv fn shape(f: File) -> str {
 pub fn Editor.position(s: Editor, id: str) -> u64 {
     for i in 0..s.frames.len() { if s.frames[i].id == id { return i } }
     s.frames.len()
+}
+
+pub fn Editor.showing_overview(s:Editor) -> bool {
+    if !s.reviewing { return s.current.overview }
+    let i=s.position(s.selected)
+    i<s.frames.len() && s.frames[i].overview
 }
 
 pub fn Editor.frame_info(s: Editor) -> Vec<f64> {
@@ -53,12 +60,13 @@ priv fn Editor.selection(s: Editor) -> Selection {
         run.files.push(f.clone())
         if f.role == "L" { run.lights += 1 }
         run.size += f.size+4
+        if f.overview { run.overview=true }
         if !f.meta.is_empty() {
             run.pixels += (f.meta[0]*f.meta[1]).to_u64()
             if f.role == "L" && s.uses_reference() && (run.reference.is_empty() || f.id == s.pin) { run.reference = f.id.clone() }
         }
     }
-    run.ranges=run.files.len()>32 || run.size>160*1024*1024 || run.pixels>24000000
+    run.ranges=run.overview || run.files.len()>32 || run.size>160*1024*1024 || run.pixels>24000000
     if run.ranges {
         let available:Vec<str>=["mean","median","min","max","sum","trim","sigma","rejection","weighted"]
         if !available.contains(s.method) {
@@ -82,6 +90,10 @@ priv fn Editor.selection(s: Editor) -> Selection {
             run.message = "${f.name} is ${shape(f)}. Expected $reference. Exclude mismatched frames."
             return run
         }
+    }
+    if run.overview && (s.align!="off" || s.method=="weighted") {
+        run.message="Large mono FITS need No alignment and an unweighted method. Use Mac for registration."
+        return run
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
     if run.lights == 2 && s.align=="joint-field" { run.message="Include at least 3 lights for Joint stars."; return run }
@@ -157,6 +169,7 @@ priv fn Editor.swap_view(mut s: Editor, active: bool) {
     s.viewport.second = ""
     s.review_view = move old
     s.reviewing = active
+    s.flag("actual","disabled",s.showing_overview())
     s.cmd(["prop","main","className",if active { "stacking" } else { "" }])
     s.press("develop",!active)
     s.press("stack",active)
@@ -334,6 +347,8 @@ pub fn Editor.recap(mut s: Editor) {
     let locked=s.review_settings.locked
     s.text("match",if locked { "Unlock stretch" } else { "Lock stretch" })
     let mapping=if locked { "Locked" } else if s.review_settings.auto { "Auto stretch" } else { "Linear" }
+    s.flag("actual","disabled",s.showing_overview())
+    if s.showing_overview() { mapping.push(" · Overview") }
     s.text("frameMapping",if s.shown.is_empty() || s.shown!=s.selected { "" } else { mapping })
     s.cmd(["attr","match","title",if locked { "Use each frame’s own preview settings" } else { "Keep the same preview stretch while browsing frames" }])
     s.press("match",s.review_settings.locked)
@@ -459,6 +474,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         s.frames[i].meta = meta.clone()
         s.frames[i].digest = field(header.lines(),3)
         s.frames[i].bayer = field(header.lines(),4)=="bayer"
+        s.frames[i].overview = field(header.lines(),4)=="mono"
         s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
         let role = field(header.lines(),2)
         if !s.frames[i].assigned && (role == "L" || role == "B" || role == "D" || role == "F") {
@@ -468,7 +484,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         s.frames[i].error = ""
         if key == "review" && s.frames[i].id == s.selected {
             s.shown = s.selected.clone()
-            s.cmd(["paint","preview","${meta[0].to_u64()}","${meta[1].to_u64()}"])
+            s.paint_frame("preview",header.lines(),meta)
             s.flag("preview","hidden",false)
             s.layout()
         }
@@ -537,7 +553,8 @@ pub fn Editor.integrate(mut s: Editor) {
         for f in run.files { settings.push(f.role) }
         if s.masters != ["median","median","median"] { settings.push(",${std.text.join(s.masters,":")}") }
     }
-    s.job("stack","Stacking $count frames…",move run.files,4,"",settings,12000000,93,run.ranges)
+    let action=if run.overview { 14u64 } else { 4 }
+    s.job("stack","Stacking $count frames…",move run.files,action,"",settings,12000000,93,run.ranges)
 }
 
 priv fn Editor.toggle(mut s: Editor, i: u64) {

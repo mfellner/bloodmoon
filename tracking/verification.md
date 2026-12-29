@@ -700,3 +700,7 @@ A [verified public 61.65 MP detector](large-web.md) fails both review and range 
 ## BM-062 and BM-120 · full-resolution review in strips
 
 [Review results](large-web.md#detector-review--29-december-2026) on `4f77c2e` plus these changes. Kept the failed Bayer classification check (job 9752). The explicit mono-only guard now passes (9753), as do native ordering and strip controls (9728, 9755) and the original exposure (9758). Next verify the generated editor on large exposures, including the cancelled and rejected branches, original linear export and reopen. Keep BM-062 and BM-120 open. 110/131 unchanged.
+
+## BM-062 and BM-120 · editor review and linear export
+
+[Large mono control and original public detector](large-web.md#editor-review-and-export--29-december-2026) on `62866fe` with the editor changes. Retained the original dispatch and active-measurement failures (9765, 9770). Generated modules passed (9780). Two browser engines matched the CLI digest and recovered (9777, 9783). Next verify explicit shared sensor borders, the untrimmed failure and full camera calibration. The DSLR timing run still uses its fixed earlier executable. Count 110/131.
