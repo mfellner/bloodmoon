@@ -45,6 +45,8 @@ web-test: web
 	node tests/blob_response.mjs
 	node tests/streamed_fits.mjs build/web/engine.wasm
 	node tests/streamed_fits.mjs build/site/engine.wasm
+	node tests/review_strips.mjs build/web/engine.wasm
+	node tests/review_strips.mjs build/site/engine.wasm
 
 .PHONY: mac-test
 mac-test: test app

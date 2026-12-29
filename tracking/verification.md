@@ -696,3 +696,7 @@ The [2024 ON detector driver](2024-on.md#matched-detector-workflow--bm-128-throu
 ## BM-062 and BM-120 · full-camera browser baseline
 
 A [verified public 61.65 MP detector](large-web.md) fails both review and range integration at the 12 MP limit. Keep the existing 256 MiB mono and 16 MiB read bounds. Next exercise incomplete output rejection, then the tiled engine and rendered controls. No validation gate changed.
+
+## BM-062 and BM-120 · full-resolution review in strips
+
+[Review results](large-web.md#detector-review--29-december-2026) on `4f77c2e` plus these changes. Kept the failed Bayer classification check (job 9752). The explicit mono-only guard now passes (9753), as do native ordering and strip controls (9728, 9755) and the original exposure (9758). Next verify the generated editor on large exposures, including the cancelled and rejected branches, original linear export and reopen. Keep BM-062 and BM-120 open. 110/131 unchanged.

@@ -303,6 +303,11 @@ priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]
     deliver(move f,lines,data,mode,quality,mut out)?
 }
 
+priv fn linear_tone(m:Stats) -> Tune {
+    if m.low >= 0.0 && m.high <= 1.0 { Tune {} }
+    else { Tune { black: m.low, white: if m.high > m.low { m.high } else { m.low+1.0 } } }
+}
+
 priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 fails {Problem} {
     let tune: Option<Tune> = .None
     let auto_requested = false
@@ -332,8 +337,7 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
         return put(std.bytes.of_str(report),mut out,HEADER)?
     }
     let m = stats(f.data)
-    let base = if m.low >= 0.0 && m.high <= 1.0 { Tune {} }
-        else { Tune { black: m.low, white: if m.high > m.low { m.high } else { m.low+1.0 } } }
+    let base = linear_tone(m)
     let auto = automatic(m)
     if auto_requested { tune = .Some(auto) }
     let info = "[${f.w},${f.h},${f.planes},${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}]"

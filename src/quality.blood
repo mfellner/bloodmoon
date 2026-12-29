@@ -27,58 +27,67 @@ priv fn quality_until(f:Frame,display:Option<Stats>,stopped:() -> bool) -> Vec<f
     let fwhms: Vec<f64> = []
     let eccs: Vec<f64> = []
     for k in 0..std.num.min(found.len(), 100) {
-        let x = found[k].x
-        let y = found[k].y
-        if x < 4 || y < 4 || x >= f.w.to_i64()-4 || y >= f.h.to_i64()-4 { continue }
-        let cx = x.to_u64()
-        let cy = y.to_u64()
-        let r = std.num.min(14,std.num.min(std.num.min(cx,cy),std.num.min(f.w-1-cx,f.h-1-cy)))
-        let edge: Vec<f64> = []
-        for i in 0..=2*r {
-            edge.push(f.data[base+(cy-r)*f.w+cx-r+i].to_f64())
-            edge.push(f.data[base+(cy+r)*f.w+cx-r+i].to_f64())
-            edge.push(f.data[base+(cy-r+i)*f.w+cx-r].to_f64())
-            edge.push(f.data[base+(cy-r+i)*f.w+cx+r].to_f64())
+        if peak_shape(f,base,found[k]) is .Some(pair) {
+            let (width,ecc)=pair
+            fwhms.push(width)
+            eccs.push(ecc)
         }
-        let local = median(mut edge)
-        let sum: f64 = 0.0
-        let mx: f64 = 0.0
-        let my: f64 = 0.0
-        let mxx: f64 = 0.0
-        let myy: f64 = 0.0
-        let mxy: f64 = 0.0
-        for j in cy-r..=cy+r {
-            for i in cx-r..=cx+r {
-                let dx = i.to_f64()-cx.to_f64()
-                let dy = j.to_f64()-cy.to_f64()
-                if dx*dx+dy*dy > (r*r).to_f64() { continue }
-                let v = f.data[base+j*f.w+i].to_f64()-local
-                sum += v
-                mx += dx*v
-                my += dy*v
-                mxx += dx*dx*v
-                myy += dy*dy*v
-                mxy += dx*dy*v
-            }
-        }
-        if sum <= 0.0 { continue }
-        let x0 = mx/sum
-        let y0 = my/sum
-        let cxx = mxx/sum-x0*x0
-        let cyy = myy/sum-y0*y0
-        let cxy = mxy/sum-x0*y0
-        let tr = cxx+cyy
-        let disc = (cxx-cyy)*(cxx-cyy)*0.25+cxy*cxy
-        if tr <= 0.0 || x0*x0+y0*y0 > 4.0 { continue }
-        let root = std.f64.sqrt(disc)
-        let l1 = tr*0.5+root
-        let l2 = tr*0.5-root
-        if l1 <= 0.0 || l2 < 0.0 { continue }
-        fwhms.push(2.354820045*std.f64.sqrt(l1))
-        eccs.push(std.f64.sqrt(1.0-l2/l1))
     }
     if fwhms.is_empty() { return [count, sky, -1.0, -1.0] }
     [count, sky, median(mut fwhms), median(mut eccs)]
+}
+
+// The same 29 by 29 support is available in a full image and a detector
+// strip with a fourteen-row halo. Star coordinates are local to the frame.
+priv fn peak_shape(f:Frame,base:u64,star:Star) -> Option<(f64,f64)> {
+    let x = star.x
+    let y = star.y
+    if x < 4 || y < 4 || x >= f.w.to_i64()-4 || y >= f.h.to_i64()-4 { return .None }
+    let cx = x.to_u64()
+    let cy = y.to_u64()
+    let r = std.num.min(14,std.num.min(std.num.min(cx,cy),std.num.min(f.w-1-cx,f.h-1-cy)))
+    let edge: Vec<f64> = []
+    for i in 0..=2*r {
+        edge.push(f.data[base+(cy-r)*f.w+cx-r+i].to_f64())
+        edge.push(f.data[base+(cy+r)*f.w+cx-r+i].to_f64())
+        edge.push(f.data[base+(cy-r+i)*f.w+cx-r].to_f64())
+        edge.push(f.data[base+(cy-r+i)*f.w+cx+r].to_f64())
+    }
+    let local = median(mut edge)
+    let sum: f64 = 0.0
+    let mx: f64 = 0.0
+    let my: f64 = 0.0
+    let mxx: f64 = 0.0
+    let myy: f64 = 0.0
+    let mxy: f64 = 0.0
+    for j in cy-r..=cy+r {
+        for i in cx-r..=cx+r {
+            let dx = i.to_f64()-cx.to_f64()
+            let dy = j.to_f64()-cy.to_f64()
+            if dx*dx+dy*dy > (r*r).to_f64() { continue }
+            let v = f.data[base+j*f.w+i].to_f64()-local
+            sum += v
+            mx += dx*v
+            my += dy*v
+            mxx += dx*dx*v
+            myy += dy*dy*v
+            mxy += dx*dy*v
+        }
+    }
+    if sum <= 0.0 { return .None }
+    let x0 = mx/sum
+    let y0 = my/sum
+    let cxx = mxx/sum-x0*x0
+    let cyy = myy/sum-y0*y0
+    let cxy = mxy/sum-x0*y0
+    let tr = cxx+cyy
+    let disc = (cxx-cyy)*(cxx-cyy)*0.25+cxy*cxy
+    if tr <= 0.0 || x0*x0+y0*y0 > 4.0 { return .None }
+    let root = std.f64.sqrt(disc)
+    let l1 = tr*0.5+root
+    let l2 = tr*0.5-root
+    if l1 <= 0.0 || l2 < 0.0 { return .None }
+    .Some((2.354820045*std.f64.sqrt(l1),std.f64.sqrt(1.0-l2/l1)))
 }
 
 priv fn median(mut v: Vec<f64>) -> f64 {

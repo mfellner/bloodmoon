@@ -28,6 +28,12 @@ priv struct RangeStack {
     phase:RangePhase=.Verify
     wanted:str=""
     streamed:bool=false
+    single:u32=0
+    probe:bool=false
+    auto:bool=false
+    tone:Option<Tune>=.None
+    scan:ReviewScan=ReviewScan {}
+    digest:str=""
     written:u64=0
     total:u64=0
     hash:std.hash.Blake3=std.hash.Blake3.new()
@@ -64,18 +70,22 @@ priv struct RangeStack {
 }
 
 priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Problem} {
-    s.streamed=mode==14
-    if (mode!=4 && mode!=8 && !s.streamed) || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
+    if mode>=15 && mode<=19 { s.single=mode }
+    s.streamed=mode==14 || mode==19
+    if s.single!=0 {
+        if sizes.len()!=4 { fail .Arguments }
+    } else if (mode!=4 && mode!=8 && !s.streamed) || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
     if sizes.len()>512*4 { fail .Size }
     for i in 0..sizes.len()/4 {
         let n=std.bytes.load_u32_le(sizes,i*4).to_u64()
         if n<2880 { fail .Truncated }
-        let limit=if s.streamed { 268435456u64 } else { 160*1024*1024 }
+        let limit=if s.streamed || s.single!=0 { 268435456u64 } else { 160*1024*1024 }
         if n>limit { fail .Size }
         s.sizes.push(n)
     }
     let text=std.text.from_utf8_slice(recipe) ?? { fail .Arguments }
     let lines=text.lines()
+    if s.single!=0 { start_review(mut s,lines)?; return }
     if lines.len()!=2 || !lines[1].starts_with("verify=") || lines[1].len()!=7+64*s.sizes.len() { fail .ChangedInput }
     s.wanted=lines[1].clone()
     if mode==8 {
@@ -101,6 +111,62 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
     }
 }
 
+// Single-source work for large mono FITS. Preserve the content digest
+// and validate every block again as the detector strips are consumed.
+priv fn start_review(mut s:RangeStack,lines:Vec<str>) fails {Problem} {
+    if lines.is_empty() || lines.len()>2 { fail .Arguments }
+    if s.single==18 {
+        if lines[0]!="source-key" { fail .Arguments }
+        return
+    }
+    if s.single==19 {
+        if lines.len()!=2 || lines[0]!="linear" || !lines[1].starts_with("verify=") || lines[1].len()!=71 { fail .ChangedInput }
+        s.wanted=lines[1].clone()
+        s.mode="mean"
+        return
+    }
+    s.probe=lines[0]=="probe"
+    if !s.probe && lines[0]!=(if s.single==17 { "view" } else { "inspect" }) { fail .Arguments }
+    if lines.len()==2 && !lines[1].is_empty() {
+        let op=lines[1]
+        if op=="auto" { s.auto=true }
+        else if op.starts_with("develop=") {
+            s.tone=.Some(parse_tone("develop",op[8..op.len()].clone().split(","))?)
+        } else { fail .Arguments }
+    }
+}
+
+priv fn scan_rows(w:u64) -> u64 { std.num.max(1,1048576/w) }
+
+priv fn review_finish(mut s:RangeStack,mut out:[u8]) -> u32 fails {Problem} {
+    let a=s.layouts[0]
+    let m=stats_result(s.scan.stats)
+    let base=linear_tone(m)
+    let auto=automatic(m)
+    let info="[${a.w},${a.h},1,${m.mean},${m.sigma},${base.black},${base.white},${auto.black},${auto.white},${auto.stretch}"
+    if s.single!=17 {
+        let frame=Frame {w:a.w,h:a.h,planes:1,data:[],cards:a.cards.clone()}
+        let obs=std.json.encode(review_observation(frame))
+        let q=strip_quality(s.scan)
+        let flat=strip_flat(mut s.scan)?
+        info.push(",${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(frame)}\n${s.digest}\nmono")
+    }
+    let count=1u32
+    if s.single!=15 {
+        let mode=if s.auto { auto } else { s.tone ?? base }
+        let small=review_overview(mut s.scan)?
+        let image=raster(develop(small,mode))
+        if s.single==17 {
+            info.push("]\n${distribution(image.pixels)}\n[]\n${s.digest}\nmono")
+        }
+        info.push("\n[${small.w},${small.h}]")
+        count=put(image.pixels,mut out,HEADER)?
+    }
+    if info.len()>=HEADER { fail .Size }
+    let _=put(std.bytes.of_str(info),mut out,0)?
+    count
+}
+
 priv fn table_indices(a:FitsLayout,start:u64,n:u64) -> (u64,u64) {
     (start/a.w,(start+n+a.w-1)/a.w)
 }
@@ -120,7 +186,9 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
             s.hash.update(raw)
             append_checks(mut s.checks[i],raw)
             if request.at+request.length==s.sizes[i] {
-                verify_digest(s.wanted,i,std.enc.hex_32(s.hash.finish()))?
+                let digest=std.enc.hex_32(s.hash.finish())
+                if s.single!=0 { s.digest=digest.clone() }
+                if !s.wanted.is_empty() { verify_digest(s.wanted,i,digest)? }
                 s.hash=std.hash.Blake3.new()
             }
             continue
@@ -130,7 +198,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
         match s.phase {
             .Verify=>{ fail .Arguments }
             .Headers=>{
-                let limit=if s.streamed { 64000000u64 } else { 12000000u64 }
+                let limit=if s.streamed || s.single!=0 { 64000000u64 } else { 12000000u64 }
                 let a=fits_layout(data,limit) catch {
                     e=>{
                         if e==.Header && data.len()<s.sizes[i] && data.len()<8003520 {
@@ -145,8 +213,11 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                 }
                 if a.w>32768 || a.h>32768 || (s.streamed && a.planes!=1) { fail .Size }
                 fits_extent(a,s.sizes[i])?
-                if s.plan.methods.len()==4 || uses_masters(s.plan.roles) { s.obs.push(header_obs(a)) }
-                retain_phase(mut a,i,s.plan.roles,s.align,s.mode,mut s.sky)?
+                if s.single==0 {
+                    if s.plan.methods.len()==4 || uses_masters(s.plan.roles) { s.obs.push(header_obs(a)) }
+                    retain_phase(mut a,i,s.plan.roles,s.align,s.mode,mut s.sky)?
+                    if s.streamed && !a.pattern.is_empty() { fail .Bayer }
+                }
                 if a.rice>0 { s.table_bytes+=a.h*a.row_bytes }
                 if s.table_bytes>2*INPUT_SPAN { fail .Size }
                 s.layouts.push(move a)
@@ -167,7 +238,10 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                     let (first,past)=table_indices(a,request.sample,request.amount)
                     rice_piece(s.tables[i][a.row_bytes*first..a.row_bytes*past],data,a,request.sample,request.amount)?
                 }
-                if request.master { s.master_data[i]=move piece }
+                if s.single!=0 && !s.streamed {
+                    let strip=Frame {w:a.w,h:request.amount/a.w,planes:1,data:move piece}
+                    review_strip(mut s.scan,strip,request.sample,scan_rows(a.w))?
+                } else if request.master { s.master_data[i]=move piece }
                 else {
                     if s.window.limit>0 && light_ranges(s) {
                         apply_window(s.window,s.plan,i,request.sample,request.amount,mut piece,0)?
@@ -242,6 +316,14 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
     let i=if light_ranges(s) { s.plan.lights[slot] } else { slot }
     let a=s.layouts[i]
     let r=RangeRequest {index:i,at:0,length:0,slot,start:s.offset,total:s.count}
+    if s.single!=0 && !s.streamed {
+        let (start,n)=review_region(s.scan,scan_rows(a.w))?
+        r.sample=start
+        r.start=start
+        r.total=n
+        r.amount=n
+        return sample_request(s,move r)?
+    }
     if s.phase is .Register {
         r.start=0
         r.total=detector_samples(a)
@@ -331,8 +413,14 @@ priv fn emit_range_tile(mut s:RangeStack,mut out:[u8]) -> bool fails {Problem} {
         s.offset=s.plan.cursor
         return false
     }
-    let tile=blank(s.count,1,1)
-    reduce_tile(mut tile,0,corrected,s.mode)
+    let tile=if s.single==19 {
+        if corrected.len()!=1 || corrected[0].len()!=s.count { fail .Truncated }
+        Frame {w:s.count,h:1,planes:1,data:std.mem.replace(mut corrected[0],[])}
+    } else {
+        let reduced=blank(s.count,1,1)
+        reduce_tile(mut reduced,0,corrected,s.mode)
+        move reduced
+    }
     let bytes=std.bytes.Bytes.with_capacity(s.count*4+8640)
     if s.offset==0 {
         fits_prefix(mut bytes,s.output)
@@ -387,7 +475,10 @@ priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
 }
 
 priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
-    let message=match s.phase {
+    let message=if s.single!=0 && !s.streamed && (s.phase is .Pixels) {
+        let pass=if s.scan.pass==0 { "Reading pixels" } else if s.scan.pass==1 { "Measuring sky" } else { "Measuring stars" }
+        "$pass · ${100*s.scan.row/s.scan.h}%"
+    } else { match s.phase {
         .Verify=>"Checking originals · ${s.requests[s.requests.len()-1].index+1} of ${s.sizes.len()}"
         .Headers=>"Reading headers · ${s.next} of ${s.sizes.len()}"
         .Tables=>"Checking compressed rows…"
@@ -404,7 +495,7 @@ priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
             let n=if s.plan.measuring || s.plan.building || s.streamed { detector_samples(s.layouts[0]) } else { s.output.data.len() }
             "$label · ${100*(s.offset+s.reduced)/n}%"
         }
-    }
+    } }
     let b=std.bytes.Bytes.with_capacity(4+12*s.requests.len())
     // A work slice may be smaller than one percent. Report its absolute
     // cursor separately so rounding the label never looks like a stall.
@@ -472,7 +563,7 @@ priv fn range_masters(mut s:RangeStack,light:RangeRequest) -> bool fails {Proble
 priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 fails {Problem} {
     if out.len()<HEADER { fail .Size }
     if s.total>0 && s.written==s.total {
-        if !data.is_empty() || mode!=14 { fail .Arguments }
+        if !data.is_empty() || (mode!=14 && mode!=19) { fail .Arguments }
         let message="[${s.output.w},${s.output.h},1,${s.total}]"
         let _=put(std.bytes.of_str(message),mut out,0)?
         return 1
@@ -512,8 +603,28 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
         }
         s.next=0
         match s.phase {
-            .Verify=>{ s.phase=.Headers }
+            .Verify=>{
+                if s.single==18 {
+                    let _=put(std.bytes.of_str(s.digest),mut out,0)?
+                    return 1
+                }
+                s.phase=.Headers
+            }
             .Headers=>{
+                if s.single!=0 {
+                    let a=s.layouts[0]
+                    if s.probe && a.w*a.h<=12000000 && s.sizes[0]+4<=160*1024*1024 {
+                        let _=put(std.bytes.of_str("packed"),mut out,0)?
+                        return 1
+                    }
+                    if a.planes!=1 { fail .Size }
+                    let f=Frame {w:a.w,h:a.h,data:[],cards:a.cards.clone()}
+                    if !sensor_pattern(f)?.is_empty() { fail .Bayer }
+                    if s.streamed { s.output=Frame {w:a.w,h:a.h,planes:1,data:[],cards:a.cards.clone()} }
+                    else { s.scan=new_review_scan(a.w,a.h,2048,s.single!=15,s.single!=17)? }
+                    s.phase=.Tables
+                    continue
+                }
                 let aligned=!(s.align is .Off)
                 let prepare=aligned || s.mode=="weighted"
                 if s.csv.is_empty() || !s.plan.roles.is_empty() {
@@ -526,7 +637,10 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 }
                 s.phase=.Tables
             }
-            .Tables=>{ range_tile(mut s) }
+            .Tables=>{
+                if s.single!=0 && !s.streamed { s.phase=.Pixels }
+                else { range_tile(mut s) }
+            }
             .Register=>{
                 if s.align is .JointField {
                     // A count of zero advances the model without requesting
@@ -551,6 +665,10 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 range_tile(mut s)
             }
             .Pixels=>{
+                if s.single!=0 && !s.streamed {
+                    if s.scan.pass==3 { return review_finish(mut s,mut out)? }
+                    continue
+                }
                 if s.streamed {
                     let part=emit_range_tile(mut s,mut out)?
                     if s.written<s.total || !part { range_tile(mut s) }
@@ -583,11 +701,19 @@ fn bm_ranges(handle:u64,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8])
     let .Some(s)=std.hot.try_box_take<RangeStack>(handle) else { return 0 }
     let n=range_step(mut s,data,recipe,mode,quality,mut out) catch {
         err=>{
-            let message=match err {
+            // Four-amplifier FITS have an independent decoder. A probe
+            // may hand this format back to it within the packed limit.
+            if s.probe && err==.AmplifierBatch && s.sizes[0]+4<=160*1024*1024 {
+                let _=put(std.bytes.of_str("packed"),mut out,0) ?? 0
+                return 1
+            }
+            let message=if mode>=14 && (err==.Size || err==.Bayer) {
+                "Use mono FITS up to 64 MP and 256 MiB per file. Use Mac for larger or mosaic images."
+            } else { match err {
                 .Size=>"Check file size and dimensions. Use up to 512 FITS files of 12 MP each."
                 .Arguments=>"Choose a tiled FITS reduction and check calibration roles."
                 _=>web_error(err)
-            }
+            } }
             let _=put(std.bytes.of_str(message),mut out,0) ?? 0
             return 0
         }

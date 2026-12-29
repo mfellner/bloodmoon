@@ -1,0 +1,212 @@
+namespace bloodmoon
+
+// A large mono exposure can exceed the display surface or a worker's
+// memory budget. Keep the native statistics and stellar measurements on
+// original pixels. Only the overview combines pixels into display bins.
+@derive(Copy)
+priv struct StripPeak { peak:f32, width:f64=-1.0, ecc:f64=-1.0 }
+
+priv struct ReviewScan {
+    w:u64=0
+    h:u64=0
+    pass:u64=0
+    row:u64=0
+    stats:StatsScan=StatsScan {}
+    inspect:bool=false
+    side:u64=0
+    patches:Vec<Vec<f64>>=[]
+    nonpositive:u64=0
+    peaks:Vec<StripPeak>=[]
+    total:u64=0
+    step:u64=0
+    sums:Vec<f64>=[]
+}
+
+priv fn new_review_scan(w:u64,h:u64,extent:u64,paint:bool,inspect:bool) -> ReviewScan fails {Problem} {
+    if w==0 || h==0 || w>32768 || h>32768 || w*h>64000000 || extent==0 || extent>2048 { fail .Size }
+    let q=ReviewScan {w,h,inspect,side:std.num.max(1,std.num.min(64,std.num.min(w,h)/8))}
+    if paint {
+        q.step=(std.num.max(w,h)+extent-1)/extent
+        let cols=(w+q.step-1)/q.step
+        let rows=(h+q.step-1)/q.step
+        q.sums=Vec.filled<f64>(cols*rows,0.0)
+    }
+    if inspect { for _ in 0..5 { q.patches.push([]) } }
+    move q
+}
+
+priv fn review_region(q:ReviewScan,rows:u64) -> (u64,u64) fails {Problem} {
+    if rows==0 || q.row>=q.h || q.pass>=3 { fail .Arguments }
+    let pad=if q.pass==2 { 14u64 } else { 0 }
+    let first=if q.row>pad { q.row-pad } else { 0 }
+    let past=std.num.min(q.h,q.row+std.num.min(rows,q.h)+pad)
+    (first*q.w,(past-first)*q.w)
+}
+
+priv fn flat_strip(mut q:ReviewScan,f:Frame) {
+    for v in f.data { if v<=0.0 { q.nonpositive+=1 } }
+    let side=q.side
+    for i in 0..5 {
+        let x=if i==4 { (q.w-side)/2 } else if i%2==0 { 0u64 } else { q.w-side }
+        let y=if i==4 { (q.h-side)/2 } else if i<2 { 0u64 } else { q.h-side }
+        let first=std.num.max(q.row,y)
+        let past=std.num.min(q.row+f.h,y+side)
+        if first>=past { continue }
+        for j in first..past {
+            let at=(j-q.row)*q.w+x
+            for k in at..at+side { q.patches[i].push(f.data[k].to_f64()) }
+        }
+    }
+}
+
+priv fn preview_strip(mut q:ReviewScan,f:Frame) {
+    let width=(q.w+q.step-1)/q.step
+    for y in 0..f.h {
+        let base=(q.row+y)/q.step*width
+        for x in 0..q.w { q.sums[base+x/q.step]+=f.data[y*f.w+x].to_f64() }
+    }
+}
+
+priv fn shape_strip(mut q:ReviewScan,f:Frame,first:u64,past:u64) fails {Problem} {
+    if f.w<3 || f.h<3 { return }
+    // Count each central row exactly once. Discarding lower peaks within
+    // one strip cannot discard a top 100 peak of the entire detector.
+    let m=stats_result(q.stats)
+    let list=collect_peaks(f,0,m,0,100,{ => false },first,past) ?? { fail .Read }
+    q.total+=list.total
+    for point in list.points {
+        let item=StripPeak {peak:point.peak}
+        if peak_shape(f,0,point) is .Some(pair) {
+            let (width,ecc)=pair
+            item.width=width
+            item.ecc=ecc
+        }
+        q.peaks.push(item)
+    }
+    q.peaks.sort_by { a,b =>
+        if a.peak>b.peak { .Less } else if a.peak<b.peak { .Greater } else { .Equal }
+    }
+    if q.peaks.len()>100 { q.peaks=q.peaks.slice(0,100) }
+}
+
+priv fn review_strip(mut q:ReviewScan,f:Frame,start:u64,rows:u64) fails {Problem} {
+    let (at,n)=review_region(q,rows)?
+    if at!=start || f.data.len()!=n || f.w!=q.w || f.h!=n/q.w || f.planes!=1 { fail .Truncated }
+    let end=std.num.min(q.h,q.row+std.num.min(rows,q.h))
+    if q.pass==2 {
+        shape_strip(mut q,f,q.row-start/q.w,end-start/q.w)?
+    } else {
+        if q.pass==0 {
+            if q.inspect { flat_strip(mut q,f) }
+            if q.step>0 { preview_strip(mut q,f) }
+        }
+        let done=stats_region(mut q.stats,f.data,q.w*q.h)
+        if done!=(end==q.h && q.pass==1) { fail .Mismatch }
+    }
+    q.row=end
+    if end==q.h {
+        q.row=0
+        q.pass+=1
+        if q.pass==2 && !q.inspect { q.pass=3 }
+    }
+}
+
+priv fn strip_quality(q:ReviewScan) -> Vec<f64> {
+    let widths:Vec<f64>=[]
+    let eccs:Vec<f64>=[]
+    for p in q.peaks {
+        if p.width<0.0 { continue }
+        widths.push(p.width)
+        eccs.push(p.ecc)
+    }
+    let width=if widths.is_empty() { -1.0 } else { median(mut widths) }
+    let ecc=if eccs.is_empty() { -1.0 } else { median(mut eccs) }
+    [q.total.to_f64(),stats_result(q.stats).median.to_f64(),width,ecc]
+}
+
+priv fn strip_flat(mut q:ReviewScan) -> Vec<f64> fails {Problem} {
+    if q.pass!=3 || !q.inspect { fail .Arguments }
+    for p in q.patches { if p.len()!=q.side*q.side { fail .Truncated } }
+    let levels:Vec<f64>=[]
+    for i in 0..4 { levels.push(median(mut q.patches[i])) }
+    let center=median(mut q.patches[4])
+    let ratio=if center>0.0 { median(mut levels)/center } else { -1.0 }
+    [center,ratio,q.nonpositive.to_f64()]
+}
+
+priv fn review_overview(mut q:ReviewScan) -> Frame fails {Problem} {
+    if q.pass!=3 || q.step==0 || q.sums.is_empty() { fail .Arguments }
+    let f=blank((q.w+q.step-1)/q.step,(q.h+q.step-1)/q.step,1)
+    for y in 0..f.h {
+        let rows=std.num.min(q.step,q.h-y*q.step)
+        for x in 0..f.w {
+            let i=y*f.w+x
+            let count=rows*std.num.min(q.step,q.w-x*q.step)
+            f.data[i]=(q.sums[i]/count.to_f64()).to_f32()
+        }
+    }
+    q.sums=[]
+    move f
+}
+
+test "detector review preserves every metric across strip borders" {
+    let f=blank(519,205,1)
+    for i in 0..f.data.len() { f.data[i]=((i*1531)%139).to_f32()*0.02-0.1 }
+    // More than 100 equal peaks, including samples beside a strip boundary.
+    for y in 0..9 {
+        for x in 0..23 {
+            let at=(y*23+10)*f.w+7+x*22
+            f.data[at]=1000.0
+            f.data[at-1]=162.0
+            f.data[at+1]=(22+x).to_f32()
+            f.data[at-f.w]=50.0
+            f.data[at+f.w]=50.0
+        }
+    }
+    let count=0u64
+    let expected=frame_quality(f)
+    assert expected[0]>100.0 && expected[2]>0.0
+    for step in [4u64,13,16,128,205] {
+        let q=new_review_scan(f.w,f.h,128,true,true)?
+        while q.pass<3 {
+            let (start,n)=review_region(q,step)?
+            let v=Frame {w:f.w,h:n/f.w,planes:1,data:f.data.slice(start,start+n)}
+            review_strip(mut q,v,start,step)?
+            count+=1
+        }
+        let m=stats(f.data)
+        let s=stats_result(q.stats)
+        assert s.low==m.low && s.high==m.high && s.black==m.black && s.white==m.white
+        assert s.mean==m.mean && s.sigma==m.sigma && s.median==m.median
+        assert strip_quality(q)==expected
+        assert strip_flat(mut q)?==flat_metrics(f)
+        let display=review_overview(mut q)?
+        assert display.w==104 && display.h==41 && display.planes==1
+        for j in 0..display.h {
+            for i in 0..display.w {
+                let sum:f64=0.0
+                let pixels:f64=0.0
+                for y in j*5..std.num.min(j*5+5,f.h) {
+                    for x in i*5..std.num.min(i*5+5,f.w) {
+                        sum+=f.data[y*f.w+x].to_f64()
+                        pixels+=1.0
+                    }
+                }
+                assert display.data[j*display.w+i]==(sum/pixels).to_f32()
+            }
+        }
+        assert (try review_region(q,step)) is .Err(_)
+    }
+    assert count>20
+}
+
+test "partial review rejects skipped and truncated strips" {
+    let q=new_review_scan(170,200,100,false,true)?
+    assert (try review_strip(mut q,blank(170,12,1),170,12)) is .Err(_)
+    assert (try review_strip(mut q,blank(170,11,1),0,12)) is .Err(_)
+    assert (try review_strip(mut q,blank(170,12,3),0,12)) is .Err(_)
+    assert (try review_overview(mut q)) is .Err(_)
+    assert (try strip_flat(mut q)) is .Err(_)
+    assert (try new_review_scan(0,200,100,true,false)) is .Err(_)
+    assert (try new_review_scan(10000000,200,100,true,true)) is .Err(_)
+}

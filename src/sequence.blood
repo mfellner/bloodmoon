@@ -24,12 +24,13 @@ priv fn strongest(mut found:Vec<Star>,keep:u64) {
 // A limit is an early stop for the sparse detector. A retained count is
 // different: examine every peak but rank only a bounded batch for quality.
 // Stable ordering keeps earlier equal peaks ahead of later batches.
-priv fn collect_peaks(f:Frame,base:u64,s:Stats,limit:u64,keep:u64,stopped:() -> bool) -> Option<PeakList> {
+priv fn collect_peaks(f:Frame,base:u64,s:Stats,limit:u64,keep:u64,stopped:() -> bool,first:u64=1,past:u64=0) -> Option<PeakList> {
     let threshold=s.median+2.5*s.sigma.to_f32()
     let found:Vec<Star>=[]
     let count=0u64
     let floor=threshold
-    for y in 1..f.h-1 {
+    let stop=if past==0 { f.h-1 } else { std.num.min(past,f.h-1) }
+    for y in std.num.max(1,first)..stop {
         if (y-1)%64==0 && stopped() { return .None }
         for x in 1..f.w-1 {
             let i=base+y*f.w+x
