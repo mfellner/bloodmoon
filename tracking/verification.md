@@ -828,3 +828,7 @@ Integrated job 10591 at `335eb3e` passed `make mac-test web-test`, 390/390 nativ
 ### BM-037 and BM-129 · One detector-only follow-up
 
 Job 10583. [Fixed rotated-field procedure](m31.md#rotated-field-result) passed the positional limits with 43/43 coverage and 39/43 corner coverage. This is supplementary evidence after the failed initial 19/43 blind check. Keep that failure, the blue flux deficit and the unmatched widths. No further orientation or M17 tuning. BM-129 remains open. Next complete interruption checks and compare the bounded projection with identical pixels.
+
+### BM-052, BM-062 and BM-130 · Sessions and recovery
+
+Jobs 10612, 10624 and 10654. [OIII export, reopen and reverse relink](ngc896.md#oiii-session-through-the-three-hosts) matched the locked CLI on two browser engines and the Mac headless host. Job 10634. [M31 Siril interruption](m31.md#siril-interruption-result) reproduced the warm pixels. Next run the H-alpha comparison from the fixed manifests and verify the full-resolution NGC 1365 browser path. Measure the bounded M31 candidate and its interrupted checkpoint. Counts unchanged.
