@@ -69,10 +69,12 @@ def receive(url):
     return p.stdout
 
 
-def horizon(folder,camera,rows,site,download):
+def horizon(folder,camera,rows,site,download,target='99942;'):
+    names={'99942;':'99942 Apophis','2024 ON;':'(2024 ON)'}
+    assert target in names
     times=Time([r['DATE_OBS'].rstrip('Z') for r in rows],format='isot',scale='utc')
     mid=times+TimeDelta([r['EXPTIME']/2 for r in rows],format='sec')
-    params=dict(COMMAND='99942;',OBJ_DATA='NO',MAKE_EPHEM='YES',EPHEM_TYPE='OBSERVER',
+    params=dict(COMMAND=target,OBJ_DATA='NO',MAKE_EPHEM='YES',EPHEM_TYPE='OBSERVER',
                 CENTER='500@399',TLIST_TYPE='JD',TIME_TYPE='UT',QUANTITIES='1,3,9,36',
                 CSV_FORMAT='YES',ANG_FORMAT='DEG',EXTRA_PREC='YES',
                 CAL_FORMAT='JD',TIME_DIGITS='FRACSEC',REF_SYSTEM='ICRF')
@@ -86,7 +88,7 @@ def horizon(folder,camera,rows,site,download):
         j=json.loads(data)
         assert j['signature']['source']=='NASA/JPL Horizons API' and 'error' not in j
         text=j['result']
-        assert 'Target body name: 99942 Apophis' in text and 'Center body name: Earth (399)' in text
+        assert 'Target body name: '+names[target] in text and 'Center body name: Earth (399)' in text
         orbit=re.search(r'source: (JPL#\d+)',text)[1]
         point=re.search(r'Center geodetic\s*:\s*([^{}]+)\s*\{',text)[1]
         location=list(map(float,point.strip().split(',')))

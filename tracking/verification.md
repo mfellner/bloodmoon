@@ -666,3 +666,7 @@ The [2024 ON detector check](2024-on.md#read-the-detector--bm-102-and-bm-126) we
 ## BM-120 and BM-130 · repeated calibration reads
 
 [M31 warm-up](m31.md#warm-up-and-detector-reuse--bm-037-bm-120-and-bm-130) exposed 1,944.435 s in the stack step. The new treatment of neighboring reads passed seven focused native tests. Five alternating pairs on the frozen binary are in progress. Only count direct performance on measured runs. Next original `check`, one detector supplement, recovery and a separate integrated run. Retain the failed original coverage. The large-image browser, interactive memory, Rice and slower-storage checks are still open.
+
+## BM-102 · 2024 ON reference integrity
+
+[103 development lights and 27 calibration files](2024-on.md#development-integrity-and-sky-references--29-december-2026) have complete receipts. Fixed sky data cover all 184 exposure times. Rerunning the offline queries reproduced both receipts. Stellar and asteroid accuracy remain unmeasured. Keep the unassisted Siril GUI and human checks open separately.

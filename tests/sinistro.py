@@ -36,6 +36,17 @@ def selection(split):
     return selected
 
 
+def calibrations(split):
+    plan = LOCK.with_name('2024-on-calibrations.json')
+    assert sha(plan) == '3d79fb2f59a169087d3cf8a5cb6993a0370b3d53afedfba1a436e22d29f75fba'
+    rows = json.loads(plan.read_bytes())
+    assert len({r[0] for r in rows}) == len({r[4] for r in rows}) == len(rows) == 49
+    out = [r for r in rows if r[6] == split]
+    assert [r[7] for r in out] == ['BIAS']*17+['SKYFLAT']*(10 if split == 'development' else 5)
+    assert not {r[0] for r in out} & {r[0] for r in selection(split)}
+    return out
+
+
 def inflate(lib, source, dest):
     """Unpack without replacing any checksum or entering image scaling mode."""
     inp, out = ctypes.c_void_p(), ctypes.c_void_p()
@@ -88,8 +99,15 @@ def verify(lib, source, row, folder):
         assert original == [(h.header['CHECKSUM'], h.header['DATASUM']) for h in hdus[1:]]
         primary = hdus[0].header
         assert (primary['NAXIS'], primary['NAXIS1'], primary['NAXIS2']) == (2, 0, 0)
-        assert primary['INSTRUME'] == ('fa03' if row[-1] == 'development' else 'fa20')
-        assert primary['OBJECT'] == '2024 ON' and primary['FILTER'] == 'w'
+        kind = 'EXPOSE' if len(row) == 7 else row[7]
+        assert primary['OBSTYPE'] == kind
+        assert primary['INSTRUME'] == ('fa03' if row[6] == 'development' else 'fa20')
+        assert primary['CCDSTEMP'] == (-90. if row[6] == 'development' else -80.)
+        assert primary['FILTER'] == ('U' if kind == 'BIAS' else 'w')
+        if kind == 'EXPOSE':
+            assert primary['OBJECT'] == '2024 ON' and primary['TIMESYS'] == 'UTC'
+            assert primary['SATURATE'] >= primary['MAXLIN'] > 0
+        assert primary['AMPMASK'] == 15
         assert primary['CCDSUM'] == '2 2' and primary['CONFMODE'] == 'central_2k_2x2'
         assert primary['EXPTIME'] == row[3]
         assert datetime.fromisoformat(primary['DATE-OBS']) == datetime.fromisoformat(row[2]).replace(tzinfo=None)
@@ -109,9 +127,10 @@ def verify(lib, source, row, folder):
 
 
 def receive(lib, raw, row, fetch):
-    i, name, stamp, _, md5, number, _ = row
+    i, name, stamp, _, md5, number = row[:6]
+    extra = dict(OBJECT='2024 ON', OBSTYPE='EXPOSE') if len(row) == 7 else dict(OBSTYPE=row[7])
     record = acquire(raw, dict(id=i, filename=name, md5=md5, RLEVEL=0,
-                               REQNUM=number, DATE_OBS=stamp, OBJECT='2024 ON'), fetch)
+                               REQNUM=number, DATE_OBS=stamp, **extra), fetch)
     with tempfile.TemporaryDirectory(dir=raw) as tmp:
         record.update(verify(lib, raw/name, row, Path(tmp)))
     assert sha(raw/name) == record['sha256']
@@ -127,11 +146,12 @@ def main():
     arg.add_argument('out', type=Path)
     arg.add_argument('--split', choices=['development', 'validation'], default='development')
     arg.add_argument('--first', action='store_true')
+    arg.add_argument('--calibrations', action='store_true')
     arg.add_argument('--fetch', action='store_true')
     a = arg.parse_args()
     if a.first and a.split != 'development':
         arg.error('Validation uses the full set')
-    rows = selection(a.split)
+    rows = calibrations(a.split) if a.calibrations else selection(a.split)
     raw = a.raw.resolve()
     raw.mkdir(exist_ok=True)
     lib = ctypes.CDLL(str(a.library.resolve(strict=True)))

@@ -1,0 +1,108 @@
+{
+  "development": {
+    "camera": "fa03",
+    "catalogue": "48f6a11b83ffccafd97d30a45c98e03f766429e5474e1b613270c57d4c04c00a",
+    "stars": 1705,
+    "controls": 65,
+    "guide": 655,
+    "midpoints": 103,
+    "records": [
+      {
+        "first": 74527835,
+        "geocenter": false,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "939d02de27a8367a9a72dbceea2413204443fc62c28b1291db863e6ee71d1062"
+      },
+      {
+        "first": 74527835,
+        "geocenter": true,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "d782b002164a011dc236d8ec483fb555e73df03278a92287c681c6fac32050b0"
+      },
+      {
+        "first": 74529730,
+        "geocenter": false,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "7c9fdf4c6d4bdebd8db26d3151f827fae60c249015ec61a1097e5dbaebf15857"
+      },
+      {
+        "first": 74529730,
+        "geocenter": true,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "d7b6dbd377a52c81284117577a9ed28ad6fd810366aa1592faa63ec04ac5fe87"
+      },
+      {
+        "first": 74531200,
+        "geocenter": false,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "a6c925197bbd25b78e113cd317c9d385070c69518e628962cbe9c112d573563a"
+      },
+      {
+        "first": 74531200,
+        "geocenter": true,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "6d72cf1e7d4e0c3707ce4d514cbf57aab7aff53cb8c60aeecd7469787af88308"
+      }
+    ],
+    "max_three_sigma_arcsec": 0.07669419795525605
+  },
+  "validation": {
+    "camera": "fa20",
+    "catalogue": "94e551c8f07d20c2c00e5649f69151af7f0cec4fcd39d971a9fb0e1113b47c82",
+    "stars": 1771,
+    "controls": 67,
+    "guide": 677,
+    "midpoints": 81,
+    "records": [
+      {
+        "first": 74623088,
+        "geocenter": false,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "0ef8c93c9825625861a2396227c0abbd05f2c58dd73dec6f3a1edb2dbc292181"
+      },
+      {
+        "first": 74623088,
+        "geocenter": true,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "63dc52d7174d4c4481eea8704ce211a4e78d67361825ea346715964e7646f787"
+      },
+      {
+        "first": 74624449,
+        "geocenter": false,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "dfcced70cf2673ef1591873c43b3d37c469a18089192dee067e001427dac1628"
+      },
+      {
+        "first": 74624449,
+        "geocenter": true,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "76fc609aaacc18b132ccc7f04c8a5dea318a6e28699bef6d0f21589747aa8bb3"
+      },
+      {
+        "first": 74625691,
+        "geocenter": false,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "0139b3eb76a41bd6db92b305490ab530fea7a1ec94797b3183c59ba93bc2a925"
+      },
+      {
+        "first": 74625691,
+        "geocenter": true,
+        "orbit": "JPL#103",
+        "api": "1.2",
+        "data": "2cd92ca9f6186c707e1ebce08c55b462014880d6a80ceb66a441bbbd7f976146"
+      }
+    ],
+    "max_three_sigma_arcsec": 0.078873316146844
+  }
+}
