@@ -440,3 +440,7 @@ A second issue surfaced when replaying the old solved controls. The metadata rea
 [Fixed-coordinate controls, sampler, thresholds and rerun](field-sampling.md). The four-sample method failed even with independent coordinates. The six-sample implementation passed five development pairs and preserved all 11 Solved field means byte for byte. Continue with the reused validation images at the frozen revision and a separate acquisition before generalizing. Preserve the earlier failures. No change to deployment, public versions or the installed build.
 
 **Frozen `81081153`.** The [six reused pairs](field-sampling.md#frozen-81081153--6-reused-omega-centauri-pairs) met all numerical gates, including the previous dither failure. Five repeats each completed 30/30 here and 15/30 in Siril. The comparison exited 1 because three Siril registrations were missing. Next predeclare independent WFC3/IR data and disjoint external checks. Keep the SNR row open through that test.
+
+## Local 90 · Independent WFC3/IR fields
+
+[47 Tucanae selections and failure criteria](tucanae.md) locked from metadata before downloading the selected exposures. First collect seven development files, test the controls and freeze the measurement code. The other 11 stay reserved.

@@ -1,0 +1,39 @@
+{
+  "proposal": 11677,
+  "pairs": {
+    "development": [
+      ["ib6v14d1q", "ib6v14drq", "ib6v14d6q"],
+      ["ib6v14d1q", "ib6v17msq", "ib6v14d6q"],
+      ["ib6v17msq", "ib6v19bzq", "ib6v19cpq"],
+      ["ib6v19bzq", "ib6v19deq", "ib6v19cpq"]
+    ],
+    "validation": [
+      ["ib6v10o4q", "ib6v10oeq", "ib6v10nuq"],
+      ["ib6v24u6q", "ib6v24v5q", "ib6v24ueq"],
+      ["ib6v24u6q", "ib6v18svq", "ib6v24ueq"],
+      ["ib6v18svq", "ib6v22lpq", "ib6v18rdq"],
+      ["ib6v22lpq", "ib6v23pnq", "ib6v22lzq"],
+      ["ib6v24u6q", "ib6v23pnq", "ib6v18rdq"]
+    ]
+  },
+  "products": [
+    {"id": "ib6v14d1q", "split": "development", "band": "F160W", "seconds": 1399, "mjd": 55213.07154499, "ra": 5.800575, "dec": -72.1591976, "edge_deg": -152.24},
+    {"id": "ib6v14d6q", "split": "development", "band": "F110W", "seconds": 1399, "mjd": 55213.13581571, "ra": 5.8047121, "dec": -72.1584626, "edge_deg": -152.23},
+    {"id": "ib6v14drq", "split": "development", "band": "F160W", "seconds": 1199, "mjd": 55213.3533272, "ra": 5.8088489, "dec": -72.1577276, "edge_deg": -152.23},
+    {"id": "ib6v17msq", "split": "development", "band": "F160W", "seconds": 1399, "mjd": 55216.06779499, "ra": 5.7928501, "dec": -72.1601663, "edge_deg": -153.7},
+    {"id": "ib6v19bzq", "split": "development", "band": "F160W", "seconds": 1399, "mjd": 55221.2051098, "ra": 5.7646245, "dec": -72.163286, "edge_deg": -159.58},
+    {"id": "ib6v19cpq", "split": "development", "band": "F110W", "seconds": 1399, "mjd": 55221.31896385, "ra": 5.769035, "dec": -72.1627189, "edge_deg": -159.57},
+    {"id": "ib6v19deq", "split": "development", "band": "F160W", "seconds": 1199, "mjd": 55221.45201941, "ra": 5.7778551, "dec": -72.1615843, "edge_deg": -159.56},
+    {"id": "ib6v10nuq", "split": "validation", "band": "F110W", "seconds": 1400, "mjd": 55422.91286837, "ra": 5.6892337, "dec": -71.9674743, "edge_deg": -4.85},
+    {"id": "ib6v10o4q", "split": "validation", "band": "F160W", "seconds": 1200, "mjd": 55422.97941948, "ra": 5.6892337, "dec": -71.9674743, "edge_deg": -4.85},
+    {"id": "ib6v10oeq", "split": "validation", "band": "F160W", "seconds": 1200, "mjd": 55423.04597022, "ra": 5.6939881, "dec": -71.9675385, "edge_deg": -4.85},
+    {"id": "ib6v18rdq", "split": "validation", "band": "F110W", "seconds": 1399, "mjd": 55216.99571126, "ra": 5.7871578, "dec": -72.1609753, "edge_deg": -154.76},
+    {"id": "ib6v18svq", "split": "validation", "band": "F160W", "seconds": 1399, "mjd": 55217.19405645, "ra": 5.7956357, "dec": -72.1596183, "edge_deg": -154.76},
+    {"id": "ib6v22lpq", "split": "validation", "band": "F160W", "seconds": 1399, "mjd": 55223.18183422, "ra": 5.7579529, "dec": -72.1638636, "edge_deg": -161.72},
+    {"id": "ib6v22lzq", "split": "validation", "band": "F110W", "seconds": 1199, "mjd": 55223.248362, "ra": 5.7579529, "dec": -72.1638636, "edge_deg": -161.72},
+    {"id": "ib6v23pnq", "split": "validation", "band": "F160W", "seconds": 1399, "mjd": 55224.04822311, "ra": 5.7425385, "dec": -72.1654926, "edge_deg": -162.88},
+    {"id": "ib6v24u6q", "split": "validation", "band": "F160W", "seconds": 1399, "mjd": 55211.21616277, "ra": 5.8006512, "dec": -72.1593706, "edge_deg": -152.24},
+    {"id": "ib6v24ueq", "split": "validation", "band": "F110W", "seconds": 1399, "mjd": 55211.29006351, "ra": 5.8006512, "dec": -72.1593706, "edge_deg": -152.24},
+    {"id": "ib6v24v5q", "split": "validation", "band": "F160W", "seconds": 1199, "mjd": 55211.49043348, "ra": 5.8171976, "dec": -72.1564302, "edge_deg": -152.22}
+  ]
+}

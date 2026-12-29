@@ -1,0 +1,21 @@
+# Independent star fields in 47 Tucanae
+
+## Local 90 · Selection before access
+
+Use public [HST programme 11677](https://doi.org/10.5270/esa-sqgmtq5), PI Harvey Richer. The [observational survey](https://doi.org/10.1088/0004-6256/143/1/11) includes parallel WFC3/IR fields. Use [the ESA Hubble archive](https://hst.esac.esa.int/) for selection and [MAST](https://mast.stsci.edu/) for calibrated `_flt.fits` files. Original science exposures remain outside Git. This is a relative registration test using already calibrated exposures, separate from dark, bias or flat validation.
+
+The [frozen manifest](tucanae.json) has SHA-256 `f374b033975dc1f6433c0a11179ed88f18b0e32de7c0eedfe76d8507903a5c33`. Select level 2 HST WFC3/IR observations from `ehst.archive` (proposal 11677) of ≥1,000 seconds. Each triple is a reference F160W, source F160W and separate F110W exposure for identifying stars. Use the first polygon edge in the archive footprint for approximate orientation. Pointing, filter and exposure alone determine the selection. Visit 13 had one prior exploratory download and is excluded in full.
+
+- Development uses four pairs across visits 14, 17 and 19. Test a dither, a nearby rotated field, a long offset and a second dither.
+- Validation uses six pairs across visits 10, 18, 22, 23 and 24. Visit 10 is a separate field. The other visits overlap the development sky with independent exposures. They include two offsets through intermediate visits and the long direct 24 → 23 comparison. Count repeat exposures explicitly. Use 10o4 against 24u6 as a real non-overlap control in both orders. Never use validation measurements to change the frozen candidate.
+- Download only the seven development products first. Keep the 11 validation products untouched until freezing the measurement script. Record hashes on receipt. Verify proposal, target root, filter, exposure, dimensions, finite pixels, available FITS checksums and data identity before and after each run.
+
+## Measurement protocol
+
+Keep `81081153` as the original candidate. Use untouched SCI samples for both engines. Strip sky coordinates from their input copies. Verify the separate WCS controls at the same 169 points used for [Omega Centauri](omega-centauri.md). Never pass F110W, DQ, uncertainty arrays, headers with coordinates or external detections to the registration algorithm.
+
+Measure independent centroids on a 9 × 9 patch with a local outer background and ten Gaussian reweighting steps (σ 1.1 px). Require an isolated 7 × 7 maximum, clean central 5 × 5 DQ, peak above the full-frame median by 10 robust σ, peak above local background by at least 10 ERR and movement below 1.1 px. For each F160W detection project the F110W measurements via WCSLIB and use unambiguous mutual nearest neighbors within one pixel with the second neighbor more than 1.2 pixels away. Compare the two measured F160W centroids of the same F110W detection. Never cut on their discrepancy or on fit residual. The independent passband is an identity check. It cannot provide an absolute plate reference. Test insufficient coverage as a failure.
+
+Use [the existing geometry protocol](omega-centauri.md#relative-field-registration) and [all seed exclusions](unsolved-fields.md#image-thresholds-fixed-before-testing-the-six-reused-pairs). Require at least 32 fit plus check pairs, 250 disjoint external positions after exclusions, RMS strictly below same-star affine and ≤0.5 pixel, no worse p95 in any populated corner, center and at least one populated corner in each pair and all four corners across the split. Report empty regions. A selected affine cannot establish improvement over itself.
+
+Use [the frozen sampling thresholds](field-sampling.md#reused-validation-protocol), exact reference outside overlap and ≤1 float32 step inside. Require ≥100 usable common stars and ≥50 paired widths, median absolute departure of the aperture ratio from unity ≤1% (absolute value after taking the median), FWHM no more than 2% wider than WCSLIB with a SciPy spline and no measurable paired sky SNR deficit against affine, WCSLIB or any successful Siril comparison. Use the original 2,000 draws and seed 42. For validation run five alternating trials per engine, with missing matches counted separately. No claim from a case missing enough independent evidence.
