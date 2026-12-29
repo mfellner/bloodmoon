@@ -179,3 +179,9 @@ After [acquiring the sample](#reproduce-the-sample), set `bin` to the packaged e
 python3 tests/standard_reports.py "$bin" originals reports --split validation --observation --radius 6
 python3 tests/standard_images.py "$bin" originals --split validation
 ```
+
+### BM-102 · Check for a corrected archive product
+
+Job 12069, 29 December 2026. Queried the [LCO archive](https://archive-api.lco.global/frames/) individually for all twelve IDs in the [original plan](standards-plan.json). Each has one provider version. All twelve dates, filenames, requests, filters, exposure times and MD5s still agree. The original failures stand. Do not repeat the successful target measurements.
+
+Before opening a recent product, limit the integrity check to the most recent matched B and V pair in the original **development** field RU149. Job 12075 queried up to 100 public 2026 `STANDARD` level 91 results per filter before 29 December. Of 15 eligible Sinistro pairs, latest B first, both from request 4491484, use B 101343025 (90 s, provider MD5 `54e292db99603506c165ccad51d538e5`) and V 101342847 (60 s, `908db214389693e6dbba15e85fdaa702`). Check the stored HDUs on the unmodified files and keep failures. No magnitude fit, new target list or substitution. If the underlying distribution still fails, stop and retain the integrity gap.
