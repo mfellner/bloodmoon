@@ -295,6 +295,13 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
         assert.deepEqual((await streamed(images,settings,area)).bytes,direct.bytes)
       }
     }
+    // Range accumulators must skip the same missing edge samples in
+    // input order as the independently buffered reducer.
+    const deep=Array.from({length:18},(_,k)=>group[k%3])
+    for(const settings of ['mean,joint-field','weighted,joint-field']){
+      const packed=await run(deep,4,'',area,settings)
+      assert.deepEqual((await streamed(deep,settings,area)).bytes,packed.bytes)
+    }
     const messages=updates.slice(baseline)
     for(const stage of ['Finding stars','Matching stars','Checking star identities','Fitting field distortion','Checking alignment','Stacking'])
       assert.ok(messages.some(text=>text.startsWith(stage)),stage)
@@ -432,6 +439,11 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
   const fresh=[full,full]
   const badTail=swap(full,Math.ceil(full.size/524288)+3,altered(part,part.byteLength-1))
   await assert.rejects(streamed([badTail,full],'mean,track:1:0',many,fresh),changed)
+  assert.deepEqual((await streamed(fresh,'mean,track:1:0',many)).bytes,
+    (await run(fresh,4,'',many,'mean,track:1:0')).bytes)
+  const middle=await full.slice(0,full.size).arrayBuffer()
+  const interrupted=swap(full,Math.ceil(full.size/524288)+5,altered(middle,131072*4+65536))
+  await assert.rejects(streamed([full,interrupted],'mean,track:1:0',many,fresh),changed)
   assert.deepEqual((await streamed(fresh,'mean,track:1:0',many)).bytes,
     (await run(fresh,4,'',many,'mean,track:1:0')).bytes)
   assert.ok(Math.max(...read.slice(splitReads))<full.size)

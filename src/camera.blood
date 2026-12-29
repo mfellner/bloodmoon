@@ -98,7 +98,7 @@ priv fn camera_noise(c:CameraFit,g:FieldGraph) -> f64 fails {Problem} {
     let radii:Vec<f64>=[]
     for edge in g.links {
         for t in edge.ties {
-            if t.check { continue }
+            if held_star(t) { continue }
             let a=camera_pixel(c,g.catalogs[edge.left][t.i.to_u64()])
             let b=camera_pixel(c,g.catalogs[edge.right][t.j.to_u64()])
             let x=camera_pose(c,edge.left,camera_lens(c,a))
@@ -130,7 +130,7 @@ priv fn camera_normal(c:CameraFit,g:FieldGraph) -> CameraNormal fails {Problem} 
         let i=edge.left
         let j=edge.right
         for t in edge.ties {
-            if t.check { continue }
+            if held_star(t) { continue }
             let a=camera_pixel(c,g.catalogs[i][t.i.to_u64()])
             let b=camera_pixel(c,g.catalogs[j][t.j.to_u64()])
             let p=camera_lens(c,a)

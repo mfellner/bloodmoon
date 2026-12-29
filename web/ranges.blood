@@ -213,6 +213,8 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
     if !s.survey.levels.is_empty() {
         let c=s.offset/(s.output.w*s.output.h)
         add_weighted(mut s.tile,s.survey,s.output.planes,c,r.slot,piece,s.align is .Off)
+    } else if range_mean(s) {
+        accumulate_tile(mut s.tile,piece,false,0.0,1.0)
     } else { s.pieces[r.slot]=move piece }
 }
 
@@ -282,6 +284,12 @@ priv fn range_slots(s:RangeStack) -> u64 {
     else { s.sizes.len() }
 }
 
+// Detector correction has already been applied for registered lights.
+// Use the same input-order sum as the file-backed native reducer.
+priv fn range_mean(s:RangeStack) -> bool {
+    s.mode=="mean" && !s.models.is_empty()
+}
+
 priv fn range_tile(mut s:RangeStack) {
     let survey=s.mode=="weighted" || !(s.align is .Off)
     if !s.plan.measuring && !s.plan.building && survey && s.models.is_empty() && s.survey.levels.is_empty() {
@@ -290,7 +298,7 @@ priv fn range_tile(mut s:RangeStack) {
     }
     s.phase=.Pixels
     let plane=s.output.w*s.output.h
-    if !s.survey.levels.is_empty() {
+    if range_mean(s) || !s.survey.levels.is_empty() {
         s.count=std.num.min(131072,plane-s.offset%plane)
         return
     }
@@ -303,7 +311,7 @@ priv fn range_tile(mut s:RangeStack) {
 
 priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
     let plane=s.output.w*s.output.h
-    if !s.survey.levels.is_empty() {
+    if range_mean(s) || !s.survey.levels.is_empty() {
         if s.tile.sums.len()!=s.count { fail .Truncated }
         finish_weighted(s.tile,mut s.output,s.offset)?
         s.tile=WeightedTile {}

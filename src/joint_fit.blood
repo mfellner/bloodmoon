@@ -40,7 +40,7 @@ priv fn reverse_field(g:FieldGraph,common:Vec<FieldMap>,i:u64,degree:u64) -> Fie
         let right=link.right==i
         let j=if right { link.left } else { link.right }
         for tie in link.ties {
-            if tie.check { continue }
+            if held_star(tie) { continue }
             let a=if right { tie.j } else { tie.i }
             let b=if right { tie.i } else { tie.j }
             let p=g.catalogs[i][a.to_u64()]
@@ -122,15 +122,15 @@ priv fn validate_network(g:FieldGraph,common:Vec<FieldMap>,mut result:JointFit) 
             let b=g.catalogs[j][tie.j.to_u64()]
             let x=field_at(common[i],a)
             let y=field_at(common[j],b)
-            record_link(mut shared,field_distance(x,y),tie.check)
+            record_link(mut shared,field_distance(x,y),held_star(tie))
             if i>0 {
                 let err=field_distance(a,field_at(result.maps[i],y))
-                record_link(mut left,err,tie.check)
-                record_link(mut result.errors[i],err,tie.check)
+                record_link(mut left,err,held_star(tie))
+                record_link(mut result.errors[i],err,held_star(tie))
             }
             let err=field_distance(b,field_at(result.maps[j],x))
-            record_link(mut right,err,tie.check)
-            record_link(mut result.errors[j],err,tie.check)
+            record_link(mut right,err,held_star(tie))
+            record_link(mut result.errors[j],err,held_star(tie))
         }
         if result.invalid==0 && (!link_valid(shared) || (i>0 && !link_valid(left)) || !link_valid(right)) {
             result.invalid=j+1

@@ -55,11 +55,11 @@ priv fn star_pattern(points:Vec<Point>,root:u64,i:u64,j:u64,k:u64) -> Option<Sta
 
 // Keep at most eight neighbours per star. Building the two lists is
 // independent of pixel count once the distributed peaks are measured.
-priv fn star_patterns(points:Vec<Point>) -> Vec<StarPattern> {
-    let out:Vec<StarPattern>=[]
+priv fn star_patterns(points:Vec<Point>,first:u64,end:u64,mut out:Vec<StarPattern>) {
+    out.clear()
     let dist=Vec.filled<f64>(8,0.0)
     let ids=Vec.filled<u64>(8,0)
-    for root in 0..points.len() {
+    for root in first..end {
         for j in 0..8 { dist[j]=1.0e30 }
         for j in 0..points.len() {
             if root==j { continue }
@@ -85,7 +85,6 @@ priv fn star_patterns(points:Vec<Point>) -> Vec<StarPattern> {
             }
         }
     }
-    move out
 }
 
 priv fn unique_vote(votes:Vec<u32>,start:u64,stride:u64,count:u64) -> Option<u64> {
@@ -115,14 +114,22 @@ priv fn same_pattern(p:StarPattern,q:StarPattern) -> bool {
     p.third>=q.third*0.55 && p.third<=q.third*1.85
 }
 
-priv fn pattern_votes(a:Vec<Point>,b:Vec<Point>) -> Vec<FieldPair> fails {Problem} {
-    if a.len()<16 || b.len()<16 || a.len()>400 || b.len()>400 { fail .NoStars }
+// Keep exactly one indexed catalog while trying its neighboring links.
+// Store its measured centers with the bins to prevent stale lookups.
+priv struct PatternIndex {
+    points:Vec<Point>=[]
+    rows:Vec<StarPattern>=[]
+    heads:Vec<u16>=[]
+    counts:Vec<u16>=[]
+    link:Vec<u16>=[]
+}
+
+priv fn pattern_index(b:Vec<Point>) -> PatternIndex fails {Problem} {
     let n=b.len()
-    // At most C(8,3) shapes per center, so the one-based list ends
-    // at 22,400. Each shape probes 9 bins of at most 64 items, with
-    // four increments per match. Even all votes together fit in u32.
-    let votes=Vec.filled<u32>(a.len()*n,0)
-    let rows=star_patterns(b)
+    if n<16 || n>400 { fail .NoStars }
+    // C(8,3) shapes per center, so the one-based list ends at 22,400.
+    let rows=Vec.with_capacity<StarPattern>(56*n)
+    star_patterns(b,0,n,mut rows)
     let heads=Vec.filled<u16>(83*83,0)
     let counts=Vec.filled<u16>(83*83,0)
     let link=Vec.filled<u16>(rows.len(),0)
@@ -132,22 +139,42 @@ priv fn pattern_votes(a:Vec<Point>,b:Vec<Point>) -> Vec<FieldPair> fails {Proble
         heads[key]=(j+1).to_u16()
         counts[key]+=1
     }
-    for p in star_patterns(a) {
-        let start=pattern_bin(p)-84
-        for y in 0..3 {
-            for x in 0..3 {
-                let key=start+y*83+x
-                // Highly repetitive skies carry no orientation evidence.
-                if counts[key]>64 { continue }
-                let index=heads[key].to_u64()
-                while index>0 {
-                    let q=rows[index-1]
-                    index=link[index-1].to_u64()
-                    if !same_pattern(p,q) { continue }
-                    votes[p.root.to_u64()*n+q.root.to_u64()]+=1
-                    votes[p.i.to_u64()*n+q.i.to_u64()]+=1
-                    votes[p.j.to_u64()*n+q.j.to_u64()]+=1
-                    votes[p.k.to_u64()*n+q.k.to_u64()]+=1
+    PatternIndex {points:b.clone(),rows:move rows,heads:move heads,counts:move counts,link:move link}
+}
+
+priv fn pattern_votes(a:Vec<Point>,b:Vec<Point>) -> Vec<FieldPair> fails {Problem} {
+    indexed_votes(a,pattern_index(b)?)?
+}
+
+priv fn indexed_votes(a:Vec<Point>,table:PatternIndex) -> Vec<FieldPair> fails {Problem} {
+    let b=table.points
+    let n=b.len()
+    if a.len()<16 || a.len()>400 || n<16 || n>400 { fail .NoStars }
+    // Each shape probes 9 bins of at most 64 items with 4 increments
+    // per match. Even all votes together fit in u32.
+    let votes=Vec.filled<u32>(a.len()*n,0)
+    // Stream small batches in the original order. Only the indexed
+    // catalog needs all its shapes in memory at once.
+    let batch=Vec.with_capacity<StarPattern>(56*16)
+    for group in 0..(a.len()+15)/16 {
+        star_patterns(a,group*16,std.num.min(a.len(),group*16+16),mut batch)
+        for p in batch {
+            let start=pattern_bin(p)-84
+            for y in 0..3 {
+                for x in 0..3 {
+                    let key=start+y*83+x
+                    // Highly repetitive skies carry no orientation evidence.
+                    if table.counts[key]>64 { continue }
+                    let index=table.heads[key].to_u64()
+                    while index>0 {
+                        let q=table.rows[index-1]
+                        index=table.link[index-1].to_u64()
+                        if !same_pattern(p,q) { continue }
+                        votes[p.root.to_u64()*n+q.root.to_u64()]+=1
+                        votes[p.i.to_u64()*n+q.i.to_u64()]+=1
+                        votes[p.j.to_u64()*n+q.j.to_u64()]+=1
+                        votes[p.k.to_u64()*n+q.k.to_u64()]+=1
+                    }
                 }
             }
         }

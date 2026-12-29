@@ -259,6 +259,8 @@ Each link needs at least 32 unambiguous stars spread across the image. With more
 
 An `optical-quadratic` or `optical-cubic` model uses one distortion correction for the camera with separate shifts, rotations and scale for each light. Blood Moon keeps the original joint model when the shared correction cannot be measured or fails to improve the check stars. See the [development measurements](../tracking/joint-sequences.md#local-95--measured-development-result). Use a fresh checkpoint after updating from an earlier Joint stars build.
 
+With **Mean** or **Weighted**, Blood Moon accumulates aligned lights in input order. If you interrupt the job, a [checkpoint](../tracking/joint-sequences.md#local-96--bounded-turns-and-a-verified-master) retains only complete tiles. Keep the input files, their order and the options unchanged. Resume recomputes any unfinished tile.
+
 Use the report to check the connections before stacking. `--joint-field` is available with `stack`, `calibrate` and `resume`. The last two examples use one matching dark. `joint-pairs` accepts lights alone. For calibrated links use separately calibrated light files.
 
 ```sh

@@ -112,16 +112,34 @@ priv fn fits_samples(bytes: [u8], at: u64, layout: FitsLayout, n: u64) -> Vec<f3
 }
 
 priv fn sample_rows(bytes:[u8],at:u64,layout:FitsLayout,n:u64,stopped:() -> bool) -> Vec<f32> fails { Problem } {
+    if at+n*layout.stride>bytes.len() { fail .Truncated }
+    let data=Vec.with_capacity<f32>(n)
+    append_samples(mut data,bytes,at,layout,n,stopped)?
+    move data
+}
+
+priv fn append_samples(mut data:Vec<f32>,bytes:[u8],at:u64,layout:FitsLayout,n:u64,stopped:() -> bool) fails { Problem } {
     let stride = layout.stride
     let bits = layout.bits
     let scale = layout.scale
     let zero = layout.zero
     if at + n*stride > bytes.len() { fail .Truncated }
-    let data = Vec.with_capacity<f32>(n)
     let start=0u64
     while start<n {
         if stopped() { fail .Read }
         let past=std.num.min(n,start+262144)
+        // Identity-scaled float samples need only endian conversion.
+        // Add the original signed zero just as in the float64 path.
+        if bits== -32 && scale==1.0 && zero==0.0 {
+            let bias=zero.to_f32()
+            for i in start..past {
+                let v=std.f32.from_bits(std.bytes.load_u32_be(bytes,at+4*i))
+                if !std.f32.is_finite(v) { fail .NonFinite }
+                data.push(v+bias)
+            }
+            start=past
+            continue
+        }
         // Every signed or standard offset 16-bit count fits exactly in
         // float32. Leave non-unit scales and other offsets in float64.
         if bits==16 && scale==1.0 && (zero==0.0 || zero==32768.0) {
@@ -145,7 +163,6 @@ priv fn sample_rows(bytes:[u8],at:u64,layout:FitsLayout,n:u64,stopped:() -> bool
         }
         start=past
     }
-    data
 }
 
 priv fn card(mut b: std.bytes.Bytes, key: str, value: str) {
@@ -301,5 +318,29 @@ test "every 16-bit code preserves exact signed, offset and scaled FITS values" {
         assert tail==data.slice(32766,32771)
         assert (try fits_samples(bytes.view_of(),2,a,65536)) is .Err(.Truncated)
         assert (try sample_rows(bytes.view_of(),1,a,65536,{ => true })) is .Err(.Read)
+    }
+}
+
+test "paged float samples preserve FITS scaling, signed zero, tiny signals and validation" {
+    let v:Vec<u32>=[0,0x80000000,1,0x80000001,0x3f800000,0xbf800000,0x7f7fffff,0xff7fffff]
+    let b=std.bytes.Bytes.new()
+    b.push_byte(0)
+    for bits in v { b.push_u32_be(bits) }
+    b.push_u32_be(0x7f800000)
+    b.push_u32_be(0x7fc00000)
+    let a=FitsLayout {w:8,h:1,planes:1,at:1,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
+    for zero in [0.0f64,-0.0,17.625] {
+        a.zero=zero
+        a.scale=if zero==0.0 { 1.0 } else { -0.5 }
+        let data:Vec<f32>=[]
+        append_samples(mut data,b.view_of(),1,a,5,{ => false })?
+        append_samples(mut data,b.view_of(),21,a,3,{ => false })?
+        assert data.len()==8
+        for i in 0..v.len() {
+            let expected=(std.f32.from_bits(v[i]).to_f64()*a.scale+a.zero).to_f32()
+            assert expected.to_bits()==data[i].to_bits()
+        }
+        assert (try fits_samples(b.view_of(),33,a,1)) is .Err(.NonFinite)
+        assert (try fits_samples(b.view_of(),37,a,1)) is .Err(.NonFinite)
     }
 }

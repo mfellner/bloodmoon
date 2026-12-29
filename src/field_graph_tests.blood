@@ -23,7 +23,7 @@ test "joint registration holds out whole stars and rejects conflicting cycles" {
     assert g.depth==[0,1,1]
     for i in 0..40 {
         for link in g.links {
-            assert link.ties[i].track==i+1 && link.ties[i].check==(i%4==3)
+            assert link.ties[i].track.to_u64()==i+1 && held_star(link.ties[i])==(i%4==3)
         }
     }
     let bad=cycle_control(true)
@@ -195,4 +195,42 @@ test "joint report failure retains raw or calibrated retry and locates the actua
         assert (std.sys.Fs.read_text("/retry.csv") ?? "").contains("3,linked,1,2,")
         assert s.frame.data==old && s.review.current==1 && s.review.reference==4
     }
+}
+
+test "joint links keep one unmodified pattern index through a failed neighbor" {
+    let g=FieldGraph {w:512,h:512,planes:1}
+    for k in 0..7 {
+        let catalog:Vec<Point>=[]
+        let state=if k==1 {53u64} else {17u64}
+        for i in 0..100 {
+            state=(state*16807)%2147483647
+            let x=(50*(i%10)+state%29+9+k).to_f64()
+            state=(state*16807)%2147483647
+            let y=(50*(i/10)+state%29+9).to_f64()
+            catalog.push(Point {x,y})
+        }
+        g.catalogs.push(move catalog)
+        g.neighbors.push([])
+    }
+    while g.right<7 {
+        let j=g.right
+        let i=g.left
+        let count=g.links.len()
+        let done=link_step(mut g)?
+        assert done==(g.right==7)
+        if i==1 || j==1 { assert g.links.len()==count }
+        else {
+            assert g.links.len()==count+1
+            let link=g.links[count]
+            assert link.left==i && link.right==j && link.ties.len()==100
+            for pair in link.ties { assert pair.i==pair.j }
+        }
+        if g.right==j {
+            assert !g.index.rows.is_empty() && g.index.points.len()==100
+            for p in 0..100 { assert field_distance(g.index.points[p],g.catalogs[j][p])==0.0 }
+        } else {
+            assert g.index.rows.is_empty() && g.index.points.is_empty()
+        }
+    }
+    assert g.attempted==15 && g.neighbors[1].is_empty()
 }

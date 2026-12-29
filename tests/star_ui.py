@@ -19,7 +19,7 @@ def run_trial(exe,folder,paths,method,mode,compact,expected=None):
         print(trial.stdout[-300:],trial.stderr[-300:])
         trial.check_returncode()
     assert (folder/'view.png').is_file()
-    if mode not in ('run','dark'):
+    if mode in ('setup','overlay'):
         if method=='joint-field' and mode=='overlay':assert 'Pair' in trial.stdout
         print(trial.stdout.strip())
         return
@@ -33,6 +33,7 @@ def run_trial(exe,folder,paths,method,mode,compact,expected=None):
     assert len(times['Total'])==1
     detect=['Finding stars','Matching stars','Fitting field distortion',
             'Refining camera distortion','Checking camera fit'] if method=='joint-field' else ['Registering']
+    if mode=='weighted':detect[0]='Measuring and registering'
     for phase in detect+['Combining pixels']:
         assert len(times['Cancel '+phase])==1
     for label,values in times.items():

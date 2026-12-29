@@ -66,7 +66,10 @@ priv fn refine_pattern(pairs:Vec<FieldPair>,model:FieldMap,radius:f64,w:u64,h:u6
 }
 
 priv fn star_seed(a:Vec<Point>,b:Vec<Point>,w:u64,h:u64) -> FieldMap fails {Problem} {
-    let pairs=pattern_votes(a,b)?
+    fit_seed(pattern_votes(a,b)?,w,h)?
+}
+
+priv fn fit_seed(pairs:Vec<FieldPair>,w:u64,h:u64) -> FieldMap fails {Problem} {
     let n=std.num.min(16,pairs.len())
     if n<12 { fail .NoStars }
     let radius=std.num.max(2.0,std.num.min(w,h).to_f64()*0.008)
@@ -103,27 +106,47 @@ priv fn star_seed(a:Vec<Point>,b:Vec<Point>,w:u64,h:u64) -> FieldMap fails {Prob
 // centers on the measured stars, without trusting the pattern ranking.
 priv fn repetitive_field(pairs:Vec<FieldPair>,reference:bool) -> bool {
     let n=pairs.len()
-    let keys=Vec.with_capacity<u64>(n*n)
-    for i in 0..n {
-        let p=if reference { pairs[i].a } else { pairs[i].b }
-        for j in i+1..n {
-            let q=if reference { pairs[j].a } else { pairs[j].b }
-            // Valid detector coordinates are between 0 and 100000.
-            let dx=(p.x-q.x+100000.5).to_u64()
-            let dy=(p.y-q.y+100000.5).to_u64()
-            let forward=dx*262144+dy
-            let reverse=(200000-dx)*262144+200000-dy
-            keys.push(std.num.min(forward,reverse))
-            let u=(p.x+q.x+0.5).to_u64()
-            let v=(p.y+q.y+0.5).to_u64()
-            keys.push((u+262144)*262144+v)
+    if n<5 { return false }
+    let minimum=std.num.max(8,(n+3)/4)
+    // Equal translation or reflection keys always share a bucket.
+    // Count buckets first. Only a bucket with sufficient support can
+    // hide a duplicate run. Always check the full keys on a collision.
+    let bins=Vec.filled<u32>(16381,0)
+    let keys:Vec<u64>=[]
+    for pass in 0..2 {
+        let possible=false
+        for i in 0..n {
+            let p=if reference { pairs[i].a } else { pairs[i].b }
+            for j in i+1..n {
+                let q=if reference { pairs[j].a } else { pairs[j].b }
+                // Valid detector coordinates are between 0 and 100000.
+                let dx=(p.x-q.x+100000.5).to_u64()
+                let dy=(p.y-q.y+100000.5).to_u64()
+                let forward=dx*262144+dy
+                let reverse=(200000-dx)*262144+200000-dy
+                let u=(p.x+q.x+0.5).to_u64()
+                let v=(p.y+q.y+0.5).to_u64()
+                let shift=std.num.min(forward,reverse)
+                let flip=(u+262144)*262144+v
+                let a=shift%16381
+                let b=flip%16381
+                if pass==0 {
+                    bins[a]+=1
+                    bins[b]+=1
+                    if bins[a].to_u64()>=minimum || bins[b].to_u64()>=minimum { possible=true }
+                } else {
+                    if bins[a].to_u64()>=minimum { keys.push(shift) }
+                    if bins[b].to_u64()>=minimum { keys.push(flip) }
+                }
+            }
         }
+        if pass==0 && !possible { return false }
     }
     keys.sort()
     let run=1u64
     for i in 1..keys.len() {
         run=if keys[i]==keys[i-1] {run+1} else {1}
-        if run>=8 && 4*run>=n { return true }
+        if run>=minimum { return true }
     }
     false
 }
@@ -176,4 +199,26 @@ test "repeated offsets and half-turn centers invalidate precise looking matches"
     }
     assert repetitive_field(rows,true)
     assert repetitive_field(rows,false)
+}
+
+test "translation buckets require exact repeats even when all sums collide" {
+    let rows:Vec<FieldPair>=[]
+    // Each x difference is unique. All x*262144+y share one residue.
+    for i in 0..24 {
+        let x=1000+i*2048+i*i
+        let p=Point {x:x.to_f64(),y:(50000-x*262144%16381).to_f64()}
+        rows.push(FieldPair {a:p,b:p})
+    }
+    assert !repetitive_field(rows,true)
+    for i in 0..8 {
+        let p=rows[i].a
+        let a=Point {x:p.x+19.0,y:p.y+7.0}
+        let b=Point {x:70000.0-p.x,y:80000.0-p.y}
+        rows.push(FieldPair {a,b})
+        assert repetitive_field(rows,true)==(i==7)
+        assert repetitive_field(rows,false)==(i==7)
+    }
+    let p=Point {x:87000.0,y:92000.0}
+    rows.push(FieldPair {a:p,b:p})
+    assert !repetitive_field(rows,true) && !repetitive_field(rows,false)
 }

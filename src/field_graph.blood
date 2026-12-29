@@ -3,12 +3,18 @@ namespace bloodmoon
 // Each catalog owns measured centers only. A link indexes these catalogs,
 // so the graph never retains a detector plane or a resampled intermediate.
 @derive(Copy)
-priv struct FieldTie { i:u16,j:u16,track:u64=0,check:bool=false }
+priv struct FieldTie { i:u16,j:u16,track:u32=0 }
+
+// One global identity already encodes the holdout role. A zero is
+// unassigned and cannot contribute to the normal equations.
+priv fn held_star(t:FieldTie) -> bool { t.track%4==0 }
+
 priv struct FieldLink { left:u64,right:u64,ties:Vec<FieldTie> }
 priv struct FieldGraph {
     w:u64=0,h:u64=0,planes:u64=0
     catalogs:Vec<Vec<Point>>=[]
     links:Vec<FieldLink>=[]
+    index:PatternIndex=PatternIndex {}
     neighbors:Vec<Vec<u64>>=[]
     depth:Vec<u64>=[]
     left:u64=0,right:u64=1,attempted:u64=0
@@ -31,7 +37,7 @@ priv fn collect_field(mut g:FieldGraph,f:Frame) fails {Problem} {
 priv fn field_link(g:FieldGraph,left:u64,right:u64) -> FieldLink fails {Problem} {
     let a=g.catalogs[left]
     let b=g.catalogs[right]
-    let map=star_seed(a,b,g.w,g.h)?
+    let map=fit_seed(indexed_votes(a,g.index)?,g.w,g.h)?
     let pairs:Vec<FieldPair>=[]
     let ties:Vec<FieldTie>=[]
     let used=Vec.filled<bool>(b.len(),false)
@@ -76,6 +82,7 @@ priv fn link_step(mut g:FieldGraph) -> bool fails {Problem} {
     if g.right>=n { return true }
     let i=g.left
     let j=g.right
+    if i==0 { g.index=pattern_index(g.catalogs[j])? }
     match try field_link(g,i,j) {
         .Ok(link)=>{
             g.neighbors[i].push(g.links.len())
@@ -89,7 +96,7 @@ priv fn link_step(mut g:FieldGraph) -> bool fails {Problem} {
     g.attempted+=1
     g.left+=1
     if n>6 && j>3 && g.left==1 { g.left=j-2 }
-    if g.left==j { g.left=0;g.right+=1 }
+    if g.left==j { g.left=0;g.right+=1;g.index=PatternIndex {} }
     g.right>=n
 }
 
@@ -142,7 +149,7 @@ priv fn field_tracks(mut g:FieldGraph) fails {Problem} {
     }
     // Allocate whole stars to fit/check in first-encounter order,
     // independently of the residuals. Every fourth identity is held out.
-    let ids=Vec.filled<u64>(parent.len(),0)
+    let ids=Vec.filled<u32>(parent.len(),0)
     let next=1u64
     for k in 0..g.links.len() {
         let count=g.links[k].ties.len()
@@ -150,10 +157,14 @@ priv fn field_tracks(mut g:FieldGraph) fails {Problem} {
         for j in 0..count {
             let p=g.links[k].ties[j]
             let root=track_root(mut parent,g.links[k].left*400+p.i.to_u64())
-            if ids[root]==0 { ids[root]=next;next+=1 }
-            let check=ids[root]%4==0
-            if check { checks+=1 }
-            g.links[k].ties[j]=FieldTie {i:p.i,j:p.j,track:ids[root],check}
+            if ids[root]==0 {
+                if next>4294967295 { fail .Size }
+                ids[root]=next.to_u32()
+                next+=1
+            }
+            let tie=FieldTie {i:p.i,j:p.j,track:ids[root]}
+            if held_star(tie) { checks+=1 }
+            g.links[k].ties[j]=tie
         }
         if checks<8 || count-checks<24 { fail .Registration(g.links[k].right+1,false) }
     }

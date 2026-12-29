@@ -20,7 +20,10 @@ priv fn trial(paths:[str],method:str,mode:str,width:f32,height:f32) needs {FileP
     let f=load(paths[0])?
     let m=stats(f.data)
     let s=Studio {frame:move f,path:paths[0].clone(),name:"Omega Centauri",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
-    s.mode=0
+    let process=mode!="setup" && mode!="overlay"
+    let recipe=if mode=="run" || mode=="dark" || !process { "mean" } else { mode.clone() }
+    for i in 0..7 { if stack_mode(i)==recipe { s.mode=i } }
+    if stack_mode(s.mode)!=recipe { fail .Arguments }
     s.page=1
     s.logo=upload_logo(mut sh)
     add_exposures(mut s.review,paths)?
@@ -36,7 +39,7 @@ priv fn trial(paths:[str],method:str,mode:str,width:f32,height:f32) needs {FileP
     if mode!="setup" { edit_selection(mut s.review,.Vectors) }
     review_preview(mut s.review,s.align,mut sh)
     if s.review.w!=1014 || s.review.h!=1014 || s.review.current!=1 || s.review.reference!=0 { fail .Mismatch }
-    if mode!="run" && mode!="dark" {
+    if !process {
         let kind=scene.step_host_with(s,mut sh,draw)
         let _=sh.present(mut scene,kind,scene.wants_frame())
         print_line(s.review.residual)?
@@ -61,14 +64,14 @@ priv fn trial(paths:[str],method:str,mode:str,width:f32,height:f32) needs {FileP
     session_drive(mut s,2,text)?
     check_field_view(s.review,paths.len(),mode=="dark")?
     for i in 0..paths.len() { if s.review.rows[i].path!=paths[i] { fail .Mismatch } }
-    if alignment_key(s.align)!=method { fail .Mismatch }
+    if alignment_key(s.align)!=method || stack_mode(s.mode)!=recipe { fail .Mismatch }
     let phases:Vec<str>=if method=="joint-field" {
-        ["Finding stars","Matching stars","Fitting field distortion","Refining camera distortion","Checking camera fit","Combining pixels","Complete"]
+        [if recipe=="weighted" { "Measuring and registering" } else { "Finding stars" },"Matching stars","Fitting field distortion","Refining camera distortion","Checking camera fit","Combining pixels","Complete"]
     } else { ["Registering","Combining pixels","Complete"] }
     for phase in phases {
         let total=std.time.Timer.start()
         integrate_selection(mut s)?
-        if !s.job.active || !s.job.tiled || s.job.mode!="mean" { fail .Mismatch }
+        if !s.job.active || !s.job.tiled || s.job.mode!=recipe { fail .Mismatch }
         let stopped=false
         while s.job.active {
             let label=progress(s.job)

@@ -476,3 +476,7 @@ Local 94 clean `a42751fd` passed the [integrated rerun](joint-sequences.md#local
 ## Local 95 · Shared camera
 
 [All nine development lights](joint-sequences.md#local-95--measured-development-result) passed the external checks. One RMS was 0.000067 px higher than the previous joint solution. 309 tests, no lint findings, matched reports and masters, no CI. The [60-light replay](joint-sequences.md#local-96--long-sequence-regression-before-repair) produced identical Mac and CLI output but missed interaction and memory targets. Next bound pixel combination and repeat both sizes, then freeze for independent verification.
+
+## Local 96 · Long registered jobs
+
+[Reusing the star index and limiting work between turns](joint-sequences.md#local-96--reusing-a-star-index) reduced the slowest p95 to 9.60 ms on 60 repeated lights. All four offscreen cancellation, session and reopen checks passed. Five alternating pairs gave 7.59% and 6.97% raw peak growth from six to sixty for Mean and Weighted. Cross-version replay and two missing tiles reproduced both files exactly. 315 tests, zero lint, all 16 photo regions matched, nine of nine development lights passed. Earlier failures and measured ranges remain in the ledger. Next freeze independent acquisition checks and measure the remaining methods. No remote release or CI.

@@ -98,7 +98,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [ ] Resolve two affine ties and the development corner regression. Preserve the [independent measurements](tucanae.md#reserved-47-tucanae-results)
 - [x] [Diagnose joint maps across overlapping lights and identify disconnected groups in the CLI](joint-sequences.md)
 - [x] Resolve the two [joint dither corner failures on development data](joint-sequences.md#local-95--measured-development-result) against both affine references
-- [ ] Keep [60-light registration and stacking](joint-sequences.md#local-96--long-sequence-regression-before-repair) responsive and measure memory growth
+- [x] Keep [60-light Mean and Noise weighted](joint-sequences.md#local-96--reusing-a-star-index) responsive and measure memory growth
+- [ ] Keep deep Median, Sigma clipping, Trimmed mean, Maximum and Rejection responsive with exact resumed output
 - [x] [Apply joint maps to stacks, sessions, calibration and restart on Mac, CLI and web](joint-sequences.md#local-94--integration-gate-before-implementation)
 - [ ] [Validate joint field distortion on new independent sequences, including unsolved inputs](joint-sequences.md)
 - [x] [Compare residuals and sky-only SNR on dithered and rotated real fields](omega-centauri.md#held-out-mean-stacks)

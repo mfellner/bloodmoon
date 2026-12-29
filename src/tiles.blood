@@ -144,15 +144,19 @@ priv struct WeightedTile {
 }
 
 priv fn add_weighted(mut tile:WeightedTile,s:WeightSurvey,planes:u64,c:u64,k:u64,pixels:[f32],full:bool) {
+    let j=k*planes+c
+    // Apply the sky difference first. Subtracting a large common sky
+    // and adding it back after division can move detector zeros.
+    accumulate_tile(mut tile,pixels,full,s.levels[c]-s.levels[j],s.weights[j])
+}
+
+// An ordinary mean is the same input-order sum with zero sky correction
+// and unit weights. Integral counts are exact in the float64 denominator.
+priv fn accumulate_tile(mut tile:WeightedTile,pixels:[f32],full:bool,shift:f64,weight:f64) {
     if tile.sums.is_empty() {
         tile.sums=Vec.filled<f64>(pixels.len(),0.0)
         if !full { tile.totals=Vec.filled<f64>(pixels.len(),0.0) }
     }
-    let j=k*planes+c
-    // Apply the sky difference first. Subtracting a large common sky
-    // and adding it back after division can move detector zeros.
-    let shift=s.levels[c]-s.levels[j]
-    let weight=s.weights[j]
     // Unregistered detector samples have already passed the finite
     // checks. Every pixel has exactly the same set of contributors.
     if full {
@@ -257,6 +261,10 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64
 
 priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset: u64, n: u64, t: Transform) -> Vec<f32> {
     let f = Frame {w:a.w,h:piece.len()/a.w,data:move piece}
+    project_strip(f,a,first,offset,n,t)
+}
+
+priv fn project_strip(f:Frame,a:FitsLayout,first:u64,offset:u64,n:u64,t:Transform) -> Vec<f32> {
     let samples = Vec.with_capacity<f32>(n)
     let x = offset%a.w
     let y = offset/a.w%a.h

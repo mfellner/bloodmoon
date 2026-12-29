@@ -48,7 +48,7 @@ priv fn disk_piece(path: str, a: FitsLayout, index: u64, n: u64) -> Vec<f32> nee
     disk_read(path,a,index,n,{ => false })?
 }
 
-priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
+priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool,move out:Vec<f32>=[]) -> Vec<f32> needs { std.sys.Fs } fails { Problem } {
     if stopped() { fail .Read }
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
@@ -64,9 +64,22 @@ priv fn disk_read(path:str,a:FitsLayout,index:u64,n:u64,stopped:() -> bool) -> V
         let (bytes,at) = disk_bytes(fd,a,heap+begin,heap+end)?
         return rice_rows(table,bytes[at..at+end-begin],a,index,n,stopped)?
     }
-    let begin = a.at+index*a.stride
-    let (data,at) = disk_bytes(fd,a,begin,begin+n*a.stride)?
-    sample_rows(data,at,a,n,stopped)?
+    // A rotated output band can touch almost the whole sensor. Decode
+    // directly into the destination through bounded input pages. Align
+    // interior cuts to verification blocks so each block is read once.
+    let begin=a.at+index*a.stride
+    let end=begin+n*a.stride
+    if out.is_empty() { out=Vec.with_capacity<f32>(n) } else { out.clear() }
+    let pos=begin
+    while pos<end {
+        if pos>begin && stopped() { fail .Read }
+        let next=std.num.min(end,(pos/VERIFY_BYTES+128)*VERIFY_BYTES)
+        let (data,at)=disk_bytes(fd,a,pos,next)?
+        append_samples(mut out,data,at,a,(next-pos)/a.stride,stopped)?
+        pos=next
+    }
+    if out.len()!=n { fail .Truncated }
+    move out
 }
 
 priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u8>,u64) needs { std.sys.Fs } fails { Problem } {
@@ -99,10 +112,13 @@ priv struct DiskStack {
     layouts: Vec<FitsLayout> = []
     output: Frame = Frame {w:0,h:0,data:[]}
     // offset counts finished tiles. A split turn holds either a prefix
-    // of corrected pixels or a partial weighted sum, never a saved tile.
+    // of corrected pixels or a partial sum, never a saved tile.
     filled:u64=0
     source:u64=0
     pending:WeightedTile=WeightedTile {}
+    // Scratch storage only. Always clear and decode from verified bytes.
+    strip:Vec<f32>=[]
+    strip_peak:u64=0
     offset: u64 = 0
 }
 
@@ -180,11 +196,13 @@ priv fn survey_light(mut d:DiskStack,paths:[str],lights:u64,stopped:() -> bool) 
         d.measuring.push(survey_frame(a,move pixels,d.align)?)
         return
     }
+    // Do not advance the final channel and discard its frame between
+    // the survey and registration. The next turn must see both or neither.
+    if stopped() { fail .Read }
     if !survey_step(mut d.survey,d.measuring[0],lights) { return }
     let frame=std.mem.replace(mut d.measuring[0],blank(1,1,1))
     d.measuring.clear()
     if !(d.align is .Off) {
-        if stopped() { fail .Read }
         collect_transform(mut d.reference,mut d.models,move frame,d.align,k)?
         if d.models.len()==lights { d.reference=RegistrationReference {} }
     }
@@ -198,12 +216,14 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     if stopped() { fail .Read }
     if !read_layouts(mut d,paths,mode)? { return false }
     let weighted=mode=="weighted"
-    // The accumulator holds up to two float64 arrays for one tile, independent
-    // of the light count. Master inputs retain their separate file budget.
-    let size=std.num.min(budget,if weighted { 131072u64 } else { tile_limit(paths.len()) })
-    if size == 0 || !tile_mode(mode) { fail .Arguments }
     let aligned = !(d.align is .Off)
     let checkpoints = !d.cp.path.is_empty()
+    let mean=aligned && mode=="mean"
+    // Each pending tile holds two float64 planes. Limit those to 1 MiB
+    // on deep registered stacks. Keep the existing checkpoint partition.
+    let bounded=aligned && (mean || weighted) && !checkpoints && paths.len()>16
+    let size=std.num.min(budget,if bounded { 65536u64 } else if weighted { 131072u64 } else { tile_limit(paths.len()) })
+    if size == 0 || !tile_mode(mode) { fail .Arguments }
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
     if d.align is .JointField { key.push("/network2-band85-8-64") }
@@ -260,7 +280,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         return false
     }
     if d.plan.measuring || d.plan.building {
-        let master_budget=if weighted { std.num.min(size,tile_limit(std.num.max(1,paths.len()-d.plan.lights.len()))) } else { size }
+        let master_budget=if weighted || mean { std.num.min(size,tile_limit(std.num.max(1,paths.len()-d.plan.lights.len()))) } else { size }
         correction_step(mut d,paths,master_budget,stopped)?
         return false
     }
@@ -291,7 +311,8 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     let mapped = !d.plan.maps.is_empty()
     let count = if mapped { d.plan.lights.len() } else { paths.len() }
     let start=d.offset+d.filled
-    let amount=if weighted || mapped { n } else { std.num.min(d.plan.sampling_limit,n-d.filled) }
+    let amount=if weighted || mean || mapped { n } else { std.num.min(d.plan.sampling_limit,n-d.filled) }
+    if d.source>0 && d.pending.sums.len()!=amount { fail .Mismatch }
     let work=0u64
     for k in d.source..count {
         let i = if mapped { d.plan.lights[k] } else { k }
@@ -305,21 +326,30 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
             let t=d.models[k]
             let (first,rows)=row_window(a,start,amount,t)
             let (at,length)=sensor_window(a,first,rows,start)
-            let raw=disk_read(paths[i],a,at,length,stopped)?
+            let reuse=a.rice==0 && a.pattern.is_empty()
+            if !reuse || length>d.strip_peak { d.strip=[]; d.strip_peak=length }
+            let raw=disk_read(paths[i],a,at,length,stopped,std.mem.replace(mut d.strip,[]))?
             apply_detector(mut d,paths,i,at,mut raw,stopped)?
             work+=std.num.max(amount,length)
+            // Charge the eight-tap kernel as well as the decoded strip.
+            if t.filtered { work+=4*amount }
             let channel=sensor_plane(move raw,a,at,first,rows,start)
-            registered_tile(move channel,a,first,start,amount,t)
+            let f=Frame {w:a.w,h:rows,data:move channel}
+            let pixels=project_strip(f,a,first,start,amount,t)
+            if reuse { d.strip=std.mem.replace(mut f.data,[]) }
+            move pixels
         }
-        if weighted {
-            add_weighted(mut d.pending,d.survey,d.output.planes,start/plane,k,piece,!aligned)
+        if weighted || mean {
+            if mean { accumulate_tile(mut d.pending,piece,false,0.0,1.0) }
+            else { add_weighted(mut d.pending,d.survey,d.output.planes,start/plane,k,piece,!aligned) }
             // Commit the source cursor with its contribution. A later
             // read can fail before the next scheduled yield.
             d.source=k+1
-            if d.source<count && work>=2097152 { return false }
+            let limit=if aligned { 1048576u64 } else { 2097152u64 }
+            if d.source<count && work>=limit { return false }
         } else { samples.push(move piece) }
     }
-    if weighted {
+    if weighted || mean {
         finish_weighted(d.pending,mut d.output,dest)?
         d.pending=WeightedTile {}
         d.source=0
@@ -335,6 +365,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         checkpoint_publish(d.cp,path,bytes)?
     }
     d.offset += n
+    if d.offset==total { d.strip=[] }
     !checkpoints && d.offset == total
 }
 
@@ -808,5 +839,93 @@ test "a long weighted tile pauses between source files and replays as one unit" 
         let replay=DiskStack {align:.Off,cp:Checkpoint {path:key.clone()}}
         while !disk_step(mut replay,paths,"weighted")? {}
         assert replay.output.data==frame.data && replay.cp.restored==frame.data.len()
+    }
+}
+
+test "long aligned means hold a partial tile across cancellation and missing light recovery" {
+    provide {FilePublication,std.sys.MemFs} {
+        let f=blank(512,256,1)
+        for i in 0..f.data.len() { f.data[i]=(i%13).to_f32()-5.0 }
+        save("/input.fit",f,false)?
+        let files:Vec<str>=[]
+        for _ in 0..18 { files.push("/input.fit") }
+        let mode=Alignment.Track(0.5,-0.25)
+        let key="/mean.bmresume"
+        let path="/mean.bmresume.tile.0"
+        let d=DiskStack {align:mode,cp:Checkpoint {path:key.clone()}}
+        while d.source==0 { assert !disk_step(mut d,files,"mean")? && d.offset==0 }
+        assert d.filled==0 && combined_pixels(d,18)>0 && d.source<17
+        assert d.pending.sums.len()==tile_limit(18)
+        assert !std.sys.Fs.exists(path)?
+        let count=d.source
+        assert (try disk_turn(mut d,files,"mean",131072,{ => true })) is .Err(.Read)
+        assert d.source==count && !std.sys.Fs.exists(path)?
+        let sums=d.pending.sums.clone()
+        let totals=d.pending.totals.clone()
+        files[count]="/absent.fit"
+        assert (try disk_step(mut d,files,"mean")) is .Err(.Read)
+        assert d.source==count && d.pending.sums==sums && d.pending.totals==totals
+        assert d.strip.is_empty() && !std.sys.Fs.exists(path)?
+        files[count]="/input.fit"
+        files[count+1]="/absent.fit"
+        assert (try disk_step(mut d,files,"mean")) is .Err(.Read)
+        assert d.source==count+1 && !std.sys.Fs.exists(path)?
+        files[count+1]="/input.fit"
+        let amount=combined_pixels(d,18)
+        assert amount>0
+        while !disk_step(mut d,files,"mean")? {}
+        assert d.source==0 && d.pending.sums.is_empty()
+        let retry=DiskStack {align:mode,cp:Checkpoint {path:key.clone()}}
+        while !disk_step(mut retry,files,"mean")? {}
+        assert retry.cp.restored==f.data.len() && retry.output.data==d.output.data && d.strip.is_empty()
+        let expected=disk_stack(files,"mean",31783,mode)?
+        assert d.output.data==expected.data
+    }
+}
+
+test "a registered strip verifies interior blocks and short tails while decoding" {
+    provide {FilePublication,std.sys.MemFs} {
+        let f=blank(517,541,1)
+        for i in 0..f.data.len() { f.data[i]=(i%256).to_f32()*0.25-17.0 }
+        let path="/rotation.fit"
+        let bytes=encode_fits(f)?
+        std.sys.Fs.write(path,bytes)?
+        let a=disk_layout(path)?
+        let start=271u64
+        let n=f.data.len()-start-13
+        assert disk_piece(path,a,start,n)?==f.data.slice(start,start+n)
+        append_checks(mut a.blocks,bytes[0..fits_end(a)])
+        assert disk_piece(path,a,start,n)?==f.data.slice(start,start+n)
+        let scratch=disk_piece(path,a,0,f.data.len())?
+        assert scratch==f.data
+        let tail=disk_read(path,a,start+5,37,{ => false },move scratch)?
+        assert tail==f.data.slice(start+5,start+42)
+        assert disk_read(path,a,start,n,{ => false },move tail)?==f.data.slice(start,start+n)
+        let altered=bytes.clone()
+        altered[1050000]+=1
+        std.sys.Fs.write(path,altered)?
+        assert (try disk_piece(path,a,start,n)) is .Err(.Mismatch)
+        assert disk_piece(path,a,0,1024)?==f.data.slice(0,1024)
+        std.sys.Fs.write(path,bytes.slice(0,1048570))?
+        assert (try disk_piece(path,a,start,n)) is .Err(.Truncated)
+        assert (try disk_read(path,a,start,n,{ => true })) is .Err(.Read)
+    }
+}
+
+test "stopping the last survey pass leaves the light available for registration" {
+    provide {FilePublication,std.sys.MemFs} {
+        let f=blank(64,64,1)
+        for i in 0..f.data.len() { f.data[i]=(i%37).to_f32() }
+        save("/light.fit",f,false)?
+        let files:Vec<str>=["/light.fit","/light.fit"]
+        let d=DiskStack {align:.Track(0.25,0.5)}
+        while d.survey.scan.hist.is_empty() { assert !disk_step(mut d,files,"weighted")? }
+        assert d.measuring.len()==1 && d.survey.levels.is_empty()
+        assert (try survey_light(mut d,files,2,{ => true })) is .Err(.Read)
+        assert d.measuring.len()==1 && d.survey.levels.is_empty() && d.models.is_empty()
+        assert !disk_step(mut d,files,"weighted")?
+        assert d.survey.levels.len()==1 && d.models.len()==1 && d.measuring.is_empty()
+        while !disk_step(mut d,files,"weighted")? {}
+        assert d.output.data==disk_stack(files,"weighted",131072,d.align)?.data
     }
 }

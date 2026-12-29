@@ -213,6 +213,7 @@ priv fn cubic_row(f:Frame,base:u64,x:u64,t:f64) -> f64 {
         f.data[base+right].to_f64(),f.data[base+end].to_f64(),t)
 }
 
+@inline(always)
 priv fn sample_at(f: Frame, c: u64, p: Point, kernel:SampleKernel=.Linear) -> Option<f32> {
     let right = (f.w-1).to_f64()
     let bottom = (f.h-1).to_f64()

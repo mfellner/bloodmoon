@@ -43,7 +43,7 @@ priv fn cli_joint(paths:[str],details:bool) needs { std.sys.Fs,std.sys.Stdio } f
             for tie in link.ties {
                 let p=g.catalogs[link.left][tie.i.to_u64()]
                 let q=g.catalogs[link.right][tie.j.to_u64()]
-                let role=if tie.check { "check" } else { "fit" }
+                let role=if held_star(tie) { "check" } else { "fit" }
                 rows.push("${link.left+1},${link.right+1},${tie.track},$role,${p.x},${p.y},${q.x},${q.y}\n")
             }
             print_line(rows.trim())?

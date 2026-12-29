@@ -133,3 +133,74 @@ python3 tests/joint_scale.py "$cli" "$omega_stripped" "$fresh"
 The compact 95a trial connected 60 lights with 51,938 directional observations. The CLI took 0.40 s at 24,985,600 bytes peak RSS with six and 5.35 s at 39,288,832 bytes with sixty. The 60-light output matched the offscreen Mac byte for byte. Camera refinement p95 was 5.45 ms, matching 21.07 ms and the slowest cancel 78.26 ms. **Failure** during pixel combination, p95 115.18 ms, maximum 115.66 ms. The rise in raw RSS also exceeds the 10% target. Keep the memory gate open and measure retained registration data separately from output and input manifests.
 
 Keep the same output grid and sample order. Bound work between yields by retaining partial sums and counts. Keep finite contributors only and make partial tiles ineligible for checkpoint publication. Test raw and calibrated means, Weighted, RGB boundaries, changed inputs, replay after interruption, a failure after at least one source, rerun and exact bytes on all clients. Require ≤100 ms p95, ≤500 ms maximum acknowledgement, exact CLI agreement, no abandoned partial output. Compare the same 6 and 60 cases at both sizes and report costs. Preserve the earlier failure. Freeze before testing an independent acquisition.
+
+### Local 96 · Bounded turns and a verified master
+
+The first interruption test paused a registered mean after part of a tile. The old reducer never exposed that point. A second test interrupted the final noise pass and found an advanced survey cursor with no matching transform. The [disk reducer](../src/disk.blood) now checks cancellation before advancing a survey channel. It advances the source cursor only with the corresponding signal. A failed next read leaves the existing sum unchanged. Pending pixels never count as a checkpoint tile. Both Mean and Weighted finish in original exposure order with float64 sums and denominators. Missing support contributes to neither. The [web range reducer](../web/ranges.blood) follows the same rule.
+
+- Count decoded rows and sampling work between turns. For long registered runs without checkpoints, bound both accumulation planes together to 1 MiB. Keep previous checkpoint dimensions and recipes. An ordinary registered strip reuses cleared storage. Recheck the input bytes even when reusing the allocation. Read uncompressed FITS through 1 MiB pages cut at verification boundaries. The decoded strip can still span the detector on a rotation.
+- Stream shape votes from 16 catalog roots at once. Check exact translation and half-turn keys in every bucket that could reach the ambiguity threshold. The collision test forces many unequal keys into one bucket. Compact tie records retain the same fit and check identities, with an explicit size check.
+- [Failure tests](../src/disk.blood) interrupt before a read, remove a later light, retry, resume and compare another tile partition. They exercise growing and shrinking strips, changes in the last page and short reads. [Sample checks](../src/frame.blood) cover signed zero. WebAssembly checks an 18-light overlap against the packed path and changes a later block during a split read before retrying.
+
+**Development costs and rejected candidates.** Splitting means alone reached 13.47 ms p95 with 6.41 ms cancellation. Peak RSS still rose from about 25 to 31 MB. Two five-pair trials with smaller temporary data still failed at +12.97% and +20.37% raw growth. Narrower tiles reached 6.12 s for sixty lights. With buffer reuse and 65,536 samples on long runs, growth was +7.35% for Mean and +6.35% for Weighted but Weighted slowed from 4.95 to 5.36 s. Allowing extra buffer capacity also increased peak use. Keep the same memory threshold and report time alongside it.
+
+Use the same stripped Omega development inputs and environment as [the joint tests](#local-94--clean-integrated-rerun). Run sequentially. The [cost test](../tests/joint_cost.py) warms each fresh-process pair once, alternates order five more times and compares every FITS hash with the baseline for that count. Compare all fields of both CSV reports exactly. Measure wall time and peak resident bytes using macOS `/usr/bin/time -l`. Require <10% median peak RSS growth for ten times as many lights, including the complete manifest.
+
+```sh
+for method in mean weighted
+do
+  python3 tests/joint_cost.py "$before" "$cli" "$omega_stripped" --mode "$method"
+  python3 tests/joint_scale.py "$cli" "$omega_stripped" "$fresh/$method-small" --method "$method"
+  python3 tests/joint_scale.py "$cli" "$omega_stripped" "$fresh/$method-wide" --method "$method" --default
+done
+```
+
+Headless UI on the first integrated candidate `76770fd51f0868cf870c8cb2b161ca0bfe7b0f714bc53a7c775f4d01a4f26bbb`. Each replay used 60 entries and 51,938 directional observations. The offscreen scene timed a job turn through presentation, paused and checked the unchanged fraction, dispatched Escape in six phases, retried and checked the selected light, pinned reference, detail zoom and locked stretch. Every reopened FITS matched the CLI exactly.
+
+| Method | Window | Combine p95 / max, ms | Highest phase p95, ms | Slowest cancel, ms | Completed run, s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Mean | 760 × 590 | 9.71 / 55.31 | 10.97 | 10.31 | 5.664 |
+| Mean | 1170 × 800 | 9.82 / 48.39 | 11.90 | 11.23 | 5.883 |
+| Noise weighted | 760 × 590 | 9.62 / 45.47 | 11.33 | 10.11 | 6.005 |
+| Noise weighted | 1170 × 800 | 9.79 / 63.20 | 12.16 | 10.44 | 6.334 |
+
+480 combination turns per run. Matching stars was the slowest phase by p95. The integrated `make mac-test web-test` ran 314 Blood tests with zero lint findings. AppKit adapter checks passed. The four reference images matched 2,338,916 independently computed samples exactly. Nine of nine development light comparisons passed. All 16 matched Mac and browser photo regions were identical to the comparison renders. Desktop Chrome and phone-emulated WebKit acknowledged cancel in 34.64 and 31.12 ms on the six-light sequence.
+
+The first integrated candidate used 81,920 samples per long tile. With six lights Mean took 0.40 s at 16,678,912 bytes. With sixty it went from a baseline 5.48 s (5.46–5.50), median RSS 39,436,288 bytes, to 4.89 s (4.88–4.90) and 18,251,776 (17,170,432–19,021,824) bytes. That is +9.43% median growth. Weighted went from 16,777,216 to 18,857,984 (17,219,584–19,005,440) bytes. **Failure** at +12.40%. Its sixty-light time also rose from 4.95 s (4.94–4.98) to 5.03 s (5.02–5.04). Both methods preserved every FITS and CSV byte.
+
+### Local 96 · Reusing a star index
+
+A light in a long sequence compares with up to three neighbors. Index its measured centers once and release that index when moving to the next light. Continue after a failed link without changing the dependent neighbors' index. A seven-catalog test checks all 15 attempts, including an unrelated field. Inline the sampling branch and fit the two accumulation planes in 1 MiB when there are more than 16 inputs outside checkpoint mode.
+
+Local 95 CLI `9040d955ffd38f90d496ddcab5d74ff080fb1c8c2eba2de194577bdd5373dfc7` versus integrated CLI `7f1f8f8b13ffeccd94dd80b1599925a338467d0c4d8bd78548d3682c7a5109b1`. Each cell gives the median and range of five timed trials, including process startup. Peak RSS includes the manifest. Input copies were read-only and the originals and all copies were hashed again.
+
+| Method | Lights | Before, s | After, s | Before, bytes | After, bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mean | 6 | 0.41 (0.40–0.41) | 0.36 (0.36–0.36) | 24,985,600 (24,969,216–25,001,984) | 16,613,376 (16,580,608–17,989,632) |
+| Mean | 60 | 5.53 (5.50–5.53) | 4.57 (4.56–4.58) | 38,682,624 (34,537,472–47,054,848) | 17,874,944 (15,695,872–18,104,320) |
+| Weighted | 6 | 0.42 (0.42–0.42) | 0.37 (0.37–0.37) | 24,068,096 (23,986,176–28,409,856) | 16,678,912 (16,613,376–16,711,680) |
+| Weighted | 60 | 4.95 (4.93–4.95) | 4.71 (4.70–4.73) | 31,014,912 (25,755,648–31,129,600) | 17,842,176 (16,809,984–18,268,160) |
+
+Median growth with ten times the lights was 7.59% for Mean and 6.97% for Weighted. At 60 lights the time savings were 17.36% and 4.85% respectively. The FITS hashes, full pair tables and joint summaries matched the prior CLI exactly. `make mac-test web-test` passed 315 Blood tests and lint. AppKit adapter checks, all nine external development checks, the four independent image comparisons and all 16 matched photo regions passed. Web cancellations took 32.98 and 37.15 ms. The current reader refused the incompatible pre-camera checkpoint without rewriting it.
+
+Both offscreen Mac sizes passed again on the final candidate, including the 24 cancellations, reversed-row session reload, resumption of the view state, export and reopen. Every method and size used 560 combination turns. Durations in milliseconds except the total.
+
+| Method | Window | Combination p95 / max | Highest phase p95 | Longest cancel | Completed run, s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Mean | 760 × 590 | 8.22 / 48.38 | 8.82 | 8.72 | 5.412 |
+| Mean | 1170 × 800 | 8.60 / 52.36 | 9.12 | 8.98 | 5.700 |
+| Noise weighted | 760 × 590 | 8.34 / 53.62 | 8.93 | 8.43 | 5.932 |
+| Noise weighted | 1170 × 800 | 8.57 / 48.58 | 9.60 | 7.96 | 6.090 |
+
+[Cross-version recovery](../tests/joint_restart.py) used the same six exposures ten times each.
+
+```sh
+python3 tests/joint_restart.py "$before" "$cli" "$omega_stripped"
+```
+
+Complete replay preserved all prior files. Withholding the final two tiles and swapping two inputs caused an explicit refusal. Restoring the correct order regenerated both missing tiles byte for byte. Mean recovered in 2.03 s at 15,794,176 peak bytes (30 tiles, 4,113,587 checkpoint bytes). Weighted recovered in 2.59 s at 18,874,368 peak bytes (8 tiles, 4,113,059 checkpoint bytes). Fresh direct output, intact replay and interrupted recovery matched, including after a rejected collision.
+
+- Mean SHA-256 `9582e7edef5edf8b99efce0482e83cbde4fa1ea0fde67368d3600191d11fa3d0`.
+- Weighted SHA-256 `2c53349fb85db2c5cf27fbf1684cf8ab5b9922570ca809c7d3012af9e09429e3`.
+
+This proves the two reductions on this stress case. Keep the sort-based modes, larger independent acquisitions, physical interaction, accessibility and installed-release verification open. The next steps are a frozen joint measurement on new acquisitions and a 60-light compact regression for Median, Sigma clipping and Trimmed mean.

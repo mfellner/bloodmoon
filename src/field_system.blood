@@ -35,7 +35,7 @@ priv fn add_link_system(mut s:FieldSystem,g:FieldGraph,k:u64) {
     let a=Vec.filled<f64>(6,0.0)
     let b=Vec.filled<f64>(6,0.0)
     for tie in link.ties {
-        if tie.check { continue }
+        if held_star(tie) { continue }
         let p=g.catalogs[i][tie.i.to_u64()]
         let q=g.catalogs[j][tie.j.to_u64()]
         field_basis(mut a,p,w,h)
