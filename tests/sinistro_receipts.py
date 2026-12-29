@@ -15,9 +15,9 @@ def interrupted(base):
     positions = base/'positions'
     positions.mkdir()
     rows = [(i, raw.name) for i in range(6)]
-    write(positions/'positions.json', dict(frames=[dict(id=i) for i, _ in rows], failures=[]))
+    write(positions/'positions.json', dict(edge=0, frames=[dict(id=i) for i, _ in rows], failures=[]))
     write(positions/'metrics.json', dict(positions=task.sha(positions/'positions.json'),
-          sources=[task.sha(raw)]*2, split='development', failures=[], failed_frames=0))
+          sources=[task.sha(raw)]*2, split='development', edge=0, failures=[], failed_frames=0))
     options = argparse.Namespace(raw=base, lights=raw, calibrations=raw, cli=raw, siril=raw,
                                  positions=positions, split='development', root=lab, action='audit')
     # Interrupt the driver immediately after a complete conversion.
@@ -27,7 +27,7 @@ def interrupted(base):
         products = task.names(stage/'detector', original)
         for dest in task.paths(products):
             dest.write_bytes(b'controls')
-        write(stage/'images.json', dict(exact=True, cli=task.sha(cli), inputs=[task.sha(raw)]*6,
+        write(stage/'images.json', dict(exact=True, edge=0, cli=task.sha(cli), inputs=[task.sha(raw)]*6,
                                         outputs=list(map(task.sha, task.paths(products)))))
         raise InterruptedError('stopped after conversion')
     with patch.object(task, 'inventory', return_value=(rows, [], [])), \

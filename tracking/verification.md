@@ -812,3 +812,7 @@ Jobs 10503, 10510, 10514 and 10518 over `096d562`. [Amplifier metadata](2024-on.
 ### BM-037 and BM-129 · Signed M31 reconstruction
 
 Job 10517. [All 63,078,912 registered detector samples](m31.md#independent-rgb-reconstruction) within one step. The later aperture test failed at the three-anchor minimum. Continue only the previously scheduled rotated-field measurement and retain the original failure.
+
+### BM-102, BM-126 and BM-128 through BM-130 · Cerro Tololo
+
+[Scope, exact costs and failures](2024-on.md#cerro-tololo-result-and-blocked-motion). Jobs 10527, 10538 (receipt controls passed, first trial call lacked a destination), 10541 (corrected controls), 10544, 10548, 10552, 10556, 10558, 10561, 10566, 10576, 10579 and 10587. Preserve every failed identity, the full-section failure and the original primary-section incompatibility. Timed unregistered reductions and crash tests succeeded. No timed target tracking or valid endpoints. Freeze source, workflow and independent references for the Teide check. No tuning on this track. Status 111/131.

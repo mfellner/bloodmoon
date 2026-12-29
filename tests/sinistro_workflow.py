@@ -10,14 +10,17 @@ import shutil
 import tempfile
 
 import numpy as np
+from astropy.io import fits
+from astropy.wcs import WCS
 
 from apophis_motion import subsets
 from dslr import sha
+from dslr_registration import master
 from dslr_night import footprint, paths
 from flip_siril import write
 from paired_recovery import timed
 from sinistro_cli import compare
-from sinistro_reference import inventory, verify
+from sinistro_reference import edge_rows, inventory, verify
 from sinistro_trial import NAMES, reports, reduce
 
 
@@ -31,7 +34,26 @@ def names(root, original):
             for k, files in original.items()}
 
 
-def assemble(cli, original, root, audit=True):
+def checked_section(original, kept):
+    a, h = fits.getdata(original, header=True)
+    b, g = fits.getdata(kept, header=True)
+    assert a.shape == (1024, 1024) and g['BITPIX'] == -32
+    np.testing.assert_array_equal(b, a[1:-1])
+    assert g['BMGRID'] == '1024,1024,0,1,1,2'
+    for k in ('DATE-OBS', 'EXPTIME', 'INSTRUME', 'FILTER', 'BMGAIN1', 'BMGAIN2', 'BMGAIN3', 'BMGAIN4',
+              'CONFMODE', 'CCDSUM', 'OBSTYPE', 'RDNOISE', 'MAXLIN', 'SATURATE'):
+        if k in h:
+            assert h[k] == g[k], k
+    if 'CTYPE1' in h:
+        for k in ('CTYPE1', 'CTYPE2', 'CRVAL1', 'CRVAL2', 'CRPIX1'):
+            assert g[k] == h[k], k
+        assert g['CRPIX2'] == h['CRPIX2']-1
+        points = np.array([[0, 0], [1023, 1021], [511.5, 510.5]])
+        np.testing.assert_allclose(WCS(g, fix=False).all_pix2world(points, 0),
+                                   WCS(h, fix=False).all_pix2world(points+[0, 1], 0), atol=1e-9, rtol=0)
+
+
+def assemble(cli, original, root, audit=True, edge=0):
     """Use a fresh private staging set. Read only the original archive bytes."""
     root.mkdir()
     dest = root/'detector'
@@ -57,16 +79,37 @@ def assemble(cli, original, root, audit=True):
         images.append(sha(out))
     data = dict(cli=sha(cli), inputs=list(map(sha, paths(original))), outputs=images,
                 exact=audit, timing=timing, storage=footprint(dest))
+    data['edge'] = edge
+    assert edge in (0, 1)
+    if edge:
+        # Derive the permitted margins again, this time on the decoded files.
+        assert audit and edge_rows(master(converted['F'])-master(converted['B']), True) == edge
+        field = root/'section'
+        field.mkdir()
+        selected = names(field, original)
+        cmd = [cli, 'batch', field, '{name}.fits', 'trimsec=0,1,0,1', '--', *paths(converted)]
+        time = timed(root/'section.log', root, cmd)
+        assert set(field.iterdir()) == set(paths(selected))
+        for full, target in zip(paths(converted), paths(selected), strict=True):
+            checked_section(full, target)
+            target.chmod(0o400)
+        assert list(map(sha, paths(converted))) == images
+        data['section'] = dict(timing=time, storage=footprint(field), outputs=list(map(sha, paths(selected))))
+        converted = selected
     write(root/'images.json', data)
     return converted, data
 
 
-def reopen(cli, original, root):
+def reopen(cli, original, root, edge=0):
     data = json.loads((root/'images.json').read_bytes())
     converted = names(root/'detector', original)
     assert data['exact'] and data['cli'] == sha(cli)
     assert data['inputs'] == list(map(sha, paths(original)))
     assert data['outputs'] == list(map(sha, paths(converted)))
+    assert edge in (0, 1) and data['edge'] == edge and ('section' in data) == bool(edge)
+    if edge:
+        converted = names(root/'section', original)
+        assert data['section']['outputs'] == list(map(sha, paths(converted)))
     return converted
 
 
@@ -76,6 +119,7 @@ def check_positions(folder, rows, split, receipts):
     assert scores['positions'] == sha(folder/'positions.json')
     assert scores['sources'] == list(map(sha, receipts)) and scores['split'] == split
     assert [r['id'] for r in pos['frames']] == [r[0] for r in rows]
+    assert scores['edge'] == pos['edge'] and pos['edge'] in (0, 1)
     assert scores['failures'] == pos['failures']
     assert scores['failed_frames'] == len({i for i, _ in pos['failures']})
     return pos
@@ -89,7 +133,7 @@ def selections(group, pos):
 
 
 def audit(cli, siril, original, pos, root):
-    converted, data = assemble(cli, original, root/'assembly')
+    converted, data = assemble(cli, original, root/'assembly', edge=pos['edge'])
     print(len(data['outputs']), 'complete active detector and metadata comparisons', flush=True)
     for case, frames, group in selections(converted, pos):
         folder = root/case
@@ -102,13 +146,13 @@ def audit(cli, siril, original, pos, root):
             print(case, attempts['blocked'], flush=True)
         else:
             print(case, attempts['methods']['utc_refined'], flush=True)
-    reopen(cli, original, root/'assembly')
+    reopen(cli, original, root/'assembly', pos['edge'])
 
 
 def script_hashes():
     modules = ('sinistro_workflow', 'sinistro_trial', 'sinistro_cli', 'sinistro_reference',
                'sinistro_quality', 'sinistro_positions', 'sinistro_recovery', 'sinistro_sky', 'sinistro_plate',
-               'sinistro', 'dslr', 'dslr_night', 'paired_recovery', 'lco', 'apophis_motion',
+               'sinistro', 'dslr', 'dslr_registration', 'dslr_night', 'paired_recovery', 'lco', 'apophis_motion',
                'apophis_bench', 'apophis_means', 'apophis_quality', 'flip_siril')
     return {k: sha(Path(__file__).with_name(k+'.py')) for k in modules}
 
@@ -238,7 +282,7 @@ def execute(a):
     else:
         assert json.loads((a.root/'protocol.json').read_bytes()) == fixed
         require_audit(a.root, len(rows))
-        all_inputs = reopen(a.cli, original, a.root/'assembly')
+        all_inputs = reopen(a.cli, original, a.root/'assembly', pos['edge'])
         for case, frames, group in selections(all_inputs, pos):
             folder = a.root/case
             if a.action in ('quality', 'recovery'):
@@ -252,7 +296,7 @@ def execute(a):
             elif a.action == 'recovery':
                 from sinistro_recovery import interrupt_case
                 interrupt_case(a.cli, a.siril, group, folder)
-        reopen(a.cli, original, a.root/'assembly')
+        reopen(a.cli, original, a.root/'assembly', pos['edge'])
     verify(a.raw, rows+refs, receipt)
     assert protocol(a) == fixed
     if a.action == 'audit':

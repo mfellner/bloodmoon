@@ -50,6 +50,8 @@ bloodmoon batch linear '{name}.fits' -- night/*.fits.fz
 
 Use these copies for tiled stacks. Each 1024 × 1024 file keeps the original uncalibrated counts, exposure time and [per-amplifier gains](../tracking/NOTES.md#sinistro-central-window). Overscan and the other extension headers stay in the original. Keep it for calibration work. Do not use `plane SCI` to extract one amplifier. This readout has no single science extension.
 
+If the bias-corrected flat contains nonpositive samples, check the detector area before combining. For the [Cerro Tololo 2024 ON files](../tracking/2024-on.md#full-section-failure-and-common-section-check), only the first and last rows failed throughout. Prepare every bias, flat and light with the same explicit margins in a new directory. Use `bloodmoon batch field '{name}.fits' trimsec=0,1,0,1 -- linear/*.fits` after creating `field`. The margins apply in left, top, right, bottom order. Other nights need their own checks. Keep the full linear copies.
+
 ### Extract one image from an observation
 
 An observatory file can contain a science image, a source catalogue, a mask and a map of uncertainties. With the [supported four-extension layout](../tracking/NOTES.md#explicit-observation-extraction), choose the image to save. Keep the untouched observation and use a new output name each time.

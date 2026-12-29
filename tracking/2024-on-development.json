@@ -1,0 +1,1377 @@
+{
+  "protocol": {
+    "cli": "0bbe3ce49d37ff35e8c679fff112b536d0fc23184c9d06cd559083fa92775ef4",
+    "siril": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4",
+    "scripts": {
+      "sinistro_workflow": "e43f774f07074b8c81b56ea8683e439331128f12500630e0e0eb11a2ddb4a106",
+      "sinistro_trial": "2b174b3db0c52d17a5975bf1c5e8bd46335ac2d39ce358f2a76d4738dc7b89f1",
+      "sinistro_cli": "d8593d09c148a5e713f16ad1d2da1c0be3615a8b3151678c432cd9d6ce90dca9",
+      "sinistro_reference": "09db0f0414ccdcf17d9cf829450bf4db0bb9ad0fe936225e02ba4334785c29e9",
+      "sinistro_quality": "db3de71facbabf248d54b57d378fd3352a8427151cca69db529b8e9428879276",
+      "sinistro_positions": "ca24d5fec5fae2fc30ebfbc48ed2d3782b07e6b9310ec698d36130ae8d993967",
+      "sinistro_recovery": "72a6c830c48c515fe8f8bafde439cd3da8ba170c79079ff7b4c03d01881b4338",
+      "sinistro_sky": "4a04918d1152fe49789a9660c9660e02e2e883637279a07c696b7198b5d1d277",
+      "sinistro_plate": "4155b18aa4fe4336cee392a3b4853a2140a93f57de1d07368befb151b9f6be74",
+      "sinistro": "97a3e2d04587a88047cab1f9af3dd5e1ca11c900a0f407fc62d52ec0af5ea99f",
+      "dslr": "88493fa6257e6025563904d9a294a193e1a05c54da44dfc5f3fedd04af10189c",
+      "dslr_registration": "dc243354bc1fb3cb125562343bdd2e7e60b5720ca5b5a4367dc1b1181fcba241",
+      "dslr_night": "927128f4751298e7020c2f12cc298b9b3438ae2cdd1b285e071250311e162a33",
+      "paired_recovery": "9314f695a7ac5de112a18c5e742a25ad5d478e7c2c1cbedf5535cb37a593912b",
+      "lco": "0a662abc7cd85fd08136f8793c06354cf329ea94eb33254ef52f46113f425dd1",
+      "apophis_motion": "999f810423a28c2c3222c0aa7ef8ee644a892bc432f727a43aeea6c0912f8bfa",
+      "apophis_bench": "fccc5673b1e870f09840f10ca1272e9f737fa4dcca411e8a13b77c730678f1b0",
+      "apophis_means": "b8657641e667d4361d72eeec8264344d27ca91206fb8a360e5e765f48e762776",
+      "apophis_quality": "d828ef8c1363142d3f3d24bd2fc4e1e9792b988462c1e450a38cfd5bd5ac7de4",
+      "flip_siril": "6b5b7a256a0ae4846371b05e4001148f21e25fe0b04eb90383af24d2c8e61c33"
+    },
+    "positions": "0a4ae6c23b091fb09ac516c77e5035386a7321bc96b4999a871676b35f911aa3",
+    "metrics": "edbe3d0e92786f2445b5fa00b42785ef113fa7467ff8de96b7da2ac54a8f0ee0",
+    "lights": "d82a67e19f111261ef42489a103a0ba716cdf9d2533990c6dcfc6d30ffd8a764",
+    "calibrations": "4d34cb41709939d65fd63c8406bce37455957f6b61e6199e04a602311cc7ab9a",
+    "split": "development"
+  },
+  "completed": "ac5a0d140d40b55827bacf0a52139e3bc7da96fd3feb770f9fd028c03489f8b9",
+  "images": "6b9f8d8962cd2b0de94c905f56eb5e11e7e2a468561422d35217776a686bd071",
+  "original_count": 130,
+  "edge": 1,
+  "counts": {
+    "secondary source": 97,
+    "profile": 99,
+    "nearby star": 45,
+    "target fit": 2
+  },
+  "failures": [
+    [
+      74527835,
+      "secondary source"
+    ],
+    [
+      74527835,
+      "profile"
+    ],
+    [
+      74527895,
+      "secondary source"
+    ],
+    [
+      74527895,
+      "profile"
+    ],
+    [
+      74527941,
+      "secondary source"
+    ],
+    [
+      74527941,
+      "profile"
+    ],
+    [
+      74527983,
+      "secondary source"
+    ],
+    [
+      74527983,
+      "profile"
+    ],
+    [
+      74528021,
+      "secondary source"
+    ],
+    [
+      74528021,
+      "profile"
+    ],
+    [
+      74528091,
+      "secondary source"
+    ],
+    [
+      74528091,
+      "profile"
+    ],
+    [
+      74528154,
+      "secondary source"
+    ],
+    [
+      74528154,
+      "profile"
+    ],
+    [
+      74528192,
+      "secondary source"
+    ],
+    [
+      74528192,
+      "profile"
+    ],
+    [
+      74528232,
+      "secondary source"
+    ],
+    [
+      74528232,
+      "profile"
+    ],
+    [
+      74528279,
+      "secondary source"
+    ],
+    [
+      74528279,
+      "profile"
+    ],
+    [
+      74528323,
+      "secondary source"
+    ],
+    [
+      74528323,
+      "profile"
+    ],
+    [
+      74528365,
+      "secondary source"
+    ],
+    [
+      74528365,
+      "profile"
+    ],
+    [
+      74528396,
+      "secondary source"
+    ],
+    [
+      74528396,
+      "profile"
+    ],
+    [
+      74528441,
+      "secondary source"
+    ],
+    [
+      74528441,
+      "profile"
+    ],
+    [
+      74528478,
+      "secondary source"
+    ],
+    [
+      74528478,
+      "profile"
+    ],
+    [
+      74528529,
+      "secondary source"
+    ],
+    [
+      74528529,
+      "profile"
+    ],
+    [
+      74528582,
+      "secondary source"
+    ],
+    [
+      74528582,
+      "profile"
+    ],
+    [
+      74528625,
+      "secondary source"
+    ],
+    [
+      74528625,
+      "profile"
+    ],
+    [
+      74528666,
+      "secondary source"
+    ],
+    [
+      74528666,
+      "profile"
+    ],
+    [
+      74528713,
+      "secondary source"
+    ],
+    [
+      74528713,
+      "profile"
+    ],
+    [
+      74528774,
+      "secondary source"
+    ],
+    [
+      74528774,
+      "profile"
+    ],
+    [
+      74528842,
+      "profile"
+    ],
+    [
+      74528920,
+      "profile"
+    ],
+    [
+      74528988,
+      "secondary source"
+    ],
+    [
+      74528988,
+      "profile"
+    ],
+    [
+      74529050,
+      "secondary source"
+    ],
+    [
+      74529050,
+      "profile"
+    ],
+    [
+      74529113,
+      "profile"
+    ],
+    [
+      74529159,
+      "nearby star"
+    ],
+    [
+      74529159,
+      "secondary source"
+    ],
+    [
+      74529159,
+      "profile"
+    ],
+    [
+      74529213,
+      "nearby star"
+    ],
+    [
+      74529213,
+      "secondary source"
+    ],
+    [
+      74529213,
+      "profile"
+    ],
+    [
+      74529265,
+      "nearby star"
+    ],
+    [
+      74529265,
+      "secondary source"
+    ],
+    [
+      74529265,
+      "profile"
+    ],
+    [
+      74529314,
+      "nearby star"
+    ],
+    [
+      74529314,
+      "secondary source"
+    ],
+    [
+      74529314,
+      "profile"
+    ],
+    [
+      74529386,
+      "nearby star"
+    ],
+    [
+      74529386,
+      "secondary source"
+    ],
+    [
+      74529386,
+      "profile"
+    ],
+    [
+      74529449,
+      "nearby star"
+    ],
+    [
+      74529449,
+      "secondary source"
+    ],
+    [
+      74529449,
+      "profile"
+    ],
+    [
+      74529507,
+      "nearby star"
+    ],
+    [
+      74529507,
+      "secondary source"
+    ],
+    [
+      74529507,
+      "profile"
+    ],
+    [
+      74529561,
+      "nearby star"
+    ],
+    [
+      74529561,
+      "secondary source"
+    ],
+    [
+      74529561,
+      "profile"
+    ],
+    [
+      74529628,
+      "nearby star"
+    ],
+    [
+      74529628,
+      "secondary source"
+    ],
+    [
+      74529628,
+      "profile"
+    ],
+    [
+      74529679,
+      "nearby star"
+    ],
+    [
+      74529679,
+      "secondary source"
+    ],
+    [
+      74529679,
+      "profile"
+    ],
+    [
+      74529730,
+      "nearby star"
+    ],
+    [
+      74529730,
+      "secondary source"
+    ],
+    [
+      74529730,
+      "profile"
+    ],
+    [
+      74529773,
+      "nearby star"
+    ],
+    [
+      74529773,
+      "secondary source"
+    ],
+    [
+      74529773,
+      "profile"
+    ],
+    [
+      74529802,
+      "nearby star"
+    ],
+    [
+      74529802,
+      "secondary source"
+    ],
+    [
+      74529802,
+      "profile"
+    ],
+    [
+      74529837,
+      "nearby star"
+    ],
+    [
+      74529837,
+      "secondary source"
+    ],
+    [
+      74529837,
+      "profile"
+    ],
+    [
+      74529863,
+      "nearby star"
+    ],
+    [
+      74529863,
+      "secondary source"
+    ],
+    [
+      74529863,
+      "profile"
+    ],
+    [
+      74529889,
+      "secondary source"
+    ],
+    [
+      74529889,
+      "profile"
+    ],
+    [
+      74529921,
+      "secondary source"
+    ],
+    [
+      74529921,
+      "profile"
+    ],
+    [
+      74529961,
+      "secondary source"
+    ],
+    [
+      74529961,
+      "profile"
+    ],
+    [
+      74530000,
+      "secondary source"
+    ],
+    [
+      74530000,
+      "profile"
+    ],
+    [
+      74530044,
+      "secondary source"
+    ],
+    [
+      74530044,
+      "profile"
+    ],
+    [
+      74530089,
+      "secondary source"
+    ],
+    [
+      74530089,
+      "profile"
+    ],
+    [
+      74530129,
+      "secondary source"
+    ],
+    [
+      74530129,
+      "profile"
+    ],
+    [
+      74530174,
+      "secondary source"
+    ],
+    [
+      74530174,
+      "profile"
+    ],
+    [
+      74530208,
+      "secondary source"
+    ],
+    [
+      74530208,
+      "profile"
+    ],
+    [
+      74530248,
+      "secondary source"
+    ],
+    [
+      74530248,
+      "profile"
+    ],
+    [
+      74530292,
+      "secondary source"
+    ],
+    [
+      74530292,
+      "profile"
+    ],
+    [
+      74530344,
+      "secondary source"
+    ],
+    [
+      74530344,
+      "profile"
+    ],
+    [
+      74530401,
+      "secondary source"
+    ],
+    [
+      74530401,
+      "profile"
+    ],
+    [
+      74530448,
+      "secondary source"
+    ],
+    [
+      74530448,
+      "profile"
+    ],
+    [
+      74530498,
+      "secondary source"
+    ],
+    [
+      74530498,
+      "profile"
+    ],
+    [
+      74530549,
+      "secondary source"
+    ],
+    [
+      74530549,
+      "profile"
+    ],
+    [
+      74530591,
+      "secondary source"
+    ],
+    [
+      74530591,
+      "profile"
+    ],
+    [
+      74530630,
+      "profile"
+    ],
+    [
+      74530684,
+      "secondary source"
+    ],
+    [
+      74530684,
+      "profile"
+    ],
+    [
+      74530731,
+      "secondary source"
+    ],
+    [
+      74530731,
+      "profile"
+    ],
+    [
+      74530768,
+      "nearby star"
+    ],
+    [
+      74530768,
+      "secondary source"
+    ],
+    [
+      74530768,
+      "profile"
+    ],
+    [
+      74530805,
+      "nearby star"
+    ],
+    [
+      74530805,
+      "secondary source"
+    ],
+    [
+      74530805,
+      "profile"
+    ],
+    [
+      74530846,
+      "nearby star"
+    ],
+    [
+      74530846,
+      "secondary source"
+    ],
+    [
+      74530846,
+      "profile"
+    ],
+    [
+      74530884,
+      "nearby star"
+    ],
+    [
+      74530884,
+      "secondary source"
+    ],
+    [
+      74530884,
+      "profile"
+    ],
+    [
+      74530921,
+      "nearby star"
+    ],
+    [
+      74530921,
+      "secondary source"
+    ],
+    [
+      74530921,
+      "profile"
+    ],
+    [
+      74530954,
+      "secondary source"
+    ],
+    [
+      74530954,
+      "profile"
+    ],
+    [
+      74531011,
+      "secondary source"
+    ],
+    [
+      74531063,
+      "secondary source"
+    ],
+    [
+      74531106,
+      "secondary source"
+    ],
+    [
+      74531106,
+      "profile"
+    ],
+    [
+      74531143,
+      "nearby star"
+    ],
+    [
+      74531143,
+      "secondary source"
+    ],
+    [
+      74531143,
+      "profile"
+    ],
+    [
+      74531175,
+      "nearby star"
+    ],
+    [
+      74531175,
+      "secondary source"
+    ],
+    [
+      74531175,
+      "profile"
+    ],
+    [
+      74531200,
+      "nearby star"
+    ],
+    [
+      74531200,
+      "secondary source"
+    ],
+    [
+      74531200,
+      "profile"
+    ],
+    [
+      74531232,
+      "nearby star"
+    ],
+    [
+      74531232,
+      "secondary source"
+    ],
+    [
+      74531232,
+      "profile"
+    ],
+    [
+      74531263,
+      "nearby star"
+    ],
+    [
+      74531263,
+      "secondary source"
+    ],
+    [
+      74531263,
+      "profile"
+    ],
+    [
+      74531295,
+      "nearby star"
+    ],
+    [
+      74531295,
+      "secondary source"
+    ],
+    [
+      74531295,
+      "profile"
+    ],
+    [
+      74531327,
+      "nearby star"
+    ],
+    [
+      74531327,
+      "secondary source"
+    ],
+    [
+      74531327,
+      "profile"
+    ],
+    [
+      74531358,
+      "secondary source"
+    ],
+    [
+      74531358,
+      "profile"
+    ],
+    [
+      74531390,
+      "secondary source"
+    ],
+    [
+      74531390,
+      "profile"
+    ],
+    [
+      74531412,
+      "secondary source"
+    ],
+    [
+      74531412,
+      "profile"
+    ],
+    [
+      74531448,
+      "secondary source"
+    ],
+    [
+      74531448,
+      "profile"
+    ],
+    [
+      74531490,
+      "secondary source"
+    ],
+    [
+      74531490,
+      "profile"
+    ],
+    [
+      74531550,
+      "secondary source"
+    ],
+    [
+      74531550,
+      "profile"
+    ],
+    [
+      74531615,
+      "secondary source"
+    ],
+    [
+      74531615,
+      "profile"
+    ],
+    [
+      74531662,
+      "nearby star"
+    ],
+    [
+      74531662,
+      "secondary source"
+    ],
+    [
+      74531662,
+      "profile"
+    ],
+    [
+      74531712,
+      "nearby star"
+    ],
+    [
+      74531712,
+      "secondary source"
+    ],
+    [
+      74531712,
+      "profile"
+    ],
+    [
+      74531759,
+      "nearby star"
+    ],
+    [
+      74531759,
+      "secondary source"
+    ],
+    [
+      74531759,
+      "profile"
+    ],
+    [
+      74531801,
+      "nearby star"
+    ],
+    [
+      74531801,
+      "target fit"
+    ],
+    [
+      74531848,
+      "nearby star"
+    ],
+    [
+      74531848,
+      "target fit"
+    ],
+    [
+      74531888,
+      "nearby star"
+    ],
+    [
+      74531888,
+      "secondary source"
+    ],
+    [
+      74531888,
+      "profile"
+    ],
+    [
+      74531926,
+      "nearby star"
+    ],
+    [
+      74531926,
+      "secondary source"
+    ],
+    [
+      74531926,
+      "profile"
+    ],
+    [
+      74531968,
+      "nearby star"
+    ],
+    [
+      74531968,
+      "secondary source"
+    ],
+    [
+      74531968,
+      "profile"
+    ],
+    [
+      74532010,
+      "nearby star"
+    ],
+    [
+      74532010,
+      "secondary source"
+    ],
+    [
+      74532010,
+      "profile"
+    ],
+    [
+      74532047,
+      "nearby star"
+    ],
+    [
+      74532047,
+      "secondary source"
+    ],
+    [
+      74532047,
+      "profile"
+    ],
+    [
+      74532092,
+      "secondary source"
+    ],
+    [
+      74532092,
+      "profile"
+    ],
+    [
+      74532140,
+      "nearby star"
+    ],
+    [
+      74532140,
+      "secondary source"
+    ],
+    [
+      74532140,
+      "profile"
+    ],
+    [
+      74532238,
+      "nearby star"
+    ],
+    [
+      74532238,
+      "secondary source"
+    ],
+    [
+      74532238,
+      "profile"
+    ],
+    [
+      74532306,
+      "nearby star"
+    ],
+    [
+      74532306,
+      "secondary source"
+    ],
+    [
+      74532306,
+      "profile"
+    ],
+    [
+      74532385,
+      "nearby star"
+    ],
+    [
+      74532385,
+      "secondary source"
+    ],
+    [
+      74532385,
+      "profile"
+    ],
+    [
+      74532442,
+      "nearby star"
+    ],
+    [
+      74532442,
+      "secondary source"
+    ],
+    [
+      74532442,
+      "profile"
+    ],
+    [
+      74532496,
+      "nearby star"
+    ],
+    [
+      74532496,
+      "secondary source"
+    ],
+    [
+      74532496,
+      "profile"
+    ],
+    [
+      74532527,
+      "nearby star"
+    ],
+    [
+      74532527,
+      "secondary source"
+    ],
+    [
+      74532527,
+      "profile"
+    ],
+    [
+      74532568,
+      "nearby star"
+    ],
+    [
+      74532568,
+      "secondary source"
+    ],
+    [
+      74532568,
+      "profile"
+    ]
+  ],
+  "failed_frames": 103,
+  "plates": 103,
+  "first_last": [
+    {
+      "id": 74527835,
+      "nearest": 31.135313682580428,
+      "target": {
+        "x": 514.8978347814672,
+        "y": 518.7932020099242,
+        "dx": 0.2937033259180554,
+        "dy": 0.027166550222249758,
+        "snr": 50.72426119948457,
+        "sigma": 0.03261724660358373,
+        "secondary": 13.914304203010719,
+        "width": 4.073911291417949,
+        "sx": 1.6863168866116152,
+        "sy": 1.7749270898492573,
+        "rho": 0.007439543058394053,
+        "amplitude": 807.4020231314654,
+        "sky": 789.790489396693,
+        "chi": 6.0760971531913865,
+        "distance": 0.29495705637652664,
+        "corrected_distance": 0.39247508808279336
+      }
+    },
+    {
+      "id": 74532568,
+      "nearest": 5.636844907089462,
+      "target": {
+        "x": 474.80844818963106,
+        "y": 605.6387680701521,
+        "dx": 0.2807466021287914,
+        "dy": 0.06335614617283321,
+        "snr": 56.50053931355153,
+        "sigma": 0.028140593149541798,
+        "secondary": 84.79469475233142,
+        "width": 3.9058551662167584,
+        "sx": 1.7506908569280513,
+        "sy": 1.576519054787949,
+        "rho": 0.07993297057601986,
+        "amplitude": 970.0483286513406,
+        "sky": 658.2642418875008,
+        "chi": 28.78950188395579,
+        "distance": 0.287806629292543,
+        "corrected_distance": 0.04019931827256603
+      }
+    }
+  ],
+  "cases": {
+    "full": {
+      "count": 103,
+      "motion": "640200c2905ba5052b260af2362a0c4a35a5c51f55f9969088856e3b5d4e29da",
+      "quality": "34fc17034a5c6e97343566b67a8bbfea1ca6a0d9eab08a53a5d7a8c8e47edb60",
+      "blocked": "unverified endpoint",
+      "runs": {
+        "unaligned": {
+          "digest": "2768e64d5ad73f8b8134c655b69526b0e91690e92d588d204617603dae86fc78",
+          "blood": {
+            "rss": [
+              16400384,
+              16449536.0,
+              25280512
+            ],
+            "logical": [
+              4190400,
+              4190400.0,
+              4190400
+            ],
+            "allocated": [
+              4194304,
+              4194304.0,
+              4194304
+            ],
+            "startup_to_reopen": [
+              1.1909788330085576,
+              1.2006932079675607,
+              1.2481090420042165
+            ],
+            "pixels": "17a54f6fb34adb2d58a4a141390653619c8f08c9b337cd3e55fb2fe5b3abe4d8",
+            "launches": 2,
+            "seconds": [
+              1.2499104579910636,
+              1.2006932079675607,
+              1.2481090420042165,
+              1.1976127920206636,
+              1.2057243749732152,
+              1.1909788330085576
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                103,
+                103
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 0,
+              "over_one": 0,
+              "exact": 1046528,
+              "max_error": 0.0,
+              "full_max": 0.0,
+              "full_p95": 0.0,
+              "full_median": 0.0,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.3686956249875948,
+              "tiles": 2,
+              "bytes": 129096,
+              "retry": 1.1854801250156015,
+              "peak": 17465344,
+              "replay": 0.5349040000000969,
+              "sha256": "451e190b8f37fe425b5a4f42c909b8b775ef37b694b8003fe5f4157c5a9db4dd",
+              "checkpoint_bytes": 4187755
+            }
+          },
+          "siril": {
+            "rss": [
+              547635200,
+              547717120.0,
+              548175872
+            ],
+            "logical": [
+              486427935,
+              486427935.0,
+              486427935
+            ],
+            "allocated": [
+              486572032,
+              486572032.0,
+              486572032
+            ],
+            "startup_to_reopen": [
+              1.3650331249809824,
+              1.4003435829654336,
+              1.4137219169642776
+            ],
+            "pixels": "2b3bbdc560f8cdf008957c3a67f50b8925a6c615f17cfba0dc06d2a497238109",
+            "launches": 1,
+            "seconds": [
+              1.38622237497475,
+              1.4003435829654336,
+              1.3650331249809824,
+              1.4137219169642776,
+              1.392802499991376,
+              1.4131863330258057
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                103,
+                103
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 4,
+              "over_one": 95332,
+              "exact": 429575,
+              "max_error": 0.002838495776813943,
+              "full_max": 0.002838495776813943,
+              "full_p95": 0.00010827029387314719,
+              "full_median": 3.858799880163133e-05,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.3749017500085756,
+              "partial": {
+                "logical": 55211360,
+                "allocated": 55246848,
+                "files": 20
+              },
+              "calibrated": 2,
+              "retry": 1.3895896670292132,
+              "pixels": "2b3bbdc560f8cdf008957c3a67f50b8925a6c615f17cfba0dc06d2a497238109"
+            }
+          }
+        }
+      }
+    },
+    "gap": {
+      "count": 68,
+      "motion": "daa9124acc67f53eb939421050ee91409601aa42958c1cc0cd91cbe1a3e78309",
+      "quality": "1a659ed40891cc14669af52d469f18ac447059f3265a1fa5bd8ddec88523e8fb",
+      "blocked": "unverified endpoint",
+      "runs": {
+        "unaligned": {
+          "digest": "3775ca4bdc122ad0badd75fcf461c018a57a83f4df07751d0a8ffac1552c6808",
+          "blood": {
+            "rss": [
+              17055744,
+              17104896.0,
+              26656768
+            ],
+            "logical": [
+              4190400,
+              4190400.0,
+              4190400
+            ],
+            "allocated": [
+              4194304,
+              4194304.0,
+              4194304
+            ],
+            "startup_to_reopen": [
+              0.8973527920315973,
+              0.9246306670247577,
+              0.9345279590343125
+            ],
+            "pixels": "c71b7abbbf4661bb2495345da1fe6748e4e4ab247ac0a0f85e4e9e111f8e514a",
+            "launches": 2,
+            "seconds": [
+              0.955738500051666,
+              0.9246306670247577,
+              0.9345279590343125,
+              0.9161648750305176,
+              0.933399792003911,
+              0.8973527920315973
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                68,
+                68
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 0,
+              "over_one": 0,
+              "exact": 1046528,
+              "max_error": 0.0,
+              "full_max": 0.0,
+              "full_p95": 0.0,
+              "full_median": 0.0,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.29887737496756017,
+              "tiles": 2,
+              "bytes": 176648,
+              "retry": 0.8793422920280136,
+              "peak": 18137088,
+              "replay": 0.370539459050633,
+              "sha256": "b267b6f8e7f23c71bb1656777525f3d1741b115c38471a4fef4da355cdbb8e58",
+              "checkpoint_bytes": 4187347
+            }
+          },
+          "siril": {
+            "rss": [
+              399900672,
+              400015360.0,
+              400654336
+            ],
+            "logical": [
+              339662632,
+              339662632.0,
+              339662632
+            ],
+            "allocated": [
+              339771392,
+              339771392.0,
+              339771392
+            ],
+            "startup_to_reopen": [
+              1.0298226659651846,
+              1.0624735840247013,
+              1.0801513750338927
+            ],
+            "pixels": "4ab3386ace67707d31dea0a57f49f04d78088ac7510be220e00a4665803ba175",
+            "launches": 1,
+            "seconds": [
+              1.079667582991533,
+              1.0801513750338927,
+              1.0298226659651846,
+              1.054241749981884,
+              1.0673690830008127,
+              1.0624735840247013
+            ],
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": true
+            },
+            "samples": {
+              "coverage": [
+                68,
+                68
+              ],
+              "complete": 1046528,
+              "complete_fraction": 1.0,
+              "partial": 0,
+              "max_ulp": 4,
+              "over_one": 97116,
+              "exact": 427914,
+              "max_error": 0.0038682844897266477,
+              "full_max": 0.0038682844897266477,
+              "full_p95": 0.00010843961537148045,
+              "full_median": 3.8748574297642335e-05,
+              "expected_negative": 0,
+              "lost_negative": 0
+            },
+            "recovery": {
+              "seconds": 0.3827679160167463,
+              "partial": {
+                "logical": 58712164,
+                "allocated": 58748928,
+                "files": 20
+              },
+              "calibrated": 2,
+              "retry": 1.0252975829644129,
+              "pixels": "4ab3386ace67707d31dea0a57f49f04d78088ac7510be220e00a4665803ba175"
+            }
+          }
+        }
+      }
+    }
+  },
+  "timing": {
+    "seconds": 1.919405291962903,
+    "peak_rss": 24952832,
+    "exit": 0
+  },
+  "storage": {
+    "logical": 548121600,
+    "allocated": 548454400,
+    "files": 130
+  },
+  "section": {
+    "timing": {
+      "seconds": 0.9420432499609888,
+      "peak_rss": 19169280,
+      "exit": 0
+    },
+    "storage": {
+      "logical": 545126400,
+      "allocated": 545259520,
+      "files": 130
+    }
+  }
+}

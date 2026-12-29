@@ -18,6 +18,10 @@ def planted(path, problem=''):
                           'DATE-OBS': '2024-08-31T23:59:53.425', 'EXPTIME': 110.,
                           'CRPIX1': 512., 'CRPIX2': 512., 'CD1_1': .0002161, 'CD2_2': -.0002161,
                           'BIASSEC': 'UNKNOWN', 'DATASEC': '[1:1088,1:1044]'})
+    if problem in ('alternate', 'alternate-bad'):
+        header['DATASEC'] = '[1:2080,1:2058]'
+    if problem == 'unrecognized':
+        header['DATASEC'] = '[1:2080,1:2057]'
     if problem == 'mode':
         header['CONFMODE'] = 'full_frame'
     items = [fits.PrimaryHDU(np.empty((0, 0), dtype='u2'), header=header)]
@@ -43,7 +47,7 @@ def planted(path, problem=''):
                 amp.header['EXTVER'] = 1
             if problem == 'flip':
                 amp.header['DETSEC'] = SECTIONS[1]
-            if problem == 'shape':
+            if problem in ('shape', 'alternate-bad'):
                 amp.header['DATASEC'] = '[1:511,1:512]'
             if problem == 'gain':
                 amp.header['GAIN'] = 0.
@@ -163,7 +167,13 @@ def check(cli, base, raw=None):
     source = base/'four.fits.fz'
     planted(source)
     print('Planted corners and edges', run(cli, source, base))
-    for reason in ('mode', 'order', 'swap', 'duplicate', 'flip', 'shape', 'gain', 'primary',
+    variant = base/'alternate'
+    variant.mkdir()
+    second = variant/'four.fits.fz'
+    planted(second, 'alternate')
+    assert run(cli, second, variant) == sha(base/'result.fit')
+    print('Both recognized empty-primary DATASEC values yield identical active images')
+    for reason in ('unrecognized', 'alternate-bad', 'mode', 'order', 'swap', 'duplicate', 'flip', 'shape', 'gain', 'primary',
                    'missing', 'stored', 'decoded', 'short', 'extra'):
         with tempfile.TemporaryDirectory(dir=base) as tmp:
             src = Path(tmp)/'bad.fits.fz'

@@ -74,10 +74,13 @@ priv fn amplifier_image(bytes:[u8],limit:u64,stopped:() -> bool) -> Frame fails 
     if plane_check(bytes,primary)!="PASS" { fail .AmplifierSum }
     let p=amplifier_cards(bytes,primary)?
     let name=wcs_ctype(p,"INSTRUME")?
+    // The empty primary of a central 2x2 sequence can report either
+    // extent. Only the four checked SCI tables define the pixel layout.
+    let section=wcs_ctype(p,"DATASEC")?
     if name.len()!=4 || !name.starts_with("fa") || name.byte(2)<48 || name.byte(2)>57 || name.byte(3)<48 || name.byte(3)>57 ||
         wcs_ctype(p,"CONFMODE")? !="central_2k_2x2" || wcs_ctype(p,"CCDSUM")? !="2 2" ||
         wcs_ctype(p,"TRIMSEC")? !="[1:1024,1:1024]" || wcs_ctype(p,"CCDSEC")?.replace(" ","")!="[1025:3072,1025:3072]" ||
-        wcs_ctype(p,"DATASEC")? !="[1:1088,1:1044]" || wcs_num(p,"BZERO")? !=32768.0 ||
+        (section!="[1:1088,1:1044]" && section!="[1:2080,1:2058]") || wcs_num(p,"BZERO")? !=32768.0 ||
         wcs_num(p,"BSCALE")? !=1.0 || wcs_num(p,"GAIN")? !=0.0 { fail .Unsupported }
     let f=blank(1024,1024,1)
     for line in p.cards {
