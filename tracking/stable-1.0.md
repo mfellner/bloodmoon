@@ -1,5 +1,7 @@
 # Stable 1.0 work queue
 
+Follow the [frozen 131-item register](v1-acceptance.md) for current priorities and stable IDs. The roadmap at `950860e` fixes scope. Keep [optional work](backlog-1.1.md) separate.
+
 Use the [release criteria](release-plan.md) to decide when to ship. Each change needs failure tests and a reproducible user path. Keep Mac, web and CLI results comparable. Record differences in units, alignment conventions and memory limits.
 
 | Cycle | Workflow to finish | Evidence to collect |
