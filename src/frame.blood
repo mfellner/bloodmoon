@@ -14,8 +14,12 @@ pub struct Frame {
 @derive(Show, Eq, Copy)
 pub enum Problem {
     Read, Write, Header, Unsupported, Truncated, NonFinite, Precision, Size, Format,
+    CatalogOverlap(u64), Photometry(u64,StarIssue), ComparisonSet, Observation, ErrorPlane,
     ChangedInput, Mismatch, PlateMismatch, SkyFile, SkyTable, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
 }
+
+@derive(Show, Eq, Copy)
+pub enum StarIssue { Edge, Sky, Saturated, Masked, Error, Signal, Shift }
 
 pub fn blank(w: u64, h: u64, planes: u64) -> Frame {
     Frame { w, h, planes, data: Vec.filled<f32>(w*h*planes, 0.0) }

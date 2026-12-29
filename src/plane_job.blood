@@ -8,6 +8,10 @@ priv struct PlaneJob {
     stamp:Option<InputStamp>=.None
     code:str=""
     check:str=""
+    list:str=""
+    table_stamp:Option<InputStamp>=.None
+    radius:u64=0
+    report:Option<ObservedReport>=.None
     stage:Sidecar=Sidecar {}
     native:bool=false
 }
@@ -52,6 +56,10 @@ priv fn plane_dialog(mut s:Studio,index:u64) needs {std.sys.Fs,ui.desktop.Host} 
 priv fn plane_current(p:PlaneJob) needs {std.sys.Fs} fails {Problem} {
     let stat=input_stat(p.path) ?? { fail .ChangedInput }
     if p.stamp!=.Some(input_stamp(stat)) { fail .ChangedInput }
+    if !p.list.is_empty() {
+        let table=input_stat(p.list) ?? { fail .ChangedInput }
+        if p.table_stamp!=.Some(input_stamp(table)) { fail .ChangedInput }
+    }
 }
 
 priv fn write_plane(fd:std.os.Fd,f:Frame,stopped:() -> bool) -> str needs {std.sys.Fs} fails {Problem} {
@@ -83,10 +91,19 @@ priv fn discard_plane(p:PlaneJob) needs {std.sys.Fs} fails {Problem} {
 
 // Close and verify on the worker. Publication is deferred until the
 // event loop accepts the reply, including after a long pause.
-priv fn stage_plane(mut p:PlaneJob,f:Frame,stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
+priv fn stage_plane(mut p:PlaneJob,frames:[Frame],stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
     let (temp,fd)=open_stage(p.dest,384)?
     p.native=std.sys.Fs.native_fd(fd).is_some()
-    let written=try write_plane(fd,f,stopped)
+    let written=try {
+        if p.report is .Some(report) {
+            let hash=std.hash.Blake3.new()
+            write_part(fd,mut hash,std.bytes.of_str(report.text))?
+            std.enc.hex_32(hash.finish())
+        } else {
+            if frames.len()!=1 { fail .Read }
+            write_plane(fd,frames[0],stopped)?
+        }
+    }
     let stamp=try std.sys.Fs.stat_fd(fd)
     let closed=try std.sys.Fs.close(move fd)
     let .Ok(st)=stamp else { fail .Write }
@@ -102,14 +119,21 @@ priv fn stage_plane(mut p:PlaneJob,f:Frame,stopped:() -> bool) needs {std.sys.Fs
 
 priv fn plane_advance(mut j:StackJob,stopped:() -> bool) -> bool needs {std.sys.Fs} fails {Problem} {
     plane_current(j.plane)?
-    if j.frames.is_empty() {
+    if !j.plane.list.is_empty() {
+        if j.plane.report.is_none() {
+            let list=local_catalog(j.plane.list)?
+            let result=observed_file(j.plane.path,list,j.plane.radius,stopped)?
+            j.plane.report=.Some(move result)
+            return false
+        }
+    } else if j.frames.is_empty() {
         let (f,status)=plane_file(j.plane.path,plane_index(j.plane.code)?,stopped)?
         j.plane.check=move status
         j.frames.push(move f)
         return false
     }
-    let f=j.frames.pop() ?? { fail .Read }
-    stage_plane(mut j.plane,f,stopped)?
+    stage_plane(mut j.plane,j.frames,stopped)?
+    j.frames=[]
     true
 }
 
@@ -123,7 +147,13 @@ priv fn finish_plane(mut s:Studio,p:PlaneJob) needs {FilePublication,std.sys.Fs}
     if (try publish_plane(p)) is .Err(e) {
         let result=try discard_plane(p)
         if result is .Err(.Write) { plane_notice(mut s,"Check the output folder for a temporary file.") }
-        else { plane_notice(mut s,plane_problem(e)) }
+        else { plane_notice(mut s,if p.list.is_empty() { plane_problem(e) } else { observed_problem(e) }) }
+        return
+    }
+    if p.report is .Some(report) {
+        let note=if report.warning { "check input checksums" }
+            else { "reference RMS ${std.text.fmt_f64_fixed(report.rms,3)} mag" }
+        plane_notice(mut s,"CSV saved · ${report.used} used · ${report.excluded} excluded · $note")
         return
     }
     let note=if p.check=="PASS" { "input checksum verified" } else if p.check=="FAILED" {

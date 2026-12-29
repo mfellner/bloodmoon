@@ -148,6 +148,24 @@ def selection(split):
     return {k:v for k,v in plan.items() if v['split']==split}
 
 
+def checked_receipts(raw,split,path=None):
+    """Also allow the first frozen run to use its fresh acquisition receipts."""
+    stored=TRACK/f'standards-{split}.json'
+    if path is None:path=stored
+    rows=json.loads(path.read_bytes())
+    if stored.is_file():assert rows==json.loads(stored.read_bytes())
+    frames=[row for info in selection(split).values() for row in info['frames']]
+    assert len({r['id'] for r in rows})==len(rows)==len(frames)
+    for row,receipt in zip(frames,rows,strict=True):
+        source=raw/row['filename']
+        assert not source.is_symlink() and source.is_file()
+        assert 0<source.stat().st_size==receipt['size']<=256*1024**2
+        assert row['id']==receipt['id'] and sha(source)==receipt['sha256']
+        with source.open('rb') as f:
+            assert hashlib.file_digest(f,'md5').hexdigest()==row['md5']
+    return {r['id']:r for r in rows}
+
+
 def write(output,name,data):
     with (output/(name+'.json')).open('x') as out:
         json.dump(data,out,indent=2,allow_nan=False)

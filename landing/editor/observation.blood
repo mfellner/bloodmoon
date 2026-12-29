@@ -6,6 +6,7 @@ pub struct PlaneChoice {
     index:u64=0
     size:u64=0
     states:Vec<str>=[]
+    radius:u64=6
 }
 
 priv fn plane_code(index:u64) -> str {
@@ -41,6 +42,7 @@ pub fn Editor.forget_observation(mut s:Editor) {
     s.planes.size=0
     s.flag("planeOptions","hidden",true)
     s.text("planeName","")
+    s.text("observedResult","")
     s.text("planeCheck","")
     s.cmd(["focus","planePick"])
 }
@@ -63,11 +65,12 @@ pub fn Editor.accept_observation(mut s:Editor,summary:str) {
     s.planes.file=std.mem.replace(mut s.planes.pending,File {})
     s.planes.file.digest=parts[0].clone()
     s.planes.size=w*h
+    s.text("observedResult","")
     s.planes.states=parts.slice(3,6)
     s.text("planeName","${s.planes.file.name} · $w × $h")
     s.flag("planeOptions","hidden",false)
     s.select_plane(plane_code(s.planes.index))
-    s.status("Choose one image to save. Your edit stays open.")
+    s.status("Save one image or measure stars. Your edit stays open.")
     s.cmd(["focus","planeChoice"])
 }
 
@@ -90,4 +93,39 @@ pub fn Editor.deliver_plane(mut s:Editor,check:str) {
     let note=if check=="PASS" { "verified" } else if check=="FAILED" { "failed" } else { "missing" }
     s.status("$code download · input checksum $note",check=="FAILED")
     s.cmd(["focus","planeSave"])
+}
+
+pub fn Editor.pick_observed(mut s:Editor,value:str) {
+    let radius=std.num.parse_u64(value) ?? 0
+    if radius<3 || radius>32 {
+        s.status("Set Radius to 3–32 whole pixels in Measure.",true)
+        s.cmd(["focus","radius"])
+        return
+    }
+    s.planes.radius=radius
+    s.cmd(["click","observedFile"])
+}
+
+pub fn Editor.measure_observation(mut s:Editor,f:File) {
+    let source=s.planes.file.clone()
+    let digest=source.digest.clone()
+    let radius=s.planes.radius
+    s.job("observed","Measuring stars at $radius px…",[move source,f.clone()],13,digest,"$radius")
+}
+
+pub fn Editor.deliver_catalog(mut s:Editor,summary:str) {
+    let parts=summary.split(",")
+    if parts.len()!=3 || s.planes.states.len()!=3 {
+        s.status("Cannot verify report. Check the star list and retry.",true)
+        return
+    }
+    let name=stem(s.planes.file.name)
+    let checks=s.planes.states
+    let suspect=checks[0]!="PASS" || checks[1]!="PASS" || checks[2]!="PASS"
+    let note=if suspect { " Verify the original. Input checksums are missing or failed." } else { "" }
+    s.text("observedResult","${s.planes.radius} px · ${parts[0]} references · ${parts[1]} excluded · reference RMS ${parts[2]} mag.$note")
+    s.cmd(["prop","observedResult","className",if suspect { "error" } else { "" }])
+    s.cmd(["binary","$name-photometry.csv","text/csv"])
+    s.status(if suspect { "CSV download · check input integrity" } else { "Photometry CSV download started" },suspect)
+    s.cmd(["focus","observedPick"])
 }

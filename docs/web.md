@@ -29,7 +29,9 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 Allow up to 12 million pixels per frame, 32,768 pixels per side and under 160 MiB per file. Mixed formats, color composition and drizzle take up to 32 files, 24 million pixels and 160 MiB combined. Drizzle needs additional space for the larger result. Decoding, registration, previews and export all need memory beyond the encoded file size.
 
-For an observatory product with [SCI, CAT, BPM and ERR](command-line.md#extract-one-image-from-an-observation), use **Measure → Extract a FITS image**. Choose a separate local observation, read the checksum message, select one image, then choose **Save**. **Clear observation** releases the browser’s reference to that file. Cancelling leaves the open edit and last accepted file intact. This separate download path handles up to 16,777,216 pixels per image in one observation under 160 MiB. To edit a 4096 × 4096 result, use the Mac app or CLI.
+For an observatory product with [SCI, CAT, BPM and ERR](command-line.md#extract-one-image-from-an-observation), use **Measure → Extract or measure FITS**. Choose a separate local observation, read the checksum message, select one image, then choose **Save**. **Clear observation** releases the browser’s reference to that file. Cancelling leaves the open edit and last accepted file intact. This separate download path handles up to 16,777,216 pixels per image in one observation under 160 MiB. To edit a 4096 × 4096 result, use the Mac app or CLI.
+
+For [masked photometry](command-line.md#measure-an-observation-with-its-mask-and-errors) set **Radius** above to 3–32 px, choose an observation, then **Measure stars from CSV…**. The report uses SCI, BPM and ERR together regardless of the image selected for extraction. Keep the two files together under 160 MiB and the star list within 32 KiB. Choose the CSV again to retry. Check the last report’s radius, number of references used, exclusions, scatter and integrity warnings. A bad star list leaves the observation and last result available. No server receives your selections.
 
 ## Large FITS stacks
 

@@ -31,21 +31,18 @@ pub fn locate(f: Frame, ra: f64, dec: f64) -> Point fails { Problem } {
 }
 
 
-priv struct Source {
+priv struct CatalogEntry {
     id: str
     predicted: Point
-    result: Measurement
     known: Option<f64>
 }
 
-pub fn catalog_photometry(f: Frame, catalog: str, radius: u64) -> str fails { Problem } {
-    if radius == 0 || radius > 100 || catalog.len() > 32768 { fail .Size }
+priv fn catalog_entries(f:Frame,catalog:str,separation:f64) -> Vec<CatalogEntry> fails {Problem} {
+    if catalog.len()>32768 { fail .Size }
     let lines = catalog.lines()
     if lines.len() < 2 || lines.len() > 129 || lines[0].trim() != "id,ra,dec,known_mag" { fail .Format }
-    let entries: Vec<Source> = []
-    let offsets: Vec<f64> = []
+    let entries:Vec<CatalogEntry>=[]
     let ids = Set.new<str>()
-    let channel: u64 = if f.planes == 3 { 1 } else { 0 }
     for i in 1..lines.len() {
         let line = lines[i].trim()
         if line.is_empty() { continue }
@@ -60,15 +57,38 @@ pub fn catalog_photometry(f: Frame, catalog: str, radius: u64) -> str fails { Pr
         }
         let p = locate(f,number(fields[1].trim())?,number(fields[2].trim())?)?
         if p.x < 0.0 || p.y < 0.0 || p.x >= f.w.to_f64() || p.y >= f.h.to_f64() { fail .Size }
-        let m = measure(f,channel,(p.x+0.5).to_u64(),(p.y+0.5).to_u64(),radius)?
+        // A second name for the same centroid adds no independent support.
+        for other in entries {
+            let q=other.predicted
+            let dx=p.x-q.x
+            let dy=p.y-q.y
+            if dx*dx+dy*dy<separation*separation ||
+                ((p.x+0.5).to_u64()==(q.x+0.5).to_u64() && (p.y+0.5).to_u64()==(q.y+0.5).to_u64()) {
+                fail .CatalogOverlap(i)
+            }
+        }
         let known: Option<f64> = .None
         if fields[3].trim() != "?" {
             let mag = number(fields[3].trim())?
             if std.f64.abs(mag) > 100.0 { fail .Arguments }
-            offsets.push(mag-m.magnitude)
             known = .Some(mag)
         }
-        entries.push(Source { id, predicted:p, result:move m, known })
+        entries.push(CatalogEntry {id,predicted:p,known})
+    }
+    move entries
+}
+
+pub fn catalog_photometry(f: Frame, catalog: str, radius: u64) -> str fails { Problem } {
+    if radius == 0 || radius > 100 { fail .Size }
+    let entries=catalog_entries(f,catalog,0.5)?
+    let measurements:Vec<Measurement>=[]
+    let offsets:Vec<f64>=[]
+    let channel:u64=if f.planes==3 { 1 } else { 0 }
+    for entry in entries {
+        let p=entry.predicted
+        let m=measure(f,channel,(p.x+0.5).to_u64(),(p.y+0.5).to_u64(),radius)?
+        if entry.known is .Some(mag) { offsets.push(mag-m.magnitude) }
+        measurements.push(move m)
     }
     if offsets.is_empty() { fail .NoStars }
     let zero = median(mut offsets)
@@ -76,8 +96,9 @@ pub fn catalog_photometry(f: Frame, catalog: str, radius: u64) -> str fails { Pr
     for o in offsets { sum += (o-zero)*(o-zero) }
     let rms = std.f64.sqrt(sum/offsets.len().to_f64())
     let out = "id,x,y,centroid_x,centroid_y,flux,fwhm,mag,residual,zero_point,rms\n"
-    for entry in entries {
-        let m = entry.result
+    for i in 0..entries.len() {
+        let entry=entries[i]
+        let m=measurements[i]
         let p = entry.predicted
         let mag = m.magnitude+zero
         let residual = if entry.known is .Some(k) { "${k-mag}" } else { "" }

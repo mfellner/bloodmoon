@@ -59,7 +59,7 @@ test "A completed observation stage never replaces a changed source or late arri
             std.sys.Fs.write("/source.fz",[1,2,3])?
             let stamp=input_stamp(std.sys.Fs.stat("/source.fz")?)
             let p=PlaneJob {path:"/source.fz",dest:"/output.fit",stamp:.Some(stamp),code:"SCI",check:"FAILED"}
-            stage_plane(mut p,s.frame,{ => false })?
+            stage_plane(mut p,[s.frame.clone()],{ => false })?
             let temp=p.stage.path.clone()
             if trial==0 {
                 discard_plane(p)?
@@ -95,11 +95,11 @@ test "An interrupted write cleans its private FITS stage before the worker repli
         let s=review_fixture()
         let p=PlaneJob {dest:"/output.fit"}
         let count=std.sys.Fs.list("/")?.len()
-        assert (try stage_plane(mut p,s.frame,{ => true })) is .Err(.Read)
+        assert (try stage_plane(mut p,[s.frame.clone()],{ => true })) is .Err(.Read)
         assert !p.stage.path.is_empty() && !(std.sys.Fs.exists(p.stage.path)?)
         assert std.sys.Fs.list("/")?.len()==count
         s.frame.data[0]=std.f32.INFINITY
-        assert (try stage_plane(mut p,s.frame,{ => false })) is .Err(.NonFinite)
+        assert (try stage_plane(mut p,[s.frame.clone()],{ => false })) is .Err(.NonFinite)
         assert std.sys.Fs.list("/")?.len()==count
         assert !(std.sys.Fs.exists("/output.fit")?)
     }

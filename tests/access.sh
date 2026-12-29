@@ -12,4 +12,4 @@ cd "$scratch"
 blood pkg fetch
 blood build -o probe
 HOME="$scratch" ./probe
-echo "AppKit File menu extraction, names, selected workspace and frame, disabled navigation and history, lock, alignment selection, reports, edit, export presets and press passed at both sizes"
+echo "AppKit File menu extraction, observation report after keyboard scrolling, names, selected workspace and frame, disabled navigation and history, lock, alignment selection, reports, edit, export presets and press passed at both sizes"

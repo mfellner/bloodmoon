@@ -1,0 +1,112 @@
+namespace bloodmoon
+
+test "catalogues refuse a repeated star under a second name" {
+    let f=blank(48,48,1)
+    f.data[8*48+8]=100.0
+    f.data[8*48+18]=10.0
+    let _=solve_tan(mut f,[8.0,8.0,359.99,0.0,18.0,8.0,0.01,0.0,8.0,18.0,359.99,0.02])?
+    let rows="id,ra,dec,known_mag\nA,359.99,0,10\nB,0.01,0,?\n"
+    let _=catalog_photometry(f,rows,2)?
+    assert (try catalog_photometry(f,"${rows}C,359.99,0,9\n",2)) is .Err(_)
+    assert (try catalog_photometry(f,"${rows}D,0.010001,0,11\n",2)) is .Err(_)
+}
+
+test "Fractional pixels tile the entire aperture at every tested subpixel center" {
+    for r in [3.0f64,6.0,12.0,32.0] {
+        for t in [0.0f64,0.001,0.34,0.5,0.99999995] {
+            let a=0.0f64
+            for j in 0..68 {
+                for i in 0..68 {
+                    let x=i.to_f64()-33.0+t
+                    let y=j.to_f64()-32.5-0.1*t
+                    let w=sample_area(x,y,r)
+                    assert w>=0.0 && w<=1.0 && w==sample_area(-x,-y,r)
+                    a+=w
+                }
+            }
+            assert std.f64.abs(a-std.f64.PI*r*r)<0.0000001
+        }
+    }
+}
+
+test "Masked sky and saturated sky are excluded identically while a saturated core is refused" {
+    let n=37u64*37
+    let at=Point {x:18.0,y:18.0}
+    let p=StarPatch {left:0,top:0,side:37,data:Vec.filled<f32>(3*n,0.0)}
+    for i in 0..n {
+        let x=(i%37).to_f64()-at.x
+        let y=(i/37).to_f64()-at.y
+        p.data[i]=(20.0+200.0*std.f64.exp(-(x*x+y*y)/6.0)).to_f32()
+        p.data[2*n+i]=2.0
+    }
+    let peak=18u64*37+18
+    let ref=ring_stats(p,at,6.0,500.0,1)?
+    p.data[peak+13]=500.0
+    let a=ring_stats(p,at,6.0,500.0,1)?
+    p.data[peak+13]=20.0
+    p.data[n+peak+13]=8.0
+    let b=ring_stats(p,at,6.0,500.0,1)?
+    assert a.masked==1 && a.masked==b.masked
+    assert a.accepted+a.masked+a.rejected==ref.accepted+ref.rejected
+    assert a.level==b.level && a.variance==b.variance
+    let star=observation_aperture(p,at,6.0,500.0,1)?
+    assert star.flux>3000.0 && std.f64.abs(star.center.x-18.0)<0.0001
+    p.data[peak]=500.0
+    assert (try observation_aperture(p,at,6.0,500.0,1)) is .Err(.Photometry(1,.Saturated))
+}
+
+test "Measurement saves require two unchanged files and never replace the current edit" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let data=s.frame.data.clone()
+        s.page=2
+        s.tab=2
+        s.zoom=3.0
+        s.pan_x=0.25
+        s.tune.exposure=1.5
+        std.sys.Fs.write("/field.fits.fz",[1,2,3])?
+        std.sys.write_text("/stars.csv","stars")?
+        s.radius=2
+        perform(mut s,.ObserveCatalog)
+        assert s.status.contains("3–32") && !s.job.active
+        s.radius=6
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/field.fits.fz"]))
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.None)
+        perform(mut s,.ObserveCatalog)
+        assert ui.desktop.MemoryDesktopCtrl.save_calls().is_empty() && !s.job.active
+        for trial in 0..5 {
+            ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/field.fits.fz"]))
+            ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/stars.csv"]))
+            if trial==0 { ui.desktop.MemoryDesktopCtrl.push_save_reply(.None) }
+            else if trial==1 { ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/stars.csv")) }
+            else { ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/result.csv")) }
+            perform(mut s,.ObserveCatalog)
+            if trial<2 { assert !s.job.active; continue }
+            assert s.job.active && progress(s.job).contains("6 px")
+            if trial==2 {
+                let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+                assert s.status.contains("Cancel")
+            } else if trial==3 {
+                std.sys.write_text("/stars.csv","changed")?
+                tick_stack(mut s)
+                assert s.status.contains("changed")
+            } else {
+                tick_stack(mut s)
+                assert s.status.contains("observation")
+            }
+            assert !s.job.active && !(std.sys.Fs.exists("/result.csv")?)
+            assert s.frame.data==data && s.zoom==3.0 && s.pan_x==0.25 && s.tune.exposure==1.5
+        }
+        let first=ui.desktop.MemoryDesktopCtrl.save_calls()[0]
+        assert (first.default_name ?? "")=="field-photometry.csv"
+        assert std.sys.Fs.read("/field.fits.fz")?==[1,2,3]
+    }
+}
+
+test "Photometry reads units with slashes and rejects conflicting declarations" {
+    let c=sky_card("BUNIT","'electron / s' / detector")
+    assert observation_label([c.clone()],"BUNIT")?=="electron / s"
+    assert observation_label([c.clone()],"ERRTYPE")?==""
+    assert (try observation_label([c.clone(),c],"BUNIT")) is .Err(.ErrorPlane)
+    assert (try observation_label([sky_card("BUNIT","'ADU")],"BUNIT")) is .Err(.ErrorPlane)
+}

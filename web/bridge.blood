@@ -226,7 +226,7 @@ priv fn blind_web(data:[u8],lines:Vec<str>,mut out:[u8]) -> u32 fails {Problem} 
 priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 fails { Problem } {
     let lines = (std.text.from_utf8_slice(recipe) ?? { fail .Arguments }).lines()
     if lines.is_empty() || lines.len() > 68 { fail .Arguments }
-    if mode==11 || mode==12 { return observation_web(data,lines,mode,mut out)? }
+    if mode==11 || mode==12 || mode==13 { return observation_web(data,lines,mode,mut out)? }
     if mode==10 { return blind_web(data,lines,mut out)? }
     if mode==0 && lines[0]=="source-key" {
         let digest=source_digest(data)?
@@ -417,7 +417,15 @@ priv fn web_error(err:Problem) -> str {
 fn bm_run(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 {
     run_job(data,recipe,mode,quality,mut out) catch {
         e => {
-            let message = if (mode==11 || mode==12) && e!=.ChangedInput {
+            let message = if mode==13 {
+                match e {
+                    .Arguments=>"Use an aperture radius of 3–32 whole pixels."
+                    .Format | .Header=>"Check the star list and the observation’s sky coordinates."
+                    .Size=>"Check star positions, list length and observation size."
+                    .ChangedInput=>"Observation changed. Choose the file again."
+                    _=>web_error(e)
+                }
+            } else if (mode==11 || mode==12) && e!=.ChangedInput {
                 if e==.Size { "Extract up to 16,777,216 pixels. Try a smaller observation." }
                 else { "Use a complete Rice FITS observation with SCI, CAT, BPM and ERR in order." }
             } else if mode==10 && e==.NoStars { "No unique sky match. Try a wider field or a denser index." }

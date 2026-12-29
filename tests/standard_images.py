@@ -5,7 +5,6 @@ minimal primary header. No sliced output counts as opening an original.
 """
 import argparse
 import io
-import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,7 +12,7 @@ import tempfile
 import numpy as np
 from astropy.io import fits
 
-from standards import selection,sha,TRACK
+from standards import selection,sha,checked_receipts
 
 
 def images(raw,entry,issues):
@@ -101,10 +100,10 @@ def main():
     arg.add_argument('raw',type=Path)
     arg.add_argument('--split',choices=['development','validation'],default='development')
     arg.add_argument('--slices',action='store_true')
+    arg.add_argument('--receipts',type=Path)
     a=arg.parse_args()
     cli=a.cli.resolve()
-    rows=json.loads((TRACK/f'standards-{a.split}.json').read_bytes())
-    receipts={r['id']:r for r in rows}
+    receipts=checked_receipts(a.raw,a.split,a.receipts)
     issues=[]
     with tempfile.TemporaryDirectory() as work:
         for field in selection(a.split).values():

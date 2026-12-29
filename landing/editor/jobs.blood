@@ -42,8 +42,8 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
         let m=files[0].meta
         let planes=if files[0].bayer && s.align!="off" { 3.0 } else { m[2] }
         if mode==8 { 8192+files.len()*512 } else { (m[0]*m[1]*planes).to_u64()*4+8*1024*1024 }
-    } else if mode == 8 { 8192+files.len()*512 } else if mode == 0 || mode == 6 || mode == 9 || mode==10 || mode==11 { 0 } else if mode==12 { 4*pixels+1048576 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
-    s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog" || key=="blind" || key=="planeCheck" || key=="planeSave")
+    } else if mode == 8 { 8192+files.len()*512 } else if mode == 0 || mode == 6 || mode == 9 || mode==10 || mode==11 { 0 } else if mode==13 { 131072 } else if mode==12 { 4*pixels+1048576 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
+    s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog" || key=="blind" || key=="planeCheck" || key=="planeSave" || key=="observed")
     s.status(message)
     s.flag("cancel","hidden",false)
     let symbol=if ranges { "bm_ranges" } else { "bm_run" }
@@ -259,6 +259,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.status(if key == "catalog" { "Check TAN coordinates, CSV format, reference magnitudes and aperture edges." } else { error.clone() },true)
         return
     }
+    if key=="observed" { s.deliver_catalog(header); return }
     if key=="planeCheck" { s.accept_observation(header); return }
     if key=="planeSave" { s.deliver_plane(header); return }
     if key=="blind" {

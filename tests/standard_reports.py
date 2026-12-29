@@ -6,7 +6,6 @@ A diagnostic pass never replaces a failed original.
 """
 import argparse
 import csv
-import json
 from pathlib import Path
 import re
 import subprocess
@@ -18,12 +17,14 @@ from astropy.io import fits
 from astropy.wcs import WCS,FITSFixedWarning
 import numpy as np
 
-from standards import catalog,selection,sha,TRACK,write
+from standards import catalog,selection,sha,write,checked_receipts
 
 
-def run(cli,source,table,csv_path,radius):
+def run(cli,source,table,csv_path,radius,observed=False):
     start=time.monotonic()
-    p=subprocess.run(['/usr/bin/time','-lp',cli,'catalog',source,table,str(radius)],
+    cmd=['/usr/bin/time','-lp',cli,'catalog',source,table,str(radius)]
+    if observed:cmd.append('--observation')
+    p=subprocess.run(cmd,
                      cwd=csv_path.parent,timeout=120,capture_output=True)
     wall=time.monotonic()-start
     peak=int(re.search(rb'(\d+)\s+maximum resident',p.stderr)[1])
@@ -34,7 +35,15 @@ def run(cli,source,table,csv_path,radius):
         return record,[]
     with csv_path.open('xb') as f:f.write(p.stdout)
     record['sha256']=sha(csv_path)
-    return record,list(csv.DictReader(p.stdout.decode().splitlines()))
+    rows=list(csv.DictReader(p.stdout.decode().splitlines()))
+    if observed:
+        assert rows
+        states=[rows[0]['check_'+s] for s in ('sci','bpm','err')]
+        assert all([row['check_'+s] for s in ('sci','bpm','err')]==states for row in rows)
+        assert any(s!='PASS' for s in states)==(b'Warning' in p.stderr)
+        assert (int(rows[0]['excluded'])>0)==(b'outlier' in p.stderr)
+        record['checks']=states
+    return record,rows
 
 
 def summary(d,color,pix,uncertainty):
@@ -73,7 +82,7 @@ def oracle(f,pts,stars,r):
     return out
 
 
-def evaluate(cli,raw,record,stars,field,band,out,baseline,radius):
+def evaluate(cli,raw,record,stars,field,band,out,baseline,radius,observed):
     assert sha(raw)==record['sha256']
     label=f'{field}-{band}'
     table=out/(label+'.csv')
@@ -82,8 +91,12 @@ def evaluate(cli,raw,record,stars,field,band,out,baseline,radius):
         for s in stars:
             mag='?' if s['check'] else str(s[band])
             file.write(f"S{s['id']},{s['ra']},{s['dec']},{mag}\n")
-    attempt,rows=run(cli,raw,table,out/(label+'-original.csv'),radius)
+    attempt,rows=run(cli,raw,table,out/(label+'-original.csv'),radius,observed)
     result=dict(original=attempt)
+    if observed and not rows:
+        # Keep a refused field in the denominator even if it has no usable WCS.
+        assert sha(raw)==record['sha256']
+        return result,None,None
     with fits.open(raw) as f:
         h=f['SCI'].header
         assert h['OBJECT']==field and h['FILTER']==band and h['WCSERR']==0
@@ -108,6 +121,17 @@ def evaluate(cli,raw,record,stars,field,band,out,baseline,radius):
     flux=np.array([r['flux'] for r in ref])
     if not rows:return result,None,pts[checks]
     assert [r['id'] for r in rows]==['S'+str(s['id']) for s in stars]
+    if observed:
+        from observed import verify
+        verified=verify(raw,table,rows,radius)
+        assert len(verified)==len(stars)
+        result['observation']=dict(
+            used=int(rows[0]['used']),outliers=[r['id'] for r in rows if r['role']=='outlier'],
+            zero=float(rows[0]['zero_point']),zero_error=float(rows[0]['zero_error']),rms=float(rows[0]['rms']),
+            sky_excluded=sum(int(r['masked'])+int(r['rejected']) for r in rows),
+            errors=[float(r['mag_error']) for r in rows if r['role']=='target'])
+        assert all((r['role']=='target')==s['check'] for r,s in zip(rows,stars,strict=True))
+        print(label,'quadrature and noise matched',len(rows),'stars, used',rows[0]['used'],'excluded',rows[0]['excluded'])
     if baseline:
         np.testing.assert_allclose(np.array([[float(r['x']),float(r['y'])] for r in rows]),pts,rtol=0,atol=1e-6)
         np.testing.assert_allclose([float(r['flux']) for r in rows],flux,rtol=1e-11,atol=1e-7)
@@ -124,15 +148,21 @@ def main():
     arg=argparse.ArgumentParser(description=__doc__)
     for name in ['cli','raw','output']:arg.add_argument(name,type=Path)
     arg.add_argument('--split',choices=['development','validation'],default='development')
-    arg.add_argument('--baseline',action='store_true')
+    mode=arg.add_mutually_exclusive_group()
+    mode.add_argument('--baseline',action='store_true')
+    mode.add_argument('--observation',action='store_true')
+    arg.add_argument('--receipts',type=Path)
+    arg.add_argument('--radius',type=int,choices=(6,8))
     a=arg.parse_args()
+    radius=a.radius or (6 if a.observation else 8)
+    if a.split=='validation' and (not a.observation or radius!=6):arg.error('Validation is frozen at observation radius 6')
+    if a.baseline and radius!=8:arg.error('Baseline is frozen at radius 8')
     cli,raw,out=a.cli.resolve(),a.raw.resolve(),a.output.resolve()
     out.mkdir()
     fields=selection(a.split)
     stars=catalog(raw,False,fields)
-    rows=json.loads((TRACK/f'standards-{a.split}.json').read_bytes())
-    receipts={r['id']:r for r in rows}
-    data=dict(cli=sha(cli),baseline=a.baseline,split=a.split,fields={})
+    receipts=checked_receipts(raw,a.split,a.receipts)
+    data=dict(cli=sha(cli),baseline=a.baseline,split=a.split,fields={},radius=radius,observation=a.observation)
     failed=[]
     for key,info in fields.items():
         band_results={}
@@ -141,10 +171,12 @@ def main():
         blind=[s for s in stars[key] if s['check']]
         color=np.array([s['B']-s['V'] for s in blind])
         sigma={band:np.array([s['e_'+band] for s in blind]) for band in 'BV'}
+        assert len(blind)>=3 and np.isfinite(color).all()
+        assert all(np.isfinite(s).all() and (s>=0).all() for s in sigma.values())
         for row in info['frames']:
             band=row['FILTER']
             record=receipts.pop(row['id'])
-            report,delta,pts=evaluate(cli,raw/row['filename'],record,stars[key],key,band,out,a.baseline,8)
+            report,delta,pts=evaluate(cli,raw/row['filename'],record,stars[key],key,band,out,a.baseline,radius,a.observation)
             band_results[band]=report
             coords[band]=pts
             if report['original']['exit']:failed.append((key,band,'original'))
@@ -170,6 +202,10 @@ def main():
     assert not receipts and sha(cli)==data['cli']
     data['failures']=failed
     write(out,'results',data)
+    # Omit coordinates, catalogue values and per-aperture detector stamps.
+    for field in data['fields'].values():
+        for band in field.values():band.pop('apertures',None)
+    write(out,'metrics',data)
     assert not failed,failed
 
 

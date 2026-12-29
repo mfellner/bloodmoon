@@ -38,6 +38,9 @@ priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.display.pending { return j.display.label.clone() }
     if j.mode=="plane" {
+        if !j.plane.list.is_empty() {
+            return if j.plane.report.is_none() { "Measuring stars · ${j.plane.radius} px" } else { "Preparing photometry CSV" }
+        }
         return if j.frames.is_empty() { "Reading ${j.plane.code} from observation" } else { "Preparing ${j.plane.code} FITS" }
     }
     if j.mode=="blind" { return blind_progress(j.blind) }
@@ -221,7 +224,7 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, s
 }
 
 priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
-    if j.mode=="plane" { s.job=StackJob {}; plane_notice(mut s,plane_problem(err)); return }
+    if j.mode=="plane" { s.job=StackJob {}; plane_notice(mut s,if j.plane.list.is_empty() { plane_problem(err) } else { observed_problem(err) }); return }
     if j.mode=="blind" { s.job=StackJob {}; blind_failed(mut s,err); return }
     if err is .Grouping(problem) {
         if problem.index<j.order.len() && j.order[problem.index]<s.review.rows.len() {
@@ -345,7 +348,7 @@ priv fn combined_pixels(d:DiskStack,lights:u64) -> u64 {
 // Fraction within the named phase, never an estimated time remaining.
 priv fn phase_fraction(j: StackJob) -> f32 {
     if j.display.pending { return j.display.amount }
-    if j.mode=="plane" { return if j.frames.is_empty() { 0.0 } else { 0.5 } }
+    if j.mode=="plane" { return if j.frames.is_empty() && j.plane.report.is_none() { 0.0 } else { 0.5 } }
     if j.mode=="blind" { return blind_amount(j.blind) }
     if j.session.op!=0 { return session_progress(j) }
     if !j.report.target.path.is_empty() { return report_progress(j) }

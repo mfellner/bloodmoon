@@ -1,0 +1,212 @@
+namespace bloodmoon
+
+// Decode only the rows containing selected stars. All three tables and
+// their checksums have already been checked against the same source bytes.
+priv fn observation_patches(bytes:[u8],obs:Observation,entries:[CatalogEntry],radius:u64,
+    stopped:() -> bool) -> Vec<StarPatch> fails {Problem} {
+    let edge=radius*3
+    let side=2*edge+1
+    let patches:Vec<StarPatch>=[]
+    let w=obs.planes[0].w
+    let h=obs.planes[0].h
+    for i in 0..entries.len() {
+        let p=entries[i].predicted
+        let x=(p.x+0.5).to_u64()
+        let y=(p.y+0.5).to_u64()
+        if x<edge || y<edge || x+edge>=w || y+edge>=h { fail .Photometry(i+1,.Edge) }
+        patches.push(StarPatch {left:x-edge,top:y-edge,side,data:Vec.filled<f32>(3*side*side,0.0)})
+    }
+    let stride=std.num.max(1u64,std.num.min(64u64,131072/w))
+    let j=0u64
+    while j<h {
+        if stopped() { fail .Read }
+        let end=std.num.min(j+stride,h)
+        let active:Vec<u64>=[]
+        for i in 0..patches.len() {
+            if patches[i].top<end && patches[i].top+side>j { active.push(i) }
+        }
+        if !active.is_empty() {
+            for band in 0..3 {
+                let pixels=fits_range(bytes,obs.planes[band],j*w,(end-j)*w)?
+                for i in active {
+                    let top=patches[i].top
+                    let left=patches[i].left
+                    for y in std.num.max(top,j)..std.num.min(top+side,end) {
+                        let src=(y-j)*w+left
+                        let dst=(band*side+y-top)*side
+                        for x in 0..side { patches[i].data[dst+x]=pixels[src+x] }
+                    }
+                }
+            }
+        }
+        j=end
+    }
+    move patches
+}
+
+priv struct Comparison {
+    zero:f64
+    rms:f64
+    error:f64
+    used:u64
+    excluded:u64
+    outliers:Vec<bool>
+}
+
+// The 0.02 mag term caps the influence of a formally bright reference.
+// It is a weighting assumption, not a measured error of the catalogue.
+priv fn compare_stars(entries:[CatalogEntry],stars:[ObservedStar]) -> Comparison fails {Problem} {
+    let offset:Vec<f64>=[]
+    let pos:Vec<u64>=[]
+    let variance:Vec<f64>=[]
+    for i in 0..entries.len() {
+        if entries[i].known is .Some(mag) {
+            offset.push(mag-stars[i].inst)
+            variance.push(stars[i].sigma*stars[i].sigma+0.0004)
+            pos.push(i)
+        }
+    }
+    if offset.len()<3 { fail .ComparisonSet }
+    let sorted=offset.clone()
+    let z=median(mut sorted)
+    let weight=Vec.filled<f64>(offset.len(),0.0)
+    for _ in 0..8 {
+        let num=0.0f64
+        let den=0.0f64
+        for i in 0..offset.len() {
+            let t=std.f64.abs(offset[i]-z)/(2.0*std.f64.sqrt(variance[i]))
+            weight[i]=1.0/(variance[i]*std.num.max(1.0,t))
+            num+=weight[i]*offset[i]
+            den+=weight[i]
+        }
+        z=num/den
+    }
+    let outliers=Vec.filled<bool>(entries.len(),false)
+    let count=0u64
+    let sw=0.0f64
+    let swv=0.0f64
+    let swx=0.0f64
+    for i in 0..offset.len() {
+        if std.f64.abs(offset[i]-z)>4.0*std.f64.sqrt(variance[i]) {
+            outliers[pos[i]]=true
+            continue
+        }
+        count+=1
+        sw+=weight[i]
+        swv+=weight[i]*weight[i]*variance[i]
+        swx+=weight[i]*offset[i]
+    }
+    if count<3 || 2*count<=offset.len() { fail .ComparisonSet }
+    let zero=swx/sw
+    let sum=0.0f64
+    for i in 0..offset.len() {
+        if !outliers[pos[i]] { sum+=(offset[i]-zero)*(offset[i]-zero) }
+    }
+    Comparison {zero,rms:std.f64.sqrt(sum/count.to_f64()),error:std.f64.sqrt(swv)/sw,
+        used:count,excluded:offset.len()-count,outliers:move outliers}
+}
+
+// CSV output contains only validated identifiers, numeric fields and
+// fixed terms. Never copy a free-text FITS value to a spreadsheet cell.
+priv struct ObservedReport {
+    text:str
+    warning:bool
+    used:u64
+    rms:f64
+    excluded:u64
+}
+
+// Preserve relative precision in reports even when calibrated samples
+// are fractions of a unit rather than raw detector counts.
+priv fn report_number(v:f64) -> str {
+    let a=std.f64.abs(v)
+    if a>0.0 && (a<0.1 || a>1000000000000.0) { return std.text.fmt_f64_sci(v,8) }
+    std.text.fmt_f64_fixed(v,7)
+}
+
+priv fn observation_csv(entries:[CatalogEntry],stars:[ObservedStar],model:Comparison,checks:[str],
+    radius:u64) -> ObservedReport {
+    let text="id,x,y,centroid_x,centroid_y,flux,fwhm,mag,residual,zero_point,rms,radius,sky,sky_pixels,masked,rejected,flux_error,snr,mag_error,zero_error,used,excluded,role,check_sci,check_bpm,check_err\n"
+    for i in 0..entries.len() {
+        let s=stars[i]
+        let t=entries[i]
+        let mag=s.inst+model.zero
+        let role=if t.known.is_none() { "target" } else if model.outliers[i] { "outlier" } else { "reference" }
+        let residual=if t.known is .Some(k) { std.text.fmt_f64_fixed(k-mag,7) } else { "" }
+        text.push(t.id)
+        for value in [t.predicted.x,t.predicted.y,s.center.x,s.center.y] {
+            text.push(",${std.text.fmt_f64_fixed(value,7)}")
+        }
+        text.push(",${report_number(s.flux)},${std.text.fmt_f64_fixed(s.width,7)},${std.text.fmt_f64_fixed(mag,7)}")
+        text.push(",$residual,${std.text.fmt_f64_fixed(model.zero,7)},${std.text.fmt_f64_fixed(model.rms,7)},$radius")
+        text.push(",${report_number(s.ring.level)},${s.ring.accepted},${s.ring.masked},${s.ring.rejected}")
+        for value in [s.error,s.flux/s.error,s.sigma,model.error] { text.push(",${report_number(value)}") }
+        text.push(",${model.used},${model.excluded},$role,${checks[0]},${checks[1]},${checks[2]}\n")
+    }
+    let warning=checks[0]!="PASS" || checks[1]!="PASS" || checks[2]!="PASS"
+    ObservedReport {text:move text,warning,used:model.used,rms:model.rms,excluded:model.excluded}
+}
+
+// A slash inside a quoted unit belongs to the unit, not the comment.
+// Require simple FITS strings here. A missing label uses the documented
+// SCI / ERR convention. Conflicting or ambiguous declarations are unsafe.
+priv fn observation_label(cards:[str],name:str) -> str fails {Problem} {
+    let found=false
+    let value=""
+    for c in cards {
+        if c[0..8].clone().trim()!=name { continue }
+        if found || c[8..10].clone()!="= " { fail .ErrorPlane }
+        found=true
+        let fields=c[10..80].clone().trim().split("'")
+        if fields.len()<3 || !fields[0].is_empty() { fail .ErrorPlane }
+        let tail=fields[2].trim()
+        if (!tail.is_empty() && !tail.starts_with("/")) || (tail.is_empty() && fields.len()!=3) { fail .ErrorPlane }
+        value=fields[1].trim().clone()
+    }
+    move value
+}
+
+priv fn observation_report(bytes:[u8],obs:Observation,catalog:str,radius:u64,stopped:() -> bool) -> ObservedReport fails {Problem} {
+    if radius<3 || radius>32 { fail .Arguments }
+    let a=obs.planes[0]
+    let f=Frame {w:a.w,h:a.h,data:[],cards:a.cards.clone()}
+    let seen=Set.new<str>()
+    for card in a.cards {
+        let key=card[0..8].clone().trim()
+        if key=="SATURATE" || key=="MAXLIN" || sky_keyword(key) {
+            if card[8..10].clone()!="= " || !seen.insert(key.clone()) { fail .Observation }
+        }
+    }
+    let units=observation_label(a.cards,"BUNIT")?
+    let errors=observation_label(obs.planes[2].cards,"BUNIT")?
+    if !errors.is_empty() && errors!=units { fail .ErrorPlane }
+    let kind=std.text.lower(observation_label(obs.planes[2].cards,"ERRTYPE")?)
+    if !kind.is_empty() && kind!="sigma" && kind!="stddev" && kind!="standard deviation" { fail .ErrorPlane }
+    let limit=wcs_num(f,"SATURATE") ?? { fail .Observation }
+    if wcs_card(f,"MAXLIN").is_some() { limit=std.num.min(limit,wcs_num(f,"MAXLIN")?) }
+    if limit<=0.0 || (wcs_card(f,"WCSERR").is_some() && wcs_num(f,"WCSERR")?!=0.0) { fail .Observation }
+    let r=radius.to_f64()
+    let entries=catalog_entries(f,catalog,2.0*r)?
+    let references=0u64
+    for t in entries { if t.known.is_some() { references+=1 } }
+    if references<3 { fail .ComparisonSet }
+    let checks:Vec<str>=[]
+    for hdr in obs.headers {
+        if stopped() { fail .Read }
+        checks.push(plane_check(bytes,hdr))
+    }
+    let patches=observation_patches(bytes,obs,entries,radius,stopped)?
+    let stars:Vec<ObservedStar>=[]
+    for i in 0..entries.len() {
+        if stopped() { fail .Read }
+        let star=observation_aperture(patches[i],entries[i].predicted,r,limit,i+1)?
+        for other in stars {
+            let dx=star.center.x-other.center.x
+            let dy=star.center.y-other.center.y
+            if dx*dx+dy*dy<4.0*r*r { fail .CatalogOverlap(i+1) }
+        }
+        stars.push(move star)
+    }
+    let model=compare_stars(entries,stars)?
+    observation_csv(entries,stars,model,checks,radius)
+}

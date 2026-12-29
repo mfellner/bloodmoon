@@ -31,6 +31,8 @@ bloodmoon sky-index STARS.csv OUTPUT.bmsky    id,ra,dec,mag with angles in degre
 bloodmoon blind IMAGE INDEX.bmsky OUTPUT.fit
 bloodmoon fitsip IMAGE TIES.csv OUTPUT.fit    16–64 x,y,ra,dec rows including check stars
 bloodmoon catalog IMAGE STARS.csv RADIUS
+bloodmoon catalog OBSERVATION.fits.fz STARS.csv RADIUS --observation
+    Measure SCI with BPM and ERR, radius 3–32 px, at least three comparison stars.
 bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
 bloodmoon migrate RECIPE.ssf
 bloodmoon process INPUT OUTPUT [OPERATIONS...]
@@ -460,9 +462,15 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             save(a[4],f,replace)?
         }
         "catalog" => {
-            if n != 4 { fail .Arguments }
-            let data = std.sys.Fs.read_text(a[2]) ?? { fail .Read }
-            print_line(catalog_photometry(load(a[1])?,data,positive(a[3])?)?.trim())?
+            if force || (n!=4 && !(n==5 && a[4]=="--observation")) { fail .Arguments }
+            let data=local_catalog(a[2])?
+            let radius=positive(a[3])?
+            if n==5 {
+                let report=observed_file(a[1],data,radius,{ => false })?
+                if report.warning { std.sys.Stdio.eprintln("Warning · input checksums missing or failed. Verify the original.") }
+                if report.excluded!=0 { std.sys.Stdio.eprintln("Comparison stars excluded as outliers · ${report.excluded}. Review the report.") }
+                print_line(report.text.trim())?
+            } else { print_line(catalog_photometry(load(a[1])?,data,radius)?.trim())? }
         }
         "sky" => {
             if n != 4 { fail .Arguments }

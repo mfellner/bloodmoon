@@ -191,6 +191,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if kind == "click" && id == "mapButton" { s.cmd(["click","mapFile"]) }
     else if kind == "click" && id == "sipButton" { s.cmd(["click","sipFile"]) }
     else if kind=="click" && id=="planePick" { s.cmd(["click","planeFile"]) }
+    else if kind=="click" && id=="observedPick" { s.pick_observed(field(e,4)) }
     else if kind=="click" && id=="planeSave" { s.save_plane() }
     else if kind=="click" && id=="planeForget" { s.forget_observation() }
     else if kind=="change" && id=="planeChoice" { s.select_plane(val) }

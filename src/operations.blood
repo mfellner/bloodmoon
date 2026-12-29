@@ -2,6 +2,22 @@ namespace bloodmoon
 
 pub fn explain(e: Problem) -> str {
     match e {
+        .CatalogOverlap(i) => "Catalog row $i · choose a separate star for every position."
+        .ComparisonSet => "Use at least three consistent, independent comparison stars."
+        .Observation => "Use a solved SCI, CAT, BPM, ERR observation with valid detector limits."
+        .ErrorPlane => "ERR must give one-sigma errors in the same units as SCI."
+        .Photometry(i,issue) => {
+            let hint=match issue {
+                .Edge=>"Keep the entire sky ring inside the image."
+                .Sky=>"Too little clear sky. Check the ring or use another star."
+                .Saturated=>"Aperture outside the linear range. Use a shorter exposure."
+                .Masked=>"Flagged pixel in aperture. Check the mask."
+                .Error=>"Invalid uncertainty in aperture. Check ERR."
+                .Signal=>"Weak or missing star. Check position and signal."
+                .Shift=>"Center moved too far. Check the sky solution."
+            }
+            "Catalog star $i · $hint"
+        }
         .Read => "Could not read the input file."
         .Write => "Cannot write the file. Check free space and folder access."
         .Header => "Malformed FITS header."

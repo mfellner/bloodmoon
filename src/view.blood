@@ -263,6 +263,8 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
             }
         }
     }
+    command(mut v,"observed","Measure FITS observation…",.ObserveCatalog,220.0)
+    label(mut v,"observedHint","Separate file · SCI, BPM, ERR and star list",11.0,MUTED,ui.FACE_MEDIUM)
     if s.target is .Some(p) {
         reading(mut v,"Peak pixel","${p.x}, ${p.y}")
         reading(mut v,"Peak",std.text.fmt_f32_fixed(p.peak,4))

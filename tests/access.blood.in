@@ -142,6 +142,33 @@ priv fn bridge(width:f32,height:f32) -> u8 needs {AppKit,Probe,std.mem.Arena} {
         if i==2 && (s.output.source!=2 || s.output.format!=4) { return 48 }
         if i==3 && (s.tab!=0 || s.at!=1) { return 49 }
     }
+    let _=scene.step_with(s,mut sh,ui.OutlineText {advance:7.0},draw)
+    let _=scene.a11y.pack_update(mut nodes,mut removed,mut bytes)
+    if !Probe.update(host,nodes,removed,bytes,0,false) { return 60 }
+    let measure=element(Probe.children(host),ns("Measure")) ?? { return 61 }
+    if !Probe.press(measure) { return 62 }
+    scene.input_with(mut s,.Activate {id:ui.Id {bits:AppKit.tag(sink)}},draw,change)
+    if s.tab!=2 || s.at!=1 { return 63 }
+    let area=ui.key("root").child("workspace").child("inspector").child("settings2")
+    let shown=false
+    for _ in 0..4 {
+        let _=scene.step_with(s,mut sh,ui.OutlineText {advance:7.0},draw)
+        let .Some(bounds)=scene.rect_of(area) else { return 64 }
+        let .Some(button)=scene.rect_of(area.child("observed")) else { return 65 }
+        if button.y>=bounds.y && button.y+button.h<=bounds.y+bounds.h &&
+            button.x>=bounds.x && button.x+button.w<=bounds.x+bounds.w { shown=true; break }
+        scene.input_with(mut s,.Key {key:.PageDown},draw,change)
+        scroll_inspector(mut s,mut scene)
+    }
+    if !shown { return 66 }
+    let _=scene.a11y.pack_update(mut nodes,mut removed,mut bytes)
+    if !Probe.update(host,nodes,removed,bytes,0,false) { return 67 }
+    let observer=element(Probe.children(host),ns("Measure FITS observation…")) ?? { return 68 }
+    if !AppKit.equal(Probe.role(observer),ns("AXButton")) || !Probe.enabled(observer) { return 69 }
+    AppKit.set_tag(sink,0)
+    if !Probe.press(observer) { return 70 }
+    scene.input_with(mut s,.Activate {id:ui.Id {bits:AppKit.tag(sink)}},draw,change)
+    if !(s.pending is .ObserveCatalog) || s.tab!=2 || s.at!=1 { return 71 }
     0
 }
 

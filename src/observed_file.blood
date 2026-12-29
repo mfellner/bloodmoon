@@ -1,0 +1,59 @@
+namespace bloodmoon
+
+priv fn observed_file(path:str,catalog:str,radius:u64,stopped:() -> bool) -> ObservedReport needs {std.sys.Fs} fails {Problem} {
+    let stat=input_stat(path) ?? { fail .Read }
+    if stat.len>268435456 { fail .Size }
+    let bytes=std.sys.Fs.read(path) ?? { fail .Read }
+    if stopped() { fail .Read }
+    if bytes.len()!=stat.len { fail .ChangedInput }
+    let obs=observation_layout(bytes,67000000) ?? { fail .Observation }
+    let report=observation_report(bytes,obs,catalog,radius,stopped)?
+    if (input_stat(path) ?? { fail .ChangedInput })!=stat { fail .ChangedInput }
+    move report
+}
+
+priv fn local_catalog(path:str) -> str needs {std.sys.Fs} fails {Problem} {
+    let stat=input_stat(path) ?? { fail .Read }
+    if stat.len>32768 { fail .Size }
+    let data=std.sys.Fs.read_text(path) ?? { fail .Read }
+    if (input_stat(path) ?? { fail .ChangedInput })!=stat || data.len()!=stat.len { fail .ChangedInput }
+    move data
+}
+
+priv fn begin_observed(mut s:Studio,path:str,stamp:InputStamp,list:str,table_stamp:InputStamp,dest:str)
+    needs {std.sys.Fs} fails {Problem} {
+    if s.radius<3 || s.radius>32 { fail .Arguments }
+    if std.text.lower(std.path.extension(dest) ?? "")!="csv" { fail .Format }
+    if path==dest || list==dest || source_path(s,dest) || sidecar_stamp(dest)?.is_some() { fail .Exists }
+    let job=PlaneJob {path:path.clone(),stamp:.Some(stamp),dest:dest.clone(),list:list.clone(),
+        table_stamp:.Some(table_stamp),radius:s.radius}
+    s.job=StackJob {active:true,mode:"plane",plane:move job}
+}
+
+priv fn observation_dialog(mut s:Studio) needs {std.sys.Fs,ui.desktop.Host} fails {Problem} {
+    if s.radius<3 || s.radius>32 { fail .Arguments }
+    let files=ui.desktop.open_files(ui.desktop.OpenFileOptions {title:.Some("Choose a solved SCI, BPM and ERR observation")}) ?? { fail .Read }
+    let .Some(paths)=files else { return }
+    if paths.is_empty() { return }
+    let stat=input_stat(paths[0]) ?? { fail .Read }
+    if stat.len>268435456 { fail .Size }
+    let chosen=ui.desktop.open_files(ui.desktop.OpenFileOptions {title:.Some("Star list · id,ra,dec,known_mag")}) ?? { fail .Read }
+    let .Some(tables)=chosen else { return }
+    if tables.is_empty() { return }
+    let table=input_stat(tables[0]) ?? { fail .Read }
+    if table.len>32768 { fail .Size }
+    let save=ui.desktop.save_file(ui.desktop.SaveFileOptions {title:.Some("Save photometry · ${s.radius} px aperture radius"),
+        default_name:.Some("${stem(paths[0])}-photometry.csv"),allowed_extensions:["csv"]}) ?? { fail .Write }
+    let .Some(dest)=save else { return }
+    begin_observed(mut s,paths[0],input_stamp(stat),tables[0],input_stamp(table),dest)?
+}
+
+priv fn observed_problem(e:Problem) -> str {
+    match e {
+        .Arguments=>"Use a radius of 3–32 whole pixels in Measure."
+        .Format | .Header=>"Check sky coordinates, star list and CSV extension."
+        .Size=>"Check star positions, list length and observation size."
+        .ChangedInput=>"Observation or star list changed. Choose both again."
+        _=>explain(e)
+    }
+}

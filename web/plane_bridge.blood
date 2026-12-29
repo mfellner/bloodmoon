@@ -3,9 +3,10 @@ namespace bloodmoon
 // Analyze a separate observation, without decoding it into the editor.
 // Recheck the whole source before preparing the selected FITS download.
 priv fn observation_web(data:[u8],lines:Vec<str>,mode:u32,mut out:[u8]) -> u32 fails {Problem} {
-    if data.len()<4 || std.bytes.load_u32_le(data,0).to_u64()!=data.len()-4 { fail .Arguments }
-    if data.len()>160*1024*1024 { fail .Size }
-    let bytes=data[4..data.len()]
+    if data.len()<4 || data.len()>160*1024*1024 { fail .Size }
+    let split=4+std.bytes.load_u32_le(data,0).to_u64()
+    if split>data.len() || (mode!=13 && split!=data.len()) { fail .Arguments }
+    let bytes=data[4..split]
     let obs=observation_layout(bytes,16777216)?
     let digest=std.enc.hex_32(std.hash.blake3(bytes))
     if mode==11 {
@@ -17,6 +18,16 @@ priv fn observation_web(data:[u8],lines:Vec<str>,mode:u32,mut out:[u8]) -> u32 f
         return 1
     }
     if lines.len()!=2 || digest!=lines[1] { fail .ChangedInput }
+    if mode==13 {
+        if split+4>data.len() { fail .Format }
+        let length=std.bytes.load_u32_le(data,split).to_u64()
+        if length>32768 || length+split+4!=data.len() { fail .Format }
+        let table=std.text.from_utf8_slice(data[split+4..data.len()]) ?? { fail .Format }
+        let report=observation_report(bytes,obs,table,positive(lines[0])?,{ => false })?
+        let summary="${report.used},${report.excluded},${std.text.fmt_f64_fixed(report.rms,3)}"
+        let _=put(std.bytes.of_str(summary),mut out,0)?
+        return put(std.bytes.of_str(report.text),mut out,HEADER)?
+    }
     let index=plane_index(lines[0])?
     let (frame,status)=extract_plane(bytes,obs,index,{ => false })?
     let _=put(std.bytes.of_str(status),mut out,0)?

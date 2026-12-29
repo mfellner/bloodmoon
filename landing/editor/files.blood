@@ -88,6 +88,13 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         let f = File { id:e[i].clone(),name:e[i+1].clone(),size:std.num.parse_u64(e[i+2]) ?? 0,modified:e[i+3].clone() }
         i += 4
         if rejected { s.cmd(["release",f.id.clone()]); continue }
+        if e[1]=="observedFile" {
+            if s.reviewing || many || f.size>32768 || s.planes.file.id.is_empty() {
+                s.status("Choose one star list up to 32 KiB for this observation.",true)
+            } else { s.measure_observation(f) }
+            s.cmd(["release",f.id.clone()])
+            continue
+        }
         if e[1]=="planeFile" {
             if s.reviewing || many || !s.planes.pending.id.is_empty() {
                 s.cmd(["release",f.id.clone()])
@@ -140,7 +147,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             }
         } else { s.offer(f,sample) }
     }
-    if (many || e[1] == "folder") && !rejected && e[1]!="blindFile" && e[1]!="planeFile" {
+    if (many || e[1] == "folder") && !rejected && e[1]!="blindFile" && e[1]!="planeFile" && e[1]!="observedFile" {
         if !first.is_empty() { s.selected = first.clone() }
         s.review()
         if skipped > 0 { s.status("Skipped $skipped unsupported, duplicate or excess files. Limit 512.") }

@@ -329,6 +329,28 @@ Comparison2,10.05,5.01,11.02
 
 Identifiers start with an ASCII letter or digit and may also contain spaces, dots, underscores or hyphens. The reader requires at least one standard and complete apertures including the sky annulus. It measures the mono or green plane. The zero point is the median of known minus instrumental magnitudes. RMS is the scatter about this fitted offset. One reference will always give zero RMS. This is not an independent uncertainty estimate. No color-term or atmospheric correction is applied. Use linear, unsaturated data.
 
+A row must identify a distinct star. Two names for the same rounded pixel or positions less than half a pixel apart are refused. Keep the list within 32 KiB and include the header.
+
+### Measure an observation with its mask and errors
+
+Use the original [four-extension observation](#extract-one-image-from-an-observation) with a solved science image. This experimental report works directly from SCI, BPM and ERR. The CAT extension is ignored. Confirm that ERR holds **one-sigma errors in the same units as SCI** and that a zero mask means a usable sample. Missing unit labels cannot establish these conventions. Confirm them with the data provider. Verify the input independently if any embedded check is missing or fails.
+
+Use the same `id,ra,dec,known_mag` format, adding at least a third comparison to the example above. A comparison needs a known magnitude in the observed passband. Enter `?` for each target. Keep sources isolated, more than two radii apart, with sky visible to three radii in every direction. Use a whole-pixel radius from 3 to 32. The following example makes a new temporary directory so the shell cannot truncate a previous report.
+
+```sh
+out=$(mktemp -d) &&
+  bloodmoon catalog observation.fits.fz stars.csv 6 --observation > "$out/stars.csv" &&
+  head "$out/stars.csv"
+```
+
+Read stdout only on success. A rejected request writes no report bytes, though shell redirection may create an empty file. Warnings go to stderr. On the Mac select **Measure FITS observation…** in Measure. In the browser choose **Measure → Extract or measure FITS → Choose observation…** then **Measure stars from CSV…**. The preview, active adjustments and the image selected for extraction do not affect the results.
+
+- `x,y` are zero-based predicted positions. `centroid_x,centroid_y` give the refined center. `radius` and the approximate second-moment `fwhm` are in pixels.
+- `flux` is the fractional aperture sum after subtracting `sky` per pixel in SCI units. `sky_pixels`, `masked` and `rejected` count accepted, unusable and clipped sky samples. `flux_error` and `snr` use the ERR map, including the sky mean.
+- `role` is `reference`, `outlier` or `target`. A robust fit needs at least three consistent comparisons and a strict majority. Review `used`, `excluded` and each `residual` (known minus measured magnitude, blank for targets). `zero_point` and `rms` refer to the included comparisons.
+- `mag` is the estimated magnitude in the supplied reference system. `mag_error` is the statistical flux contribution alone. `zero_error` is the fitted offset’s formal uncertainty. Neither covers all catalog, color, atmospheric, crowding or detector errors. Check independent stars before relying on accuracy.
+- Review `check_sci`, `check_bpm` and `check_err` separately. `FAILED` and `MISSING` are warnings even when the report completes. Keep the original and the matching list together. See [the calculation](../tracking/NOTES.md#masked-observation-photometry) and [field tests](../tracking/standards.md).
+
 ## Identify an unknown wide field
 
 Use a linear mono or demosaiced RGB image with well-separated stars across the field. The experimental solver needs no pointing, scale or orientation hint. Both editors and the CLI use the same local index. No catalog comes with the app.

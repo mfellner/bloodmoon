@@ -69,7 +69,7 @@ priv fn send_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWor
         s.job=move notice
     } else {
         s.job=StackJob {}
-        if notice.mode=="plane" { plane_notice(mut s,"Worker unavailable. Try Extract FITS Image again.") }
+        if notice.mode=="plane" { plane_notice(mut s,"Worker unavailable. Choose the observation again.") }
         else if notice.mode=="blind" { s.status="Worker unavailable. Try Identify sky again." }
         else { s.review.notice="Worker unavailable · try stacking again." }
     }

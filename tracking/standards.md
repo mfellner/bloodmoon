@@ -96,3 +96,56 @@ python3 tests/standard_images.py "$bin" originals
 ```
 
 These are local tests. The AppKit probe dispatches real menu actions without showing system file dialogs. No spoken VoiceOver, physical phone, deployment or photometric pass follows from this result. The next step is a separate read-only catalogue workflow using SCI, BPM and ERR together. Preserve integrity warnings, report limiting noise, prove comparison-star independence and keep the original radius-8 history. Freeze the estimator and tests before retrieving any validation exposures.
+
+### Local 105 · Development and candidate design
+
+The radius-8 measurement above remains the baseline. Before opening the reserved exposures, use the four development files to design a **separate observation report**. Read the original compressed SCI, BPM and ERR together. Ordinary image reports keep the existing aperture and column meanings. Reject duplicate sky positions even if their names differ. Open no network connection from the editor.
+
+On the public development fields only, NumPy comparison of integer, fractional and Gaussian-weighted estimates showed sensitivity to aperture width, background and position. RU149 B had a median local sky near 13,070 and median peak above sky near 980 in recorded units. Some faint apertures had substantial uncertainty. One L92 standard differed by over 0.4 mag in the original B report. A pilot using the existing Measure default of 6 px, recentering and fractional area predicted RU149 check RMS around 0.036 B, 0.039 V and 0.044 B−V. At radius 8 it still failed with 0.052, 0.052 and 0.080. The pilot used development check magnitudes to assess alternatives, so its apparent improvement is **exploratory**.
+
+For the candidate, keep one explicit radius per report. Compare 6 px and 8 px on development. Register 6 px as the sole validation setting for all fields before inspecting any validation pixels. Keep [all original gates](#gates). Do not use any target magnitude or a fitted target color term.
+
+- Read a maximum of 128 identified positions. Check WCS and saturation metadata. Bound the stamp radius to three times the requested 3–32 px aperture. Fail on overlaps, duplicate positions, out-of-bounds stamps, saturated or flagged aperture samples, unusable errors, low significance or an implausible shift. No partial table on failure.
+- Use a 2r to 3r sky ring around the prediction. Require at least 75% usable support after masks, saturation and three rounds of 3.5 scaled MAD rejection. Record counts. Use four Gaussian-weighted centroid updates with σ = 2r/3, limited to 1.5r about the prediction. Integrate exact circle and pixel intersections. Estimate variance from squared ERR values, including the sky mean. Report counts and statistical uncertainties. Do not claim that these include all systematic errors.
+- Use a median-seeded Huber fit (eight passes, transition at 2σ, 0.02 mag floor in quadrature) for the comparison zero point. Flag and retain references beyond 4σ with zero final weight. Require a strict majority and at least three included references. Print used and rejected counts, residuals, RMS and warnings. Require positive flux, SNR ≥5, shift ≤r/2 and matched aperture positions. Keep the existing independent-check RMS gate of 0.05 mag per band and per field.
+- Compare positions against WCSLIB to 10⁻⁶ pixel, flux and propagated noise against independent reference calculations to 10⁻⁶ relative and magnitudes to 10⁻⁶ mag. Require identical exported tables across CLI, offscreen Mac and browser. Audit existing edits, input hashes, cancellation, retry, collisions, malformed files and comparison-independent targets. Verify profile timing and peak memory separately. No validation retrieval until the final candidate and oracle are frozen.
+
+### Development measurements and reproduction
+
+On 29 December 2026 the candidate CLI SHA-256 `ecd851e1745d539b99fad60640d9391cb69697f85a828655895640ab7a9d81dd` read the four original files directly. Each run measured 54 stars per RU149 image and 11 per L92 image. The [6 px results](standards-development-report.json) and [8 px diagnostic](standards-development-radius8.json) retain the original denominators, residuals, reference uncertainties, fitted RMS, timing and color and spatial slopes. The [baseline](standards-baseline.json) remains separate. These checks were available during development. They cannot establish accuracy on unseen fields.
+
+| Field | Checks | Band | 6 px bias | 6 px RMS | 6 px worst | 8 px RMS | 8 px worst |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| RU149 | 18 | B | +0.018893 | 0.035712 | 0.095076 | 0.052422 | 0.147606 |
+| RU149 | 18 | V | −0.002531 | 0.039256 | 0.084420 | 0.052199 | 0.109977 |
+| RU149 | 18 | B−V | +0.021424 | 0.043460 | 0.101444 | 0.079743 | 0.208851 |
+| L92 | 4 | B | −0.000760 | 0.006961 | 0.010086 | 0.009003 | 0.012989 |
+| L92 | 4 | V | −0.001892 | 0.006493 | 0.008794 | 0.016384 | 0.030330 |
+| L92 | 4 | B−V | +0.001131 | 0.006554 | 0.008649 | 0.019725 | 0.037551 |
+
+Bias is measured minus published. Worst is the largest absolute residual in magnitudes. At 6 px the fit retained 35/36 and 36/36 comparisons in RU149 B and V, 6/7 in each L92 image. Three comparison measurements were labeled outliers. All target checks remain. RU149 B retained reference RMS 0.068098 mag. Individual targets can be wrong even when the group RMS passes. The **8 px run failed** all three RU149 thresholds. SCI still fails its internal checks in all four observations, and BPM and ERR still lack complete checks. Keep that failure independent of the aperture experiment.
+
+The [algorithm](NOTES.md#masked-observation-photometry) additionally rejects ambiguous detector limits and WCS cards, respects a lower MAXLIN and refuses incompatible ERR labels. This was fixed before validation. A synthetic count above MAXLIN but below SATURATE, two contradictory SATURATE cards and duplicated coordinates each exposed an earlier acceptance. A low-count regression printed 0.0000025 in place of about 0.000002504. The revised notation preserves relative precision. Removing all targets or reordering them leaves the other CSV rows byte-equivalent in the generated case. Independent SciPy vertical quadrature, WCSLIB astrometry and NumPy statistics check the fractional sum, centroid, width, noise, roles and fit. The uncertainties omit spatial correlation, changes of PSF across the field, errors in individual catalogue magnitudes, blends, proper motions and color terms.
+
+Use a new folder name for every run. Use Python 3.11 or later with NumPy, SciPy and Astropy. Install Playwright and its WebKit browser and make Chrome available for the interaction checks. Run `make mac-test web-test` first and keep `bin` set to the absolute path of the tested executable. The last line should exit with the three reported RU149 failures. A different failure requires investigation.
+
+```sh
+python3 tests/observed.py "$bin" --keep generated
+python3 tests/standard_reports.py "$bin" originals reports --observation --radius 6
+python3 tests/observed_ui.py generated mac --originals originals --reports reports
+node tests/observed.cjs generated web originals reports development
+sh tests/access.sh
+python3 tests/standard_reports.py "$bin" originals diagnostic --observation --radius 8
+```
+
+The `results.json` file includes the independent integer diagnostic and per-star positions for local review. `metrics.json` omits those arrays. The report runner writes its measured failures before returning nonzero. A diagnostic made from a different image can never qualify as a pass. Reserve the eight validation exposures until a clean rebuild reproduces this executable and all four development CSV files.
+
+### Candidate build and controls
+
+The direct Blood build used the linker’s ad-hoc signature. The packaged CLI uses the app identifier and the local app signature. Direct comparison of those two executables failed. Rebuilding each with its own name and signing procedure reproduced each byte for byte. The **packaged CLI SHA-256 for validation** is `7b1e872a58b9030e036597e18969039a72d4c216d3cd5ec6de5898829b8ba157`. The two builds produced identical CSVs and scientific metrics on all four development observations. Packaged CLI elapsed 0.0652–0.2019 s per observation, maximum 46,628,864 resident bytes in one pass per file with overlapping local work. No matched competitor timing yet.
+
+Before opening the validation exposures, freeze this source, the oracle and radius 6 for SA95, SA104, SA110 and L113, 15 distinct target stars, B and V. Retain all [gates](#gates), timestamps, reference lists, downloaded checksums and refused fields. Run the independent integrity audit even when the science thresholds fail. Do not select among apertures on those fields.
+
+The Mac offscreen test at 760 × 590 and 1170 × 800 matched all four field and two generated reports, including sub-microcount data. Both masked requests failed without output. Across these 12 successful trials the largest paint p95 was 43.37 ms, longest turn 48.96 ms, cancel 3.09 ms and worker drain after cancellation 0.19 ms. Each trial pauses, cancels, detects a changed list, retries and exercises an independent edit’s undo and redo. An AppKit probe activated the command via accessibility after keyboard scrolling. OS file dialogs and spoken VoiceOver still need live verification.
+
+Chrome and WebKit ran local file pickers and downloads using the four public development observations plus the generated file. The worker also compared the low-count file. A bad list after a successful result left the accepted summary and file intact. Cancel, retry, focus, history, preview stretch, canvas equality and zero external requests passed. Hit tests covered two desktop windows and four emulated phone layouts including the two 320-point orientations. No physical phone result is implied.

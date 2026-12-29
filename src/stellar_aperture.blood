@@ -1,0 +1,156 @@
+namespace bloodmoon
+
+// One local, square SCI / BPM / ERR cutout in detector coordinates.
+priv struct StarPatch {
+    left:u64
+    top:u64
+    side:u64
+    data:Vec<f32>
+}
+
+@derive(Copy)
+priv struct LocalRing {
+    level:f64
+    variance:f64
+    accepted:u64
+    masked:u64
+    rejected:u64
+}
+
+priv struct ObservedStar {
+    center:Point
+    ring:LocalRing
+    flux:f64
+    error:f64
+    width:f64
+    inst:f64
+    sigma:f64
+}
+
+// Integral of sqrt(r²-t²) between 0 and x. Break each quadrant where
+// the horizontal rectangle edge first meets the circle.
+priv fn disc_integral(x:f64,r:f64) -> f64 {
+    0.5*(x*std.f64.sqrt(std.num.max(0.0,r*r-x*x))+r*r*std.f64.asin(x/r))
+}
+
+priv fn disc_corner(x:f64,y:f64,r:f64) -> f64 {
+    let a=std.num.min(std.f64.abs(x),r)
+    let b=std.num.min(std.f64.abs(y),r)
+    let stop=std.num.min(a,std.f64.sqrt(std.num.max(0.0,r*r-b*b)))
+    let area=stop*b+disc_integral(a,r)-disc_integral(stop,r)
+    if x*y<0.0 { -area } else { area }
+}
+
+priv fn sample_area(dx:f64,dy:f64,r:f64) -> f64 {
+    let x=std.f64.abs(dx)
+    let y=std.f64.abs(dy)
+    let a=x+0.5
+    let b=y+0.5
+    if a*a+b*b<=r*r { return 1.0 }
+    let u=std.num.max(x-0.5,0.0)
+    let v=std.num.max(y-0.5,0.0)
+    if u*u+v*v>=r*r { return 0.0 }
+    let sum=disc_corner(a,b,r)+disc_corner(x-0.5,y-0.5,r)
+    std.num.max(0.0,std.num.min(1.0,sum-disc_corner(a,y-0.5,r)-disc_corner(x-0.5,b,r)))
+}
+
+priv fn ring_stats(p:StarPatch,at:Point,r:f64,limit:f64,row:u64) -> LocalRing fails {Problem} {
+    let n=p.side*p.side
+    let pixels:Vec<u64>=[]
+    let total=0u64
+    for i in 0..n {
+        let x=(p.left+i%p.side).to_f64()-at.x
+        let y=(p.top+i/p.side).to_f64()-at.y
+        let d=x*x+y*y
+        if d<4.0*r*r || d>9.0*r*r { continue }
+        total+=1
+        if p.data[n+i]==0.0 && p.data[2*n+i]>0.0 && p.data[i].to_f64()<limit { pixels.push(i) }
+    }
+    let active=pixels.clone()
+    for _ in 0..3 {
+        if active.is_empty() || 4*active.len()<3*total { fail .Photometry(row,.Sky) }
+        let values:Vec<f64>=[]
+        for i in active { values.push(p.data[i].to_f64()) }
+        let mid=median(mut values)
+        for i in 0..values.len() { values[i]=std.f64.abs(values[i]-mid) }
+        let sigma=1.4826*median(mut values)
+        if sigma==0.0 {
+            for j in 0..active.len() { values[j]=p.data[2*n+active[j]].to_f64() }
+            sigma=median(mut values)
+        }
+        active=[]
+        for i in pixels {
+            if std.f64.abs(p.data[i].to_f64()-mid)<=3.5*sigma { active.push(i) }
+        }
+    }
+    if active.is_empty() || 4*active.len()<3*total { fail .Photometry(row,.Sky) }
+    let sum=0.0f64
+    let noise=0.0f64
+    for i in active {
+        sum+=p.data[i].to_f64()
+        let err=p.data[2*n+i].to_f64()
+        noise+=err*err
+    }
+    let count=active.len().to_f64()
+    LocalRing {level:sum/count,variance:noise/(count*count),accepted:active.len(),
+        masked:total-pixels.len(),rejected:pixels.len()-active.len()}
+}
+
+priv fn aperture_center(p:StarPatch,at:Point,r:f64,limit:f64,sky:f64,row:u64) -> Point fails {Problem} {
+    let n=p.side*p.side
+    let center=at
+    for _ in 0..4 {
+        let sx=0.0f64
+        let sy=0.0f64
+        let sw=0.0f64
+        for i in 0..n {
+            let x=(p.left+i%p.side).to_f64()
+            let y=(p.top+i/p.side).to_f64()
+            let ax=x-at.x
+            let ay=y-at.y
+            if ax*ax+ay*ay>=2.25*r*r || p.data[n+i]!=0.0 || p.data[2*n+i]<=0.0 || p.data[i].to_f64()>=limit { continue }
+            let dx=x-center.x
+            let dy=y-center.y
+            let w=(p.data[i].to_f64()-sky)*std.f64.exp(-1.125*(dx*dx+dy*dy)/(r*r))
+            sx+=w*ax
+            sy+=w*ay
+            sw+=w
+        }
+        if sw<=0.0 { fail .Photometry(row,.Signal) }
+        let dx=sx/sw
+        let dy=sy/sw
+        if dx*dx+dy*dy>0.25*r*r { fail .Photometry(row,.Shift) }
+        center=Point {x:at.x+dx,y:at.y+dy}
+    }
+    center
+}
+
+priv fn observation_aperture(p:StarPatch,at:Point,r:f64,limit:f64,row:u64) -> ObservedStar fails {Problem} {
+    let ring=ring_stats(p,at,r,limit,row)?
+    let center=aperture_center(p,at,r,limit,ring.level,row)?
+    let n=p.side*p.side
+    let area=0.0f64
+    let variance=0.0f64
+    let flux=0.0f64
+    let moment=0.0f64
+    for i in 0..n {
+        let x=(p.left+i%p.side).to_f64()-center.x
+        let y=(p.top+i/p.side).to_f64()-center.y
+        let w=sample_area(x,y,r)
+        if w==0.0 { continue }
+        if p.data[n+i]!=0.0 { fail .Photometry(row,.Masked) }
+        if p.data[i].to_f64()>=limit { fail .Photometry(row,.Saturated) }
+        let err=w*p.data[2*n+i].to_f64()
+        if err<=0.0 { fail .Photometry(row,.Error) }
+        let signal=w*(p.data[i].to_f64()-ring.level)
+        flux+=signal
+        area+=w
+        variance+=err*err
+        moment+=signal*(x*x+y*y)
+    }
+    if std.f64.abs(area-std.f64.PI*r*r)>0.000001 { fail .Photometry(row,.Edge) }
+    let error=std.f64.sqrt(variance+area*area*ring.variance)
+    if flux<5.0*error || moment<=0.0 || !std.f64.is_finite(flux) || !std.f64.is_finite(error) { fail .Photometry(row,.Signal) }
+    ObservedStar {center,ring,flux,error,width:2.354820045*std.f64.sqrt(moment/(2.0*flux)),
+        inst: -2.5*std.f64.log10(flux),sigma:1.0857362047581296*error/flux}
+}

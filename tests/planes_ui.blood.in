@@ -6,7 +6,18 @@ priv fn start_extract(mut s:Studio,path:str,code:str) needs {std.sys.Fs} fails {
     begin_plane(mut s,path,"$code.fit",code,input_stamp(source))?
 }
 
-priv fn trial(image:str,work:std.sync.Channel<StackWork>,results:std.sync.Channel<StackWork>,
+priv fn trial_start(mut s:Studio,catalog:bool,retry:bool) needs {std.sys.Fs} fails {Problem} {
+    if !catalog {
+        start_extract(mut s,if retry { "changed.fz" } else { "original.fz" },"SCI")?
+        return
+    }
+    let table=if retry { "changed.csv" } else { "stars.csv" }
+    let input=input_stat("original.fz") ?? { fail .Read }
+    let list=input_stat(table) ?? { fail .Read }
+    begin_observed(mut s,"original.fz",input_stamp(input),table,input_stamp(list),"result.csv")?
+}
+
+priv fn trial(image:str,catalog:bool,refusal:bool,work:std.sync.Channel<StackWork>,results:std.sync.Channel<StackWork>,
     cancel:std.sync.Atomic<bool>,width:f32,height:f32)
     needs {FilePublication,std.tasks.Tasks,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
     let sh=ui.Window.open(width,height,"Extract FITS Image",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
@@ -30,13 +41,15 @@ priv fn trial(image:str,work:std.sync.Channel<StackWork>,results:std.sync.Channe
     let last=0u64
     let sent=0u64
     let temp=""
+    let prepare=if catalog { "Preparing photometry" } else { "Preparing SCI" }
+    let dest=if catalog { "result.csv" } else { "SCI.fit" }
     let total=std.time.Timer.start()
-    start_extract(mut s,"original.fz","SCI")?
+    trial_start(mut s,catalog,false)?
     print_line("Start,${total.elapsed_ns()}")?
     while total.elapsed_ns()<45000000000 {
         let start=std.time.Timer.start()
         let key=""
-        if stage==0 && waiting && progress(s.job).starts_with("Preparing SCI") {
+        if stage==0 && waiting && progress(s.job).starts_with(prepare) {
             scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
             if !s.job.paused { fail .Mismatch }
             stage=1
@@ -47,16 +60,16 @@ priv fn trial(image:str,work:std.sync.Channel<StackWork>,results:std.sync.Channe
                 temp=packet.job.plane.stage.path.clone()
                 if !packet.done || !(std.sys.Fs.exists(temp) ?? false) { fail .Mismatch }
                 if results.try_send(move packet) is .Err(_) { fail .Read }
-                if std.sys.Fs.exists("SCI.fit") ?? true { fail .Exists }
+                if std.sys.Fs.exists(dest) ?? true { fail .Exists }
                 sent=total.elapsed_ns()
                 scene.input_with(mut s,.Key {key:.Escape},draw,change)
                 if s.job.active || !s.status.contains("Cancel") { fail .Mismatch }
-                start_extract(mut s,"changed.fz","SCI")?
+                trial_start(mut s,catalog,true)?
                 stage=2
                 key="Cancel"
             }
-        } else if stage==3 && waiting && progress(s.job).starts_with("Preparing SCI") {
-            std.sys.Fs.remove("changed.fz") ?? { fail .Write }
+        } else if stage==3 && waiting && progress(s.job).starts_with(prepare) {
+            std.sys.Fs.remove(if catalog { "changed.csv" } else { "changed.fz" }) ?? { fail .Write }
             stage=4
         }
         let paint=background_stack(mut s,mut waiting,work,results,cancel)
@@ -78,10 +91,15 @@ priv fn trial(image:str,work:std.sync.Channel<StackWork>,results:std.sync.Channe
         if s.at!=1 || !s.steps.is_empty() || s.history.len()!=2 { fail .Mismatch }
         if !s.job.active {
             if s.frame.data!=f.data || s.frame.cards!=f.cards { fail .Mismatch }
-            if stage==4 && s.status.contains("changed") {
-                if std.sys.Fs.exists("SCI.fit") ?? true { fail .Exists }
+            if stage==0 && refusal && !s.status.is_empty() && s.status!="Exposure" {
+                if std.sys.Fs.exists(dest) ?? true { fail .Exists }
+                print_line("Refused · ${s.status}")?
+                sh.close()
+                return
+            } else if stage==4 && s.status.contains("changed") {
+                if std.sys.Fs.exists(dest) ?? true { fail .Exists }
                 stage=5
-                start_extract(mut s,"original.fz","SCI")?
+                trial_start(mut s,catalog,false)?
             } else if stage==5 && s.status.starts_with("Saved SCI") {
                 print_line(s.status)?
                 stage=6
@@ -90,11 +108,15 @@ priv fn trial(image:str,work:std.sync.Channel<StackWork>,results:std.sync.Channe
                 print_line(s.status)?
                 stage=7
                 start_extract(mut s,"original.fz","ERR")?
-            } else if stage==7 && s.status.starts_with("Saved ERR") {
+            } else if (stage==7 && s.status.starts_with("Saved ERR")) || (stage==5 && catalog && s.status.starts_with("CSV saved")) {
                 print_line(s.status)?
                 print_line("Total,${total.elapsed_ns()}")?
-                for name in ["SCI","BPM","ERR"] {
-                    if keyword(load("$name.fit")?,"BMPLANE","")!=name { fail .Mismatch }
+                if catalog {
+                    if !(std.sys.Fs.exists(dest) ?? false) { fail .Read }
+                } else {
+                    for name in ["SCI","BPM","ERR"] {
+                        if keyword(load("$name.fit")?,"BMPLANE","")!=name { fail .Mismatch }
+                    }
                 }
                 restore(mut s,0)?
                 if s.tune.exposure!=s.base.exposure { fail .Mismatch }
@@ -122,7 +144,7 @@ pub fn main() -> u8 {
         let code=0u8
         scope {
             let worker=fork { stack_worker(work,results,cancel) }
-            let result=try trial(args[0],work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0})
+            let result=try trial(args[0],args.contains("--catalog"),args.contains("--refuse"),work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0})
             cancel.store(true,.Release)
             std.sync.Channel.close(work)
             std.tasks.Task.join_ok(move worker)
