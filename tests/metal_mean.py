@@ -29,7 +29,7 @@ def build(probe):
     assert '0.0.25' in subprocess.check_output(['blood', '--version'], text=True)
     package = (PROJECT/'package.blood').read_text()
     lock = PROJECT/'package.lock'
-    source = TESTS/'metal_mean.blood'
+    source = TESTS/'metal_mean.blood.in'
     code = source.read_text()
     extra = set(re.findall(r'@objc(?:_class)?\("([^"]+)"\)', code))
     extra |= set(re.findall(r' = "((?:MTL|MPS)\w+)"', code))
@@ -48,7 +48,7 @@ def build(probe):
         assert mark and '\nfn ' not in body and '\npub fn ' not in body and '\npriv fn ' not in body
         entry.write_text(preamble)
         (folder/'package.blood').write_text(package)
-        with (folder/'src'/source.name).open('x') as out:
+        with (folder/'src'/source.stem).open('x') as out:
             out.write(code)
         subprocess.run(['blood','pkg','fetch'], cwd=folder, check=True, timeout=180)
         subprocess.run(['blood','build','bloodmoon.main','--frozen','-o','profile_mean'],
@@ -248,7 +248,7 @@ def main():
         arg.error('A fresh evidence folder is required')
     root = opt.destination.resolve()
     root.mkdir()
-    record = dict(probe=digest(opt.probe), driver=digest(TESTS/'metal_mean.blood'),
+    record = dict(probe=digest(opt.probe), driver=digest(TESTS/'metal_mean.blood.in'),
                   verification=digest(Path(__file__)))
     if opt.stage == 'controls':
         record['controls'] = planted(opt.probe, root/'planted')

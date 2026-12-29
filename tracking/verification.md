@@ -768,3 +768,7 @@ Job 10211 hit a fixture setup error, 10212 reached the timing callback after a p
 ### BM-087 · Rotated holdout incomplete
 
 [Measured positions and coverage](joint-sequences.md#rotated-holdout-result--corner-coverage-failed). Protocol `7c60205`, jobs 10082 and 10239. Identical solved and unsolved reports. Five positional passes, one of four corners absent throughout. No tuning on this field. Retain the planned quality controls separately. Continue the three primary comparisons and the BM-120 compressed-row check. No change to 110/131.
+
+### BM-121 and BM-131 · Keep the isolated Metal driver out of the application
+
+Job 10266 on `db4df7e` found two entry points because the Blood package reads `*.blood` under tests as well as src. The [GPU control source](../tests/metal_mean.blood.in) now has a template extension. Only the scratch [builder](../tests/metal_mean.py) gives it a source extension. The template's SHA-256 stayed `b6fd3a8d55d5602affafd1eb1137ed403a589d2e5a8896646c559356fac80405`. Job 10273 produced the byte-identical isolated executable and passed the CPU and hardware controls. Job 10275 passed the native partial-row test. Check both full suites on the integrated revision before counting the build as ready.

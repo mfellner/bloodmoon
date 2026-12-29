@@ -14,7 +14,7 @@ Measure a bounded full-support, unweighted mean in a separate Blood verification
 
 ## Hardware control and independent calculation
 
-Run with Blood 0.0.25 on arm64 macOS and the scientific Python environment. The [builder](../tests/metal_mean.py) copies `src` and the unchanged dependency lock into fresh scratch, replacing only the root function in that copy. The [Blood driver](../tests/metal_mean.blood) declares its native functions there. Early builds correctly refused calls from a helper lacking root host authority and a read of a borrowed length during mutation. The standalone entry now provides host capabilities and sizes all buffers before use. A profile failure leaves the shipping package untouched.
+Run with Blood 0.0.25 on arm64 macOS and the scientific Python environment. The [builder](../tests/metal_mean.py) copies `src` and the unchanged dependency lock into fresh scratch, replacing only the root function in that copy. The [Blood driver template](../tests/metal_mean.blood.in) is materialized as a Blood source only in that copy. The native declarations and second entry point stay outside the application. Early builds correctly refused calls from a helper lacking root host authority and a read of a borrowed length during mutation. The standalone entry now provides host capabilities and sizes all buffers before use. A profile failure leaves the shipping package untouched.
 
 ```sh
 python3 -B tests/metal_mean.py build "$probe"
