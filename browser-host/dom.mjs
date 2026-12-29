@@ -106,9 +106,9 @@ function perform([op,id,x,y,...p], bytes, event) {
       el.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes),+x,+y),0,0)
       break
     case 'run': {
-      const [keys,argument,a,b,header,capacity,ranges=0] = p
+      const [keys,argument,a,b,header,capacity,ranges=0,stream=0] = p
       run({id,url:versioned(x),files:keys.split(',').map(k=>files.get(k)),symbol:y,argument,
-           a:+a,b:+b,header:+header,capacity:+capacity,ranges:+ranges})
+           a:+a,b:+b,header:+header,capacity:+capacity,ranges:+ranges,stream:+stream})
       break
     }
     case 'stop': stop(); break
@@ -136,7 +136,7 @@ function connect(w) {
   const cap = 1024*1024
   const out = w.blood_alloc(cap,16) >>> 0
   function dispatch(event,...values) {
-    const bytes = values.at(-1) instanceof ArrayBuffer ? values.pop() : null
+    const bytes = values.at(-1) instanceof ArrayBuffer || values.at(-1) instanceof Blob ? values.pop() : null
     const input = encoder.encode(JSON.stringify(values.map(x=>String(x ?? ''))))
     const addr = w.blood_alloc(input.length,16) >>> 0
     new Uint8Array(w.memory.buffer,addr,input.length).set(input)

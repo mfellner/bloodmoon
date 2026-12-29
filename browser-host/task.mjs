@@ -1,6 +1,6 @@
 // Generic binary cdylib adapter. A job owns its whole instance, including
 // the optional range handle. Terminating the worker cancels pending reads.
-const more = 0xffffffff
+const more = 0xffffffff, chunk = 0xfffffffe
 const uint = n => Number.isInteger(n) && n >= 0 && n <= more
 
 // In range mode, supply the file lengths once. The callee can ask for more
@@ -13,11 +13,33 @@ async function exchange(w, job, data, cmd, len, out, progress) {
   if (!context || size>ranges) throw RangeError()
   const initial = new DataView(w.memory.buffer,data,size)
   files.forEach((f,i)=>initial.setUint32(i*4,f.size,true))
-  let previous = '', cursor = 0
+  let previous = '', cursor = 0, emitted = 0, total = 0
+  const parts = []
   for (;;) {
     new Uint8Array(w.memory.buffer,out,header).fill(0)
     const n = w[symbol](context,data,size,cmd,len,a,b,out,header+capacity) >>> 0
-    if (n !== more) return n
+    if (n === chunk) {
+      // Preserve a snapshot before the next call reuses or grows the heap.
+      // An error, cancelled worker or missing part must expose no result.
+      if (!job.stream) throw RangeError()
+      const meta = new DataView(w.memory.buffer,out,12)
+      const offset = meta.getUint32(0,true), length = meta.getUint32(4,true)
+      const expected = meta.getUint32(8,true)
+      if (offset!==emitted || !length || length>capacity || emitted+length>expected ||
+          expected>job.stream || (emitted && total!==expected) || parts.length>=65536) throw RangeError()
+      total = expected
+      parts.push(new Blob([new Uint8Array(w.memory.buffer,out+header,length)]))
+      emitted += length
+      size = 0
+      continue
+    }
+    if (n !== more) {
+      if (!job.stream || !n) return n
+      if (n!==1 || !emitted || emitted!==total) throw RangeError()
+      const result = new Blob(parts)
+      if (result.size!==total) throw RangeError()
+      return result
+    }
     const response = new DataView(w.memory.buffer,out,header)
     const word = response.getUint32(0,true)
     const advancing = word >= 0x80000000
@@ -55,7 +77,9 @@ function decoded(w, address, length) {
 }
 
 export async function execute(module, job, progress=()=>{}) {
-  const {files,symbol,argument,a,b,header,capacity,ranges=0} = job
+  const {files,symbol,argument,a,b,header,capacity,ranges=0,stream=0} = job
+  if (!uint(stream) || (stream && (!ranges || header<12 || !capacity ||
+      capacity>16*1024*1024 || stream>256*1024*1024))) throw RangeError()
   if (![a,b,header,capacity,header+capacity,ranges].every(uint) || !header ||
       ranges>16*1024*1024 || files.some(f=>!f || !uint(f.size))) throw RangeError()
   const size = ranges || files.reduce((total,f)=>total+f.size+4,0)
@@ -86,8 +110,9 @@ export async function execute(module, job, progress=()=>{}) {
     new Uint8Array(w.memory.buffer,out,header).fill(0)
     n = w[symbol](data,size,cmd,text.length,a,b,out,header+capacity) >>> 0
   }
-  if (capacity && n>capacity) throw RangeError()
   const message = decoded(w,out,header)
+  if (n instanceof Blob) return {message,bytes:n}
+  if (capacity && n>capacity) throw RangeError()
   if (!n) throw Error(message || 'Operation failed.')
   const bytes = capacity ? w.memory.buffer.slice(out+header,out+header+n) : null
   return {message,bytes}
@@ -99,7 +124,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     try {
       if (!compiled || compiled.url !== data.url) compiled = {url:data.url,module:data.module}
       const result = await execute(compiled.module, data, progress=>self.postMessage({progress}))
-      self.postMessage(result, result.bytes ? [result.bytes] : [])
+      self.postMessage(result, result.bytes instanceof ArrayBuffer ? [result.bytes] : [])
     } catch (e) {
       self.postMessage({error: e instanceof WebAssembly.RuntimeError || e instanceof RangeError
         ? 'Browser resource limit reached. Try smaller files.' : e.message})

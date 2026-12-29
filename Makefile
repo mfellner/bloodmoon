@@ -42,6 +42,9 @@ web-test: web
 	node web/test.mjs --unlinked
 	node web/test.mjs
 	node web/worker-check.mjs
+	node tests/blob_response.mjs
+	node tests/streamed_fits.mjs build/web/engine.wasm
+	node tests/streamed_fits.mjs build/site/engine.wasm
 
 .PHONY: mac-test
 mac-test: test app

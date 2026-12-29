@@ -25,3 +25,9 @@ A final unsigned argument on `run` selects a bounded exchange buffer in bytes, u
 The adapter checks every interval and the combined size before reading. The next input contains exactly the requested bytes in order, without length prefixes. Each callback uses a fresh view of memory. A short read fails the job. Cancellation drops the worker, outstanding requests and instance. The host keeps no per-file interpretation or progress rules.
 
 The host expects trusted modules from the same site. The host and Wasm modules are not a sandbox for third-party code.
+
+### Optional chunked response
+
+A range job may append a maximum total response length after the input range budget. Zero keeps the existing return convention. For streamed responses, the capacity is the maximum body size per call (up to 16 MiB), and the combined length is limited to 256 MiB.
+
+Return `0xfffffffe` with three little-endian u32 values in the header. Give the cumulative prior byte count, the nonzero length to copy from the body, and the total expected length. The host snapshots each part before making another call with an empty input. Reads and progress can alternate with writes. Return 1 with a UTF-8 header to commit only when the exact total has been received. The result is a Blob, suitable for retain or download. Invalid offsets, inconsistent lengths, more than 65,536 parts, errors and cancellation discard the result. No partial data crosses to the UI.

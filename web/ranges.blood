@@ -4,6 +4,7 @@ namespace bloodmoon
 // rows, master groups and each reduction stay inside the same Blood job.
 priv const INPUT_SPAN:u64 = 16777216
 priv const NEXT_READ:u32 = 4294967295
+priv const NEXT_PART:u32 = 4294967294
 
 priv enum RangePhase { Verify, Headers, Tables, Register, Pixels }
 priv struct RangeRequest {
@@ -26,6 +27,9 @@ priv struct RangeStack {
     sizes:Vec<u64>=[]
     phase:RangePhase=.Verify
     wanted:str=""
+    streamed:bool=false
+    written:u64=0
+    total:u64=0
     hash:std.hash.Blake3=std.hash.Blake3.new()
     verify_at:u64=0
     checks:Vec<Vec<u32>>=[]
@@ -60,12 +64,14 @@ priv struct RangeStack {
 }
 
 priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Problem} {
-    if (mode!=4 && mode!=8) || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
+    s.streamed=mode==14
+    if (mode!=4 && mode!=8 && !s.streamed) || sizes.len()%4!=0 || sizes.len()<8 { fail .Arguments }
     if sizes.len()>512*4 { fail .Size }
     for i in 0..sizes.len()/4 {
         let n=std.bytes.load_u32_le(sizes,i*4).to_u64()
         if n<2880 { fail .Truncated }
-        if n>160*1024*1024 { fail .Size }
+        let limit=if s.streamed { 268435456u64 } else { 160*1024*1024 }
+        if n>limit { fail .Size }
         s.sizes.push(n)
     }
     let text=std.text.from_utf8_slice(recipe) ?? { fail .Arguments }
@@ -83,6 +89,7 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
     if parts.len()<2 || parts.len()>4 || !tile_mode(parts[0]) { fail .Arguments }
     s.mode=parts[0].clone()
     s.align=web_alignment(parts[1])?
+    if s.streamed && (!(s.align is .Off) || s.mode=="weighted") { fail .Arguments }
     if parts.len()>2 {
         s.plan.roles=parts[2].clone()
         if s.plan.roles.len()!=s.sizes.len() { fail .Arguments }
@@ -123,7 +130,8 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
         match s.phase {
             .Verify=>{ fail .Arguments }
             .Headers=>{
-                let a=fits_layout(data,12000000) catch {
+                let limit=if s.streamed { 64000000u64 } else { 12000000u64 }
+                let a=fits_layout(data,limit) catch {
                     e=>{
                         if e==.Header && data.len()<s.sizes[i] && data.len()<8003520 {
                             // A long header may need another block. Reissue
@@ -135,7 +143,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                         fail e
                     }
                 }
-                if a.w>32768 || a.h>32768 { fail .Size }
+                if a.w>32768 || a.h>32768 || (s.streamed && a.planes!=1) { fail .Size }
                 fits_extent(a,s.sizes[i])?
                 if s.plan.methods.len()==4 || uses_masters(s.plan.roles) { s.obs.push(header_obs(a)) }
                 retain_phase(mut a,i,s.plan.roles,s.align,s.mode,mut s.sky)?
@@ -306,8 +314,45 @@ priv fn range_tile(mut s:RangeStack) {
     // At most 4M float samples across the input slots of a tile.
     let slots=range_slots(s)
     let budget=std.num.min(s.plan.sampling_limit,4194304/slots)
+    if s.streamed { budget=std.num.min(131072,budget) }
     s.count=std.num.min(budget,plane-s.offset%plane)
     for _ in 0..slots { s.pieces.push([]) }
+}
+
+// Stream the same unaligned detector tiles and FITS cards as the native
+// writer. A complete image never coexists with its serialization in Wasm.
+priv fn emit_range_tile(mut s:RangeStack,mut out:[u8]) -> bool fails {Problem} {
+    let n=s.output.w*s.output.h
+    if s.output.planes!=1 || s.count==0 || s.offset+s.count>n { fail .Mismatch }
+    let raw=std.mem.replace(mut s.pieces,[])
+    let corrected=correct_tile(mut s.plan,move raw,n,s.offset,s.count,s.window.limit==0)?
+    if s.plan.measuring || s.plan.building {
+        finish_preparation(mut s.plan,s.count,n)
+        s.offset=s.plan.cursor
+        return false
+    }
+    let tile=blank(s.count,1,1)
+    reduce_tile(mut tile,0,corrected,s.mode)
+    let bytes=std.bytes.Bytes.with_capacity(s.count*4+8640)
+    if s.offset==0 {
+        fits_prefix(mut bytes,s.output)
+        s.total=((bytes.len()+n*4+2879)/2880)*2880
+        if s.total>268435456 { fail .Size }
+    }
+    put_fits_samples(mut bytes,tile.data)?
+    s.offset+=s.count
+    if s.offset==n {
+        while (s.written+bytes.len())%2880!=0 { bytes.push_byte(0) }
+    }
+    if s.written+bytes.len()>s.total || (s.offset==n)!=(s.written+bytes.len()==s.total) { fail .Mismatch }
+    let note=std.bytes.Bytes.with_capacity(12)
+    note.push_u32_le(s.written.to_u32())
+    note.push_u32_le(bytes.len().to_u32())
+    note.push_u32_le(s.total.to_u32())
+    let _=put(note.view_of(),mut out,0)?
+    let _=put(bytes.view_of(),mut out,HEADER)?
+    s.written+=bytes.len()
+    true
 }
 
 priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
@@ -356,7 +401,7 @@ priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
         }
         .Pixels=>{
             let label=if s.plan.measuring { "Measuring flats" } else if s.plan.building { "Building masters" } else { "Stacking" }
-            let n=if s.plan.measuring || s.plan.building { detector_samples(s.layouts[0]) } else { s.output.data.len() }
+            let n=if s.plan.measuring || s.plan.building || s.streamed { detector_samples(s.layouts[0]) } else { s.output.data.len() }
             "$label · ${100*(s.offset+s.reduced)/n}%"
         }
     }
@@ -426,6 +471,12 @@ priv fn range_masters(mut s:RangeStack,light:RangeRequest) -> bool fails {Proble
 
 priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 fails {Problem} {
     if out.len()<HEADER { fail .Size }
+    if s.total>0 && s.written==s.total {
+        if !data.is_empty() || mode!=14 { fail .Arguments }
+        let message="[${s.output.w},${s.output.h},1,${s.total}]"
+        let _=put(std.bytes.of_str(message),mut out,0)?
+        return 1
+    }
     if s.sizes.is_empty() { range_begin(mut s,data,recipe,mode)? }
     else { range_receive(mut s,data)? }
     s.requests.clear()
@@ -466,7 +517,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 let aligned=!(s.align is .Off)
                 let prepare=aligned || s.mode=="weighted"
                 if s.csv.is_empty() || !s.plan.roles.is_empty() {
-                    s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!prepare)?
+                    s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!prepare && !s.streamed)?
                     plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.layouts[0].planes,prepare)?
                     s.window=prepare_maps(mut s.plan,detector_samples(s.layouts[0]),25165824)?
                 }
@@ -500,6 +551,12 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 range_tile(mut s)
             }
             .Pixels=>{
+                if s.streamed {
+                    let part=emit_range_tile(mut s,mut out)?
+                    if s.written<s.total || !part { range_tile(mut s) }
+                    if part { return NEXT_PART }
+                    continue
+                }
                 if range_reduce(mut s)? {
                     let result=std.mem.replace(mut s.output,blank(1,1,1))
                     return deliver(move result,["stack"],[],4,quality,mut out)?
@@ -535,7 +592,7 @@ fn bm_ranges(handle:u64,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8])
             return 0
         }
     }
-    if n==NEXT_READ {
+    if n==NEXT_READ || n==NEXT_PART {
         let _=std.hot.try_box_put<RangeStack>(handle,move s)
     }
     n
