@@ -800,3 +800,7 @@ Jobs 9283 and 10436. [All 12 process chains](m31.md#first-five-paired-reductions
 ### BM-087 and BM-120 · Real sequence checks
 
 Job 10441 [completed five pairs](joint-sequences.md#rotated-sequence-quality-and-repeatability) and failed four-corner coverage. Preserve that verdict. Job 10467 [reduced actual decoded rows](many-nights.md#compressed-oiii-field-counts) for both OIII paths with identical files. No further tuning on either field. Job 10474 at `ebe7afb` passed `make mac-test web-test`, 390/390 native, zero lint findings, installed-layout checks, CLI round trip, headless renders and web suites. CLI `1e4e4eb7b6398f557e9b5a198ab82a233dc9a049f8ba57c4ae74b361d03e4637` and linked Wasm `e1bd9d762eda097658a05b91453d45a2e2fa627c458dfc619a9442b8d1215239` match job 10450. Neither a system installation nor remote verification was done here.
+
+### BM-102, BM-128 and BM-129 · Invalid 2024 ON flat
+
+[Full section failure](2024-on.md#full-section-failure-and-common-section-check), jobs 10452, 10458, 10480. First position attempt stopped at calibration. Preserve 2,048 invalid detector sites. Implement the predeclared two-row supplementary check using the existing explicit trim with unchanged full-frame controls. No validation pixels opened. OIII development audit 10485 passed, 56/56 input checks and 299,520,000 exact samples in each conversion. Paired development trials precede holdout access.
