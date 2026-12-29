@@ -29,3 +29,17 @@ python3 -B tests/registered_color.py "$siril" "$synthetic"
 python3 -B tests/registered_color_field.py prepare "$cli128" "$siril" "$raw" "$biases" "$lab" "$case"
 python3 -B tests/registered_color_field.py compare "$cli128" "$siril" "$raw" "$biases" "$lab" "$case"
 ```
+
+## Known M31 calculation
+
+Jobs 11640 and 11660, `f267a71`. [All fixed measurements](registered-color-m31.json) use the LibRaw-checked 82 active rectangles from the 85 original exposures. The original transforms, 120 aperture positions, 2,937 blanks and metrics for both applications reproduced exactly. The second calculation uses SciPy correlation on the rectangular and diagonal color grids followed by the original bilinear geometric transform. Of 63,078,912 float32 samples, 13,558 are negative. Keep the negative lobes in the comparison.
+
+| Quantity | Independent calculation |
+| --- | --- |
+| Red, green, blue flux bias | +0.499%, −0.183%, −0.360% |
+| Red, green, blue magnitude RMS | 0.0163, 0.0155, 0.0190 mag |
+| Red−green, blue−green RMS | 0.0127, 0.0126 mag |
+| Green width, ratio vs Siril (95%) | 2.34164 px, 0.98516 (0.98099–0.98784) |
+| Green SNR, ratio vs Siril (95%) | 54.677, 1.00953 (0.99575–1.04918) |
+
+All five criteria passed on these known data. The SNR interval includes equality. Do not select any further filter. Implement the same half-phase calculation only for Bayer inputs to Rotation + scale. Keep registration on the original bilinear green image. Compare the executable to the independent mean at every sample (at most one float32 step), verify the registration CSV, exercise both directions of checkpoint mismatch, and test full frames and tiled native and Wasm paths before new paired runs. The [original failures](m31.md#rotated-field-result) stand.

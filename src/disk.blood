@@ -249,7 +249,7 @@ priv fn survey_light(mut d:DiskStack,paths:[str],lights:u64,stopped:() -> bool) 
         let i=if d.plan.roles.is_empty() { k } else { d.plan.lights[k] }
         let a=d.layouts[i]
         let .Some(pixels)=light_samples(mut d,paths,i,stopped)? else { return }
-        d.measuring.push(survey_frame(a,move pixels,d.align)?)
+        d.measuring.push(survey_frame(a,move pixels,d.align,true)?)
         return
     }
     // Do not advance the final channel and discard its frame between
@@ -306,6 +306,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     if d.align is .JointField { key.push("/network2-band85-8-64") }
     else if (d.align is .StarField) || (d.align is .Field) { key.push("/band85-8-64") }
     else if aligned { key.push("/bilinear64-strict") }
+    if (d.align is .Similarity) && !d.layouts[0].pattern.is_empty() { key.push("/cfa85-8") }
     if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty() || (d.align is .JointField)) {
         d.output = detector_output(d.trim,d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?
@@ -436,7 +437,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         } else {
             let t=d.models[k]
             let (first,rows)=row_window(a,start,n,t,columns)
-            let (at,length)=sensor_window(a,first,rows,start)
+            let (at,length)=sensor_window(a,first,rows,start,d.align)
             let reuse=a.rice==0 && a.pattern.is_empty()
             // Raw mosaics and calibrated samples need full detector
             // rows until their neighborhood and correction are resolved.
@@ -452,7 +453,8 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
             work+=std.num.max(amount,length)
             // Charge the eight-tap kernel as well as the decoded strip.
             if t.filtered { work+=4*amount }
-            let channel=sensor_plane(move raw,a,at,first,rows,start)
+            if (d.align is .Similarity) && !a.pattern.is_empty() { work+=4*a.w*rows }
+            let channel=sensor_plane(move raw,a,at,first,rows,start,d.align)
             let f=Frame {w:if cut.w==0 { a.w } else { cut.w },h:rows,data:move channel}
             // No fallible work remains for this source. Append directly
             // to the verified prefix without a second copy of the row.

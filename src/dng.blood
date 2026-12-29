@@ -167,6 +167,12 @@ priv fn moves_samples(align: Alignment, mode: str) -> bool {
     !(align is .Off) || mode == "drizzle"
 }
 
+priv fn prepare_stack_light(mut f:Frame,align:Alignment,mode:str) fails {Problem} {
+    if (align is .Similarity) && (f.mosaic || (f.planes==1 && wcs_card(f,"BAYERPAT").is_some())) {
+        f=color_frame(f,sensor_pattern(f)?,true)?
+    } else { prepare_light(mut f,moves_samples(align,mode))? }
+}
+
 pub fn prepare_light(mut f: Frame, resample: bool = true) fails { Problem } {
     if f.mosaic || (resample && f.planes == 1 && wcs_card(f,"BAYERPAT").is_some()) {
         f = debayer(f,sensor_pattern(f)?)?

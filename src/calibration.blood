@@ -10,7 +10,7 @@ pub fn calibrated(move frames: Vec<Frame>, roles: str, align: Alignment, mode: s
     for i in 0..frames.len() {
         if roles.byte(i) != 76 { continue }
         let g = std.mem.replace(mut frames[i],blank(1,1,1))
-        prepare_light(mut g,moves_samples(align,mode))?
+        prepare_stack_light(mut g,align,mode)?
         if stream_mean(mode,align) { stream.add(move g)? } else { out.push(move g) }
     }
     if stream_mean(mode,align) { return RunningMean.finish(move stream)? }

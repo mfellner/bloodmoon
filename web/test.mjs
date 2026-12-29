@@ -422,7 +422,8 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     }
     const alteredDark=swap(set[1],3,altered(await set[1].arrayBuffer(),6000))
     await assert.rejects(streamed([set[0],alteredDark,...set.slice(2)],csvSpec,np,set,8),changed)
-    for(const settings of ['weighted,off,LDLFB','weighted,shift,LDLFB']) {
+    for(const settings of ['weighted,off,LDLFB','weighted,shift,LDLFB',
+                            'weighted,similarity,LDLFB','mean,similarity,LDLFB','median,similarity,LDLFB']) {
       const survey=await streamed(set,settings,3*np)
       assert.deepEqual(survey.bytes,(await run(set,4,'',np,settings)).bytes,settings)
     }

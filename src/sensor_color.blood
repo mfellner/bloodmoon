@@ -1,0 +1,48 @@
+namespace bloodmoon
+
+// At half phase the eight samples lie one, three, five and seven
+// detector steps on either side. Use the existing constrained filter
+// without changing the later geometric interpolation.
+@inline(always)
+priv fn sensor_line(f:Frame,i:u64,s:u64,k:PhaseWeights) -> f64 {
+    k.a*f.data[i].to_f64()+k.b*f.data[i+s].to_f64()+
+        k.c*f.data[i+2*s].to_f64()+k.d*f.data[i+3*s].to_f64()+
+        k.e*f.data[i+4*s].to_f64()+k.f*f.data[i+5*s].to_f64()+
+        k.g*f.data[i+6*s].to_f64()+k.h*f.data[i+7*s].to_f64()
+}
+
+priv fn sensor_square(f:Frame,i:u64,u:u64,v:u64,k:PhaseWeights) -> f64 {
+    k.a*sensor_line(f,i,u,k)+k.b*sensor_line(f,i+v,u,k)+
+        k.c*sensor_line(f,i+2*v,u,k)+k.d*sensor_line(f,i+3*v,u,k)+
+        k.e*sensor_line(f,i+4*v,u,k)+k.f*sensor_line(f,i+5*v,u,k)+
+        k.g*sensor_line(f,i+6*v,u,k)+k.h*sensor_line(f,i+7*v,u,k)
+}
+
+priv fn sensor_value(f:Frame,pattern:str,first:u64,x:u64,y:u64,color:u8,precise:bool) -> f32 {
+    if !precise { return bayer_value(f,pattern,first,x,y,color) }
+    let row=(first+y)%2*2
+    let at=y*f.w+x
+    let site=pattern.byte(row+x%2)
+    if site==color { return f.data[at] }
+    let across=x>=7 && x+7<f.w
+    let down=y>=7 && y+7<f.h
+    let k=phase_weights(0.5)
+    let value=if color==71 {
+        // The two green phases form one square lattice with axes
+        // (+1,+1) and (-1,+1). Start at the top of its diamond.
+        if !across || !down { return bayer_value(f,pattern,first,x,y,color) }
+        sensor_square(f,at-7*f.w,f.w+1,f.w-1,k)
+    } else if site!=71 {
+        // Opposite corners of the red and blue two-pixel grids.
+        if !across || !down { return bayer_value(f,pattern,first,x,y,color) }
+        sensor_square(f,at-7*f.w-7,2,2*f.w,k)
+    } else if pattern.byte(row+(x+1)%2)==color {
+        if !across { return bayer_value(f,pattern,first,x,y,color) }
+        sensor_line(f,at-7,2,k)
+    } else {
+        if !down { return bayer_value(f,pattern,first,x,y,color) }
+        sensor_line(f,at-7*f.w,2*f.w,k)
+    }
+    let rounded=value.to_f32()
+    if std.f32.is_finite(rounded) { rounded } else { bayer_value(f,pattern,first,x,y,color) }
+}

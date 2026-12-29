@@ -1,0 +1,94 @@
+namespace bloodmoon
+
+test "rotation stacks recover missing detector sites before projecting color" {
+    provide { FilePublication, std.sys.MemFs } {
+        let f=flip_chart(false,false,true)
+        f.cards=[sky_card("BAYERPAT","'RGGB'")]
+        let dark=blank(f.w,f.h,1)
+        dark.cards=f.cards.clone()
+        let at=10*f.w+12
+        f.data[at]=-100.0
+        let manual=debayer(f,"RGGB")?
+        assert manual.data[at+1]==-50.0 && manual.data[at+3]==0.0
+        for i in 0..f.data.len() {
+            dark.data[i]=(i%13).to_f32()
+            f.data[i]+=dark.data[i]
+        }
+        let frames:Vec<Frame>=[f.clone(),f,dark]
+        let paths:Vec<str>=["/one.fit","/two.fit","/dark.fit"]
+        for i in 0..paths.len() { save(paths[i],frames[i],false)? }
+        for mode in ["mean","median","weighted"] {
+            let ref=calibrated(frames.clone(),"LLD",.Similarity,mode)?
+            assert ref.planes==3 && ref.data[at]==-100.0
+            assert ref.data[at+1]<-50.0 && ref.data[at+3]>0.0
+            let d=DiskStack {align:.Similarity,plan:MasterTiles {roles:"LLD"}}
+            while !disk_step(mut d,paths,mode,1951)? {}
+            assert d.output.data==ref.data
+        }
+    }
+}
+
+test "same-color stacks reproduce the detector grids on both row parities" {
+    for h in [24u64,25] {
+        for p in ["RGGB","BGGR","GBRG","GRBG"] {
+            let f=blank(27,h,1)
+            f.cards=[sky_card("BAYERPAT","'${p}'"),sky_card("ROWORDER","'BOTTOM-UP'")]
+            let pat=sensor_pattern(f)?
+            for y in 0..h {
+                for x in 0..f.w {
+                    let tag=p.byte((h-y-1)%2*2+x%2)
+                    assert tag==pat.byte(y%2*2+x%2)
+                    f.data[y*f.w+x]=(x*x+y*y+x*y).to_f32()-tag.to_f32()*5.0
+                }
+            }
+            let a=fits_layout(encode_fits(f)?,4096)?
+            a.pattern=pat.clone()
+            let n=f.w*h
+            let full=color_frame(f,pat,true)?
+            let linear=debayer(f,pat)?
+            for c in 0..3 {
+                let col="RGB".byte(c)
+                for y in 0..h {
+                    let (at,count)=sensor_window(a,y,1,c*n,.Similarity)
+                    let v:Vec<f32>=[]
+                    for z in f.data[at..at+count] { v.push(z) }
+                    let row=sensor_plane(move v,a,at,y,1,c*n,.Similarity)
+                    for x in 0..f.w {
+                        let j=c*n+y*f.w+x
+                        assert row[x]==full.data[j]
+                        if pat.byte(y%2*2+x%2)==col { assert row[x]==f.data[y*f.w+x] }
+                        if x>=7 && x+7<f.w && y>=7 && y+7<h {
+                            assert row[x]==(x*x+y*y+x*y).to_f32()-col.to_f32()*5.0
+                        }
+                        if (x<7 || x+7>=f.w) && (y<7 || y+7>=h) { assert row[x]==linear.data[j] }
+                    }
+                }
+            }
+        }
+    }
+    let small=blank(2,2,1)
+    small.data=[-3.0,12.0,20.0,0.0]
+    assert color_frame(small,"RGGB",true)?.data==debayer(small,"RGGB")?.data
+    let extreme=blank(17,17,1)
+    for x in [6u64,8] { extreme.data[8*17+x]=3.4e38 }
+    assert sensor_value(extreme,"RGGB",0,7,8,82,true)==3.4e38f32
+}
+
+test "rotation guides and stored phases stay independent of color recovery" {
+    let a=flip_chart(false,false,true)
+    let b=flip_chart(true,false,true)
+    let r=debayer(a,"GBRG")?
+    let s=debayer(b,"GBRG")?
+    let old=similarity(r,s)?
+    let one=color_frame(a,"GBRG",true)?
+    let two=color_frame(b,"GBRG",true)?
+    let ref=registration_reference(one.clone(),.Similarity)?
+    let t=reference_transform(mut ref,two,1)?
+    assert old.a==t.a && old.b==t.b && old.dx==t.dx && old.dy==t.dy
+    let output=stack([one,two],.Similarity,"mean")?
+    assert output.mosaic_guides.is_none() && output.planes==3
+    let flat=blank(16,16,1)
+    let bad=color_frame(flat,"GBRG",true)?
+    assert stack_guides(bad,.Similarity).points.is_empty()
+    assert (try stack([bad.clone(),bad],.Similarity,"mean")) is .Err(_)
+}

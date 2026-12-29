@@ -307,7 +307,7 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
     let a=s.layouts[i]
     if s.phase is .Register {
         if s.window.limit==0 { apply_map(s.plan,i,0,mut piece)? }
-        let f=survey_frame(a,move piece,s.align)?
+        let f=survey_frame(a,move piece,s.align,s.mode=="weighted")?
         if s.mode=="weighted" {
             while !survey_step(mut s.survey,f,s.plan.lights.len()) {}
             if s.align is .Off { return }
@@ -324,7 +324,7 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
     if !s.models.is_empty() || !s.survey.levels.is_empty() {
         if s.window.limit==0 { apply_map(s.plan,i,r.start,mut piece)? }
         if r.rows>0 {
-            let channel=sensor_plane(move piece,a,r.start,r.first,r.rows,s.offset)
+            let channel=sensor_plane(move piece,a,r.start,r.first,r.rows,s.offset,s.align)
             piece=registered_tile(move channel,a,r.first,s.offset,s.count,s.models[r.slot])
         }
     }
@@ -365,7 +365,7 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
     } else if !s.models.is_empty() {
         if slot!=0 || !a.pattern.is_empty() {
             let (first,rows)=row_window(a,s.offset,s.count,s.models[slot])
-            let (start,length)=sensor_window(a,first,rows,s.offset)
+            let (start,length)=sensor_window(a,first,rows,s.offset,s.align)
             r.start=start
             r.total=length
             r.first=first
