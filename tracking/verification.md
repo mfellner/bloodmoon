@@ -784,3 +784,7 @@ Over `0948014`. [Siril evidence and limitations](release-plan.md#bm-126--siril-r
 ### BM-126 · Preserve the mosaic and validate the entire declared SER extent
 
 [Failure, fix and format controls](ser.md#native-failure-and-correction). Jobs 10365 and 10378 reproduced phase loss, a damaged signature, an incomplete final frame or a changed header. Job 10380 had a compiler error handling UTF-8. Jobs 10382, 10386 and 10397 verified the fix on `d6228a1` with the reader changes, before a help-text update. Identical sample arrays for 126 independent frames. Siril 1.4.6 rejected the conversion of a standalone SER (10391). Its stack command worked (10394) with [one difference per clip at a measured zero](ser.md#controlled-comparison). Jobs 10404 and 10413 verified both external objects. Compare every frame after the M31 run. Broader RAW remains open. Count stays 110/131.
+
+### BM-121 · Hardware profile completed
+
+Job 10437 at `39c5dbc`. [Six pairs including warm-up](acceleration.md#field-profile-on-apple-silicon) and [raw observations](metal-profile.json). Confirmed device execution, exact outputs for 911,360 physical detector sites, no numerical breach under the guard, fallback and signed controls verified. Keep the 403/512 diagnostic failures. The measured median through FITS was 116.433 ms versus native 18.755 ms. Retain the native path. Mark only BM-121 complete. **111/131 · 20 open · 0/4 final.**

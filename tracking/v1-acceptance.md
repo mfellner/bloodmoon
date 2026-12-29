@@ -1,6 +1,6 @@
 # Blood Moon 1.0 acceptance
 
-**110/131 complete · 21 open · 0/4 final validation gates complete.** Frozen on 29 December 2026 by Max at local main `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. The [roadmap](roadmap.md) at that revision is authoritative. Its file SHA-256 is `d30a4c974dc47d543451a516297eccb5ee5dd5d79f84aa3f69a1a6d159ec0c71`. Recover it with `git show 950860e:tracking/roadmap.md`.
+**111/131 complete · 20 open · 0/4 final validation gates complete.** Frozen on 29 December 2026 by Max at local main `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. The [roadmap](roadmap.md) at that revision is authoritative. Its file SHA-256 is `d30a4c974dc47d543451a516297eccb5ee5dd5d79f84aa3f69a1a6d159ec0c71`. Recover it with `git show 950860e:tracking/roadmap.md`.
 
 BM-001 through BM-131 are the one-based checkbox positions in that frozen revision. The original 110 checked items retain their IDs. The 21 open items are reproduced verbatim below. Keep the denominator, ordering, criteria, [numerical gates](verification.md#decision-criteria), [full milestone requirements](release-plan.md) and [release procedure](../docs/releasing.md) fixed. The [workflow queue](stable-1.0.md) supplies detail. Passing a subset, changing the version, or completing a benchmark never closes the whole row. Reopen the same ID if a regression invalidates prior evidence.
 
@@ -31,7 +31,7 @@ Next take remaining actionable rows in dependency order. Perform focused tests d
 | BM-102 | Open | Validate against [independent photometric standards](standards.md#gates) and real moving objects. The [three held-out Apophis cameras](apophis.md#matched-held-out-reductions) passed the displacement and sampling checks in Blood Moon. The embedded integrity failures, small detector motion and single night keep this open. | [Standards](standards.md) and [moving objects](apophis.md). Retain integrity failures. Use independent standards and a verified track with sufficient motion. Feed BM-128–130. |
 | BM-109 | Open | Validate noise models, nebula contamination and field-dependent blur on more real data | [Profiles](feder.md). Test spatial dependence, nebular backgrounds and the existing noise and flux limits. |
 | BM-120 | Open | Measure interactive output memory across larger nights, reduce repeated Rice decompression and test slower storage | [Scaling](many-nights.md). Compare interactive large-night memory, count Rice decodes and check slower storage. |
-| BM-121 | Open | Profile native and GPU paths and validate numerical agreement | [Scale gates](verification.md#decision-criteria). Profile available native and GPU paths, signed samples, fallback and error. |
+| BM-121 | Done | Profile native and GPU paths and validate numerical agreement | [Physical GPU and native profile](acceleration.md#field-profile-on-apple-silicon) at `39c5dbc`. Guarded results exact. Unsafe path failed. Keep CPU in production. |
 | BM-126 | Open | Add broader camera RAW and sequence interoperability and expand script coverage | [Compatibility](../docs/compatibility.md). Verify additional RAW and sequence fixtures, command parity and explicit refusals. |
 | BM-128 | Open | Run DSLR color, mono narrowband and moving-object workflows side by side with Siril | [Comparison criteria](release-plan.md). Require all three complete reductions on matched inputs, including the independent data. |
 | BM-129 | Open | Compare SNR, FWHM, registration residuals, sky uniformity, color and photometric error | [Metric gates](verification.md#decision-criteria). Keep per-workflow reference, uncertainty, sampling and failed measurements. |
@@ -47,10 +47,11 @@ These are parts of the rows above. Simulators, headless renders, scripted inputs
 | BM-012, BM-120 | Physical removable media, network filesystems, power interruption and slower storage. Use expendable test data and a safe isolated environment. |
 | BM-018, BM-021, BM-022 | Physical display, pointer, trackpad, Finder and accessible alternative at both Mac sizes. Verify actual VoiceOver speech. |
 | BM-052, BM-130, BM-131 | Complete observing session, keyboard and first-time human observations, interventions, real touch in both orientations, physical phones and accessibility. |
-| BM-121, BM-131 | Actual Apple silicon GPU evidence and the signed, notarized clean installation on the available Mac following [one-Mac setup](../docs/stable-setup.md). Record the clean environment type. |
+| BM-131 | Signed, notarized clean installation on the available Mac following [one-Mac setup](../docs/stable-setup.md). Record the clean environment type. |
 
 ## Baseline and changes
 
 | Revision | Count | Evidence |
 | --- | --- | --- |
 | `950860e` | 110/131 | Local baseline. All 21 entries above open. Final validation BM-128 to BM-131 open. No remote verification counted for the local candidate. |
+| `39c5dbc` | 111/131 | BM-121 closed. [Numerical controls, field intervals and fallback decision](acceleration.md). All four final checks remain open. |

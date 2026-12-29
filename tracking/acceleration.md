@@ -27,3 +27,20 @@ python3 -B tests/metal_mean.py profile "$probe" "$new_profile" --archive "$atik4
 [Two checks of the guard](metal-controls.json) using executable `ef5d5b18bca89385060b1b4d369edf75754a0897a35515f7c093d34bd8fbb410` matched the input-order NumPy float64 reference exactly in all 18,983 output values per run. Of these, 8,724 were computed by Metal, including a 128-light tile with 1,048,576 input samples. For those cases the harness requires completed command buffers and positive [device time](https://developer.apple.com/documentation/metal/mtlcommandbuffer/gpuendtime) after readback. The other 10,259 used native fallback. Native-only and disabled-device runs matched the same reference. The guarded entry refused a color cube, invalid samples and replacement of a source. The disabled case bypasses submission on a real Mac and does not simulate a hardware outage.
 
 This is synthetic evidence. Field timings are pending. Read `total_ns` from entry through final FITS publication including device setup, `tile_ns` for computation including allocations and transfers, `device_ns` for the sum of device intervals and `launcher_ns` for the outer timer including process supervision. A fresh process is used for each arm. These intervals overlap.
+
+## Field profile on Apple silicon
+
+Job 10437, revision `39c5dbc` using the isolated executable built in job 10273 at `2f673f0`. [Inputs, executable, source and output digests and per-run observations](metal-profile.json). Eight distinct physical 1024 × 890 ATIK4000 exposures in UTC order, 7,290,880 real ADU inputs. Each arm ran a fresh process for the warm-up and each of five measured runs. No competing benchmark. Min / median / max exclude warm-up. MB denotes 1,000,000 bytes.
+
+| Interval or resource | Native CPU | Guarded Metal |
+| --- | ---: | ---: |
+| Entry through FITS publication (ms) | 18.395 / 18.755 / 19.201 | 116.153 / 116.433 / 120.078 |
+| Tile computation (ms) | 1.519 / 1.564 / 1.602 | 22.478 / 23.345 / 23.901 |
+| Device intervals (ms) | 0.000 / 0.000 / 0.000 | 0.471 / 0.920 / 1.617 |
+| Outer launch through exit (ms) | 42.580 / 46.170 / 49.552 | 133.028 / 143.968 / 146.309 |
+| Peak RSS (MB) | 14.533 / 14.533 / 14.533 | 31.425 / 31.441 / 31.474 |
+| Retained output (MB) | 3.724 / 3.724 / 3.724 | 3.724 / 3.724 / 3.724 |
+
+All 12 runs matched the independent calculation exactly on all 911,360 detector sites. All 14 output-file hashes repeated in both paths. Checked 168 tile records against the individual run logs, sizes, interval sums and declared limit. Every guarded tile reported positive device time. All native tiles reported zero. No exceedance of `1e−5 × max(1, abs(reference))` on either supported path. The earlier unguarded failure remains a disqualifier for that method.
+
+**Decision for BM-121.** Keep production on the native fallback. The end-to-end GPU interval exceeded the native interval in every pair despite the short device times. No safe general float32 acceleration was established. This closes the profiling and numerical comparison on this Mac for the tested operation. It grants no acceleration permission for other data or operations. BM-120, full workflow performance and distribution remain separate.

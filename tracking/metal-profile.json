@@ -1,0 +1,245 @@
+{
+  "probe": "ef5d5b18bca89385060b1b4d369edf75754a0897a35515f7c093d34bd8fbb410",
+  "driver": "b6fd3a8d55d5602affafd1eb1137ed403a589d2e5a8896646c559356fac80405",
+  "verification": "168e229cffd5c465e81bc1991412db501bf881c206616eec6767ea7c247264ae",
+  "profile": {
+    "archive": "974bc9ab7a2baf05690ee5f7cf5c956ae9d59f5612d5139bc50f9706cdb090fa",
+    "receipt": "5972d639081e22f220570baac1a59895b2d74ddfebae3701d4a6791c3cbac405",
+    "exposures": [
+      "a62bef3f3340d3ab5451822e44bb9aa06bed2904896325a8a3b7478c4cc6f50a",
+      "9776121efa030a539cf47c33692dcc5e15ae519573b2803086b3e97bc76808ed",
+      "a2ad087f6184d6de92001a56ff54b5d4a079d7055db9186bf2b719ed894ad39e",
+      "9f4ed0342b877f7069ab773d3748b53dba86c523e6137fb04f704f1179c692f7",
+      "12d8d2f8aa92a1ade581c871b0a9e9c74cd6b443e012cb4cbb60d9c522e2ea36",
+      "aa39299388d2af74e4641b0cc97d675a3823e273b0ce0674a491a03da14ab684",
+      "6bf941f333ab7d81446a5338447c61e317ac8959ffd81250e37614e37c191423",
+      "88f21451cb56791797c2a8d9a63a8d877378b96f27f0b7168ccd69bfb3fee80b"
+    ],
+    "inputs": [
+      "f8a8c6e64beb1b131d858df11df18ddb6607e469dcf61cff9a6ab04a290e9c1b",
+      "a1318150334bca0117f2f817458ceeab51997fdbfc75bf834a044a26fcd16799",
+      "18bddce04c846b0ee0cd053ac275821b67b3c3c2bc2355bfc4831425e67789eb",
+      "ef747e9bf91ee7f1165bd4ecc693f67dd491eee9153a1ec945f5f37d084dd4fb",
+      "6b66b9f418bfcd93690598599db3070d040efc57cb292240cebf7deb37ac427d",
+      "872189bd9de14a8bd5a048a337fbfd354e2fc83730f91ead8e0b02b88a2db6d4",
+      "cb0c2bcd27424cfcc8e3fdcc851ddbf65abc8916af2b5e7a3f5f8fba35512ff0",
+      "38b71af6e507a28ba5538fecd300b213e5ad47b2488e0fa80af8911480449685",
+      "f0d969387c1e459e15b5ebe6c547872ca09900feff160e7a228935a8282c1d76",
+      "13b6bc027350da0005a000181011681963d0f6ec6f19376051b75a295149962d",
+      "0ad8efda53cb107bae30acb1c74886d622475aa344111bd0e74034f8300f7fc9",
+      "65235847c37bf1fd4f9af344bc5f36122c2432e8186346820a80dd9804efb257",
+      "3e73ad219bcec522e942bf49ce2544233c892021fecf74f6b0c945f9c0b8be66",
+      "74752d6571c4562116afe363172fe363dcc2c7ac76da3d30b0e1508f1641da50"
+    ],
+    "runs": {
+      "native": [
+        {
+          "total_ns": 18710708,
+          "launcher_ns": 48295792,
+          "tile_ns": 1557916,
+          "device_ns": 0,
+          "peak_rss": 14532608,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 18440083,
+          "launcher_ns": 42580416,
+          "tile_ns": 1602293,
+          "device_ns": 0,
+          "peak_rss": 14532608,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 18754708,
+          "launcher_ns": 46170166,
+          "tile_ns": 1542582,
+          "device_ns": 0,
+          "peak_rss": 14532608,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 18395084,
+          "launcher_ns": 44692917,
+          "tile_ns": 1519292,
+          "device_ns": 0,
+          "peak_rss": 14532608,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 18942125,
+          "launcher_ns": 49507458,
+          "tile_ns": 1563916,
+          "device_ns": 0,
+          "peak_rss": 14532608,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 19200667,
+          "launcher_ns": 49551833,
+          "tile_ns": 1579291,
+          "device_ns": 0,
+          "peak_rss": 14532608,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        }
+      ],
+      "guarded": [
+        {
+          "total_ns": 281500542,
+          "launcher_ns": 311335875,
+          "tile_ns": 182661500,
+          "device_ns": 500451,
+          "peak_rss": 38256640,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 116216583,
+          "launcher_ns": 138856333,
+          "tile_ns": 23344500,
+          "device_ns": 471242,
+          "peak_rss": 31440896,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 119135375,
+          "launcher_ns": 133028375,
+          "tile_ns": 22477832,
+          "device_ns": 1238910,
+          "peak_rss": 31424512,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 120077667,
+          "launcher_ns": 144834083,
+          "tile_ns": 23901042,
+          "device_ns": 920243,
+          "peak_rss": 31457280,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 116433500,
+          "launcher_ns": 146308750,
+          "tile_ns": 22998708,
+          "device_ns": 1616743,
+          "peak_rss": 31473664,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        },
+        {
+          "total_ns": 116153333,
+          "launcher_ns": 143967958,
+          "tile_ns": 23829750,
+          "device_ns": 500241,
+          "peak_rss": 31424512,
+          "outputs": 3723840,
+          "pixels": 911360,
+          "max_abs": 0.0
+        }
+      ]
+    },
+    "summary": {
+      "native": {
+        "total_ns": [
+          18395084,
+          18754708,
+          19200667
+        ],
+        "tile_ns": [
+          1519292,
+          1563916,
+          1602293
+        ],
+        "device_ns": [
+          0,
+          0,
+          0
+        ],
+        "launcher_ns": [
+          42580416,
+          46170166,
+          49551833
+        ],
+        "peak_rss": [
+          14532608,
+          14532608,
+          14532608
+        ],
+        "outputs": [
+          3723840,
+          3723840,
+          3723840
+        ]
+      },
+      "guarded": {
+        "total_ns": [
+          116153333,
+          116433500,
+          120077667
+        ],
+        "tile_ns": [
+          22477832,
+          23344500,
+          23901042
+        ],
+        "device_ns": [
+          471242,
+          920243,
+          1616743
+        ],
+        "launcher_ns": [
+          133028375,
+          143967958,
+          146308750
+        ],
+        "peak_rss": [
+          31424512,
+          31440896,
+          31473664
+        ],
+        "outputs": [
+          3723840,
+          3723840,
+          3723840
+        ]
+      }
+    },
+    "output_sha256": [
+      "8d0dfbab272520a80ed9ffa0eaddfff23234001d3714c1cfc6f7c06d2b0cc472",
+      "3d50f51c79a767304597a205b6e2b98f6e9555cf6bf421ab77c7d59de558c468",
+      "2b0eb3d90409f7bdc2055946d588332a9a802b630c10e7c0117c765dcf60cc22",
+      "1662105c3e46825c8a3a023ab75574880a14681d8296c99fd124be1a82d89897",
+      "1de16eb007f78f56944a5ed1e1be8177bb16f57bf1a7dea198d50de5d19714ec",
+      "b73fb3be8109bd67a8d0e0c770d4ba872b7575748dee78a88f5e378c3914d661",
+      "06ca49e9d0dcb74346626597f98684064cdee7c54a64d36be77fd6ab3118d575",
+      "0ebf7eba472db7e16e62cece1da6f7a4f666c61a9f830cb64a3abe3bd4801bd3",
+      "0028b924dac24d80a48a44d43fc33ea8f3e06f60869440ba4c4e7e1368d69164",
+      "84d289c1c0420b1c778f212c3aefbac5f015905f1a25c82fd7f40fdc3e86888c",
+      "4855f4ecd7e782c23cae275cce437071efc52951b293618e3c3e039b336a5b48",
+      "03aca8fe52fddd62465ecd054eab0711c37caf5d8847ba124a8b4f60587598f3",
+      "95b2ed2cdbb0951db15788a63beb3dc71166688ecbcbb13f5d8bad6611d207ed",
+      "116bd0c2513391ac3d4e1f7555c0ae1bf64add78287798d50535000b13a2a47d"
+    ],
+    "order": "Warm first, then five pairs. Guarded first on indices 0, 2 and 4.",
+    "report_sha256": "8931a6a88d2e07e54eadb5570ecc443e9535129b53b2533d10c8dcd3e6fe91a1"
+  }
+}

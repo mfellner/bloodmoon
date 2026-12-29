@@ -150,7 +150,7 @@ The local integration candidate is v0.4.13, Mac build 60. [v0.4.11](https://gith
 - [x] [Inspect restored FITS headers and statistics using regional reads](inspection.md)
 - [x] [Reuse bounded correction ranges in calibrated projection](m17.md#calibrated-projection-results) and [verify saved session tiles while checking the list](stream-output.md#sharing-the-first-session-read)
 - [ ] Measure interactive output memory across larger nights, reduce repeated Rice decompression and test slower storage
-- [ ] Profile native and GPU paths and validate numerical agreement
+- [x] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility
 
