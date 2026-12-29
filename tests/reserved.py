@@ -24,6 +24,8 @@ from flip import detections, guides, highpass, match, measure
 
 # Canonical header inventory hashes include SHA-256 for each complete FITS.
 NIGHTS = {
+    'hat4000': ('5972d639081e22f220570baac1a59895b2d74ddfebae3701d4a6791c3cbac405', 368, '2017-10-05'),
+    'hat11000': ('2e8e6d85e7f4243eac112aecd2a2fcbed922709ef373da80fd4c01f1e9297079', 311, '2017-10-05'),
     'wasp11': ('d8ca55bff434e1083fc8ef3d898273f8c593d08e842457ec67d42459f189244d', 313, '2017-10-08'),
     'nunki36': ('fd469e05799bf8289ac0e59cf1e84f4e7bf5fa53135316b6a25941b7fe0fc708', 193, '2018-04-21')
 }
@@ -76,7 +78,7 @@ def calibrate(cli, name, files, out):
     inputs = files['L']
     lights = [inputs[0], inputs[len(inputs)//2], inputs[-1]]
     flats = files['F']
-    options = [3.5, 5.] if name == 'wasp11' else [None]
+    options = {'wasp11': [3.5, 5.], 'hat4000': [14.], 'hat11000': [17.], 'nunki36': [None]}[name]
     failures = []
     for duration in options:
         trial = [p for p in flats if duration is None or fits.getheader(p)['EXPTIME'] == duration]
@@ -92,6 +94,16 @@ def calibrate(cli, name, files, out):
         if test.returncode <= 0 or forbidden.exists():
             failures.append('strict grouping did not refuse '+str(duration))
         if duration is None:
+            continue
+        if name == 'hat11000':
+            # Calibration files share the final window, not the first 183 lights.
+            reject = out/'wrong-origin.fit'
+            manual = subprocess.run([cli, 'calibrate', roles, 'mean', reject, flag, *paths],
+                                    capture_output=True, timeout=150)
+            (out/'wrong-origin.log').write_bytes(manual.stdout+manual.stderr)
+            print('Detector mismatch', 'exit', manual.returncode, 'wrote', reject.exists())
+            if manual.returncode <= 0 or reject.exists():
+                failures.append('wrong detector window accepted')
             continue
         dest = out/f'manual-{duration}.fit'
         subprocess.run([cli, 'calibrate', roles, 'mean', dest, flag, *paths],
@@ -296,6 +308,10 @@ def run(args):
     failures = calibrate(cli, args.name, files, out)
     with tempfile.TemporaryDirectory(prefix='masks-', dir=out) as folder:
         failures.extend(evaluate(cli, files['L'], out, Path(folder)))
+    if args.name.startswith('hat'):
+        with (out/'orientation.csv').open() as f:
+            if not any(r['orientation'] == 'flipped' for r in csv.DictReader(f)):
+                failures.append('no confident flip')
     assert digest(cli) == initial
     for name, checksum, *_ in json.loads((out/'inventory.json').read_text()):
         assert digest(root/name) == checksum

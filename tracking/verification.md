@@ -740,3 +740,7 @@ Jobs 10075–10080 on `ac9e979` added the [rotated-field receipt and geometry ch
 ### BM-062 and BM-130 · Reject incomplete benchmarks
 
 [Failure and fix](ngc896.md#bm-062-and-bm-130--require-the-completed-audit). Job 10126 demonstrated acceptance of an interrupted setup in a synthetic control. Jobs 10130 and 10133 rejected that case, changed reports, changed selections and changed pixels. No real measurement discarded or counted. Use a fresh lab from the integrated candidate after the uninterrupted DSLR pairs.
+
+### BM-031 · Freeze both cameras
+
+The [complete inventories](holomon.md#bm-031--inventory-and-measurement-lock) cover 709 exposures (10114, 10131 and 10132). Require rejection of the 11000 detector offset in explicitly assigned calibration. The original artificial orientation checks passed (10142). Next run the fixed four-frame orientation diagnostic and keep both full raw tests queued behind the uninterrupted Siril comparisons.
