@@ -26,6 +26,8 @@ bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] 
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
+bloodmoon sky-index STARS.csv OUTPUT.bmsky    id,ra,dec,mag with angles in degrees
+bloodmoon blind IMAGE INDEX.bmsky OUTPUT.fit
 bloodmoon fitsip IMAGE TIES.csv OUTPUT.fit    16–64 x,y,ra,dec rows including check stars
 bloodmoon catalog IMAGE STARS.csv RADIUS
 bloodmoon fieldcolor RGB.fit RATIOS.csv RADIUS OUTPUT.fit
@@ -209,7 +211,7 @@ priv fn replacement_allowed(a:Vec<str>, n:u64) -> bool needs { std.sys.Fs } fail
     let output=match a[0] {
         "rgb" => 1u64
         "process" | "stack" => 2u64
-        "calibrate" | "frame" | "identify" | "fitsip" => 3u64
+        "calibrate" | "frame" | "identify" | "fitsip" | "blind" => 3u64
         "fieldcolor" => 4u64
         _ => { return false }
     }
@@ -406,6 +408,26 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             if n != 2 || !std.text.lower(a[1]).ends_with(".ssf") { fail .Arguments }
             print_line(recipe_text(a[1])?)?
         }
+        "blind" => {
+            if n!=4 || !fits_name(a[3]) { fail .Arguments }
+            let stat=input_stat(a[2]) ?? { fail .Read }
+            if stat.len>25200020 { fail .SkyFile }
+            let bytes=std.sys.Fs.read(a[2]) ?? { fail .Read }
+            let db=sky_index(bytes) ?? { fail .SkyFile }
+            let f=load(a[1])?
+            let result=blind_solve(f,db)?
+            f.cards=std.mem.replace(mut result.cards,[])
+            save(a[3],f,replace)?
+            print_line("stars,checks,order,rms_px,check_rms_px\n${result.matched},${result.checked},${result.order},${result.rms},${result.check_rms}")?
+        }
+        "sky-index" => {
+            if n!=3 || force || !std.text.lower(a[2]).ends_with(".bmsky") { fail .Arguments }
+            let stat=input_stat(a[1]) ?? { fail .Read }
+            if stat.len>16777216 { fail .SkyTable }
+            let csv=std.sys.Fs.read_text(a[1]) ?? { fail .Read }
+            let index=sky_index_bytes(csv) ?? { fail .SkyTable }
+            publish_new(a[2],index,384)?
+        }
         "identify" | "fitsip" => {
             if n != 4 { fail .Arguments }
             let stat = input_stat(a[2]) ?? { fail .Read }
@@ -514,7 +536,9 @@ pub fn main() -> u8 {
             provide { std.tasks.PoolTasks, AppKit, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } { return gui(paths,panel,a.contains("--headless-render")) }
         }
         if (try cli(a)) is .Err(e) {
-            std.sys.Stdio.eprintln(explain(e))
+            if e==.NoStars && a[0]=="blind" {
+                std.sys.Stdio.eprintln("No unique sky match. Try a wider field or a denser index.")
+            } else { std.sys.Stdio.eprintln(explain(e)) }
             if e == .Mismatch && a[0] == "session" {
                 std.sys.Stdio.eprintln("Use a version 3 list and all the same originals, even excluded files. Check the stack settings and any .bmresume file.")
             }

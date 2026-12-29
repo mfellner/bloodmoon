@@ -85,7 +85,7 @@ priv fn tool_title(op: str) -> str {
         "mono" => "Monochrome", "scnr" => "Reduce green", "debayer" => "Debayer",
         "bias" => "Master bias", "dark" => "Master dark", "flat" => "Master flat",
         "denoise" => "Multiscale denoise", "starmask" => "Star mask", "range" => "Range mask",
-        "identify" => "Identify field", "fieldcolor" => "Catalog color",
+        "identify" => "Identify field", "plate" => "Identify sky from index", "fieldcolor" => "Catalog color",
         "trimsec" => "Trim sensor", "cosmetic" => "Hot & cold pixels", "badpixels" => "Bad pixel map", "lens" => "Lens distortion",
         "stars" => "Stars only", "starless" => "Reduce stars", "stargain" => "Star brightness",
         "fmul" => "Multiply", "offset" => "Offset · ADU", "threshlo" => "Floor · ADU", "threshhi" => "Ceiling · ADU",

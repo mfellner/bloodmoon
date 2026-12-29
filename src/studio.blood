@@ -7,7 +7,7 @@ pub enum Msg {
     None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
     Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, CalibratedReport, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
-    Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, FitSip, FieldColor, History(bool), Recovery(bool),
+    Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, FitSip, FieldColor, History(bool), Recovery(bool),
     Page(u64), SettingsPage(f32), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
     Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof
 }
@@ -214,7 +214,11 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
         s.dirty = true
     }
     if s.job.active {
-        if msg is .StopStack { s.job = StackJob {}; s.review.notice = "Cancelled · current image unchanged" }
+        if msg is .StopStack {
+            if s.job.mode=="blind" { s.status="Cancelled · sky coordinates unchanged" }
+            else { s.review.notice = "Cancelled · current image unchanged" }
+            s.job = StackJob {}
+        }
         else if msg is .PauseStack { s.job.paused = !s.job.paused }
         else if msg is .Quit { cmds.quit() }
         return cmds
@@ -505,6 +509,13 @@ priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.
         .Integrate => integrate_selection(mut s)?
         .Report => alignment_dialog(mut s)?
         .CalibratedReport => alignment_dialog(mut s,true)?
+        .Blind => {
+            if s.before { s.status="Select Edited to identify the sky."; return }
+            if s.steps.len()>=64 { s.status="Remove a step before identifying the sky."; return }
+            let files=ui.desktop.open_files(ui.desktop.OpenFileOptions {title:.Some("Choose a local sky index (.bmsky)")}) ?? { fail .Read }
+            let .Some(paths)=files else { return }
+            if !paths.is_empty() { begin_blind(mut s,paths[0])? }
+        }
         .Catalog | .Identify | .FitSip | .FieldColor => {
             let prompt = if msg is .FitSip { "Distortion · x,y,ra,dec" } else if msg is .FieldColor { "Color · ra,dec,red_green,blue_green" } else { "Catalog · id,ra,dec,known_mag" }
             let files = ui.desktop.open_files(ui.desktop.OpenFileOptions { title:.Some(prompt) }) ?? { fail .Read }

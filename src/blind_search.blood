@@ -1,0 +1,144 @@
+namespace bloodmoon
+
+// Keep the full set of usable local maxima for checking a hypothesis.
+// Only the brighter subset participates in the pattern lookup.
+priv fn blind_sources(f:Frame) -> Vec<Point> fails {Problem} {
+    if f.w<32 || f.h<32 || f.mosaic { fail .NoStars }
+    let base=if f.planes==3 { f.w*f.h } else { 0u64 }
+    let summary=stats(f.data[base..base+f.w*f.h])
+    let sky=summary.median
+    let peaks=field_peaks(f,base,sky+0.5*summary.sigma.to_f32(),32)
+    let pts:Vec<Point>=[]
+    let ranks:Vec<u64>=[]
+    for peak in peaks {
+        if peak.x==0 { continue }
+        let x=peak.x.to_u64()
+        let y=peak.y.to_u64()
+        let p=field_center(f,base,x,y) ?? { continue }
+        let flux=0.0
+        for j in 0..5 {
+            for i in 0..5 {
+                let v=f.data[base+(y+j-2)*f.w+x+i-2]
+                flux+=std.num.max(0.0,v.to_f64()-sky.to_f64())
+            }
+        }
+        let power=flux.to_f32()
+        if !std.f32.is_finite(power) || power<=0.0 { continue }
+        ranks.push((4294967295-power.to_bits().to_u64())*4096+pts.len())
+        pts.push(p)
+    }
+    if pts.len()<12 { fail .NoStars }
+    ranks.sort()
+    let sorted=Vec.with_capacity<Point>(pts.len())
+    for k in ranks { sorted.push(pts[k%4096]) }
+    sorted
+}
+
+// Columns express east and north in radians per pixel. The seed is
+// used solely to find a consensus and never installed as an answer.
+@derive(Copy)
+priv struct SkySeed {
+    sky:u32,image:u32
+    origin:Point
+    xx:f64,xy:f64,yx:f64,yy:f64
+    scale:f64
+}
+
+priv fn mirrored_seed(s:SkySeed) -> bool { s.xx*s.yy-s.xy*s.yx<0.0 }
+
+priv fn blind_guess(db:SkyIndex,stars:Vec<Point>,s:SkyPattern,p:SkyPattern) -> Option<SkySeed> {
+    let a=db.stars[s.root.to_u64()]
+    let u=db.stars[s.a.to_u64()]
+    let v=db.stars[s.b.to_u64()]
+    if sky_dot(a,u)<0.975 || sky_dot(a,v)<0.975 { return .None }
+    let m=sky_offset(a,u)
+    let n=sky_offset(a,v)
+    let c=stars[p.root.to_u64()]
+    let x=stars[p.a.to_u64()]
+    let y=stars[p.b.to_u64()]
+    let det=signed_area(c,x,y)
+    if std.f64.abs(det)<16.0 { return .None }
+    let xx=(m.x*(y.y-c.y)-n.x*(x.y-c.y))/det
+    let xy=(n.x*(x.x-c.x)-m.x*(y.x-c.x))/det
+    let yx=(m.y*(y.y-c.y)-n.y*(x.y-c.y))/det
+    let yy=(n.y*(x.x-c.x)-m.y*(y.x-c.x))/det
+    let area=xx*yy-xy*yx
+    let norm=xx*xx+xy*xy+yx*yx+yy*yy
+    if norm<1.0e-22 || norm>2.04*std.f64.abs(area) { return .None }
+    let scale=std.f64.sqrt(std.f64.abs(area))
+    .Some(SkySeed {sky:s.root,image:p.root,origin:c,xx,xy,yx,yy,scale})
+}
+
+priv struct BlindSearch {
+    stars:Vec<Point>=[]
+    seeds:Vec<SkySeed>=[]
+    depth:u64=32
+    root:u64=0
+    visits:u64=0
+    matches:u64=0
+}
+
+priv fn blind_probe(db:SkyIndex,mut scan:BlindSearch,p:SkyPattern) fails {Problem} {
+    for bits in 0..16 {
+        let v=bits.to_u32()
+        let key=p.key+(v&1)+((v&2)<<6)+((v&4)<<12)+((v&8)<<18)
+        let next=db.heads[sky_bucket(key)]
+        while next!=0 {
+            let at=next.to_u64()-1
+            let s=db.patterns[at]
+            next=db.next[at]
+            scan.visits+=1
+            if scan.visits>8000000 { fail .NoStars }
+            if s.key!=key { continue }
+            scan.matches+=1
+            if blind_guess(db,scan.stars,s,p) is .Some(seed) {
+                if scan.seeds.len()>=32768 { fail .NoStars }
+                scan.seeds.push(seed)
+            }
+        }
+    }
+}
+
+priv fn blind_lookup(db:SkyIndex,mut scan:BlindSearch,budget:u64=128) -> bool fails {Problem} {
+    let near=Vec.filled<u64>(6,0)
+    let dist=Vec.filled<f64>(6,0.0)
+    let ids=Vec.filled<u64>(4,0)
+    let pts=Vec.filled<Point>(4,Point {x:0.0,y:0.0})
+    let limit=std.num.min(scan.depth,scan.stars.len())
+    if limit<12 { fail .NoStars }
+    for i in scan.root..std.num.min(scan.root+budget,limit) {
+        let c=scan.stars[i]
+        for j in 0..6 { dist[j]=1.0e30 }
+        for j in 0..limit {
+            let d=field_distance(c,scan.stars[j])
+            if d<25.0 || d>=dist[5] { continue }
+            let k=5u64
+            while k>0 && d<dist[k-1] {
+                dist[k]=dist[k-1]; near[k]=near[k-1]; k-=1
+            }
+            dist[k]=d
+            near[k]=j
+        }
+        if dist[5]<1.0e30 {
+            for a in 0..5 {
+                for b in a+1..6 {
+                    let k=0u64
+                    for j in 0..6 {
+                        if j==a || j==b { continue }
+                        ids[k]=near[j]
+                        let p=scan.stars[near[j]]
+                        pts[k]=Point {x:p.x-c.x,y:p.y-c.y}
+                        k+=1
+                    }
+                    if sky_pattern(i,ids,pts,true) is .Some(p) { blind_probe(db,mut scan,p)? }
+                }
+            }
+        }
+        scan.root=i+1
+    }
+    if scan.root<limit { return false }
+    if limit==scan.stars.len() || limit>=800 { return true }
+    scan.depth=limit*3/2
+    scan.root=0
+    false
+}

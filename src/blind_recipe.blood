@@ -1,0 +1,52 @@
+namespace bloodmoon
+
+// A portable solution carries only numeric model coefficients and the
+// input identity. Never reopen a catalog path while replaying an edit.
+priv fn blind_step(f:Frame,m:BlindModel,n:u64,checks:u64,arc:f64,error:f64) -> str {
+    let v="1,${f.w},${f.h},${f.planes},${pixel_id(f)},${m.order},$n,$checks,$arc,$error,${m.center.sky.x},${m.center.sky.y}"
+    for x in m.u { v.push(",$x") }
+    for y in m.v { v.push(",$y") }
+    let crc=std.hash.crc32(std.bytes.of_str(v))
+    "plate=$v,$crc"
+}
+
+priv fn blind_info(mut cards:Vec<str>,n:u64,checks:u64,arc:f64,error:f64) {
+    cards.push(sky_card("BMCHECK","$checks"))
+    cards.push(sky_card("BMSTARS","$n"))
+    cards.push(sky_card("BMRMS","$arc".replace("e","E")))
+    cards.push(sky_card("BMVRMS","$error".replace("e","E")))
+}
+
+priv fn blind_replay(mut f:Frame,parts:Vec<str>) fails {Problem} {
+    if parts.len()<25 || parts.len()>43 || parts[0]!="1" { fail .Arguments }
+    let last=parts.len()-1
+    let body=std.text.join(parts.slice(0,last),",")
+    if body.len()>4096 || positive(parts[last])?!=std.hash.crc32(std.bytes.of_str(body)).to_u64() { fail .PlateMismatch }
+    if positive(parts[1])?!=f.w || positive(parts[2])?!=f.h || positive(parts[3])?!=f.planes ||
+        positive(parts[4])?!=pixel_id(f) { fail .PlateMismatch }
+    let degree=positive(parts[5])?
+    if degree<2 || degree>4 { fail .Arguments }
+    let count=(degree+1)*(degree+2)/2
+    let n=positive(parts[6])?
+    let checks=positive(parts[7])?
+    if parts.len()!=13+2*count || n<16 || n>3200 || checks<8 || checks>3200-n { fail .Arguments }
+    let arc=number(parts[8])?
+    let error=number(parts[9])?
+    if arc<0.0 || arc>3600.0 || error<0.0 || error>0.5 { fail .Arguments }
+    let center=sky_star(1,number(parts[10])?,number(parts[11])?,0.0)?
+    let u:Vec<f64>=[]
+    let v:Vec<f64>=[]
+    for i in 0..count {
+        u.push(number(parts[12+i])?)
+        v.push(number(parts[12+count+i])?)
+    }
+    let w=f.w.to_f64()
+    let h=f.h.to_f64()
+    let area=std.f64.abs(4.0*(u[1]*v[2]-u[2]*v[1])/(w*h))
+    let norm=4.0*((u[1]*u[1]+v[1]*v[1])/(w*w)+(u[2]*u[2]+v[2]*v[2])/(h*h))
+    if !std.f64.is_finite(area+norm) || area<1.0e-22 || norm>2.04*area { fail .Arguments }
+    let model=BlindModel {center,width:w,height:h,scale:std.f64.sqrt(area),order:degree,u:move u,v:move v}
+    let cards=blind_header(f,model)?
+    blind_info(mut cards,n,checks,arc,error)
+    f.cards=move cards
+}

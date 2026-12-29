@@ -42,8 +42,8 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
         let m=files[0].meta
         let planes=if files[0].bayer && s.align!="off" { 3.0 } else { m[2] }
         if mode==8 { 8192+files.len()*512 } else { (m[0]*m[1]*planes).to_u64()*4+8*1024*1024 }
-    } else if mode == 8 { 8192+files.len()*512 } else if mode == 0 || mode == 6 || mode == 9 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
-    s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog")
+    } else if mode == 8 { 8192+files.len()*512 } else if mode == 0 || mode == 6 || mode == 9 || mode==10 { 0 } else if mode == 1 { pixels*4 } else { pixels*12+8*1024*1024+8192 }
+    s.lock(key == "vectors" || key == "report" || key == "read" || key == "open" || key == "export" || key == "stack" || key == "catalog" || key=="blind")
     s.status(message)
     s.flag("cancel","hidden",false)
     let symbol=if ranges { "bm_ranges" } else { "bm_run" }
@@ -59,6 +59,7 @@ priv fn Editor.modes(mut s: Editor) {
     s.flag("colorButton","disabled",view == "original")
     s.flag("sipButton","disabled",view == "original")
     s.flag("identifyButton","disabled",view == "original")
+    s.flag("blindButton","disabled",view=="original")
     s.press("screen",view == "screen")
     let mode = if view == "original" { "Original" } else { "Edited" }
     s.text("displayMode",if view == "screen" { "Preview stretch · Preview only" } else { mode })
@@ -102,6 +103,9 @@ priv fn Editor.recover(mut s: Editor, key: str) {
 }
 
 pub fn Editor.cancel(mut s: Editor) {
+    // A worker can finish between pointer-down and activation. Keep its
+    // real completion message if no job remains to stop.
+    if s.task.is_empty() { return }
     s.cmd(["stop",""])
     let key = s.task.clone()
     s.recover(key)
@@ -254,6 +258,18 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.status(if key == "catalog" { "Check TAN coordinates, CSV format, reference magnitudes and aperture edges." } else { error.clone() },true)
         return
     }
+    if key=="blind" {
+        if !header.starts_with("plate=1,") || header.len()>4096 || header.contains("\n") {
+            s.status("Cannot use this sky solution. Your image is unchanged.",true)
+            return
+        }
+        let n=s.history.edit.steps.len()
+        if n>0 && s.history.edit.steps[n-1].op.starts_with("plate=") {
+            s.history.edit.steps[n-1]=Step {op:header.clone()}
+        } else { s.history.edit.steps.push(Step {op:header.clone()}) }
+        s.change(true,true)
+        return
+    }
     s.status("Ready")
     if key == "vectors" {
         let points = std.json.decode<Vec<Vec<f64>>>(header) ?? []
@@ -369,7 +385,8 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             }
         }
         s.text("measureContext",context)
-        let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= 48.0
+        let sky=std.json.decode<Vec<f64>>(field(fields,2)) ?? []
+        let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= (if sky.len()==4 {3200.0} else {48.0})
         s.flag("colorControl","hidden",meta[2] != 3.0)
         s.flag("colorFit","hidden",before || meta.len() < 16)
         if !before && meta.len() >= 16 {
@@ -379,7 +396,10 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         if solved {
             let count = meta[10].to_u64()
             let detail = "Matched $count stars · fit RMS ${std.text.fmt_f64_fixed(meta[11],4)}″"
-            if meta.len() == 14 || meta.len() == 18 {
+            if sky.len()==4 {
+                detail.push(" · ${sky[0].to_u64()} checks · ${std.text.fmt_f64_fixed(sky[1],3)} px RMS")
+                detail.push(" · Center RA ${std.text.fmt_f64_fixed(sky[2],5)}° Dec ${std.text.fmt_f64_fixed(sky[3],5)}°")
+            } else if meta.len() == 14 || meta.len() == 18 {
                 let n = meta.len()
                 detail.push(" · Check RMS ${std.text.fmt_f64_fixed(meta[n-2],3)} → ${std.text.fmt_f64_fixed(meta[n-1],3)} px")
             }

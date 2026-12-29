@@ -44,7 +44,7 @@ priv fn tools() -> Vec<Tool> {
 priv fn tool(key: str) -> Tool {
     for t in tools() { if t.key == key { return t.clone() } }
     let label = match key {
-        "rotate" => "Rotation", "mirror" => "Flip horizontal", "flip" => "Flip vertical", _ => key.clone()
+        "plate" => "Identify sky from index", "rotate" => "Rotation", "mirror" => "Flip horizontal", "flip" => "Flip vertical", _ => key.clone()
     }
     Tool { key:key.clone(),label }
 }
@@ -118,6 +118,9 @@ pub fn Editor.panel(mut s: Editor) {
         } else if t.key == "fieldcolor" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/4} standards")
         } else if t.key == "badpixels" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/2} pixels")
         } else if (t.key == "fitsip" || t.key == "solve") && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/4} stars")
+        } else if t.key=="plate" && parts.len()>1 {
+            let count=std.num.parse_u64(field(parts[1].split(","),6)) ?? 0
+            if count>0 { label.push(" · $count stars") }
         } else if t.key == "identify" && parts.len() > 1 { label.push(" · ${parts[1].split(",").len()/2} catalog stars")
         } else if t.key == "crop" && parts.len() > 1 {
             let rect = parts[1].split(",")

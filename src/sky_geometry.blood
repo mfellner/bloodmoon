@@ -63,7 +63,7 @@ priv fn reorient_sky(f:Frame, op:str, left:u64, top:u64, w:u64, h:u64) -> Vec<st
     if wcs_card(f,"WCSAXES").is_some() && wcs_num(f,"WCSAXES")?!=2.0 { fail .Unsupported }
     if wcs_card(f,"AP_ORDER").is_some()!=wcs_card(f,"BP_ORDER").is_some() { fail .Header }
     let keep:Vec<str>=["CTYPE1","CTYPE2","CUNIT1","CUNIT2","CRVAL1","CRVAL2","RADESYS","RADECSYS","EQUINOX",
-        "LONPOLE","LATPOLE","WCSNAME","WCSAXES","BMRMS","BMSTARS","BMVRMS","BMLRMS"]
+        "LONPOLE","LATPOLE","WCSNAME","WCSAXES","BMRMS","BMSTARS","BMVRMS","BMLRMS","BMCHECK"]
     let replace:Vec<str>=["CRPIX1","CRPIX2","CD1_1","CD1_2","CD2_1","CD2_2","PC1_1","PC1_2","PC2_1","PC2_2",
         "CROTA1","CROTA2","CDELT1","CDELT2"]
     let seen:Vec<str>=[]

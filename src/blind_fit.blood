@@ -1,0 +1,113 @@
+namespace bloodmoon
+
+priv struct BlindModel {
+    center:SkyStar
+    width:f64,height:f64
+    scale:f64
+    order:u64
+    u:Vec<f64>,v:Vec<f64>
+}
+
+priv struct BlindSolution {
+    step:str,cards:Vec<str>
+    matched:u64,checked:u64,order:u64
+    rms:f64,check_rms:f64
+}
+
+priv fn blind_basis(p:Point,w:f64,h:f64,degree:u64) -> Vec<f64> {
+    let x=(2.0*p.x+1.0)/w-1.0
+    let y=(2.0*p.y+1.0)/h-1.0
+    let xx=x*x
+    let yy=y*y
+    let row=Vec.with_capacity<f64>(17)
+    row.push(1.0);row.push(x);row.push(y)
+    if degree>=2 { row.push(xx);row.push(x*y);row.push(yy) }
+    if degree>=3 { row.push(xx*x);row.push(xx*y);row.push(x*yy);row.push(yy*y) }
+    if degree>=4 { row.push(xx*xx);row.push(xx*x*y);row.push(xx*yy);row.push(x*y*yy);row.push(yy*yy) }
+    row
+}
+
+priv fn blind_plane(m:BlindModel,p:Point) -> Point {
+    let x=(2.0*p.x+1.0)/m.width-1.0
+    let y=(2.0*p.y+1.0)/m.height-1.0
+    let u=quad_value(m.u,x,y)
+    let v=quad_value(m.v,x,y)
+    let xx=x*x
+    let yy=y*y
+    if m.order>=3 {
+        u+=xx*(x*m.u[6]+y*m.u[7])+yy*(x*m.u[8]+y*m.u[9])
+        v+=xx*(x*m.v[6]+y*m.v[7])+yy*(x*m.v[8]+y*m.v[9])
+    }
+    if m.order>=4 {
+        u+=xx*(xx*m.u[10]+x*y*m.u[11]+yy*m.u[12])+yy*(x*y*m.u[13]+yy*m.u[14])
+        v+=xx*(xx*m.v[10]+x*y*m.v[11]+yy*m.v[12])+yy*(x*y*m.v[13]+yy*m.v[14])
+    }
+    Point {x:u,y:v}
+}
+
+priv fn blind_fit(db:SkyIndex,f:Frame,points:Vec<Point>,rows:Vec<BlindPair>,center:SkyStar,degree:u64) -> BlindModel fails {Problem} {
+    let terms=(degree+1)*(degree+2)/2
+    if degree<2 || degree>4 || rows.len()<2*terms { fail .NoStars }
+    let w=f.w.to_f64()
+    let h=f.h.to_f64()
+    let data:Vec<Vec<f64>>=[]
+    for r in rows {
+        if r.sky%5==4 { fail .Mismatch }
+        let t=db.stars[r.sky]
+        if sky_dot(center,t)<0.6 { fail .NoStars }
+        let q=sky_offset(center,t)
+        let row=blind_basis(points[r.image],w,h,degree)
+        row.push(q.x);row.push(q.y)
+        data.push(move row)
+    }
+    let columns=projection_qr(data,terms,terms)?
+    let u=columns[0]
+    let v=columns[1]
+    let xx=2.0*u[1]/w
+    let xy=2.0*u[2]/h
+    let yx=2.0*v[1]/w
+    let yy=2.0*v[2]/h
+    let area=std.f64.abs(xx*yy-xy*yx)
+    if !std.f64.is_finite(area) || area<1.0e-22 || xx*xx+xy*xy+yx*yx+yy*yy>2.04*area { fail .NoStars }
+    BlindModel {center,width:w,height:h,scale:std.f64.sqrt(area),order:degree,u:u.clone(),v:v.clone()}
+}
+
+priv fn blind_recenter(m:BlindModel) -> SkyStar fails {Problem} {
+    let rad=std.f64.PI/180.0
+    let p=wcs_deproject(m.u[0],m.v[0],m.center.sky.x*rad,m.center.sky.y*rad)
+    sky_star(1,p.x,p.y,0.0)?
+}
+
+priv fn blind_pairs(db:SkyIndex,points:Vec<Point>,m:BlindModel,radius:f64,check:bool) -> Vec<BlindPair> fails {Problem} {
+    let predicted=Vec.with_capacity<Point>(points.len())
+    for p in points { predicted.push(blind_plane(m,p)) }
+    let limit=m.scale*m.scale*radius*radius
+    let distance=Vec.filled<f64>(points.len(),limit)
+    let ids=Vec.filled<u64>(points.len(),0)
+    let across=m.scale*std.num.max(m.width,m.height)
+    let low=1.0/std.f64.sqrt(1.0+across*across)
+    let count=0u64
+    for i in 0..db.stars.len() {
+        if (i%5==4)!=check { continue }
+        let s=db.stars[i]
+        if sky_dot(m.center,s)<low { continue }
+        count+=1
+        if count*points.len()>24000000 { fail .NoStars }
+        let offset=sky_offset(m.center,s)
+        let best=limit
+        let hit=points.len()
+        for j in 0..predicted.len() {
+            let d=field_distance(predicted[j],offset)
+            if d<best { best=d; hit=j }
+        }
+        if hit<points.len() && best<distance[hit] {
+            ids[hit]=i
+            distance[hit]=best
+        }
+    }
+    let out:Vec<BlindPair>=[]
+    for k in 0..points.len() {
+        if distance[k]<limit { out.push(BlindPair {sky:ids[k],image:k}) }
+    }
+    out
+}

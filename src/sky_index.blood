@@ -1,0 +1,291 @@
+namespace bloodmoon
+
+// Degrees on disk and unit vectors in memory. Neither the cell lookup
+// nor the projection uses longitude differences across the RA seam.
+@derive(Copy)
+priv struct SkyStar {
+    id:u32,sky:Point,mag:f32
+    x:f64,y:f64,z:f64,ca:f64,sa:f64
+}
+
+@derive(Copy,Eq)
+priv struct SkyPattern { key:u32,root:u32,a:u32,b:u32,c:u32,d:u32 }
+
+priv struct SkyIndex {
+    stars:Vec<SkyStar>=[]
+    patterns:Vec<SkyPattern>=[]
+    heads:Vec<u32>=[]
+    next:Vec<u32>=[]
+}
+
+priv fn sky_star(id:u64,ra:f64,dec:f64,mag:f32) -> SkyStar fails {Problem} {
+    if !std.f64.is_finite(ra) || !std.f64.is_finite(dec) || !std.f32.is_finite(mag) { fail .NonFinite }
+    if id==0 || id>4294967295 || ra<0.0 || ra>=360.0 || dec< -90.0 || dec>90.0 ||
+        mag< -40.0 || mag>80.0 { fail .Arguments }
+    let a=ra*std.f64.PI/180.0
+    let b=dec*std.f64.PI/180.0
+    let ca=std.f64.cos(a)
+    let sa=std.f64.sin(a)
+    let cb=std.f64.cos(b)
+    SkyStar {id:id.to_u32(),sky:Point {x:ra,y:dec},mag,x:ca*cb,y:sa*cb,z:std.f64.sin(b),ca,sa}
+}
+
+priv fn sky_names(stars:Vec<SkyStar>) fails {Problem} {
+    if stars.len()<12 { fail .NoStars }
+    let ids=Vec.with_capacity<u64>(stars.len())
+    for star in stars { ids.push(star.id.to_u64()) }
+    ids.sort()
+    for i in 1..ids.len() { if ids[i]==ids[i-1] { fail .Arguments } }
+}
+
+priv fn sky_stars(csv:str) -> Vec<SkyStar> fails {Problem} {
+    if csv.len()>16777216 { fail .Size }
+    let head=false
+    let stars:Vec<SkyStar>=[]
+    for line in csv.lines() {
+        let s=line.trim()
+        if s.is_empty() { continue }
+        if !head {
+            if s!="id,ra,dec,mag" { fail .Arguments }
+            head=true
+            continue
+        }
+        if stars.len()>=150000 || s.len()>256 { fail .Size }
+        let v=s.split(",")
+        if v.len()!=4 { fail .Arguments }
+        stars.push(sky_star(positive(v[0].trim())?,number(v[1].trim())?,number(v[2].trim())?,scalar(v[3].trim())?)?)
+    }
+    sky_names(stars)?
+    stars
+}
+
+priv fn sky_dot(s:SkyStar,t:SkyStar) -> f64 { s.x*t.x+s.y*t.y+s.z*t.z }
+
+// Tangent offsets, in radians at the origin. Require a front-facing source.
+priv fn sky_offset(s:SkyStar,t:SkyStar) -> Point {
+    let den=sky_dot(s,t)
+    let cb=std.f64.sqrt(s.x*s.x+s.y*s.y)
+    Point {x:(s.ca*t.y-s.sa*t.x)/den,y:(cb*t.z-s.z*(s.ca*t.x+s.sa*t.y))/den}
+}
+
+priv fn sky_bin(v:f64,query:bool) -> u32 {
+    // At search time, return the lower of the two closest bin centers.
+    let x=(v+1.0)*64.0
+    if query { std.num.clamp(x-0.5,0.0,126.0).to_u32() } else { std.num.clamp(x,0.0,127.0).to_u32() }
+}
+
+// Use the largest-area pair about the central star as a basis. Order
+// the two other stars by the sum of their coefficients, then order
+// the basis by their first coefficient. Mirroring and shear preserve
+// all four ratios. A nearly tied ordering simply loses a possible seed.
+priv fn sky_pattern(root:u64,ids:[u64],pts:[Point],query:bool=false) -> Option<SkyPattern> {
+    let det=0.0
+    let i=0u64
+    let j=0u64
+    let radius=0.0
+    for a in 0..4 {
+        let u=pts[a]
+        radius=std.num.max(radius,u.x*u.x+u.y*u.y)
+        for b in a+1..4 {
+            let v=pts[b]
+            let d=u.x*v.y-v.x*u.y
+            if std.f64.abs(d)>std.f64.abs(det) { det=d; i=a; j=b }
+        }
+    }
+    if radius<=1.0e-18 || std.f64.abs(det)<0.16*radius { return .None }
+    let k=0u64
+    let l=0u64
+    while k==i || k==j { k+=1 }
+    l=6-i-j-k
+    let u=(pts[k].x*pts[j].y-pts[j].x*pts[k].y)/det
+    let v=(pts[i].x*pts[k].y-pts[k].x*pts[i].y)/det
+    let r=(pts[l].x*pts[j].y-pts[j].x*pts[l].y)/det
+    let s=(pts[i].x*pts[l].y-pts[l].x*pts[i].y)/det
+    if u+v<r+s {
+        let old=k; k=l; l=old
+        let x=u; u=r; r=x
+        let y=v; v=s; s=y
+    }
+    if u<v {
+        let old=i; i=j; j=old
+        let x=u; u=v; v=x
+        let y=r; r=s; s=y
+    }
+    let key=sky_bin(u,query)+(sky_bin(v,query)<<7)+(sky_bin(r,query)<<14)+(sky_bin(s,query)<<21)
+    .Some(SkyPattern {key,root:root.to_u32(),a:ids[i].to_u32(),b:ids[j].to_u32(),c:ids[k].to_u32(),d:ids[l].to_u32()})
+}
+
+// The unit sphere lies one cell in from the boundary of this cube.
+priv fn sky_cell(s:SkyStar,res:u64) -> u64 {
+    let side=2*res+3
+    let x=((s.x+1.0)*res.to_f64()).to_u64()+1
+    let y=((s.y+1.0)*res.to_f64()).to_u64()+1
+    let z=((s.z+1.0)*res.to_f64()).to_u64()+1
+    x+side*(y+side*z)
+}
+
+priv fn sky_level(mut db:SkyIndex,order:Vec<u64>,limit:u64,res:u64,keep:u64) fails {Problem} {
+    if limit<5 { return }
+    let side=2*res+3
+    let cells=Vec.filled<u64>(side*side*side,db.stars.len())
+    let link=Vec.filled<u64>(db.stars.len(),db.stars.len())
+    for i in 0..limit {
+        let id=order[i]%262144
+        let cell=sky_cell(db.stars[id],res)
+        link[id]=cells[cell]
+        cells[cell]=id
+    }
+    let nearest=Vec.filled<u64>(keep,0)
+    let score=Vec.filled<f64>(keep,0.0)
+    let ids=Vec.filled<u64>(4,0)
+    let pts=Vec.filled<Point>(4,Point {x:0.0,y:0.0})
+    let visits=0u64
+    for i in 0..limit {
+        let root=order[i]%262144
+        let s=db.stars[root]
+        let origin=sky_cell(s,res)-side*side-side-1
+        for k in 0..keep { score[k]=0.975 }
+        for cell in 0..27 {
+            let j=cells[origin+cell%3+(cell/3%3)*side+(cell/9)*side*side]
+            while j<db.stars.len() {
+                visits+=1
+                if visits>120000000 { fail .Size }
+                let d=sky_dot(s,db.stars[j])
+                if j!=root && d>score[keep-1] && d<0.9999999999999 {
+                    let k=keep-1
+                    while k>0 && d>score[k-1] {
+                        score[k]=score[k-1]
+                        nearest[k]=nearest[k-1]
+                        k-=1
+                    }
+                    score[k]=d
+                    nearest[k]=j
+                }
+                j=link[j]
+            }
+        }
+        if score[3]<=0.975 { continue }
+        let count=if keep==5 && score[4]>0.975 { 5u64 } else { 4u64 }
+        for omit in (if count==5 {0u64} else {4u64})..5 {
+            for k in 0..4 {
+                let j=nearest[if k<omit { k } else { k+1 }]
+                ids[k]=j
+                pts[k]=sky_offset(s,db.stars[j])
+            }
+            if sky_pattern(root,ids,pts) is .Some(p) { db.patterns.push(p) }
+        }
+    }
+}
+
+priv fn sky_build(csv:str) -> SkyIndex fails {Problem} {
+    let db=SkyIndex {stars:sky_stars(csv)?}
+    let order=Vec.with_capacity<u64>(db.stars.len())
+    for i in 0..db.stars.len() {
+        if i%5==4 { continue }
+        let rank=((db.stars[i].mag.to_f64()+40.0)*1000000.0).to_u64()
+        order.push(rank*262144+i)
+    }
+    order.sort()
+    let n=order.len()
+    db.patterns=Vec.with_capacity<SkyPattern>(n*6)
+    sky_level(mut db,order,n,16,4)?
+    sky_level(mut db,order,n/2,12,5)?
+    sky_level(mut db,order,n/4,8,5)?
+    sky_level(mut db,order,n/8,6,5)?
+    sky_level(mut db,order,n/16,5,5)?
+    if db.patterns.is_empty() { fail .NoStars }
+    move db
+}
+
+priv fn sky_index_bytes(csv:str) -> Vec<u8> fails {Problem} {
+    let db=sky_build(csv)?
+    let out=std.bytes.Bytes.with_capacity(20+24*(db.stars.len()+db.patterns.len()))
+    out.push_str("BMSKY002")
+    out.push_u32_le(db.stars.len().to_u32())
+    out.push_u32_le(db.patterns.len().to_u32())
+    for star in db.stars {
+        out.push_u32_le(star.id)
+        out.push_u64_le(star.sky.x.to_bits())
+        out.push_u64_le(star.sky.y.to_bits())
+        out.push_u32_le(star.mag.to_bits())
+    }
+    for p in db.patterns {
+        out.push_u32_le(p.key)
+        out.push_u32_le(p.root)
+        out.push_u32_le(p.a)
+        out.push_u32_le(p.b)
+        out.push_u32_le(p.c)
+        out.push_u32_le(p.d)
+    }
+    let crc=std.hash.crc32(out.view_of())
+    out.push_u32_le(crc)
+    std.bytes.Bytes.into_vec(move out)
+}
+
+priv fn sky_bucket(key:u32) -> u64 { (key.to_u64()*2654435761%4294967296)/8192 }
+
+// Validate the record against the actual sky geometry before it can
+// cast a vote. Permit rounding at a bin boundary across math libraries.
+priv fn sky_matches_bin(value:f64,key:u32) -> bool {
+    std.f64.abs((value+1.0)*64.0-((key&127).to_f64()+0.5))<=0.500001
+}
+
+priv fn sky_consistent(stars:Vec<SkyStar>,p:SkyPattern) -> bool {
+    let root=stars[p.root.to_u64()]
+    let a=stars[p.a.to_u64()]
+    let b=stars[p.b.to_u64()]
+    let c=stars[p.c.to_u64()]
+    let d=stars[p.d.to_u64()]
+    if sky_dot(root,a)<0.975 || sky_dot(root,b)<0.975 || sky_dot(root,c)<0.975 || sky_dot(root,d)<0.975 { return false }
+    let i=sky_offset(root,a)
+    let j=sky_offset(root,b)
+    let k=sky_offset(root,c)
+    let l=sky_offset(root,d)
+    let det=i.x*j.y-j.x*i.y
+    if std.f64.abs(det)<1.5e-19 { return false }
+    let u=(k.x*j.y-j.x*k.y)/det
+    let v=(i.x*k.y-k.x*i.y)/det
+    let r=(l.x*j.y-j.x*l.y)/det
+    let s=(i.x*l.y-l.x*i.y)/det
+    u+1.0e-8>=v && u+v+1.0e-8>=r+s && sky_matches_bin(u,p.key) && sky_matches_bin(v,p.key>>7) &&
+        sky_matches_bin(r,p.key>>14) && sky_matches_bin(s,p.key>>21)
+}
+
+priv fn sky_index(bytes:[u8]) -> SkyIndex fails {Problem} {
+    if bytes.len()<20 { fail .Truncated }
+    for i in 0..8 { if bytes[i]!="BMSKY002".byte(i) { fail .Format } }
+    let n=std.bytes.load_u32_le(bytes,8).to_u64()
+    let m=std.bytes.load_u32_le(bytes,12).to_u64()
+    if n>150000 || m>n*6 { fail .Size }
+    if bytes.len()!=20+24*(n+m) { fail .Truncated }
+    let end=bytes.len()-4
+    if std.hash.crc32(bytes[0..end])!=std.bytes.load_u32_le(bytes,end) { fail .Mismatch }
+    if m==0 { fail .NoStars }
+    let db=SkyIndex {stars:Vec.with_capacity<SkyStar>(n),patterns:Vec.with_capacity<SkyPattern>(m),
+        heads:Vec.filled<u32>(524288,0),next:Vec.with_capacity<u32>(m)}
+    for i in 0..n {
+        let at=16+i*24
+        let id=std.bytes.load_u32_le(bytes,at)
+        let x=std.f64.from_bits(std.bytes.load_u64_le(bytes,at+4))
+        let y=std.f64.from_bits(std.bytes.load_u64_le(bytes,at+12))
+        let mag=std.f32.from_bits(std.bytes.load_u32_le(bytes,at+20))
+        db.stars.push(sky_star(id.to_u64(),x,y,mag)?)
+    }
+    sky_names(db.stars)?
+    for i in 0..m {
+        let at=16+(n+i)*24
+        let p=SkyPattern {key:std.bytes.load_u32_le(bytes,at),root:std.bytes.load_u32_le(bytes,at+4),
+            a:std.bytes.load_u32_le(bytes,at+8),b:std.bytes.load_u32_le(bytes,at+12),
+            c:std.bytes.load_u32_le(bytes,at+16),d:std.bytes.load_u32_le(bytes,at+20)}
+        if p.key>=268435456 || p.root>=n.to_u32() || p.a>=n.to_u32() || p.b>=n.to_u32() || p.c>=n.to_u32() || p.d>=n.to_u32() ||
+            p.root==p.a || p.root==p.b || p.root==p.c || p.root==p.d || p.a==p.b || p.a==p.c || p.a==p.d ||
+            p.b==p.c || p.b==p.d || p.c==p.d { fail .Mismatch }
+        if p.root%5==4 || p.a%5==4 || p.b%5==4 || p.c%5==4 || p.d%5==4 { fail .Mismatch }
+        if !sky_consistent(db.stars,p) { fail .Mismatch }
+        let k=sky_bucket(p.key)
+        db.next.push(db.heads[k])
+        db.heads[k]=(i+1).to_u32()
+        db.patterns.push(p)
+    }
+    move db
+}

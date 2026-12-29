@@ -97,6 +97,8 @@ In **Develop**, point at a star and scroll to zoom around it. The Mac preview al
 
 In **Develop → Process**, select a rotation angle or flip an axis. Expand a tool group to try an adjustment. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
 
+For an unknown wide field, try **Measure → Identify sky from index…**. On the web, expand **Identify field & catalog photometry** first. Choose a [local star index](docs/command-line.md#identify-an-unknown-wide-field). Review the center coordinates and check stars, then confirm the result against a separate catalog position. Save a FITS master to keep the coordinates. Undo removes the solution. This is experimental and [one TESS detector disagrees with its archive coordinates](tracking/sky-index.md).
+
 Use **Measure → Identify field from CSV** for a small field with 5–24 bright stars of known RA and Dec. Put the brightest first in a [local catalog](docs/command-line.md#sky-coordinates-and-reference-color). The fit tries both image orientations and reports the number of matches and the RMS error. Check a star you left out before trusting the coordinates.
 
 For a solved linear RGB image, open **Measure → Calibrate color from CSV**. Provide [expected R/G and B/G ratios](docs/command-line.md#sky-coordinates-and-reference-color) for 3–32 isolated standards. Check the accepted count and channel gains before applying a stretch. Use Undo or toggle **Catalog color** in Process to compare.

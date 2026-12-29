@@ -1,0 +1,57 @@
+namespace bloodmoon
+
+priv fn tiny_sky(n:u64=48) -> str {
+    let csv="id,ra,dec,mag\n"
+    for i in 0..n {
+        let p=wcs_deproject(((i*97+11)%137).to_f64()*0.00018-0.012,((i*i*11+23*i+5)%179).to_f64()*0.00017-0.014,0.0003,1.56)
+        csv.push("${i+1},${p.x},${p.y},${(i%11)+3}\n")
+    }
+    csv
+}
+
+test "offline sky index is repeatable and rejects damaged or inconsistent catalogs" {
+    let csv=tiny_sky()
+    let bytes=sky_index_bytes(csv)?
+    let db=sky_index(bytes)?
+    assert db.stars.len()==48 && db.patterns.len()>=24
+    assert bytes==sky_index_bytes(csv)?
+    assert (try sky_index(bytes[0..bytes.len()-1])) is .Err(.Truncated)
+    let corrupt=bytes.clone()
+    corrupt[23]=corrupt[23] ^ 16
+    assert (try sky_index(corrupt)) is .Err(.Mismatch)
+    for s in ["1,45,17,5","51,360,0,4","52,74,-91,3","53,0,0,nan","53,1,1","0,12,23,9"] {
+        assert (try sky_index_bytes("$csv$s\n")) is .Err(_)
+    }
+    assert (try sky_index_bytes("ra,dec,mag\n$csv")) is .Err(.Arguments)
+    assert (try sky_index_bytes(tiny_sky(4))) is .Err(.NoStars)
+}
+
+test "five-star signature ignores roll translation shear parity and neighbor order" {
+    let pts:Vec<Point>=[Point {x:41.0,y:5.0},Point {x:8.0,y:25.0},Point {x:10.0,y:12.0},Point {x:27.0,y:6.0}]
+    let ids:Vec<u64>=[1,2,3,4]
+    let .Some(a)=sky_pattern(0,ids,pts) else {assert false;return}
+    let rotated:Vec<Point>=[]
+    let shuffled:Vec<u64>=[]
+    for i in [3u64,1,0,2] {
+        let p=pts[i]
+        rotated.push(Point {x: -p.x*0.2+p.y*1.1,y:p.x*1.12+p.y*0.15})
+        shuffled.push(ids[i])
+    }
+    let .Some(b)=sky_pattern(0,shuffled,rotated) else {assert false;return}
+    assert a==b
+    let bad:Vec<Point>=[Point {x:1.0,y:0.0},Point {x:2.0,y:0.0},Point {x:3.0,y:0.0},Point {x:4.0,y:0.0}]
+    assert sky_pattern(0,ids,bad).is_none()
+}
+
+test "Reject an inconsistent sky pattern even with a matching file checksum" {
+    let bad=sky_index_bytes(tiny_sky())?
+    let at=16+24*48
+    bad[at]=bad[at] ^ 32
+    let end=bad.len()-4
+    let crc=std.hash.crc32(bad[0..end])
+    let bytes=std.bytes.Bytes.new()
+    bytes.push_u32_le(crc)
+    for i in 0..4 { bad[end+i]=bytes.view_of()[i] }
+    assert std.bytes.load_u32_le(bad,end)==crc
+    assert (try sky_index(bad)) is .Err(.Mismatch)
+}

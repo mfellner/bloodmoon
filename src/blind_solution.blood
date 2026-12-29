@@ -1,0 +1,165 @@
+namespace bloodmoon
+
+// The final fit is centered to a tiny fraction of a detector pixel.
+// Convert the nonlinear tangent displacement back through the CD matrix.
+priv fn blind_header(f:Frame,m:BlindModel) -> Vec<str> fails {Problem} {
+    let w=m.width
+    let h=m.height
+    let center=m.center.sky
+    if std.f64.abs(center.y)>=90.0 || std.f64.abs(m.u[0])+std.f64.abs(m.v[0])>1.0e-6*m.scale { fail .NoStars }
+    let xx=2.0*m.u[1]/w
+    let xy=2.0*m.u[2]/h
+    let yx=2.0*m.v[1]/w
+    let yy=2.0*m.v[2]/h
+    let det=xx*yy-xy*yx
+    let rad=std.f64.PI/180.0
+    let cards=without_wcs(f)?
+    cards.push(sky_card("CTYPE1","'RA---TAN-SIP'"))
+    cards.push(sky_card("CTYPE2","'DEC--TAN-SIP'"))
+    cards.push(sky_card("RADESYS","'ICRS'"))
+    cards.push(sky_card("A_ORDER","${m.order}"))
+    cards.push(sky_card("B_ORDER","${m.order}"))
+    let keys:Vec<str>=["CRVAL1","CRVAL2","CRPIX1","CRPIX2","CD1_1","CD1_2","CD2_1","CD2_2"]
+    let vals:Vec<f64>=[center.x,center.y,(w+1.0)/2.0,(h+1.0)/2.0,xx/rad,xy/rad,yx/rad,yy/rad]
+    let ax=0.0
+    let ay=0.0
+    let bx=0.0
+    let by=0.0
+    let k=3u64
+    for degree in 2..m.order+1 {
+        for j in 0..degree+1 {
+            let i=degree-j
+            let factor=std.f64.pow(2.0/w,i.to_f64())*std.f64.pow(2.0/h,j.to_f64())
+            let a=(yy*m.u[k]-xy*m.v[k])/det
+            let b=(xx*m.v[k]-yx*m.u[k])/det
+            // |normalized x| and |normalized y| are at most one.
+            // Bound every Jacobian entry over the entire detector.
+            ax+=std.f64.abs(a)*2.0*i.to_f64()/w
+            ay+=std.f64.abs(a)*2.0*j.to_f64()/h
+            bx+=std.f64.abs(b)*2.0*i.to_f64()/w
+            by+=std.f64.abs(b)*2.0*j.to_f64()/h
+            keys.push("A_${i}_$j")
+            keys.push("B_${i}_$j")
+            vals.push(a*factor)
+            vals.push(b*factor)
+            k+=1
+        }
+    }
+    if ax*ax+ay*ay+bx*bx+by*by>=0.25 { fail .NoStars }
+    for i in 0..keys.len() {
+        let v="${vals[i]}".replace("e","E")
+        if !std.f64.is_finite(vals[i]) || v.len()>40 { fail .NoStars }
+        cards.push(sky_card(keys[i],v))
+    }
+    cards
+}
+
+priv fn blind_rms(db:SkyIndex,m:BlindModel,stars:Vec<Point>,rows:Vec<BlindPair>) -> f64 {
+    let sum=0.0
+    for pair in rows {
+        let want=sky_offset(m.center,db.stars[pair.sky])
+        sum+=field_distance(want,blind_plane(m,stars[pair.image]))
+    }
+    std.f64.sqrt(sum/rows.len().to_f64())/m.scale
+}
+
+priv fn blind_refine(db:SkyIndex,f:Frame,scan:BlindSearch,g:BlindGroup) -> BlindSolution fails {Problem} {
+    let roots=blind_roots(g,scan)
+    if roots.len()<12 || !blind_spread(f,scan.stars,roots,3) { fail .NoStars }
+    let center=db.stars[roots[0].sky]
+    let order=if roots.len()>=32 { 3u64 } else { 2u64 }
+    let model=blind_fit(db,f,scan.stars,roots,center,order)?
+    let anchor=scan.seeds[g.anchor]
+    if model.scale<0.7*anchor.scale || model.scale>1.3*anchor.scale { fail .NoStars }
+    let initial=blind_rms(db,model,scan.stars,roots)
+    if initial>0.01*std.num.min(model.width,model.height) { fail .NoStars }
+    let train:Vec<BlindPair>=[]
+    for radius in [6.0f64,3.0,1.8,1.2,0.9] {
+        let rows=blind_pairs(db,scan.stars,model,radius,false)?
+        if rows.len()<16 || !blind_spread(f,scan.stars,rows,4) { fail .NoStars }
+        let degree=if rows.len()>=75 {4u64} else if rows.len()>=32 {3u64} else {2u64}
+        model=blind_fit(db,f,scan.stars,rows,blind_recenter(model)?,degree)?
+        train=move rows
+    }
+    // Hold the final correspondences fixed while moving the tangent
+    // point to the center of the image. No validation point enters QR.
+    for _ in 0..5 {
+        if std.f64.abs(model.u[0])+std.f64.abs(model.v[0])<=1.0e-8*model.scale { break }
+        model=blind_fit(db,f,scan.stars,train,blind_recenter(model)?,model.order)?
+    }
+    let parity=model.u[1]*model.v[2]-model.u[2]*model.v[1]<0.0
+    if parity!=mirrored_seed(anchor) { fail .NoStars }
+    let cards=blind_header(f,model)?
+    let (rms,arc)=blind_residual(db,model,scan.stars,train)?
+    if rms>0.5 { fail .NoStars }
+    let check=blind_pairs(db,scan.stars,model,1.5,true)?
+    let used=Vec.filled<bool>(scan.stars.len(),false)
+    for r in train { used[r.image]=true }
+    let valid:Vec<BlindPair>=[]
+    for r in check {
+        if !used[r.image] { valid.push(r) }
+    }
+    if valid.len()<8 || !blind_spread(f,scan.stars,valid,3) { fail .NoStars }
+    let (check_rms,_)=blind_residual(db,model,scan.stars,valid)?
+    if check_rms>0.5 { fail .NoStars }
+    blind_info(mut cards,train.len(),valid.len(),arc,check_rms)
+    let step=blind_step(f,model,train.len(),valid.len(),arc,check_rms)
+    BlindSolution {step:move step,cards:move cards,matched:train.len(),checked:valid.len(),order:model.order,rms,check_rms}
+}
+
+priv fn blind_result(f:Frame,db:SkyIndex,scan:BlindSearch) -> BlindSolution fails {Problem} {
+    let groups=blind_groups(db,scan)?
+    let answer:Option<BlindSolution>=.None
+    for g in groups {
+        if g.rows.len()<12 { continue }
+        let result=blind_refine(db,f,scan,g) ?? { continue }
+        if answer.is_some() { fail .NoStars }
+        answer=.Some(move result)
+    }
+    answer ?? { fail .NoStars }
+}
+
+priv fn blind_solve(f:Frame,db:SkyIndex) -> BlindSolution fails {Problem} {
+    let scan=BlindSearch {stars:blind_sources(f)?}
+    while !blind_lookup(db,mut scan)? {}
+    blind_result(f,db,scan)?
+}
+
+// The catalog match radius is an estimate based on central scale.
+// Report true detector residuals and angular fit error separately.
+priv fn blind_residual(db:SkyIndex,m:BlindModel,stars:Vec<Point>,rows:Vec<BlindPair>) -> (f64,f64) fails {Problem} {
+    let xx=2.0*m.u[1]/m.width
+    let xy=2.0*m.u[2]/m.height
+    let yx=2.0*m.v[1]/m.width
+    let yy=2.0*m.v[2]/m.height
+    let det=xx*yy-xy*yx
+    let rad=std.f64.PI/180.0
+    let sum=0.0
+    let angle=0.0
+    for pair in rows {
+        let measured=stars[pair.image]
+        let truth=db.stars[pair.sky]
+        let want=sky_offset(m.center,truth)
+        let p=blind_plane(m,measured)
+        let sky=wcs_deproject(p.x,p.y,m.center.sky.x*rad,m.center.sky.y*rad)
+        let error=wcs_project(sky,truth.sky.x*rad,truth.sky.y*rad)
+        angle+=error.x*error.x+error.y*error.y
+        // blind_header bounded the derivative of the correction by
+        // one half over the detector. Iterate about the measured star.
+        let q=measured
+        for _ in 0..32 {
+            let at=blind_plane(m,q)
+            let u=want.x-at.x
+            let v=want.y-at.y
+            let dx=(yy*u-xy*v)/det
+            let dy=(xx*v-yx*u)/det
+            q.x+=dx
+            q.y+=dy
+            if std.f64.abs(dx)+std.f64.abs(dy)<1.0e-9 { break }
+        }
+        if field_distance(blind_plane(m,q),want)>1.0e-14*m.scale*m.scale { fail .NoStars }
+        sum+=field_distance(measured,q)
+    }
+    if !std.f64.is_finite(sum+angle) { fail .NoStars }
+    (std.f64.sqrt(sum/rows.len().to_f64()),std.f64.sqrt(angle/rows.len().to_f64())*3600.0/rad)
+}

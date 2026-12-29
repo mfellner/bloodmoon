@@ -1,0 +1,75 @@
+namespace bloodmoon
+
+@derive(Copy)
+priv struct BlindPair { image:u64, sky:u64 }
+
+priv struct BlindGroup {
+    anchor:u64
+    rows:Vec<u64>=[]
+}
+
+// Check the two measured rays against one another in their own local
+// tangent frames. A fixed roll measured in RA would break near a pole.
+priv fn blind_predicts(db:SkyIndex,a:SkySeed,b:SkySeed) -> bool {
+    let source=db.stars[a.sky.to_u64()]
+    let target=db.stars[b.sky.to_u64()]
+    if sky_dot(source,target)<0.6 { return false }
+    let off=sky_offset(source,target)
+    let x=b.origin.x-a.origin.x
+    let y=b.origin.y-a.origin.y
+    let predicted=Point {x:a.xx*x+a.xy*y,y:a.yx*x+a.yy*y}
+    let tolerance=(3.0+0.16*std.f64.sqrt(x*x+y*y))*a.scale
+    field_distance(predicted,off)<tolerance*tolerance
+}
+
+priv fn blind_groups(db:SkyIndex,scan:BlindSearch) -> Vec<BlindGroup> fails {Problem} {
+    let groups:Vec<BlindGroup>=[]
+    let steps=0u64
+    for i in 0..scan.seeds.len() {
+        let p=scan.seeds[i]
+        let n=groups.len()
+        let k=for j in 0..n {
+            steps+=1
+            if steps>8000000 { fail .NoStars }
+            let q=scan.seeds[groups[j].anchor]
+            if mirrored_seed(p)!=mirrored_seed(q) || p.scale>1.3*q.scale || q.scale>1.3*p.scale { continue }
+            if blind_predicts(db,p,q) && blind_predicts(db,q,p) { break j }
+        } else { n }
+        if k==n { groups.push(BlindGroup {anchor:i}) }
+        groups[k].rows.push(i)
+    }
+    groups
+}
+
+// Every fifth catalog row is absent from the pattern table. It may
+// corroborate a solution but may not contribute to any of its fits.
+priv fn blind_roots(g:BlindGroup,scan:BlindSearch) -> Vec<BlindPair> {
+    let pairs:Vec<BlindPair>=[]
+    let used=Vec.filled<bool>(scan.stars.len(),false)
+    for i in g.rows {
+        let p=scan.seeds[i]
+        let a=p.image.to_u64()
+        let b=p.sky.to_u64()
+        if used[a] { continue }
+        let taken=for pair in pairs { if pair.sky==b { break true } } else { false }
+        if !taken { pairs.push(BlindPair {image:a,sky:b}); used[a]=true }
+    }
+    pairs
+}
+
+priv fn blind_spread(f:Frame,points:Vec<Point>,rows:Vec<BlindPair>,needed:u64) -> bool {
+    let seen=Vec.filled<bool>(4,false)
+    let count=0u64
+    let x0=f.w.to_f64()
+    let x1=0.0
+    let y0=f.h.to_f64()
+    let y1=0.0
+    for row in rows {
+        let p=points[row.image]
+        x0=std.num.min(x0,p.x); x1=std.num.max(x1,p.x)
+        y0=std.num.min(y0,p.y); y1=std.num.max(y1,p.y)
+        let k=(2.0*p.x/f.w.to_f64()).to_u64()+2*(2.0*p.y/f.h.to_f64()).to_u64()
+        if !seen[k] { seen[k]=true;count+=1 }
+    }
+    count>=needed && x1-x0>0.5*f.w.to_f64() && y1-y0>0.5*f.h.to_f64()
+}

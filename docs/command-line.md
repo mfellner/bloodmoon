@@ -312,6 +312,30 @@ Comparison2,10.05,5.01,11.02
 
 Identifiers start with an ASCII letter or digit and may also contain spaces, dots, underscores or hyphens. The reader requires at least one standard and complete apertures including the sky annulus. It measures the mono or green plane. The zero point is the median of known minus instrumental magnitudes. RMS is the scatter about this fitted offset. One reference will always give zero RMS. This is not an independent uncertainty estimate. No color-term or atmospheric correction is applied. Use linear, unsaturated data.
 
+## Identify an unknown wide field
+
+Use a linear mono or demosaiced RGB image with well-separated stars across the field. The experimental solver needs no pointing, scale or orientation hint. Both editors and the CLI use the same local index. No catalog comes with the app.
+
+To prepare an index, supply a UTF-8 CSV headed `id,ra,dec,mag`. Give each star a unique integer from 1 to 4,294,967,295. Use ICRS degrees at the observing epoch, right ascension in [0, 360) and declination in [−90, 90]. Smaller magnitudes rank brighter. Use finite values from −40 through 80. The limit is 150,000 rows and 16 MiB. Spread stars over the sky of interest, including the faint stars needed for checks. Every fifth data row is reserved for checking.
+
+```sh
+bloodmoon sky-index stars.csv wide.bmsky
+bloodmoon blind exposure.fit wide.bmsky located.fit
+```
+
+Choose new file names. Index creation refuses replacement. The image command writes a FITS copy with the same pixels, a TAN-SIP solution and a short report on standard output. `rms_px` and `check_rms_px` are detector errors in pixels. The FITS cards `BMSTARS` and `BMCHECK` count fitted and check stars. `BMRMS` is the fit in arcseconds and `BMVRMS` is the check RMS in pixels.
+
+For a reproducible example, from a source checkout with Python, NumPy and Astropy, the following downloads the [Hipparcos table from HEASARC](https://heasarc.gsfc.nasa.gov/W3Browse/star-catalog/hipparcos.html) once. Choose a fresh folder. The script verifies its checksum and creates an index input and an independent star list. The [research example](../tracking/sky-index.md) uses J2019.0. Account for proper motion and the brightness range of your own exposures before using a different catalog or epoch.
+
+```sh
+python3 tests/hipparcos.py hipparcos.tdat.gz reference --fetch
+bloodmoon sky-index reference/index.csv hip2019.bmsky
+```
+
+On Mac, choose **Measure → Identify sky from index…**. In the web editor, first expand **Identify field & catalog photometry**. Select the `.bmsky` file. Cancel leaves the image and any earlier solution in place. On Mac use P to pause or resume and Escape to cancel. A successful fit adds a reversible Process step. Keep the original with its edit history to reopen it without the index. Reordering steps that change pixel values can invalidate the solution. Remove the solution and identify the edited field again.
+
+Review the reported center, fit and check errors. Verify a separate star near an edge. A fit requires at least 16 stars across four quadrants and eight separate checks across at least three quadrants, with each RMS at most 0.5 pixel. The internal checks do not prove absolute accuracy. [One development field exceeds the independent limit](../tracking/sky-index.md). A small or crowded field may lack a unique match. Try a catalog better matched to the image, the guided CSV method or measured positions below.
+
 ## Sky coordinates and reference color
 
 For a small field, identify at least three non-collinear stars and supply their zero-based pixel centers and ICRS coordinates in degrees. The first star sets the tangent point. Use more than three for a meaningful fit residual. Replace the illustrative coordinates below with your own.

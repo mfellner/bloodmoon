@@ -4,6 +4,7 @@ namespace bloodmoon
 // document is untouched until the last step succeeds and sources still match.
 priv struct StackJob {
     display:StackDisplay = StackDisplay {}
+    blind:BlindJob=BlindJob {}
     report:AlignmentReport = AlignmentReport {}
     session: SessionCheck = SessionCheck {}
     active: bool = false
@@ -35,6 +36,7 @@ priv struct StackJob {
 priv fn progress(j: StackJob) -> str {
     if j.paused { return if j.disk.cp.path.is_empty() { "Paused · keep this window open" } else { "Paused · completed tiles stay on disk" } }
     if j.display.pending { return j.display.label.clone() }
+    if j.mode=="blind" { return blind_progress(j.blind) }
     if !j.report.target.path.is_empty() { return report_status(j) }
     if j.session.op!=0 { return "Checking source ${j.session.index+1} of ${j.paths.len()}" }
     if !j.result.is_empty() {
@@ -154,6 +156,7 @@ priv fn summary_count(j: StackJob) -> u64 {
 // Prepare display data privately. Cancel at any stage keeps the old document.
 // Do the final timestamp check after measuring, even on a paused result.
 priv fn prepare_result(mut j: StackJob, r: Review, stopped: () -> bool) -> bool needs { FilePublication, std.sys.Fs } fails { Problem } {
+    if j.mode=="blind" { return blind_advance(mut j.blind,j.frames[0])? }
     if !j.report.target.path.is_empty() { return report_step(mut j,r,stopped)? }
     if !j.result.is_empty() {
         if j.measured.is_none() {
@@ -184,6 +187,7 @@ priv fn collect_result(mut j: StackJob) -> Frame fails { Problem } {
 }
 
 priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, std.sys.Fs } fails { Problem } {
+    if j.mode=="blind" { finish_blind(mut s,move j); return }
     let n = j.lights
     if !j.report.target.path.is_empty() {
         if !report_current(s,j) { fail .ChangedInput }
@@ -211,6 +215,7 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, s
 }
 
 priv fn stack_failure(mut s:Studio,j:StackJob,err:Problem) {
+    if j.mode=="blind" { s.job=StackJob {}; blind_failed(mut s,err); return }
     if err is .Grouping(problem) {
         if problem.index<j.order.len() && j.order[problem.index]<s.review.rows.len() {
             flag_group(mut s.review,j.order[problem.index],problem.issue,!j.report.target.path.is_empty())
@@ -333,6 +338,7 @@ priv fn combined_pixels(d:DiskStack,lights:u64) -> u64 {
 // Fraction within the named phase, never an estimated time remaining.
 priv fn phase_fraction(j: StackJob) -> f32 {
     if j.display.pending { return j.display.amount }
+    if j.mode=="blind" { return blind_amount(j.blind) }
     if j.session.op!=0 { return session_progress(j) }
     if !j.report.target.path.is_empty() { return report_progress(j) }
     if !j.active || j.paths.is_empty() || j.lights==0 { return 0.0 }
@@ -385,7 +391,9 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
         }
         let method = s.job.mode.split(":")[0]
         let count=if s.job.display.pending { s.job.display.count } else { s.job.paths.len() }
-        label(mut v,"method","$method   /   $count exposures   /   ${(amount*100.0).to_u64()}% of step",13.0,MUTED,ui.FACE_MONO)
+        let detail=if method=="blind" { "Offline · ${(amount*100.0).to_u64()}% · image unchanged" }
+            else { "$method   /   $count exposures   /   ${(amount*100.0).to_u64()}% of step" }
+        label(mut v,"method",detail,13.0,MUTED,ui.FACE_MONO)
         v.row("buttons",ui.Box {gap:9.0,justify:.Center}) { v =>
             command(mut v,"pause",if s.job.paused { "Resume" } else { "Pause" },.PauseStack,100.0,true)
             command(mut v,"cancel","Cancel",.StopStack,92.0)

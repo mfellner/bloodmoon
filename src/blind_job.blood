@@ -1,0 +1,111 @@
+namespace bloodmoon
+
+// The native worker owns a copy of the input pixels. Its result has
+// no side effects until the main thread adopts the matching edit.
+priv struct BlindJob {
+    path:str=""
+    stamp:Option<InputStamp>=.None
+    phase:u64=0
+    db:SkyIndex=SkyIndex {}
+    search:BlindSearch=BlindSearch {}
+    answer:Option<BlindSolution>=.None
+}
+
+priv fn begin_blind(mut s:Studio,path:str) needs {std.sys.Fs} fails {Problem} {
+    if s.job.active || s.before || s.steps.len()>=64 { fail .Arguments }
+    let stat=input_stat(path) ?? { fail .Read }
+    if stat.len>25200020 { fail .SkyFile }
+    let blind=BlindJob {path:path.clone(),stamp:.Some(input_stamp(stat))}
+    s.job=StackJob {active:true,mode:"blind",blind:move blind,frames:[s.frame.clone()]}
+}
+
+priv fn blind_progress(j:BlindJob) -> str {
+    match j.phase {
+        0=>"Reading the sky index"
+        1=>"Finding stars"
+        2=>"Matching star patterns"
+        _=>"Checking sky coordinates"
+    }
+}
+
+priv fn blind_amount(j:BlindJob) -> f32 {
+    if j.phase==0 { return 0.02 }
+    if j.phase==1 { return 0.16 }
+    if j.phase==3 { return 0.92 }
+    // Count roots already probed. The last pass can be shorter than
+    // the geometric series and must not send the progress bar backward.
+    let depth=32u64
+    let done=j.search.root
+    let total=0u64
+    while true {
+        let n=std.num.min(depth,j.search.stars.len())
+        total+=n
+        if depth<j.search.depth { done+=n }
+        if n==j.search.stars.len() || n>=800 { break }
+        depth=n*3/2
+    }
+    if total==0 { return 0.2 }
+    0.2+0.7*done.to_f32()/total.to_f32()
+}
+
+priv fn blind_current(j:BlindJob) -> bool needs {std.sys.Fs} {
+    let stat=input_stat(j.path) ?? { return false }
+    j.stamp==.Some(input_stamp(stat))
+}
+
+priv fn blind_advance(mut j:BlindJob,f:Frame) -> bool needs {std.sys.Fs} fails {Problem} {
+    match j.phase {
+        0=>{
+            if !blind_current(j) { fail .ChangedInput }
+            let bytes=std.sys.Fs.read(j.path) ?? { fail .Read }
+            j.db=sky_index(bytes) ?? { fail .SkyFile }
+            j.phase=1
+        }
+        1=>{
+            j.search.stars=blind_sources(f)?
+            j.phase=2
+        }
+        2=>{
+            if blind_lookup(j.db,mut j.search)? { j.phase=3 }
+        }
+        _=>{
+            j.answer=.Some(blind_result(f,j.db,j.search)?)
+            return true
+        }
+    }
+    false
+}
+
+priv fn blind_failed(mut s:Studio,err:Problem) {
+    s.status=match err {
+        .NoStars=>"No unique sky match. Try a wider field or a denser index."
+        .ChangedInput=>"Sky index changed. Choose it again."
+        .Read=>"Cannot read the sky index. Choose a local copy."
+        _=>explain(err)
+    }
+}
+
+priv fn finish_blind(mut s:Studio,move job:StackJob) needs {std.sys.Fs} {
+    let .Some(answer)=job.blind.answer else { blind_failed(mut s,.NoStars); return }
+    if !blind_current(job.blind) { blind_failed(mut s,.ChangedInput); return }
+    let first=job.frames.pop() ?? { return }
+    if first.w!=s.frame.w || first.h!=s.frame.h || first.planes!=s.frame.planes ||
+        first.cards!=s.frame.cards || first.data!=s.frame.data || s.steps.len()>=64 {
+        s.status="Image changed. Run Identify sky again."
+        return
+    }
+    let n=s.steps.len()
+    if n>0 && step_key(s.steps[n-1])=="plate" {
+        if s.steps[n-1]==answer.step { s.status="Sky coordinates confirmed"; return }
+        s.steps[n-1]=answer.step.clone()
+    } else { s.steps.push(answer.step.clone()) }
+    if s.original.is_empty() { s.original.push(move first) }
+    s.frame.cards=answer.cards.clone()
+    let screen=s.screen
+    remember(mut s,"Identify sky")
+    s.screen=screen
+    s.target=.None
+    s.editing=64
+    s.command=""
+    s.status="Sky identified · ${answer.checked} checks · ${std.text.fmt_f64_fixed(answer.check_rms,3)} px RMS"
+}

@@ -23,6 +23,7 @@ priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {FileP
     let start=std.time.Timer.start()
     for _ in 0..128 {
         if stop.load(.Acquire) { break }
+        let previous=packet.job.blind.phase
         let models=packet.job.disk.models.len()
         let reading=packet.job.stamps.len()<packet.job.paths.len()
         match try prepare_result(mut packet.job,r,{ => stop.load(.Acquire) }) {
@@ -30,6 +31,7 @@ priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {FileP
             .Ok(true)=>{ packet.done=true; break }
             .Ok(false)=>{}
         }
+        if packet.job.mode=="blind" && previous!=packet.job.blind.phase { break }
         // Expose transitions into and between the slow registration steps.
         if packet.job.tiled && (models!=packet.job.disk.models.len() ||
            (reading && packet.job.stamps.len()==packet.job.paths.len())) { break }
@@ -49,6 +51,7 @@ priv fn stack_worker(input:std.sync.Channel<StackWork>,output:std.sync.Channel<S
 
 priv fn stack_request(mut s:Studio) -> StackWork {
     let packet=StackWork {job:std.mem.replace(mut s.job,StackJob {})}
+    if packet.job.mode=="blind" { return move packet }
     for row in s.review.rows {
         packet.rows.push(Exposure {path:row.path.clone(),index:row.index})
     }
@@ -65,7 +68,8 @@ priv fn send_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWor
         s.job=move notice
     } else {
         s.job=StackJob {}
-        s.review.notice="Worker unavailable · try stacking again."
+        if notice.mode=="blind" { s.status="Worker unavailable. Try Identify sky again." }
+        else { s.review.notice="Worker unavailable · try stacking again." }
     }
 }
 

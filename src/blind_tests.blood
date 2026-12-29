@@ -1,0 +1,215 @@
+namespace bloodmoon
+
+priv fn blind_fixture(twin:bool=false,dec:f64=0.52) -> (Frame,str) {
+    let f=blank(512,512,1)
+    let cat="id,ra,dec,mag\n"
+    let salt=721u64
+    for i in 0..196 {
+        salt=(16807*salt)%2147483647
+        let x=11+(i%14)*36+salt%21
+        salt=(16807*salt)%2147483647
+        let y=10+(i/14)*36+salt%21
+        let flux=(salt%1000+100).to_f64()
+        for v in y-3..y+4 {
+            for u in x-3..x+4 {
+                let dx=u.to_f64()-x.to_f64()
+                let dy=v.to_f64()-y.to_f64()
+                f.data[v*f.w+u]=(flux*std.f64.exp(-0.5*(dx*dx+dy*dy))).to_f32()
+            }
+        }
+        let p=blind_truth(x.to_f64(),y.to_f64(),dec)
+        cat.push("${i+1},${p.x},${p.y},${15.0-flux/100.0}\n")
+        if twin {
+            let ra=if p.x<180.0 {p.x+180.0} else {p.x-180.0}
+            cat.push("${i+1001},$ra,${p.y},${15.0-flux/100.0}\n")
+        }
+    }
+    (move f,move cat)
+}
+
+priv fn blind_truth(x:f64,y:f64,dec:f64=0.52) -> Point {
+    let u=x-255.5
+    let v=y-255.5
+    let r=1.0+1.6e-7*(u*u+v*v)
+    wcs_deproject((0.00029*u+0.00011*v)*r,(0.00011*u-0.00029*v)*r,0.00005,dec)
+}
+
+test "blind field identification fits a mirrored wide detector without pointing hints" {
+    let (f,cat)=blind_fixture()
+    f.cards=[sky_card("OBJECT","'Unknown'"),sky_card("CRVAL1","107.0")]
+    let before=f.data.clone()
+    let db=sky_index(sky_index_bytes(cat)?)?
+    let answer=blind_solve(f,db)?
+    f.cards=answer.cards.clone()
+    assert f.data==before && wcs_card(f,"OBJECT")==.Some("'Unknown'")
+    assert answer.rms<0.05 && answer.checked>=8
+    let g=fits(encode_fits(f)?)?
+    for y in [0.0f64,128.0,255.5,511.0] {
+        for x in [0.0f64,114.0,255.5,511.0] {
+            let p=blind_truth(x,y)
+            assert field_distance(locate(g,p.x,p.y)?,Point {x,y})<0.01
+        }
+    }
+}
+
+test "blind search refuses noise lattices and two indistinguishable sky positions without editing" {
+    let (f,csv)=blind_fixture(true)
+    let db=sky_index(sky_index_bytes(csv)?)?
+    f.cards=[sky_card("CRVAL1","83.0")]
+    let old=f.clone()
+    assert (try blind_solve(f,db)) is .Err(.NoStars)
+    assert f.cards==old.cards && f.data==old.data
+    let image=blank(384,384,1)
+    assert (try blind_solve(image,db)) is .Err(.NoStars)
+    let salt=17u64
+    for v in mut image.data {
+        salt=(16807*salt)%2147483647
+        v=(salt%31).to_f32()
+    }
+    assert (try blind_solve(image,db)) is .Err(.NoStars)
+    for i in 0..144 {
+        let c=(16+i/12*32)*384+16+i%12*32
+        image.data[c]=1500.0
+        for j in [c-1,c+1,c-384,c+384] { image.data[j]=600.0 }
+    }
+    assert (try blind_solve(image,db)) is .Err(.NoStars)
+}
+
+test "blind metadata distinguishes fit arcseconds from validation pixels" {
+    let (f,cat)=blind_fixture()
+    for i in 1..f.data.len()-1 {
+        if i%7==0 && f.data[i]>0.0 { f.data[i]*=1.2 }
+    }
+    let db=sky_index(sky_index_bytes(cat)?)?
+    let answer=blind_solve(f,db)?
+    f.cards=answer.cards.clone()
+    assert answer.rms>0.0001 && answer.rms<0.1
+    let arc=wcs_num(f,"BMRMS")?
+    assert arc>55.0*answer.rms && arc<75.0*answer.rms
+    assert std.f64.abs(wcs_num(f,"BMVRMS")?-answer.check_rms)<1.0e-8
+    assert wcs_num(f,"BMCHECK")?==answer.checked.to_f64()
+    let turned=geometry(f,"rotate",0,0,512,512)?
+    assert wcs_num(turned,"BMCHECK")?==answer.checked.to_f64()
+    let clean=Frame {w:512,h:512,data:[],cards:without_wcs(f)?}
+    assert wcs_card(clean,"BMCHECK").is_none()
+}
+
+test "portable plate replay preserves pixels and fails closed on a changed source or payload" {
+    let (f,cat)=blind_fixture()
+    let db=sky_index(sky_index_bytes(cat)?)?
+    let answer=blind_solve(f,db)?
+    let op=answer.step
+    assert op.starts_with("plate=1,") && op.len()<2048 && !affects_flux(op)
+    let before=f.data.clone()
+    process_token(mut f,op)?
+    assert f.data==before && f.cards==answer.cards
+    let invalid="$op,9"
+    assert (try process_token(mut f,invalid)) is .Err(_)
+    assert f.cards==answer.cards && f.data==before
+    f.data[3]=43.0
+    let .Err(stale)=try process_token(mut f,op) else {assert false;return}
+    assert explain(stale).contains("sky solution")
+    assert f.cards==answer.cards && f.data[3]==43.0
+    let different=Frame {w:256,h:1024,data:before.clone()}
+    assert (try process_token(mut different,op)) is .Err(.PlateMismatch)
+    assert different.cards.is_empty()
+}
+
+test "Measure keeps the last image across plate cancellation retry history and catalog loss" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let (f,cat)=blind_fixture()
+        let input=f.clone()
+        let bytes=sky_index_bytes(cat)?
+        std.sys.Fs.write("/sky.bmsky",bytes)?
+        std.sys.Fs.write("/bad.bmsky",bytes.slice(0,bytes.len()-1))?
+        let s=review_fixture()
+        replace_frame(mut s,move f,"unknown.fits")
+        s.page=2
+        s.tab=2
+        s.zoom=2.5
+        s.pan_x=0.25
+        s.pan_y=0.625
+        let first=s.at
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.None)
+        action(mut s,.Blind)?
+        assert !s.job.active && s.frame.cards.is_empty()
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/bad.bmsky"]))
+        action(mut s,.Blind)?
+        tick_stack(mut s)
+        assert !s.job.active && s.status.contains("index") && s.frame.cards.is_empty()
+        for phase in 0..4 {
+            ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/sky.bmsky"]))
+            action(mut s,.Blind)?
+            for _ in 0..64 {
+                if s.job.blind.phase==phase { break }
+                tick_stack(mut s)
+                assert s.job.active
+            }
+            assert s.job.blind.phase==phase
+            let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+            assert s.job.paused
+            let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+            assert !s.job.active && s.status.contains("Cancel")
+            assert s.frame.data==input.data && s.frame.cards==input.cards && s.at==first
+            assert s.zoom==2.5 && s.pan_x==0.25 && s.pan_y==0.625
+        }
+        begin_blind(mut s,"/sky.bmsky")?
+        for _ in 0..100 { if !s.job.active { break }; tick_stack(mut s) }
+        assert !s.job.active && s.at==first+1 && s.steps.len()==1
+        assert s.frame.data==input.data && wcs_card(s.frame,"BMVRMS").is_some()
+        let cards=s.frame.cards.clone()
+        let saved=checkpoint(s)?
+        assert !saved.contains("sky.bmsky")
+        std.sys.Fs.remove("/sky.bmsky")?
+        action(mut s,.Undo)?
+        assert s.frame.cards==input.cards && s.frame.data==input.data
+        action(mut s,.Redo)?
+        assert s.frame.cards==cards && s.frame.data==input.data
+        action(mut s,.Step(0,0))?
+        assert s.frame.cards==input.cards
+        resume_edits(mut s,saved)?
+        assert s.frame.cards==cards && s.zoom==2.5 && s.pan_x==0.25 && s.pan_y==0.625
+        save("/sky.fit",s.frame,false)?
+        let exported=load("/sky.fit")?
+        assert exported.data==input.data && wcs_num(exported,"BMCHECK")?>=8.0
+    }
+}
+
+test "Blind progress advances across a partial last search depth" {
+    let j=BlindJob {phase:2}
+    let turns=0u64
+    for size in [25u64,257,300,512,701,820,3200] {
+        j.search=BlindSearch {stars:Vec.filled<Point>(size,Point {x:0.0,y:0.0})}
+        let last=0.16f32
+        while true {
+            let count=std.num.min(j.search.depth,size)
+            while j.search.root<count {
+                let frac=blind_amount(j)
+                assert frac>last && frac<0.92
+                last=frac
+                turns+=1
+                j.search.root+=128
+            }
+            if count==size || count>=800 { break }
+            j.search.depth=count*3/2
+            j.search.root=0
+        }
+    }
+    assert turns==106
+}
+
+test "Blind identification recovers zero longitude and both polar footprints" {
+    for declination in [1.564f64,-1.564,0.0] {
+        let (f,cat)=blind_fixture(false,declination)
+        let answer=blind_solve(f,sky_index(sky_index_bytes(cat)?)?)?
+        process_token(mut f,answer.step)?
+        let g=fits(encode_fits(f)?)?
+        for x in [0.0f64,255.5,511.0] {
+            for y in [0.0f64,255.5,511.0] {
+                let p=blind_truth(x,y,declination)
+                assert field_distance(locate(g,p.x,p.y)?,Point {x,y})<0.01
+            }
+        }
+        assert answer.check_rms<0.05 && answer.checked>=8
+    }
+}

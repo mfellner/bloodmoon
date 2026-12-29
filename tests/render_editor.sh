@@ -23,12 +23,14 @@ PY
 (cd "$scratch" && blood pkg fetch && blood build -o compact)
 for n in 001 002 003; do cp assets/orion.jpg "$scratch/M42-$n.jpg"; done
 panels=${2:-"light stack export"}
+image=${3:-}
 for w in 1170 760; do
     if test "$w" = 1170; then bin=build/BloodMoon.app/Contents/MacOS/bloodmoon
     else bin=$scratch/compact; fi
     for panel in $panels; do
         set --
-        if test "$panel" = stack; then set -- "$scratch"/M42-*.jpg; fi
+        if test "$panel" = stack; then set -- "$scratch"/M42-*.jpg
+        elif test -n "$image"; then set -- "$image"; fi
         dest=$out/$panel-$w
         HOME="$scratch/home" "$bin" gui "$@" "--panel=$panel" --headless-render "$dest@2x.png" --frames 4
         sips --resampleWidth "$w" "$dest@2x.png" --out "$dest.png" >/dev/null

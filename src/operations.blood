@@ -12,6 +12,9 @@ pub fn explain(e: Problem) -> str {
         .Size => "Invalid dimensions or crop bounds."
         .Format => "Unknown file format or codec error."
         .ChangedInput => "An exposure changed after review. Restore the originals or select the files again."
+        .SkyFile => "Invalid sky index. Choose a .bmsky file built with bloodmoon sky-index."
+        .SkyTable => "Use id,ra,dec,mag with unique positive IDs and ICRS degrees. Check field coverage. Limit 150,000 stars or 16 MiB."
+        .PlateMismatch => "This sky solution no longer matches the image. Remove the step or restore the earlier edits."
         .Mismatch => "Check dimensions, detector windows, binning, channels, Bayer patterns and matching source pixels."
         .Grouping(p) => "Input ${p.index+1} · ${group_hint(p.issue)}"
         .Negative => "Deconvolution requires non-negative samples."
@@ -61,6 +64,7 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
             let k2 = std.num.parse_f64(parts[1]) ?? { fail .Arguments }
             f = undistort(f,k1,k2)?
         }
+        "plate" => blind_replay(mut f,parts)?
         "identify" => {
             if parts.len() < 10 || parts.len() > 48 || parts.len()%2 != 0 { fail .Arguments }
             let catalog: Vec<Point> = []

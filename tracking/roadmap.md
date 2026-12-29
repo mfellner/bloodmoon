@@ -118,7 +118,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] Read TAN-SIP distortion in both directions for Measure and catalog matching, including PC and CDELT
 - [x] [Fit quadratic TAN-SIP](field-fit.md) from matched stars with independent check positions in both editors and CLI
 - [x] [Test full-precision field fits against separate catalog stars on real distorted exposures](omega-centauri.md)
-- [ ] Blind plate identification and validation on a naturally distorted wide field
+- [ ] [Blind plate identification and validation on a naturally distorted wide field](sky-index.md). One archive discrepancy and overlapping detector edges remain open
 - [ ] Validate against independent photometric standards and real moving objects
 
 ## 0.7 · Detail

@@ -533,25 +533,27 @@ priv fn app_page() -> web.Document {
                         v.id("readings")
                     }
                     v.el("details") { v =>
+                        v.id("skyTools")
                         v.el("summary") { v => v.text("Identify field & catalog photometry") }
                         v.p { v => v.id("solution"); v.attr("role","status"); v.bool_attr("hidden",true) }
-                        v.p { v => v.text("Use a TAN solution and CSV with id,ra,dec,known_mag. Enter ? for unknown magnitudes. Use at least one standard. The report uses the radius above.") }
-                        v.el("input") { v =>
-                            v.id("catalogFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true)
-                        }
-                        v.p { v => v.text("No sky solution? Choose 5–24 bright stars in this field, brightest first. Identify matches their positions automatically. Verify the fit on a separate star.") }
+                        v.el("input") { v => v.id("blindFile"); v.type_attr("file"); v.attr("accept",".bmsky"); v.bool_attr("hidden",true) }
+                        v.button { v => v.id("blindButton"); v.attr("aria-describedby","indexHint"); v.text("Identify sky from index…") }
+                        v.p { v => v.id("indexHint"); v.text("Choose a local .bmsky index. No pointing information needed.") }
                         v.el("input") { v => v.id("identifyFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true) }
-                        v.button { v => v.id("identifyButton"); v.text("Identify field from CSV…") }
-                        v.p { v => v.text("Use 16–64 measured stars with x,y,ra,dec. Keep full precision in the CSV, up to 32 KiB. Every fourth star checks the fit.") }
+                        v.button { v => v.id("identifyButton"); v.attr("aria-describedby","identifyHint"); v.text("Identify field from CSV…") }
+                        v.p { v => v.id("identifyHint"); v.text("For a known field, list 5–24 stars, brightest first. Check the fit on a separate star.") }
                         v.el("input") { v => v.id("sipFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true) }
-                        v.button { v => v.id("sipButton"); v.text("Fit distortion from CSV…") }
-                        v.button { v => v.id("catalogButton"); v.text("Measure CSV…") }
+                        v.button { v => v.id("sipButton"); v.attr("aria-describedby","sipHint"); v.text("Fit distortion from CSV…") }
+                        v.p { v => v.id("sipHint"); v.text("Supply 16–64 stars with x,y,ra,dec at full precision. Every fourth star checks the fit. Limit 32 KiB.") }
+                        v.el("input") { v => v.id("catalogFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true) }
+                        v.button { v => v.id("catalogButton"); v.attr("aria-describedby","catalogHint"); v.text("Measure catalog CSV…") }
+                        v.p { v => v.id("catalogHint"); v.text("With sky coordinates, use id,ra,dec,known_mag and at least one standard. Enter ? for unknown magnitudes. Measurements use the aperture radius above.") }
                         v.div { v =>
                             v.id("colorControl")
                             v.bool_attr("hidden",true)
-                            v.p { v => v.text("For linear RGB with a TAN solution, supply 3–32 isolated standards. Use the CSV header ra,dec,red_green,blue_green. Use expected linear flux ratios.") }
                             v.el("input") { v => v.id("colorFile"); v.type_attr("file"); v.attr("accept",".csv"); v.bool_attr("hidden",true) }
-                            v.button { v => v.id("colorButton"); v.text("Calibrate color from CSV…") }
+                            v.button { v => v.id("colorButton"); v.attr("aria-describedby","colorHint"); v.text("Calibrate color from CSV…") }
+                            v.p { v => v.id("colorHint"); v.text("For linear RGB with sky coordinates, give 3–32 isolated standards and expected linear flux ratios. Use ra,dec,red_green,blue_green.") }
                             v.p { v => v.id("colorFit"); v.attr("role","status"); v.bool_attr("hidden",true) }
                         }
                         v.button { v => v.id("hideMarks"); v.bool_attr("hidden",true); v.text("Clear labels") }
@@ -850,7 +852,8 @@ priv fn docs_page() -> web.Document {
             v.text("Use the linear master for photometry. Deconvolution and star removal can change how much light falls inside a small aperture. The magnifier follows the preview. Flux, centroid, estimated FWHM and instrumental magnitude use the processed mono or green plane before Light adjustments. Choose Zoom to aperture to inspect the same region in the main viewer.")
         }
         v.p { v => v.text("Measure reads RA and Dec from TAN and TAN-SIP images (orders 2–5) with CD or PC and CDELT. Legacy TAN with CDELT and a consistent CROTA2 angle is also supported. Crops, flips and quarter turns keep these coordinates in processed FITS exports. Catalog measurements use the same distortion correction. In Process, choose Fit sky coordinates and enter X,Y,RA,Dec for at least three non-collinear catalog stars, separated by commas. Use zero-based pixels and ICRS degrees. Apply after cropping or rotating. Export a FITS master to keep the solution. Reference star color takes X,Y,radius and known red/green and blue/green flux ratios. For linear RGB with a TAN solution, use Measure → Calibrate color from CSV. Use the header ra,dec,red_green,blue_green with 3–32 isolated stars and expected linear flux ratios in your filters. Separate stars by more than four aperture radii. At least three stars and a majority must agree within 10% in both channels. Check an independent star before stretching.") }
-        v.p { v => v.text("In Measure, open Identify field & catalog photometry. For a small field, use Identify field from CSV with 5–24 bright stars in the same CSV format, brightest first. The solver matches sky positions to detected stars in either orientation and adds a reversible Process step. Check a star you left out before relying on the solution. Save a FITS master to retain the coordinates. To fit quadratic distortion, use Fit distortion from CSV with header x,y,ra,dec and 16–64 matched stars. Supply zero-based pixel centers and ICRS degrees. Cover the whole image, starting near the center. Rows 4, 8, 12 and so on are held out. Distribute them over the field too. The check RMS compares their predicted positions before and after the correction in pixels. The fit requires at least a 15% improvement and rejects any miss above two pixels. It only updates coordinates.") }
+        v.p { v => v.text("For an unknown wide field, open Measure → Identify field & catalog photometry → Identify sky from index. Choose a local .bmsky file built with bloodmoon sky-index stars.csv wide.bmsky. Use id,ra,dec,mag with unique positive integer IDs, ICRS degrees and magnitudes. The catalog stays on your device. Check the center and residuals against a separate star near the edge. This experimental fit can disagree with archive coordinates. Undo removes it. Save a FITS master to keep the coordinates.") }
+        v.p { v => v.text("For a small field, use Identify field from CSV with 5–24 bright stars in the same CSV format, brightest first. The solver matches sky positions to detected stars in either orientation and adds a reversible Process step. Check a star you left out before relying on the solution. Save a FITS master to retain the coordinates. To fit quadratic distortion, use Fit distortion from CSV with header x,y,ra,dec and 16–64 matched stars. Supply zero-based pixel centers and ICRS degrees. Cover the whole image, starting near the center. Rows 4, 8, 12 and so on are held out. Distribute them over the field too. The check RMS compares their predicted positions before and after the correction in pixels. The fit requires at least a 15% improvement and rejects any miss above two pixels. It only updates coordinates.") }
         v.p { v => v.text("Catalog photometry measures up to 128 known positions on a solved image. Load a CSV headed id,ra,dec,known_mag with at least one comparison magnitude and ? for unknowns. Keep every sky ring inside the image. The downloaded CSV reports the median zero point and RMS residual of the supplied standards. The first 24 labels appear on the preview only.") }
         v.el("h2") { v =>
             v.id("stack")

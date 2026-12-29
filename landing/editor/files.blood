@@ -88,6 +88,21 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         let f = File { id:e[i].clone(),name:e[i+1].clone(),size:std.num.parse_u64(e[i+2]) ?? 0,modified:e[i+3].clone() }
         i += 4
         if rejected { s.cmd(["release",f.id.clone()]); continue }
+        if e[1]=="blindFile" {
+            if s.reviewing || s.history.view=="original" || s.current.id.is_empty() || many {
+                s.status("Choose one sky index in the Edited view.",true)
+            } else if f.size>25200020 {
+                s.status("Choose a .bmsky index under 25 MiB.",true)
+            } else if s.history.edit.steps.len()>=64 {
+                s.status("Remove a step before identifying the sky.",true)
+            } else {
+                let recipe=s.recipe("pipeline")
+                let file=s.current.clone()
+                s.job("blind","Matching stars to the local sky index…",[move file,f.clone()],10,recipe)
+            }
+            s.cmd(["release",f.id.clone()])
+            continue
+        }
         if e[1] == "editsFile" {
             if f.size > 262144 || !s.edits_id.is_empty() { s.cmd(["release",f.id.clone()]); s.status("Choose one history under 256 KiB.",true) }
             else { s.edits_id = f.id.clone(); s.cmd(["read",f.id.clone()]) }
@@ -118,7 +133,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             }
         } else { s.offer(f,sample) }
     }
-    if (many || e[1] == "folder") && !rejected {
+    if (many || e[1] == "folder") && !rejected && e[1]!="blindFile" {
         if !first.is_empty() { s.selected = first.clone() }
         s.review()
         if skipped > 0 { s.status("Skipped $skipped unsupported, duplicate or excess files. Limit 512.") }

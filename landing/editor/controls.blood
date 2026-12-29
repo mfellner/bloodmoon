@@ -135,8 +135,8 @@ pub fn defaults(meta: Vec<f64>, auto: bool = false) -> Edit {
     edit
 }
 
-pub fn Editor.change(mut s: Editor, commit: bool = true) {
-    s.history.view = "edited"
+pub fn Editor.change(mut s: Editor, commit: bool = true, keep_view:bool=false) {
+    if !keep_view { s.history.view = "edited" }
     let pos = s.history.cursor
     if commit && s.history.saved[pos] != s.history.edit {
         s.history.saved = s.history.saved.slice(if pos >= 63 { 1 } else { 0 },pos+1)

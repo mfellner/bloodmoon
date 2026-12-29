@@ -128,6 +128,8 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
         let name = if path.len() > key.len() { std.path.file_name(path[key.len()+1..path.len()].clone()) ?? "" } else { "" }
         label(mut v,"file",shorten(name,33),12.0,MUTED,ui.FACE_MEDIUM)
         command(mut v,"replace","Choose master…",.Apply(if key == "bias" { 8 } else if key == "dark" { 9 } else { 10 }),146.0)
+    } else if key == "plate" {
+        label(mut v,"solution","Use Measure to identify the sky again.",12.0,MUTED,ui.FACE_MEDIUM)
     } else if key == "rotate" {
         label(mut v,"angle","Set the angle in Transform above.",12.0,MUTED,ui.FACE_MEDIUM)
     } else if s.steps[i].contains("=") || key == "wavelet" || key == "deconv" || key == "crop" || tool_title(key) == key {
@@ -177,7 +179,7 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
                             let title = tool_title(op)
                             let detail = match raw_step(op) {
                                 "rotate" | "rotate=90" => "90°", "rotate=180" => "180°", "rotate=270" => "270°"
-                                _ => if op.contains("=") { shorten(std.path.file_name(op.split("=")[1]) ?? "",10) } else { "" }
+                                _ => if step_key(op)=="plate" { "" } else if op.contains("=") { shorten(std.path.file_name(op.split("=")[1]) ?? "",10) } else { "" }
                             }
                             let st = control_style(mut v,ui.Color.clear(),ui.Color.clear(),false,true)
                             v.button_box("input","Edit $title $detail",.Fill,.Fill,st,.Step(i,4))

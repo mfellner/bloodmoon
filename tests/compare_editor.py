@@ -44,6 +44,7 @@ def main():
     for name in ("mac_before", "mac_after", "web_before", "web_after"):
         parser.add_argument(name, type=Path)
     parser.add_argument('--joint',action='store_true',help='Measure the six-light stack and pair overlay')
+    parser.add_argument('--blind',action='store_true',help='Measure the TESS field in the Measure panel')
     args = parser.parse_args()
     if args.joint:
         return joint(args)
@@ -53,9 +54,22 @@ def main():
         side = h - 229
         x, y = w - 318 - side, 269
         box = x, y, x + 2 * side, y + 2 * side
-        name = f"light-{w}@2x.png"
+        panel = 'measure' if args.blind else 'light'
+        name = f"{panel}-{w}@2x.png"
         unchanged(args.mac_before / name, args.mac_after / name, box, (w * 2, h * 2))
         print(f"Mac {w} × {h}, {side} pt, identical photo")
+    if args.blind:
+        for w,h in ((1440,900),(760,590),(390,844),(320,568),(844,390),(568,320)):
+            a,b,c = args.web_before/f'index-{w}',args.web_after/f'index-{w}',args.web_after/f'solved-{w}'
+            rects = [json.loads(p.with_suffix('.json').read_text()) for p in (a,b,c)]
+            if rects[0]!=rects[1] or rects[1]!=rects[2]:
+                raise ValueError(f'Field moved at {w} × {h}')
+            x,y,width,height = [rects[0][key] for key in ('x','y','width','height')]
+            box = math.ceil(x), math.ceil(y), math.floor(x+width), math.floor(y+height)
+            for p in (b,c):
+                unchanged(a.with_suffix('.png'),p.with_suffix('.png'),box,(w,h))
+            print(w,h,width,'px identical before and after identification')
+        return
     for w, h in ((1280, 800), (760, 590), (640, 400), (320, 568),
                  (390, 844), (844, 390), (568, 272)):
         name = f"develop-{w}x{h}"

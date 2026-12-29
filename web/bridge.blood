@@ -201,9 +201,32 @@ priv fn verify_packed(data:[u8],checks:str) fails {Problem} {
     if index<2 || checks.len()!=7+64*index { fail .ChangedInput }
 }
 
+// The editor hands the worker an image and a local binary index. Only
+// a verified numeric edit crosses back. The host need not know the format.
+priv fn blind_web(data:[u8],lines:Vec<str>,mut out:[u8]) -> u32 fails {Problem} {
+    if data.len()<8 { fail .SkyFile }
+    let split=4+std.bytes.load_u32_le(data,0).to_u64()
+    if split+4>data.len() { fail .SkyFile }
+    let n=std.bytes.load_u32_le(data,split).to_u64()
+    if n>25200020 || split+4+n!=data.len() { fail .SkyFile }
+    let db=sky_index(data[split+4..data.len()]) ?? { fail .SkyFile }
+    let f=inputs(data[0..split],"mean,off")?
+    for i in 1..lines.len() {
+        let op=lines[i].trim()
+        if op.is_empty() || op.starts_with("#") { continue }
+        if op.starts_with("develop=") { fail .Arguments }
+        process_token(mut f,op)?
+    }
+    let solution=blind_solve(f,db)?
+    if solution.step.len()>=HEADER { fail .Size }
+    let _=put(std.bytes.of_str(solution.step),mut out,0)?
+    1
+}
+
 priv fn run_job(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 fails { Problem } {
     let lines = (std.text.from_utf8_slice(recipe) ?? { fail .Arguments }).lines()
     if lines.is_empty() || lines.len() > 68 { fail .Arguments }
+    if mode==10 { return blind_web(data,lines,mut out)? }
     if mode==0 && lines[0]=="source-key" {
         let digest=source_digest(data)?
         let _=put(std.bytes.of_str(digest),mut out,0)?
@@ -355,6 +378,13 @@ priv fn deliver(move f:Frame,lines:Vec<str>,data:[u8],mode:u32,quality:u32,mut o
     if mode == 1 {
         let im = raster(develop(f,tune ?? base))
         let hist = distribution(im.pixels)
+        if (try wcs_num(f,"BMCHECK")) is .Ok(n) {
+            if (try wcs_num(f,"BMVRMS")) is .Ok(error) {
+                if (try sky_position(f,(f.w-1).to_f64()/2.0,(f.h-1).to_f64()/2.0)) is .Ok(p) {
+                    if n>=8.0 && n<=3200.0 && error>=0.0 { hist.push("\n[$n,$error,${p.x},${p.y}]") }
+                }
+            }
+        }
         if info.len()+hist.len()+2 > HEADER { fail .Size }
         let _ = put(std.bytes.of_str("\n$hist"),mut out,info.len())?
         return put(im.pixels,mut out,HEADER)?
@@ -386,11 +416,12 @@ priv fn web_error(err:Problem) -> str {
 fn bm_run(data: [u8], recipe: [u8], mode: u32, quality: u32, mut out: [u8]) -> u32 {
     run_job(data,recipe,mode,quality,mut out) catch {
         e => {
-            let message = match e {
+            let message = if mode==10 && e==.NoStars { "No unique sky match. Try a wider field or a denser index." }
+                else { match e {
                 .Size => "Check crop bounds or size. Limit 12 MP per file and 24 MP per stack."
                 .Arguments => "Check adjustment values and recipe operations."
                 _ => web_error(e)
-            }
+            } }
             let _ = put(std.bytes.of_str(message),mut out,0) ?? 0
             0
         }

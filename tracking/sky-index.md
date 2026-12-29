@@ -38,3 +38,68 @@ J2019.0 uses a unit vector plus a constant tangential velocity over 27.75 Julian
 | `check.csv` | 23,591 | `897e7d27b08a1bdc6cadd8bf7b1443796ec6defe7f4ea85763e98a79ab0a752e` |
 
 No reserved image retrieval until a second freeze fixes the solver and evaluation procedure. Next verify sector 1 headers, pixel coordinates, footprints and archival checksums. Then strip all headers except image structure before trying to identify any field.
+
+### Detector admission and initial failures
+
+The archive selection and catalog code were frozen locally at `5342d3a7dec4a81872e4f1e2ad39fe3ff2cfde5b`. [The TESS data products specification](https://archive.stsci.edu/missions/tess/doc/EXP-TESS-ARC-ICD-TM-0014.pdf#page=17) describes the calibrated array in extension 1 and Table 4's science bounds. Require four consecutive 512-column outputs beginning at column 45 and ending at 2092, rows 1–2048 inclusive. In NumPy this is `[0:2048,44:2092]`. Exposure values remain float32 in electrons per second. Feed only the primary image and structural cards to the solver. Store any non-finite mask outside the input.
+
+The first CCD had `CHECKSUM` without `DATASUM`. Astropy `verify_checksum()` reported failure on both image extensions. Independently summing the unmodified bytes of each complete HDU, including padding, returned 0xffffffff on all three. Check the full sum and any separate data sum on every download. A flipped byte in an image must fail, as must a damaged header. Keep digests independent of the FITS header fields.
+
+On a 9 × 9 detector grid of the first development exposure, fitting the archive distortion with affine terms alone left 15.63 px RMS and 49.87 px maximum deviation. Quadratic left 1.20 px RMS. Cubic left 0.21 px RMS and 1.05 px maximum. Fourth order left 0.092 px RMS at that tangent point, before centering error. The solver must recover its own field, projection and supported order.
+
+### Development search
+
+The first native index took 0.64 s and 60,784,640 peak bytes in a single exploratory run. Its 15,045,356 bytes contain 94,364 catalog stars and 532,525 five-star patterns. [Independent matrix solves](../tests/sky_index.py) verified every index reference, coordinate, quantized coefficient and CRC. Maximum absolute coefficient 0.999999511, as required by the largest-area basis. The initial query produced 638 candidate groups for CCD 1 of camera 1. Archive WCS comparison identified 415 roots within 1.5 pixels, representing 83 distinct true correspondences. There were 186 distinct wrong pairs outside five pixels. Never accept a pattern by itself.
+
+Require a distributed seed consensus, one-to-one correspondences, independent non-seed stars and an unambiguous fit before touching a document. Keep all original held-out requirements. The external check must use the original WCS and all reserved HIP positions inside each detector independently of whether that source was detected. Evaluate a spatial grid as well. These comparisons test geometry and cannot establish absolute calibrated flux.
+
+### Disjoint rows and full pilot
+
+The second index version omits zero-based rows 4, 9, 14 and so on from every pattern and fit. These 18,872 internal check stars are distinct from the 23,591 external HIP numbers that are absent from the file entirely. The binary contains all 94,364 catalog rows and 426,066 patterns in 12,490,340 bytes, SHA-256 `626153d109bac8d0d9630f061291b6715e83a04ad838126ad3156ecfdb47a796`. Initial build time 0.60 s, peak 55,803,904 bytes. All patterns passed the independent matrix and star exclusion checks. The first field then had 47 distinct true roots and 140 distinct wrong pairs outside five pixels. A mirrored synthetic detector passed, with noise, lattice and two identical separated fields refused.
+
+**Development gate failed.** [The pilot](tess-pilot.json) used [these calibrated science files](tess-development.json) from sector 1 without skips and without pointing metadata. CLI `68b3338fa969540db8822169c2ed6c3541f264c517c9877325b83641a6966ab2` identified 16 fields and preserved all 67,108,864 pixels. All parities matched. Only 15 met both external RMS limits. Median process time 79.35 ms, maximum peak 92,110,848 bytes. These are exploratory timings with other work running. There are 1,294 check positions including one repeated HIP star. Six pairs of adjacent cameras overlap along detector edges. Do not count these development fields as disjoint. The code records every pair and leaves the strict check failing after completing all comparisons.
+
+The first reference harness queried stars to 15° and accepted unconverged off-camera inverse coordinates returned by WCSLIB. A forward round trip caught twelve on camera 2 CCD 1. Requiring convergence also caught extrapolation outside the footprint. Now bound the footprint on the sphere and tangent plane using the SIP derivative and a dense grid, require convergence and check every inverse by forward projection. This change affects admission of off-camera positions only. No detector area, star inside a detector or RMS limit is dropped.
+
+On camera 2 CCD 1 the archive specifies ninth-order SIP. Its 89 external positions disagree with the blind result by 3.94672 px RMS. Grid RMS 6.55283 px, worst quarter-corner RMS 23.85407 px, maximum 92.07520 px. [An independent intensity check](../tests/tess_profiles.py) considers a peak within three pixels of either prediction, requires a unique isolated source, rejects clipped cores and uses a robust local Gaussian fit. Across all cameras it measured 1,062 profiles. On that detector, 67 of 89 qualified, with 1.23756 px RMS against the archive and 0.21909 px against Blood Moon. The other 22 positions are unverified by this diagnostic. The original failure stands. No reference substitution, camera exclusion, tuning against reserved data or claim of improved absolute astrometry.
+
+Review found the pilot wrote nominal-scale pixel RMS into `BMRMS`, which existing readers treat as arcseconds. The perturbed synthetic test failed at 0.03633 instead of over 1.9979 arcseconds. After repair measure fit residuals on the sky in arcseconds and invert the fitted projection for actual pixel residuals. Keep `BMVRMS` in pixels and record the independent match count as `BMCHECK`. The unit test, including rotation, and the mirrored, duplicate, noise and lattice controls now pass.
+
+Next exercise the same implementation in the two editors, with undo, replay after reopening without an index, corrupt indexes and cancellation. Keep all original detectors in the audit. Before reserved testing, use new fields with separated footprints for an additional independent test, preserve the original disjointness and archive failures, and compare with independent centroid measurements.
+
+### Editor integration and additional field selection
+
+**29 December 2026, local source.** Create a portable index and use Measure → Identify sky from index… in either editor. CLI commands and fit units are [documented here](../docs/command-line.md#identify-an-unknown-wide-field). The numerical implementation, index reader, commands and UI logic are all Blood. The web worker uses the existing generic packed file interface. The old guided fit remains available.
+
+- The CLI under test, SHA-256 `14438d15ddd1464f5721764b257070f9001e0f61c02cece12dd9ed9751b03220`, regenerated the identical 12,490,340-byte BMSKY002 index. The earlier creation timing was 0.60 s, 55,361,536 peak resident bytes. The new reader also validates every vote against the catalog geometry. A fresh checksum on an incorrect lookup used to pass. That control now fails closed. NumPy independently checked 426,066 patterns. Truncation, invalid ranges, source aliases, overwrite refusal, retry, export and reopen passed outside the checkout.
+- The [Mac worker test](../tests/blind_ui.py) uses the real background thread and a headless Mac host. It checks P, Escape, immediate retry, removal of an index copy during final verification, successful retry, retained zoom, pan and screen stretch, Undo, Redo and history restore after removing both copies. At 760 × 590 and 1170 × 800 respectively, start took 0.93/1.05 ms, p95 paint 18.65/20.91 ms and cancel through paint 40.51/43.63 ms. Seventeen paints per size. A separate regression caught backward progress on the last partial pass. All 106 transitions now advance.
+- [Browser test](../tests/blind.cjs) on local Chrome and Playwright touch WebKit. Matching and preview cancellation took 13.0/7.5 and 11.0/15.0 ms through the next animation frame. A late synthetic activation originally said Cancelled after a finished solve. It now preserves the actual status. Each browser rejected a damaged index without losing its solution, completed both undo directions, exported and then restored its saved edits with only the original. No external requests. The same bytes were recovered each time. This exercises an engine and viewport emulation. Physical phones and spoken VoiceOver remain open.
+- Matched before and after images against the saved pre-feature builds. [Pixel comparisons](../tests/compare_editor.py) covered 361/571 pt at 2× on Mac. All six web photo rectangles remained unchanged before and after applying the edit, with widths 659/349/267/135/270/175 px at 1440 × 900, 760 × 590, 390 × 844, 320 × 568, 844 × 390, 568 × 320. The 35 px phone action failed the touch check. All four visible sky actions now reach 44 px. Verify keyboard and actual speech separately.
+- On sector 1 camera 1 CCD 1 the fit used 269 stars. Fit RMS 2.0706″, 60 checks at 0.10341 px. Center 319.52051°, −41.11659°. Mac, CLI, Chromium and WebKit exported FITS SHA-256 `80d585cd886f5e6bccae6444040630731164d6db2ac16cf287d48d472367cbc8`. All 16 Wasm files matched all CLI bytes. Integrated CLI median wall time 129.5 ms, maximum resident 91,979,776 bytes, concurrent local work. No speed claim. The same 15/16 passed and the same independent discrepancy remains. No detector dropped.
+
+**Predeclare a separate challenge.** Use camera 1 only, all CCDs of sectors 3, 5, 7, 9 and 11. Selecting widely spaced pointings in one camera avoids depending on adjacent camera edges. See the [MIT camera geometry](https://tess.mit.edu/observations/sector-3/) and [MAST FFI archive](https://archive.stsci.edu/tess/bulk_downloads/bulk_downloads_ffi-tp-lc-dv.html). Use the same one-third cadence rule, checksum checks, reference, tolerances and evaluation. Require ≥19/20, zero false or inaccurate acceptances and full disjointness. Do not mix this denominator into the original 23/24 requirement. Both sets must pass independently. No refit on either. Keep the original development and reserved failures visible.
+
+[The new ordered selection](tess-spaced-plan.json) is SHA-256 `b4f9088dcb417c39e55e5b462772c9926c8f57dbe0276f860b44308a67b57d38`. Sector 3 listing returned 503. Read all 41,488 public object keys under `tess/public/ffi/s0003/` from the [STScI public mirror on AWS](https://registry.opendata.aws/mast-tess/). Its digest covers the sorted 20,608 matching calibrated basenames, each followed by LF. The other four digests cover published sector list bytes, with 19,136/17,488/18,464/19,968 calibrated products. Sector 1 camera 1 CCD 1 was byte-identical on the two services. These lists and sector 1 are the only TESS inputs used at this freeze. The archive files on the two new sets have not been opened.
+
+[The separation test](../tests/tess_separation.py) bounds angular change using the operator norms of the SIP derivative bound and CD matrix. Gnomonic inversion cannot increase the corresponding tangent displacement. Cover each complete array, including the outer half pixel, by spherical chord balls. Require pairwise separation of the two covers and no shared external star. Subdivide up to 512 × 512 cells before returning inconclusive. The known-gap, overlap, touching edges, distorted corner, near-pole, RA wrap and 44-column offset controls passed. It certifies 114/120 development pairs and refuses precisely the six known edge conflicts. Test within and across each new set. Do not count inconclusive pairs as disjoint.
+
+### Reproduce this freeze
+
+Use an Apple silicon Mac, the pinned Blood toolchain, Node 22+, Playwright, Python with NumPy, Astropy, SciPy and Pillow. Use empty destination directories, the same raw cache and the same build throughout. `--fetch` opts in to public data downloads. Add `--mirror` to use STScI on AWS. Run the tests independently so a strict failure does not hide later results.
+
+```sh
+make mac-test web-test
+bin=build/BloodMoon.app/Contents/MacOS/bloodmoon
+python3 tests/hipparcos.py hipparcos.tdat.gz reference --fetch
+"$bin" sky-index reference/index.csv wide.bmsky
+python3 tests/tess.py raw development --fetch
+python3 tests/tess_solve.py "$bin" wide.bmsky reference/check.csv raw development pilot
+python3 tests/tess_profiles.py reference/check.csv raw pilot
+python3 tests/tess_separation.py raw reference/check.csv
+node tests/tess_wasm.mjs development wide.bmsky pilot
+python3 tests/sky_index.py reference/index.csv wide.bmsky --exercise "$bin" development/field01.fit pilot/field01.fit
+python3 tests/blind_ui.py development/field01.fit wide.bmsky pilot/field01.fit native
+node tests/blind.cjs development/field01.fit wide.bmsky pilot/field01.fit browser
+```
+
+Repeat `tess.py` and `tess_solve.py` with `--spaced` and then `--reserved` using fresh image and report directories. Repeat the profile and Wasm checks on each. Run separation with `--spaced`, `--reserved` and finally both flags for the cross-set audit. Original development accuracy and separation commands intentionally return nonzero while these gates fail. No weakening the criteria on retry.
