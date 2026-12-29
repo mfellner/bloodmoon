@@ -688,3 +688,7 @@ At `4d3d9aa` a new off-line [reference test](2024-on.md#detector-orientation--bm
 ## BM-102 · independent astrometry before the real position test
 
 The [2024 ON synthetic checks](2024-on.md#independent-calibration-and-position-protocol) on `fd3578e` plus the reference scripts passed after recording a missed read-noise floor in the expected variance. Apply them to all 103 development lights after the separate M31 timings. Keep all failed fields and identities. Leave the 81 held-out originals sealed until the workflow and applications are fixed. The frozen denominator remains 131.
+
+## BM-128 through BM-130 · controlled signed and interrupted motion
+
+The [2024 ON detector driver](2024-on.md#matched-detector-workflow--bm-128-through-bm-130) passed its planted timing, detector, signed and failed-recovery controls on Blood Moon. Retain the eleven-minute fixture discrepancy, the unsupported batch extension and the Siril final signed-sample failures. No field or human pass. M31 first measured pair complete, second underway. Do not mix the later application build into these results. Next complete the prepared field runs and address [large-camera web processing](independent-nights.md) in BM-062. 110/131 unchanged.

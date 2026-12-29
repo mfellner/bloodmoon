@@ -1,0 +1,220 @@
+"""Run the frozen Sinistro moving-target workflow in isolated scratch directories.
+
+The calibration and registration trials begin on byte-identical assembled
+detectors. Measure conversion separately. Never submit exposures for analysis.
+"""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import tempfile
+
+import numpy as np
+
+from apophis_motion import subsets
+from dslr import sha
+from dslr_night import footprint, paths
+from flip_siril import write
+from paired_recovery import timed
+from sinistro_cli import compare
+from sinistro_reference import inventory, verify
+from sinistro_trial import NAMES, reports, reduce
+
+
+def sources(raw, rows, refs):
+    return {'L': [raw/r[1] for r in rows], 'B': [raw/r[1] for r in refs if r[7] == 'BIAS'],
+            'F': [raw/r[1] for r in refs if r[7] == 'SKYFLAT']}
+
+
+def names(root, original):
+    return {k: [root/f'{NAMES[k]}_{i+1:05}.fits' for i in range(len(files))]
+            for k, files in original.items()}
+
+
+def assemble(cli, original, root, audit=True):
+    """Use a fresh private staging set. Read only the original archive bytes."""
+    root.mkdir()
+    dest = root/'detector'
+    dest.mkdir()
+    converted = names(dest, original)
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        staged = []
+        for source, output in zip(paths(original), paths(converted), strict=True):
+            copy = Path(tmp)/(output.stem+'.fits.fz')
+            shutil.copyfile(source, copy)
+            copy.chmod(0o400)
+            assert sha(source) == sha(copy)
+            staged.append(copy)
+        cmd = [cli, 'batch', dest, '{name}.fits', '--', *staged]
+        timing = timed(root/'decode.log', root, cmd)
+        assert list(map(sha, staged)) == list(map(sha, paths(original)))
+    assert set(dest.iterdir()) == set(paths(converted))
+    images = []
+    for src, out in zip(paths(original), paths(converted), strict=True):
+        if audit:
+            compare(src, out)
+        out.chmod(0o400)
+        images.append(sha(out))
+    data = dict(cli=sha(cli), inputs=list(map(sha, paths(original))), outputs=images,
+                exact=audit, timing=timing, storage=footprint(dest))
+    write(root/'images.json', data)
+    return converted, data
+
+
+def reopen(cli, original, root):
+    data = json.loads((root/'images.json').read_bytes())
+    converted = names(root/'detector', original)
+    assert data['exact'] and data['cli'] == sha(cli)
+    assert data['inputs'] == list(map(sha, paths(original)))
+    assert data['outputs'] == list(map(sha, paths(converted)))
+    return converted
+
+
+def check_positions(folder, rows, split, receipts):
+    pos = json.loads((folder/'positions.json').read_bytes())
+    scores = json.loads((folder/'metrics.json').read_bytes())
+    assert scores['positions'] == sha(folder/'positions.json')
+    assert scores['sources'] == list(map(sha, receipts)) and scores['split'] == split
+    assert [r['id'] for r in pos['frames']] == [r[0] for r in rows]
+    assert scores['failures'] == pos['failures']
+    assert scores['failed_frames'] == len({i for i, _ in pos['failures']})
+    return pos
+
+
+def selections(group, pos):
+    for case, ids in subsets(len(group['L'])).items():
+        lights = [group['L'][i] for i in ids]
+        frames = [pos['frames'][i] for i in ids]
+        yield case, frames, dict(group, L=lights)
+
+
+def audit(cli, siril, original, pos, root):
+    converted, data = assemble(cli, original, root/'assembly')
+    print(len(data['outputs']), 'complete active detector and metadata comparisons', flush=True)
+    for case, frames, group in selections(converted, pos):
+        folder = root/case
+        folder.mkdir()
+        attempts = reports(cli, group, frames, pos['failures'], folder/'reports')
+        for engine in ('blood', 'siril'):
+            # Compare unassisted calibration and mean with no track at all.
+            reduce(cli, siril, group, folder/('unaligned-'+engine), engine, None, warm=True)
+        if 'blocked' in attempts:
+            print(case, attempts['blocked'], flush=True)
+        else:
+            print(case, attempts['methods']['utc_refined'], flush=True)
+    reopen(cli, original, root/'assembly')
+
+
+def script_hashes():
+    modules = ('sinistro_workflow', 'sinistro_trial', 'sinistro_cli', 'sinistro_reference',
+               'sinistro_quality', 'sinistro_positions', 'sinistro_recovery', 'sinistro_sky', 'sinistro_plate',
+               'sinistro', 'dslr', 'dslr_night', 'paired_recovery', 'lco', 'apophis_motion',
+               'apophis_bench', 'apophis_means', 'apophis_quality', 'flip_siril')
+    return {k: sha(Path(__file__).with_name(k+'.py')) for k in modules}
+
+
+def lock(cli, siril, group, folder, pos):
+    return dict(blood=sha(cli), siril=sha(siril), inputs=list(map(sha, paths(group))),
+                scripts=script_hashes(), positions=sha(pos/'positions.json'),
+                source_metrics=sha(pos/'metrics.json'), motion=sha(folder/'reports/motion.json'))
+
+
+def outcome(results):
+    assert len(results) == 6
+    measured = results[1:]
+    successes = [r for r in measured if r['produced']]
+    result = dict(warm=results[0], trials=measured, completed=len(successes),
+                  distinct_pixels=len({s['pixels'] for s in results if s['produced']}))
+    # No timing advantage for failures. Retain their full measurements.
+    if len(successes) == 5 and results[0]['produced'] and result['distinct_pixels'] == 1:
+        for label in ('rss', 'startup_to_reopen', 'logical', 'allocated'):
+            values = [r['storage'][label] if label in ('logical', 'allocated') else r[label]
+                      for r in measured]
+            result[label] = [min(values), float(np.median(values)), max(values)]
+    return result
+
+
+def paired(cli, siril, group, frames, pos, folder, tracked=True):
+    record = json.loads((folder/'reports/motion.json').read_bytes())
+    assert record['cli'] == sha(cli)
+    assert record['ids'] == [r['id'] for r in frames]
+    option = None
+    if tracked:
+        if 'blocked' in record:
+            print('Cannot start tracked reduction', record['blocked'], flush=True)
+            return
+        option = record['methods']['utc_refined']['option']
+    dest = folder/('tracked' if tracked else 'unaligned')
+    dest.mkdir(exist_ok=True)
+    receipt = dest/'lock.json'
+    fixed = lock(cli, siril, group, folder, pos)
+    if not receipt.exists():
+        write(receipt, fixed)
+    assert json.loads(receipt.read_bytes()) == fixed
+    results = {'blood': [], 'siril': []}
+    for i in range(6):
+        label = 'warm' if not i else str(i)
+        trial = dest/label
+        trial.mkdir(exist_ok=True)
+        for engine in (('blood', 'siril') if i % 2 else ('siril', 'blood')):
+            assert fixed == lock(cli, siril, group, folder, pos)
+            out = trial/engine
+            if (out/'result.json').is_file():
+                run = json.loads((out/'result.json').read_bytes())
+                if run['produced'] and not i:
+                    assert sha(out/'average.fit') == run['sha256']
+            else:
+                assert not out.exists(), 'Preserve the interrupted attempt'
+                print(folder.name, dest.name, label, engine, flush=True)
+                run = reduce(cli, siril, group, out, engine, option, warm=not i)
+            assert run['option'] == option
+            results[engine].append(run)
+    assert fixed == lock(cli, siril, group, folder, pos)
+    report = {name: outcome(r) for name, r in results.items()}
+    for name, entries in report.items():
+        print(name, entries['completed'], entries.get('startup_to_reopen'), flush=True)
+    if not (dest/'paired.json').exists():
+        write(dest/'paired.json', report)
+    assert json.loads((dest/'paired.json').read_bytes()) == report
+    return report
+
+
+def execute(a):
+    rows, refs, receipt = inventory(a.raw, a.split, a.lights, a.calibrations)
+    original = sources(a.raw, rows, refs)
+    pos = check_positions(a.positions, rows, a.split, [a.lights, a.calibrations])
+    if a.action == 'audit':
+        a.root.mkdir()
+        write(a.root/'protocol.json', dict(cli=sha(a.cli), siril=sha(a.siril), scripts=script_hashes(),
+                                           positions=sha(a.positions/'positions.json')))
+        audit(a.cli, a.siril, original, pos, a.root)
+    else:
+        protocol = json.loads((a.root/'protocol.json').read_bytes())
+        assert (protocol['cli'], protocol['siril']) == (sha(a.cli), sha(a.siril))
+        assert protocol['positions'] == sha(a.positions/'positions.json')
+        assert protocol['scripts'] == script_hashes()
+        all_inputs = reopen(a.cli, original, a.root/'assembly')
+        for case, frames, group in selections(all_inputs, pos):
+            folder = a.root/case
+            if a.action == 'paired':
+                for tracking in (False, True):
+                    paired(a.cli, a.siril, group, frames, a.positions, folder, tracking)
+            elif a.action == 'quality':
+                from sinistro_quality import compare_case
+                compare_case(group, frames, pos, folder)
+            elif a.action == 'recovery':
+                from sinistro_recovery import interrupt_case
+                interrupt_case(a.cli, a.siril, group, folder)
+        reopen(a.cli, original, a.root/'assembly')
+    verify(a.raw, rows+refs, receipt)
+
+
+if __name__ == '__main__':
+    if not __debug__:
+        raise RuntimeError('Assertions required')
+    arg = argparse.ArgumentParser(description=__doc__)
+    arg.add_argument('action', choices=['audit', 'paired', 'quality', 'recovery'])
+    for k in ('cli', 'siril', 'raw', 'lights', 'calibrations', 'positions', 'root'):
+        arg.add_argument(k, type=lambda s: Path(s).resolve())
+    arg.add_argument('--split', choices=['development', 'validation'], default='development')
+    execute(arg.parse_args())

@@ -118,6 +118,7 @@ def main():
     score = metrics(result)
     score.update(split=a.split, flat_norm=ref.mean, sources=[sha(a.lights), sha(a.calibrations)])
     write(a.output, 'positions', result)
+    score['positions'] = sha(a.output/'positions.json')
     write(a.output, 'metrics', score)
     print(score['plates'], 'plates,', score['failed_frames'], 'failed positions', score['counts'])
     if result['failures']:

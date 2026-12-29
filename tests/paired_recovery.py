@@ -110,7 +110,8 @@ def blood(cli, files, roles, warm, root, masters=(), align='--similarity'):
     short[i] = 'cut.fit'
     base = ['calibrate', roles, 'mean', 'resumed.fit', *masters]
     dest = root/'resumed.fit'
-    bad_fits(root, files[i], [cli, *base, align, *short], dest)
+    flags = [] if align is None else [align]
+    bad_fits(root, files[i], [cli, *base, *flags, *short], dest)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         tmp = Path(tmp)
         # Supply only one writable input, a new copy that cannot alias the sky files.
@@ -118,7 +119,7 @@ def blood(cli, files, roles, warm, root, masters=(), align='--similarity'):
         copy = tmp/files[i].name
         shutil.copyfile(files[i], copy)
         group[i] = copy
-        cmd = [*base, '--checkpoint='+check, align, *group]
+        cmd = [*base, '--checkpoint='+check, *flags, *group]
         second = tmp/f'{check}.tile.{min(131072, 2097152//len(files))}'
         elapsed = interrupt([cli, *cmd], tmp, root, second.is_file, tmp/'resumed.fit')
         tiles = {p: sha(p) for p in tmp.glob(check+'.tile.*') if p.suffix[1:].isdigit()}
