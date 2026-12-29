@@ -26,8 +26,8 @@ def independent(a,b,c,filtered=False):
     y,x=np.indices(a.shape,dtype='f8')
     u,v=np.einsum('ijk,kl->lij',np.stack([1+x*0,x,y,x*x,x*y,y*y],axis=-1),c)
     valid=(u>=-1e-6)&(v>=-1e-6)&(u<=a.shape[1]-1+1e-6)&(v<=a.shape[0]-1+1e-6)
-    # Use the direct constrained solve for Star patterns. For Solved field
-    # use a separable Keys kernel with a = -1/2, in distances from each tap.
+    # Use the direct constrained solve for both field modes. The previous
+    # separable Keys kernel remains available for baseline reproduction.
     def axis(t,size):
         t=t.clip(0,size-1)
         if filtered:
@@ -143,7 +143,7 @@ def stack(cli,root,out,a,b,extra,stars=False):
     points,q=external_points(root,a,b,xy,uv,stars)
     product=out/(a+'-'+b+'.fit')
     elapsed,rss=run(cli,'stack','mean',product,flag,*files)
-    predicted,valid=independent(*raw,coeff,stars)
+    predicted,valid=independent(*raw,coeff,filtered=True)
     actual,h=fits.getdata(product,header=True)
     np.testing.assert_array_equal(actual[~valid],raw[0][~valid])
     np.testing.assert_array_max_ulp(predicted,actual.astype('f4'),maxulp=1)
@@ -239,7 +239,7 @@ def stack(cli,root,out,a,b,extra,stars=False):
     assert pre==[omega.sha(p) for p in files]
     print(a,b,'covered',int(valid.sum()),'sample differences',int((predicted!=actual).sum()),
           'seconds',elapsed,'peak bytes',rss,'SHA-256',omega.sha(product))
-    affine,_=independent(*raw,linear,stars)
+    affine,_=independent(*raw,linear,filtered=True)
     return compare(actual,affine,*raw,points,q)
 
 

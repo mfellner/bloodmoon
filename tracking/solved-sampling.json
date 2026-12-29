@@ -1,0 +1,2201 @@
+{
+  "built": "eaa40fe1192c2bfe9f7a562fffe4baaec2c097aaa77bd9f7f0fdb25f7e7e9fa7",
+  "candidate": "a2b9b48cccfe6eb7c10c652d85c774772e4e9acd6bca3a6aec246a677f8a13f7",
+  "siril": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4",
+  "pairs": [
+    {
+      "pair": [
+        "ibcj03k7q",
+        "ibcj03kdq"
+      ],
+      "inputs": [
+        "b8a9c39b4b6361718f607e0f382dc71bd0081740954c19d3176c6341580bf7aa",
+        "6a75325ebaf447106df07d9cb4c11335d158b6af266dfd3eaafadfc009672899"
+      ],
+      "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+      "previous_pixels": "1ac16adc5ec477d66ffcc1c7ba74cd6a4f289a74f77bcea9c27020c12c8d45e8",
+      "common": {
+        "count": 127,
+        "previous": 1.41691,
+        "wcslib": 1.37854,
+        "candidate": 1.35801
+      },
+      "plain": {
+        "metrics": {
+          "blood": {
+            "stars": 807,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 0.994905,
+            "snr": 36.275,
+            "scatter": 22.5427,
+            "fwhm": 1.358,
+            "paired_blood": 1.358,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 807,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.085,
+              0.147
+            ],
+            "flux": 0.993163,
+            "snr": 36.24,
+            "scatter": 22.3323,
+            "fwhm": 1.3785,
+            "paired_blood": 1.358,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 807,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.122,
+              0.14
+            ],
+            "flux": 0.995974,
+            "snr": 36.373,
+            "scatter": 22.4084,
+            "fwhm": 1.4134,
+            "paired_blood": 1.358,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 807,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.122,
+              0.14
+            ],
+            "flux": 0.995974,
+            "snr": 36.373,
+            "scatter": 22.4084,
+            "fwhm": 1.4134,
+            "paired_blood": 1.358,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.07,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 57737216,
+              "retained_bytes": 12376711,
+              "pixels": "f0b3ad1744e8097cbe31259cae5f0efe46fd94edb94870c8e586274df48b92c2",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1641
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 57688064,
+              "retained_bytes": 12376711,
+              "pixels": "f0b3ad1744e8097cbe31259cae5f0efe46fd94edb94870c8e586274df48b92c2",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1641
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.07,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.07,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 57786368,
+              "retained_bytes": 12376711,
+              "pixels": "f0b3ad1744e8097cbe31259cae5f0efe46fd94edb94870c8e586274df48b92c2",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1641
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 58228736,
+              "retained_bytes": 12376711,
+              "pixels": "f0b3ad1744e8097cbe31259cae5f0efe46fd94edb94870c8e586274df48b92c2",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1641
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.07,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 57819136,
+              "retained_bytes": 12376711,
+              "pixels": "f0b3ad1744e8097cbe31259cae5f0efe46fd94edb94870c8e586274df48b92c2",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1641
+            }
+          }
+        ]
+      },
+      "sip": {
+        "metrics": {
+          "blood": {
+            "stars": 798,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 0.994971,
+            "snr": 36.325,
+            "scatter": 22.5635,
+            "fwhm": 1.3559,
+            "paired_blood": 1.3559,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 798,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.077,
+              0.153
+            ],
+            "flux": 0.993213,
+            "snr": 36.463,
+            "scatter": 22.4621,
+            "fwhm": 1.3742,
+            "paired_blood": 1.3559,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 798,
+            "nwidth": 42,
+            "blood_snr_gain_95": [
+              12.341,
+              16.539
+            ],
+            "flux": 0.606192,
+            "snr": 19.331,
+            "scatter": 26.4883,
+            "fwhm": null,
+            "paired_blood": null,
+            "checks": {
+              "width_count": false,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 798,
+            "nwidth": 109,
+            "blood_snr_gain_95": [
+              11.508,
+              15.248
+            ],
+            "flux": 0.66864,
+            "snr": 20.446,
+            "scatter": 26.1075,
+            "fwhm": 1.2942,
+            "paired_blood": 1.3542,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74366976,
+              "retained_bytes": 12373842,
+              "pixels": "ed98e39b05f7c1272caea86616808501870d540b56cb0927c1b900b70cea7e40",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 2597
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74498048,
+              "retained_bytes": 12373842,
+              "pixels": "ed98e39b05f7c1272caea86616808501870d540b56cb0927c1b900b70cea7e40",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 2597
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74514432,
+              "retained_bytes": 12373842,
+              "pixels": "ed98e39b05f7c1272caea86616808501870d540b56cb0927c1b900b70cea7e40",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 2597
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74383360,
+              "retained_bytes": 12373842,
+              "pixels": "ed98e39b05f7c1272caea86616808501870d540b56cb0927c1b900b70cea7e40",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 2597
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.07,
+              "bytes": 21397504,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.07,
+              "bytes": 20316160,
+              "retained_bytes": 4121280,
+              "pixels": "1d5d3beb52d3bae5bd0301757b55a30ce9106025cfd8118eca9e840212e0834e",
+              "low": -1221.1314697265625,
+              "high": 108216.25,
+              "zeros": 1164
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74514432,
+              "retained_bytes": 12373842,
+              "pixels": "ed98e39b05f7c1272caea86616808501870d540b56cb0927c1b900b70cea7e40",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 2597
+            }
+          }
+        ]
+      }
+    },
+    {
+      "pair": [
+        "ibcj03k7q",
+        "ibcj07efq"
+      ],
+      "inputs": [
+        "b8a9c39b4b6361718f607e0f382dc71bd0081740954c19d3176c6341580bf7aa",
+        "8964e80089b3a4b3f9f3bd1b32ef46d9208cac7e6e2b2812abc0256c46e8cfb6"
+      ],
+      "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+      "previous_pixels": "c32898dee3024d02222db33ed6ac5c0b453f7f2e83c4b57e76f9fbeec76efaa1",
+      "common": {
+        "count": 127,
+        "previous": 1.43741,
+        "wcslib": 1.41511,
+        "candidate": 1.39008
+      },
+      "plain": {
+        "metrics": {
+          "blood": {
+            "stars": 889,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.004681,
+            "snr": 38.67,
+            "scatter": 21.8311,
+            "fwhm": 1.3901,
+            "paired_blood": 1.3901,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 889,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.096,
+              0.146
+            ],
+            "flux": 1.003027,
+            "snr": 38.005,
+            "scatter": 22.0528,
+            "fwhm": 1.4151,
+            "paired_blood": 1.3901,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47513600,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20545536,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47562752,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47579136,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47644672,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47611904,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            }
+          }
+        ]
+      },
+      "sip": {
+        "metrics": {
+          "blood": {
+            "stars": 884,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.004694,
+            "snr": 38.629,
+            "scatter": 21.8658,
+            "fwhm": 1.3901,
+            "paired_blood": 1.3901,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 884,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.091,
+              0.16
+            ],
+            "flux": 1.003139,
+            "snr": 37.993,
+            "scatter": 22.0749,
+            "fwhm": 1.4151,
+            "paired_blood": 1.3901,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 884,
+            "nwidth": 30,
+            "blood_snr_gain_95": [
+              10.669,
+              12.87
+            ],
+            "flux": 0.734265,
+            "snr": 18.951,
+            "scatter": 26.212,
+            "fwhm": null,
+            "paired_blood": null,
+            "checks": {
+              "width_count": false,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 884,
+            "nwidth": 118,
+            "blood_snr_gain_95": [
+              10.705,
+              13.859
+            ],
+            "flux": 0.687775,
+            "snr": 22.731,
+            "scatter": 25.0168,
+            "fwhm": 1.3051,
+            "paired_blood": 1.3842,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74301440,
+              "retained_bytes": 12373839,
+              "pixels": "bf8d7dc0533a33937017169b94d3bb1bb667ac6d4ac33822a087719b6ecec915",
+              "low": 0.0,
+              "high": 0.8848208785057068,
+              "zeros": 3003
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20578304,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74399744,
+              "retained_bytes": 12373839,
+              "pixels": "bf8d7dc0533a33937017169b94d3bb1bb667ac6d4ac33822a087719b6ecec915",
+              "low": 0.0,
+              "high": 0.8848208785057068,
+              "zeros": 3003
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74186752,
+              "retained_bytes": 12373839,
+              "pixels": "bf8d7dc0533a33937017169b94d3bb1bb667ac6d4ac33822a087719b6ecec915",
+              "low": 0.0,
+              "high": 0.8848208785057068,
+              "zeros": 3003
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74334208,
+              "retained_bytes": 12373839,
+              "pixels": "bf8d7dc0533a33937017169b94d3bb1bb667ac6d4ac33822a087719b6ecec915",
+              "low": 0.0,
+              "high": 0.8848208785057068,
+              "zeros": 3003
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74268672,
+              "retained_bytes": 12373839,
+              "pixels": "bf8d7dc0533a33937017169b94d3bb1bb667ac6d4ac33822a087719b6ecec915",
+              "low": 0.0,
+              "high": 0.8848208785057068,
+              "zeros": 3003
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "85181d9e226125bc4a344df66c6a895f7d16eb192481af956a0721a198c8c0c0",
+              "low": -1186.7862548828125,
+              "high": 57986.734375,
+              "zeros": 954
+            }
+          }
+        ]
+      }
+    },
+    {
+      "pair": [
+        "ibcj03k7q",
+        "ibcj06z9q"
+      ],
+      "inputs": [
+        "b8a9c39b4b6361718f607e0f382dc71bd0081740954c19d3176c6341580bf7aa",
+        "fcf9b2a70b3b75abfdf8e7311b0af4ab8c208382d211f1fb536229ddea6babbd"
+      ],
+      "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+      "previous_pixels": "899e9d1ec7d014b1ec8237171bb8b481fbe62c72b5c9baa2cb89b003ccc65eb8",
+      "common": {
+        "count": 128,
+        "previous": 1.46713,
+        "wcslib": 1.44157,
+        "candidate": 1.41698
+      },
+      "plain": {
+        "metrics": {
+          "blood": {
+            "stars": 821,
+            "nwidth": 128,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.001208,
+            "snr": 39.429,
+            "scatter": 21.4878,
+            "fwhm": 1.417,
+            "paired_blood": 1.417,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 821,
+            "nwidth": 128,
+            "blood_snr_gain_95": [
+              -0.071,
+              0.233
+            ],
+            "flux": 1.000024,
+            "snr": 38.885,
+            "scatter": 21.254,
+            "fwhm": 1.4416,
+            "paired_blood": 1.417,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47628288,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.41,
+              "bytes": 47546368,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20578304,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.41,
+              "bytes": 47644672,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.41,
+              "bytes": 47595520,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.41,
+              "bytes": 47464448,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          }
+        ]
+      },
+      "sip": {
+        "metrics": {
+          "blood": {
+            "stars": 821,
+            "nwidth": 128,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.001208,
+            "snr": 39.429,
+            "scatter": 21.4878,
+            "fwhm": 1.417,
+            "paired_blood": 1.417,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 821,
+            "nwidth": 128,
+            "blood_snr_gain_95": [
+              -0.071,
+              0.233
+            ],
+            "flux": 1.000024,
+            "snr": 38.885,
+            "scatter": 21.254,
+            "fwhm": 1.4416,
+            "paired_blood": 1.417,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 21676032,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 65175552,
+              "reason": "No registration",
+              "retained_bytes": 9021
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.43,
+              "bytes": 65273856,
+              "reason": "No registration",
+              "retained_bytes": 9021
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 65290240,
+              "reason": "No registration",
+              "retained_bytes": 9021
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 65241088,
+              "reason": "No registration",
+              "retained_bytes": 9021
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "bc8ad319b8dd45c9e9593c134a89df61209e23495031f569dead1662b214d1af",
+              "low": -5861.68359375,
+              "high": 57986.734375,
+              "zeros": 1078
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 65175552,
+              "reason": "No registration",
+              "retained_bytes": 9021
+            }
+          }
+        ]
+      }
+    },
+    {
+      "pair": [
+        "ibcj03kdq",
+        "ibcj08j0q"
+      ],
+      "inputs": [
+        "6a75325ebaf447106df07d9cb4c11335d158b6af266dfd3eaafadfc009672899",
+        "aa73203b3e8b6536512aef89d0d0eba98e358cc72c3077a907e82c2cd7eed749"
+      ],
+      "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+      "previous_pixels": "9d130ceb1d17de0c7703029a04bfe54643540aacc26b9343a3c15d56d234f34d",
+      "common": {
+        "count": 127,
+        "previous": 1.46786,
+        "wcslib": 1.44061,
+        "candidate": 1.41251
+      },
+      "plain": {
+        "metrics": {
+          "blood": {
+            "stars": 858,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.001854,
+            "snr": 36.734,
+            "scatter": 22.0628,
+            "fwhm": 1.4125,
+            "paired_blood": 1.4125,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 858,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.087,
+              0.224
+            ],
+            "flux": 0.999858,
+            "snr": 37.741,
+            "scatter": 21.993,
+            "fwhm": 1.4406,
+            "paired_blood": 1.4125,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 858,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              2.344,
+              4.205
+            ],
+            "flux": 0.976557,
+            "snr": 29.686,
+            "scatter": 23.6469,
+            "fwhm": 1.3068,
+            "paired_blood": 1.4125,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 858,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              2.344,
+              4.205
+            ],
+            "flux": 0.976557,
+            "snr": 29.686,
+            "scatter": 23.6469,
+            "fwhm": 1.3068,
+            "paired_blood": 1.4125,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57688064,
+              "retained_bytes": 12376701,
+              "pixels": "ddb92fe04297f7d5a3b2817096676caacb12145caa2bc638a2e2c3f497cd4fcf",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 1334
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20578304,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57556992,
+              "retained_bytes": 12376701,
+              "pixels": "ddb92fe04297f7d5a3b2817096676caacb12145caa2bc638a2e2c3f497cd4fcf",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 1334
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57638912,
+              "retained_bytes": 12376701,
+              "pixels": "ddb92fe04297f7d5a3b2817096676caacb12145caa2bc638a2e2c3f497cd4fcf",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 1334
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57655296,
+              "retained_bytes": 12376701,
+              "pixels": "ddb92fe04297f7d5a3b2817096676caacb12145caa2bc638a2e2c3f497cd4fcf",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 1334
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57982976,
+              "retained_bytes": 12376701,
+              "pixels": "ddb92fe04297f7d5a3b2817096676caacb12145caa2bc638a2e2c3f497cd4fcf",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 1334
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            }
+          }
+        ]
+      },
+      "sip": {
+        "metrics": {
+          "blood": {
+            "stars": 852,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.001854,
+            "snr": 36.679,
+            "scatter": 22.0868,
+            "fwhm": 1.4125,
+            "paired_blood": 1.4125,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 852,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.087,
+              0.225
+            ],
+            "flux": 0.999858,
+            "snr": 37.698,
+            "scatter": 22.0067,
+            "fwhm": 1.4406,
+            "paired_blood": 1.4125,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 852,
+            "nwidth": 18,
+            "blood_snr_gain_95": [
+              10.935,
+              14.219
+            ],
+            "flux": 0.709731,
+            "snr": 18.184,
+            "scatter": 26.6223,
+            "fwhm": null,
+            "paired_blood": null,
+            "checks": {
+              "width_count": false,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 852,
+            "nwidth": 123,
+            "blood_snr_gain_95": [
+              10.28,
+              13.503
+            ],
+            "flux": 0.662546,
+            "snr": 22.088,
+            "scatter": 25.5167,
+            "fwhm": 1.2947,
+            "paired_blood": 1.4171,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.5,
+              "bytes": 74252288,
+              "retained_bytes": 12373838,
+              "pixels": "b58770fa86fd1c0ba43983fd7b2dafff52204560875c6f2fc69e2dbd64b2d18a",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 2342
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.5,
+              "bytes": 74366976,
+              "retained_bytes": 12373838,
+              "pixels": "b58770fa86fd1c0ba43983fd7b2dafff52204560875c6f2fc69e2dbd64b2d18a",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 2342
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74432512,
+              "retained_bytes": 12373838,
+              "pixels": "b58770fa86fd1c0ba43983fd7b2dafff52204560875c6f2fc69e2dbd64b2d18a",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 2342
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.5,
+              "bytes": 74432512,
+              "retained_bytes": 12373838,
+              "pixels": "b58770fa86fd1c0ba43983fd7b2dafff52204560875c6f2fc69e2dbd64b2d18a",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 2342
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.5,
+              "bytes": 74661888,
+              "retained_bytes": 12373838,
+              "pixels": "b58770fa86fd1c0ba43983fd7b2dafff52204560875c6f2fc69e2dbd64b2d18a",
+              "low": 0.0,
+              "high": 0.830894410610199,
+              "zeros": 2342
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "66b5cc1c071946c3071f3354f89b0b0337a2ab8eedce775e195ac505e7b93903",
+              "low": -1905.97900390625,
+              "high": 54452.6640625,
+              "zeros": 941
+            }
+          }
+        ]
+      }
+    },
+    {
+      "pair": [
+        "ibcj01u3q",
+        "ibcj06zpq"
+      ],
+      "inputs": [
+        "3499c2236d3addb41710d1e37d14ef514a1da0d6f0a16c1dc94563635263463a",
+        "2fc8ded356f595c68f3d940c1b8eb795fc50c21f8bfad7dbee693c333b2a5295"
+      ],
+      "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+      "previous_pixels": "61f9e72af7d56ab2f786f2d8f4682c2be59089317c07e4938357e0a15a6698d2",
+      "common": {
+        "count": 127,
+        "previous": 1.47139,
+        "wcslib": 1.44459,
+        "candidate": 1.42648
+      },
+      "plain": {
+        "metrics": {
+          "blood": {
+            "stars": 868,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 0.997492,
+            "snr": 35.976,
+            "scatter": 22.8107,
+            "fwhm": 1.4265,
+            "paired_blood": 1.4265,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 868,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.051,
+              0.176
+            ],
+            "flux": 0.9958,
+            "snr": 36.445,
+            "scatter": 22.4148,
+            "fwhm": 1.4446,
+            "paired_blood": 1.4265,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 868,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.063,
+              0.474
+            ],
+            "flux": 0.994792,
+            "snr": 35.93,
+            "scatter": 22.7895,
+            "fwhm": 1.5025,
+            "paired_blood": 1.4265,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 868,
+            "nwidth": 127,
+            "blood_snr_gain_95": [
+              -0.063,
+              0.474
+            ],
+            "flux": 0.994792,
+            "snr": 35.93,
+            "scatter": 22.7895,
+            "fwhm": 1.5025,
+            "paired_blood": 1.4265,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57704448,
+              "retained_bytes": 12376701,
+              "pixels": "1bbc5601bc86719b23fd5ae7b57fd4d2d77b3938f2285a85b0250354756f8fb3",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1618
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 57917440,
+              "retained_bytes": 12376701,
+              "pixels": "1bbc5601bc86719b23fd5ae7b57fd4d2d77b3938f2285a85b0250354756f8fb3",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1618
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57917440,
+              "retained_bytes": 12376701,
+              "pixels": "1bbc5601bc86719b23fd5ae7b57fd4d2d77b3938f2285a85b0250354756f8fb3",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1618
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 58064896,
+              "retained_bytes": 12376701,
+              "pixels": "1bbc5601bc86719b23fd5ae7b57fd4d2d77b3938f2285a85b0250354756f8fb3",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1618
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.47,
+              "bytes": 57638912,
+              "retained_bytes": 12376701,
+              "pixels": "1bbc5601bc86719b23fd5ae7b57fd4d2d77b3938f2285a85b0250354756f8fb3",
+              "low": 0.0,
+              "high": 1.0,
+              "zeros": 1618
+            }
+          }
+        ]
+      },
+      "sip": {
+        "metrics": {
+          "blood": {
+            "stars": 862,
+            "nwidth": 128,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 0.997492,
+            "snr": 36.054,
+            "scatter": 22.8681,
+            "fwhm": 1.4291,
+            "paired_blood": 1.4291,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 862,
+            "nwidth": 128,
+            "blood_snr_gain_95": [
+              -0.055,
+              0.174
+            ],
+            "flux": 0.995751,
+            "snr": 36.611,
+            "scatter": 22.4356,
+            "fwhm": 1.4453,
+            "paired_blood": 1.4291,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 862,
+            "nwidth": 25,
+            "blood_snr_gain_95": [
+              11.028,
+              14.682
+            ],
+            "flux": 0.640053,
+            "snr": 16.778,
+            "scatter": 27.3181,
+            "fwhm": null,
+            "paired_blood": null,
+            "checks": {
+              "width_count": false,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 862,
+            "nwidth": 117,
+            "blood_snr_gain_95": [
+              5.598,
+              7.587
+            ],
+            "flux": 0.860195,
+            "snr": 24.741,
+            "scatter": 25.599,
+            "fwhm": 1.4325,
+            "paired_blood": 1.4293,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74448896,
+              "retained_bytes": 12373838,
+              "pixels": "f8d4b3e4b42911e03ba658c8d73ec8207c33f0849c84059a8e5168e855abbb94",
+              "low": 0.0,
+              "high": 0.6601954698562622,
+              "zeros": 2567
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 74301440,
+              "retained_bytes": 12373838,
+              "pixels": "f8d4b3e4b42911e03ba658c8d73ec8207c33f0849c84059a8e5168e855abbb94",
+              "low": 0.0,
+              "high": 0.6601954698562622,
+              "zeros": 2567
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20594688,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 74481664,
+              "retained_bytes": 12373838,
+              "pixels": "f8d4b3e4b42911e03ba658c8d73ec8207c33f0849c84059a8e5168e855abbb94",
+              "low": 0.0,
+              "high": 0.6601954698562622,
+              "zeros": 2567
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.48,
+              "bytes": 74350592,
+              "retained_bytes": 12373838,
+              "pixels": "f8d4b3e4b42911e03ba658c8d73ec8207c33f0849c84059a8e5168e855abbb94",
+              "low": 0.0,
+              "high": 0.6601954698562622,
+              "zeros": 2567
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20578304,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 20561920,
+              "retained_bytes": 4121280,
+              "pixels": "15d9fca2bb067ee92b05811222f7867137fa8fd7a453ee308e175996fb96cd98",
+              "low": -7542.8388671875,
+              "high": 68745.0078125,
+              "zeros": 981
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74268672,
+              "retained_bytes": 12373838,
+              "pixels": "f8d4b3e4b42911e03ba658c8d73ec8207c33f0849c84059a8e5168e855abbb94",
+              "low": 0.0,
+              "high": 0.6601954698562622,
+              "zeros": 2567
+            }
+          }
+        ]
+      }
+    },
+    {
+      "pair": [
+        "ibcj06zjq",
+        "ibcj08j0q"
+      ],
+      "inputs": [
+        "970cd5516ceec0fd8d69bd80bc2c56ecea2b9d917db4e39da380b0d09d475624",
+        "aa73203b3e8b6536512aef89d0d0eba98e358cc72c3077a907e82c2cd7eed749"
+      ],
+      "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+      "previous_pixels": "3ef66bc2db0a6e57039d4bdab2f31b3d6ffb06e4568c434877860606f0853535",
+      "common": {
+        "count": 124,
+        "previous": 1.45449,
+        "wcslib": 1.40882,
+        "candidate": 1.37775
+      },
+      "plain": {
+        "metrics": {
+          "blood": {
+            "stars": 926,
+            "nwidth": 126,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.005453,
+            "snr": 38.548,
+            "scatter": 21.7664,
+            "fwhm": 1.3768,
+            "paired_blood": 1.3768,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 926,
+            "nwidth": 125,
+            "blood_snr_gain_95": [
+              -0.126,
+              0.125
+            ],
+            "flux": 1.004932,
+            "snr": 38.737,
+            "scatter": 21.6426,
+            "fwhm": 1.4072,
+            "paired_blood": 1.3772,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.43,
+              "bytes": 48054272,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22921216,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22953984,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47628288,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.42,
+              "bytes": 47792128,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22904832,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22937600,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            },
+            "siril": {
+              "success": false,
+              "seconds": 0.43,
+              "bytes": 47972352,
+              "reason": "No registration",
+              "retained_bytes": 381
+            }
+          },
+          {
+            "siril": {
+              "success": false,
+              "seconds": 0.43,
+              "bytes": 47742976,
+              "reason": "No registration",
+              "retained_bytes": 381
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22953984,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            }
+          }
+        ]
+      },
+      "sip": {
+        "metrics": {
+          "blood": {
+            "stars": 922,
+            "nwidth": 126,
+            "blood_snr_gain_95": [
+              0.0,
+              0.0
+            ],
+            "flux": 1.005453,
+            "snr": 38.548,
+            "scatter": 21.7187,
+            "fwhm": 1.3768,
+            "paired_blood": 1.3768,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "aperture": true
+            }
+          },
+          "wcslib": {
+            "stars": 922,
+            "nwidth": 125,
+            "blood_snr_gain_95": [
+              -0.125,
+              0.12
+            ],
+            "flux": 1.004932,
+            "snr": 38.737,
+            "scatter": 21.5384,
+            "fwhm": 1.4104,
+            "paired_blood": 1.3772,
+            "checks": {
+              "width_count": true,
+              "snr": true,
+              "resolution": true
+            }
+          },
+          "siril_wcs": {
+            "stars": 922,
+            "nwidth": 28,
+            "blood_snr_gain_95": [
+              11.231,
+              15.413
+            ],
+            "flux": 0.746277,
+            "snr": 15.361,
+            "scatter": 27.4038,
+            "fwhm": null,
+            "paired_blood": null,
+            "checks": {
+              "width_count": false,
+              "snr": true
+            }
+          },
+          "siril_pixel": {
+            "stars": 922,
+            "nwidth": 116,
+            "blood_snr_gain_95": [
+              10.905,
+              13.542
+            ],
+            "flux": 0.625431,
+            "snr": 22.559,
+            "scatter": 25.1247,
+            "fwhm": 1.2842,
+            "paired_blood": 1.3791,
+            "checks": {
+              "width_count": true,
+              "snr": true
+            }
+          }
+        },
+        "trials": [
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 75055104,
+              "retained_bytes": 12373836,
+              "pixels": "997eb21a5e2cf709d0fc537a6fc768c5ef46fbaeda975e1cca7d2c0902e7986c",
+              "low": 0.0,
+              "high": 0.6825852990150452,
+              "zeros": 1944
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.09,
+              "bytes": 22953984,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22953984,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74350592,
+              "retained_bytes": 12373836,
+              "pixels": "997eb21a5e2cf709d0fc537a6fc768c5ef46fbaeda975e1cca7d2c0902e7986c",
+              "low": 0.0,
+              "high": 0.6825852990150452,
+              "zeros": 1944
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74465280,
+              "retained_bytes": 12373836,
+              "pixels": "997eb21a5e2cf709d0fc537a6fc768c5ef46fbaeda975e1cca7d2c0902e7986c",
+              "low": 0.0,
+              "high": 0.6825852990150452,
+              "zeros": 1944
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22921216,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            }
+          },
+          {
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22953984,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            },
+            "siril": {
+              "success": true,
+              "seconds": 0.49,
+              "bytes": 74694656,
+              "retained_bytes": 12373836,
+              "pixels": "997eb21a5e2cf709d0fc537a6fc768c5ef46fbaeda975e1cca7d2c0902e7986c",
+              "low": 0.0,
+              "high": 0.6825852990150452,
+              "zeros": 1944
+            }
+          },
+          {
+            "siril": {
+              "success": true,
+              "seconds": 0.51,
+              "bytes": 74366976,
+              "retained_bytes": 12373836,
+              "pixels": "997eb21a5e2cf709d0fc537a6fc768c5ef46fbaeda975e1cca7d2c0902e7986c",
+              "low": 0.0,
+              "high": 0.6825852990150452,
+              "zeros": 1944
+            },
+            "blood": {
+              "success": true,
+              "seconds": 0.08,
+              "bytes": 22970368,
+              "retained_bytes": 4121280,
+              "pixels": "a6a219705572bb97d811796404d120e77131d75a85722526bb90522501dac9a3",
+              "low": -923.4866943359375,
+              "high": 44733.2265625,
+              "zeros": 244
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "plain": {
+      "blood": {
+        "attempted": 30,
+        "completed": 30,
+        "seconds": [
+          0.07,
+          0.09,
+          0.09
+        ],
+        "max_rss": 22953984,
+        "max_retained": 4121280
+      },
+      "siril": {
+        "attempted": 30,
+        "completed": 15,
+        "seconds": [
+          0.47,
+          0.47,
+          0.48
+        ],
+        "max_rss": 58228736,
+        "max_retained": 12376711
+      }
+    },
+    "sip": {
+      "blood": {
+        "attempted": 30,
+        "completed": 30,
+        "seconds": [
+          0.07,
+          0.09,
+          0.09
+        ],
+        "max_rss": 22970368,
+        "max_retained": 4121280
+      },
+      "siril": {
+        "attempted": 30,
+        "completed": 25,
+        "seconds": [
+          0.48,
+          0.49,
+          0.51
+        ],
+        "max_rss": 75055104,
+        "max_retained": 12373842
+      }
+    }
+  }
+}

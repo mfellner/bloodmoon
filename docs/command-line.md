@@ -313,7 +313,7 @@ bloodmoon registration star-field --roles=LLD reference.fit light02.fit dark.fit
 bloodmoon calibrate LLD mean master.fit --star-field reference.fit light02.fit dark.fit
 ```
 
-The reference sets the output grid. Only its existing sky coordinates can carry over. A new light needs a good match to that reference even if it matches another light. Star patterns uses eight samples per axis to interpolate between pixel centers. Values stay in floating point. Very sharp edges can have small negative lobes. This mode does not support Drizzle. Start a fresh checkpoint if you change alignment or used an earlier four- or six-sample Star patterns build. Your saved observing list still opens. Changing a calibration frame or estimator can change the matches.
+The reference sets the output grid. Only its existing sky coordinates can carry over. A new light needs a good match to that reference even if it matches another light. Star patterns and Solved field use eight samples per axis to interpolate between pixel centers. Values stay in floating point. Very sharp edges can have small negative lobes. This mode does not support Drizzle. Start a fresh checkpoint if you change alignment or used an earlier four- or six-sample Star patterns build. For an older Solved field checkpoint with `field/cubic64`, resume with the original build or use a new checkpoint path. Your saved observing list still opens. Changing a calibration frame or estimator can change the matches.
 
 ### Link overlapping star fields
 
@@ -356,7 +356,7 @@ bloodmoon registration field reference.fit light02.fit light03.fit > models.csv
 bloodmoon registration pairs reference.fit light02.fit light03.fit > stars.csv
 ```
 
-Once the report looks good, use `bloodmoon stack mean registered.fit --field reference.fit light02.fit light03.fit`. The same option works with `calibrate` and `resume`. Choose **Solved field** in either editor. The saved observing list keeps this setting. Both the overlay and CSV use uncalibrated lights. Applying master frames can change the matches and residuals. The registered FITS carries the reference sky grid. Solved field uses cubic convolution and can produce negative lobes near sharp edges. Its restart files are specific to this sampler.
+Once the report looks good, use `bloodmoon stack mean registered.fit --field reference.fit light02.fit light03.fit`. The same option works with `calibrate` and `resume`. Choose **Solved field** in either editor. The saved observing list keeps this setting. Both the overlay and CSV use uncalibrated lights. Applying master frames can change the matches and residuals. The registered FITS carries the reference sky grid. Solved field interpolates with eight samples per axis and can produce small negative lobes near sharp edges. Resume an old four-sample checkpoint with its original build. Start a new checkpoint path to use the current sampler.
 
 The guide must locate each candidate within 1.25 pixels. The fit uses measured star centers from the green or mono plane. It needs at least 32 unique pairs spread across the image. Every fourth pair is a check. `model` says whether the affine or the quadratic predicted those checks better by the required margin. `fit_rms_px` and `check_rms_px` use separate stars. `linear_check_px` is the baseline. `unmatched` means the field failed the coverage, accuracy or stability check. Inspect that row before using the result.
 
