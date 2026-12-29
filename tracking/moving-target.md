@@ -32,3 +32,7 @@ The search assumes nearly equal intervals, isolated compact sources, and a predi
 ## Sky contribution to aperture error
 
 With the same aperture (178, 701, radius 6), the first exposure has flux 2200.75, local sky σ 5.1021 and sky-only SNR 32.1946. The four-frame centroid-following mean has flux 2149.04, sky σ 2.1068 and sky-only SNR 76.1333. Bilinear interpolation correlates neighboring samples. The latter ratio can therefore overstate the improvement in detection significance. The comparison runner recomputes the local statistics from the downloaded samples by a separate two-pass calculation.
+
+## Public acquisition
+
+The [Apophis field plan](apophis.md) reserves three additional cameras for testing a gap in a real acquisition. The four-frame exercise remains a regression check.

@@ -1,0 +1,565 @@
+{
+  "kb88": {
+    "RLEVEL": 91,
+    "FILTER": "w",
+    "OBJECT": "Apophis",
+    "REQNUM": 2417311,
+    "SITEID": "coj",
+    "TELID": "0m4b",
+    "INSTRUME": "kb88",
+    "OBSTYPE": "EXPOSE",
+    "split": "development",
+    "frames": [
+      {
+        "id": 38847798,
+        "filename": "coj0m405-kb88-20210315-0103-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:04.305000Z",
+        "EXPTIME": 20.289,
+        "md5": "deb40d4e0d55dcd4d153a710693c8518"
+      },
+      {
+        "id": 38847840,
+        "filename": "coj0m405-kb88-20210315-0104-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:38.924000Z",
+        "EXPTIME": 20.284,
+        "md5": "0dd72fa924fcb62af1710c6ee5580a13"
+      },
+      {
+        "id": 38847870,
+        "filename": "coj0m405-kb88-20210315-0105-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:13.415000Z",
+        "EXPTIME": 20.285,
+        "md5": "ac0546a7d913774bd8fe9b60b29ce82d"
+      },
+      {
+        "id": 38847908,
+        "filename": "coj0m405-kb88-20210315-0106-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:48.176000Z",
+        "EXPTIME": 20.284,
+        "md5": "5004921176e228f0172342cf2d62e59e"
+      },
+      {
+        "id": 38847935,
+        "filename": "coj0m405-kb88-20210315-0107-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:22.865000Z",
+        "EXPTIME": 20.283,
+        "md5": "33a1509da76a2c723e98c57b978c00e8"
+      },
+      {
+        "id": 38847959,
+        "filename": "coj0m405-kb88-20210315-0108-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:57.364000Z",
+        "EXPTIME": 20.283,
+        "md5": "52df71a4927c90140d0538be8654920a"
+      },
+      {
+        "id": 38847987,
+        "filename": "coj0m405-kb88-20210315-0109-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:12:31.964000Z",
+        "EXPTIME": 20.279,
+        "md5": "a80ada4492dd846ae2e821f4755ad2ac"
+      },
+      {
+        "id": 38848026,
+        "filename": "coj0m405-kb88-20210315-0110-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:06.976000Z",
+        "EXPTIME": 20.284,
+        "md5": "06b704ad8806c013f6a73c66ba85e65a"
+      },
+      {
+        "id": 38848063,
+        "filename": "coj0m405-kb88-20210315-0111-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:41.678000Z",
+        "EXPTIME": 20.289,
+        "md5": "363c65827a4ab36cc33aa3aab960f2c8"
+      },
+      {
+        "id": 38848090,
+        "filename": "coj0m405-kb88-20210315-0112-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:16.587000Z",
+        "EXPTIME": 20.28,
+        "md5": "0bf838dcf1df91c87d48e3545ce77a25"
+      },
+      {
+        "id": 38848135,
+        "filename": "coj0m405-kb88-20210315-0113-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:51.174000Z",
+        "EXPTIME": 20.285,
+        "md5": "7e71b0e9bf50cc63ea7d54f793311c13"
+      },
+      {
+        "id": 38848165,
+        "filename": "coj0m405-kb88-20210315-0114-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:15:25.773000Z",
+        "EXPTIME": 20.283,
+        "md5": "e5d70e6bcc450e4b2dd6a60a4e94f619"
+      },
+      {
+        "id": 38848204,
+        "filename": "coj0m405-kb88-20210315-0115-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:00.248000Z",
+        "EXPTIME": 20.288,
+        "md5": "9c7ec3273243770430deda638c86b3e1"
+      },
+      {
+        "id": 38848258,
+        "filename": "coj0m405-kb88-20210315-0116-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:34.737000Z",
+        "EXPTIME": 20.289,
+        "md5": "63100c747a625fe1572abed063e3e8f1"
+      },
+      {
+        "id": 38848282,
+        "filename": "coj0m405-kb88-20210315-0117-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:17:09.493000Z",
+        "EXPTIME": 20.283,
+        "md5": "223c32458785a2374cced820dde67fd4"
+      },
+      {
+        "id": 38848313,
+        "filename": "coj0m405-kb88-20210315-0118-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:17:44.128000Z",
+        "EXPTIME": 20.282,
+        "md5": "c181f890009e215cba61fe980cb521f9"
+      },
+      {
+        "id": 38848352,
+        "filename": "coj0m405-kb88-20210315-0119-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:18:19.286000Z",
+        "EXPTIME": 20.28,
+        "md5": "87593495536567cdcd9dc20267cc9195"
+      },
+      {
+        "id": 38848381,
+        "filename": "coj0m405-kb88-20210315-0120-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:18:53.943000Z",
+        "EXPTIME": 20.286,
+        "md5": "c15aecce59fb93d6646ad61213ab5d0b"
+      },
+      {
+        "id": 38848409,
+        "filename": "coj0m405-kb88-20210315-0121-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:19:28.605000Z",
+        "EXPTIME": 20.295,
+        "md5": "f880d9af7fd13b894aa2c4f11fd82559"
+      },
+      {
+        "id": 38848449,
+        "filename": "coj0m405-kb88-20210315-0122-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:20:03.052000Z",
+        "EXPTIME": 20.283,
+        "md5": "e95220117f47188820889526d386a05f"
+      },
+      {
+        "id": 38848470,
+        "filename": "coj0m405-kb88-20210315-0123-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:20:38.642000Z",
+        "EXPTIME": 20.286,
+        "md5": "1a34727864af96b97248ccfd7a14459e"
+      },
+      {
+        "id": 38848496,
+        "filename": "coj0m405-kb88-20210315-0124-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:21:13.192000Z",
+        "EXPTIME": 20.287,
+        "md5": "d1fe190e951bbb483cc23c616b5c6cf2"
+      },
+      {
+        "id": 38848533,
+        "filename": "coj0m405-kb88-20210315-0125-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:21:47.872000Z",
+        "EXPTIME": 20.285,
+        "md5": "293d466bfac9ac1e7eebe94459690d66"
+      },
+      {
+        "id": 38848573,
+        "filename": "coj0m405-kb88-20210315-0126-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:22:23.643000Z",
+        "EXPTIME": 20.284,
+        "md5": "1f162ed4b7d9b039b5a210de7575d270"
+      },
+      {
+        "id": 38848618,
+        "filename": "coj0m405-kb88-20210315-0127-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:22:58.048000Z",
+        "EXPTIME": 20.291,
+        "md5": "faf9b8a884e781f719b0e132552ba8ee"
+      },
+      {
+        "id": 38848663,
+        "filename": "coj0m405-kb88-20210315-0128-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:23:32.488000Z",
+        "EXPTIME": 20.287,
+        "md5": "504e46957d25cf2d0aceeb2d187742f1"
+      },
+      {
+        "id": 38848680,
+        "filename": "coj0m405-kb88-20210315-0129-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:24:07.751000Z",
+        "EXPTIME": 20.286,
+        "md5": "bff4fcd7003abaf64b88cbe636f56496"
+      },
+      {
+        "id": 38848709,
+        "filename": "coj0m405-kb88-20210315-0130-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:24:42.268000Z",
+        "EXPTIME": 20.289,
+        "md5": "1a1d5cb9338600a99afbd711d85eddd1"
+      }
+    ]
+  },
+  "kb82": {
+    "RLEVEL": 91,
+    "FILTER": "w",
+    "OBJECT": "Apophis",
+    "REQNUM": 2417312,
+    "SITEID": "ogg",
+    "TELID": "0m4c",
+    "INSTRUME": "kb82",
+    "OBSTYPE": "EXPOSE",
+    "split": "validation",
+    "frames": [
+      {
+        "id": 38847790,
+        "filename": "ogg0m404-kb82-20210314-0112-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:08:55.661000Z",
+        "EXPTIME": 19.938,
+        "md5": "d0bfa64af38432a7ac18bb05cacd71a8"
+      },
+      {
+        "id": 38847829,
+        "filename": "ogg0m404-kb82-20210314-0113-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:29.282000Z",
+        "EXPTIME": 19.94,
+        "md5": "47c156a724836e87b747c30009fbee46"
+      },
+      {
+        "id": 38847856,
+        "filename": "ogg0m404-kb82-20210314-0114-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:02.991000Z",
+        "EXPTIME": 19.941,
+        "md5": "7b0e3a2f092a45d53e43a864784c96d1"
+      },
+      {
+        "id": 38847902,
+        "filename": "ogg0m404-kb82-20210314-0115-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:36.843000Z",
+        "EXPTIME": 19.938,
+        "md5": "d691f3fab7d154a510d5f32a5bd4b0dd"
+      },
+      {
+        "id": 38847922,
+        "filename": "ogg0m404-kb82-20210314-0116-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:10.515000Z",
+        "EXPTIME": 19.946,
+        "md5": "44e52fbf371ef70ed88645d0708af917"
+      },
+      {
+        "id": 38847950,
+        "filename": "ogg0m404-kb82-20210314-0117-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:44.328000Z",
+        "EXPTIME": 19.942,
+        "md5": "e500b75ad86b3a16c6e5d36040f3eacd"
+      },
+      {
+        "id": 38847978,
+        "filename": "ogg0m404-kb82-20210314-0118-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:12:17.961000Z",
+        "EXPTIME": 19.94,
+        "md5": "e09fb9a0fe5e375f21e8042370ff3738"
+      },
+      {
+        "id": 38848008,
+        "filename": "ogg0m404-kb82-20210314-0119-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:12:51.673000Z",
+        "EXPTIME": 19.934,
+        "md5": "da493accc26f21ee3bed4121259408d8"
+      },
+      {
+        "id": 38848045,
+        "filename": "ogg0m404-kb82-20210314-0120-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:25.222000Z",
+        "EXPTIME": 19.938,
+        "md5": "42ad378002257da2fc015827c6a5d625"
+      },
+      {
+        "id": 38848077,
+        "filename": "ogg0m404-kb82-20210314-0121-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:02.833000Z",
+        "EXPTIME": 19.943,
+        "md5": "088e6d6f527ceb10b53d5bd243669a62"
+      },
+      {
+        "id": 38848122,
+        "filename": "ogg0m404-kb82-20210314-0122-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:36.715000Z",
+        "EXPTIME": 19.944,
+        "md5": "69b39e04ac8623e4bf6982d3aaa3e1e1"
+      },
+      {
+        "id": 38848152,
+        "filename": "ogg0m404-kb82-20210314-0123-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:15:10.111000Z",
+        "EXPTIME": 19.937,
+        "md5": "8a68ca78c87ba2315f7b1fa5caf6dd1f"
+      },
+      {
+        "id": 38848182,
+        "filename": "ogg0m404-kb82-20210314-0124-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:15:45.112000Z",
+        "EXPTIME": 19.943,
+        "md5": "1c2b9ccc0edcd04e181b384a5ecc52cd"
+      },
+      {
+        "id": 38848225,
+        "filename": "ogg0m404-kb82-20210314-0125-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:18.666000Z",
+        "EXPTIME": 19.937,
+        "md5": "c64ef42aa9d0f3d3e69dd6f0e4726fde"
+      },
+      {
+        "id": 38848270,
+        "filename": "ogg0m404-kb82-20210314-0126-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:52.235000Z",
+        "EXPTIME": 19.937,
+        "md5": "3c39d576c34a418bd7f72672f8d7a45e"
+      }
+    ]
+  },
+  "kb27": {
+    "RLEVEL": 91,
+    "FILTER": "w",
+    "OBJECT": "Apophis",
+    "REQNUM": 2417313,
+    "SITEID": "ogg",
+    "TELID": "0m4b",
+    "INSTRUME": "kb27",
+    "OBSTYPE": "EXPOSE",
+    "split": "validation",
+    "frames": [
+      {
+        "id": 38847783,
+        "filename": "ogg0m406-kb27-20210314-0139-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:08:43.441000Z",
+        "EXPTIME": 19.941,
+        "md5": "3c12e5fb76a234e6148d739ccab19020"
+      },
+      {
+        "id": 38847816,
+        "filename": "ogg0m406-kb27-20210314-0140-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:16.822000Z",
+        "EXPTIME": 19.939,
+        "md5": "31ddc66df092b6833e3c54f5cc10296c"
+      },
+      {
+        "id": 38847850,
+        "filename": "ogg0m406-kb27-20210314-0141-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:50.231000Z",
+        "EXPTIME": 19.939,
+        "md5": "097475758acd2125c1bface707e3458c"
+      },
+      {
+        "id": 38847882,
+        "filename": "ogg0m406-kb27-20210314-0142-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:24.956000Z",
+        "EXPTIME": 19.935,
+        "md5": "a651f4d4e5f1dc1cb21516569c73a183"
+      },
+      {
+        "id": 38847911,
+        "filename": "ogg0m406-kb27-20210314-0143-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:58.334000Z",
+        "EXPTIME": 19.94,
+        "md5": "0148bb2869acb8a0649362c07b83775f"
+      },
+      {
+        "id": 38847944,
+        "filename": "ogg0m406-kb27-20210314-0144-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:32.656000Z",
+        "EXPTIME": 19.936,
+        "md5": "eef68a9ed7a649df2a1f3dee57f5442d"
+      },
+      {
+        "id": 38847970,
+        "filename": "ogg0m406-kb27-20210314-0145-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:12:06.293000Z",
+        "EXPTIME": 19.94,
+        "md5": "3df232b516d53a81c1136b0fd05df18b"
+      },
+      {
+        "id": 38847993,
+        "filename": "ogg0m406-kb27-20210314-0146-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:12:39.812000Z",
+        "EXPTIME": 19.94,
+        "md5": "830730ca694f46fbeffb529dd497c809"
+      },
+      {
+        "id": 38848032,
+        "filename": "ogg0m406-kb27-20210314-0147-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:13.087000Z",
+        "EXPTIME": 19.936,
+        "md5": "edd6f0c5db87e4c1c3b906a68be0bc16"
+      },
+      {
+        "id": 38848060,
+        "filename": "ogg0m406-kb27-20210314-0148-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:46.396000Z",
+        "EXPTIME": 19.937,
+        "md5": "d2c5d36523ef6609154c04e9e08b786c"
+      },
+      {
+        "id": 38848095,
+        "filename": "ogg0m406-kb27-20210314-0149-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:19.705000Z",
+        "EXPTIME": 19.941,
+        "md5": "21c51c851726718fb6c83f243502fa7c"
+      },
+      {
+        "id": 38848134,
+        "filename": "ogg0m406-kb27-20210314-0150-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:53.040000Z",
+        "EXPTIME": 19.937,
+        "md5": "a8daf74ada1f2124fb58c1bd6cf460bb"
+      },
+      {
+        "id": 38848168,
+        "filename": "ogg0m406-kb27-20210314-0151-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:15:26.547000Z",
+        "EXPTIME": 19.941,
+        "md5": "a979fa289f37c36afd473ac6a59cb759"
+      },
+      {
+        "id": 38848210,
+        "filename": "ogg0m406-kb27-20210314-0152-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:15:59.816000Z",
+        "EXPTIME": 19.938,
+        "md5": "fd503f3c81eb092837fd45089f9bb047"
+      },
+      {
+        "id": 38848245,
+        "filename": "ogg0m406-kb27-20210314-0153-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:33.256000Z",
+        "EXPTIME": 19.939,
+        "md5": "884d271ddd963a6e3c6aadee6612a453"
+      }
+    ]
+  },
+  "kb24": {
+    "RLEVEL": 91,
+    "FILTER": "w",
+    "OBJECT": "Apophis",
+    "REQNUM": 2417314,
+    "SITEID": "coj",
+    "TELID": "0m4a",
+    "INSTRUME": "kb24",
+    "OBSTYPE": "EXPOSE",
+    "split": "validation",
+    "frames": [
+      {
+        "id": 38847799,
+        "filename": "coj0m403-kb24-20210315-0100-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:01.117000Z",
+        "EXPTIME": 20.234,
+        "md5": "a82a0b6acdffe58535d04d55cfed97ff"
+      },
+      {
+        "id": 38847844,
+        "filename": "coj0m403-kb24-20210315-0101-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:09:38.256000Z",
+        "EXPTIME": 20.231,
+        "md5": "7861c7d10c0ce359f465810be28fd7a6"
+      },
+      {
+        "id": 38847871,
+        "filename": "coj0m403-kb24-20210315-0102-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:14.976000Z",
+        "EXPTIME": 20.233,
+        "md5": "564a7a6765a61ceea589967ad67f8712"
+      },
+      {
+        "id": 38847919,
+        "filename": "coj0m403-kb24-20210315-0103-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:10:49.415000Z",
+        "EXPTIME": 20.241,
+        "md5": "ff29bebb4748028946de0fa2b893b137"
+      },
+      {
+        "id": 38847938,
+        "filename": "coj0m403-kb24-20210315-0104-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:24.595000Z",
+        "EXPTIME": 20.233,
+        "md5": "97b7386c877b314ddae1cd21112c7bc3"
+      },
+      {
+        "id": 38847961,
+        "filename": "coj0m403-kb24-20210315-0105-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:11:59.754000Z",
+        "EXPTIME": 20.245,
+        "md5": "f42b6cddeb446f52959ae4e412ddd55c"
+      },
+      {
+        "id": 38847995,
+        "filename": "coj0m403-kb24-20210315-0106-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:12:34.256000Z",
+        "EXPTIME": 20.24,
+        "md5": "52702c9c8a77e0554accc2e1859e2838"
+      },
+      {
+        "id": 38848035,
+        "filename": "coj0m403-kb24-20210315-0107-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:09.222000Z",
+        "EXPTIME": 20.236,
+        "md5": "d77c13515c25bfe47af8c3c63d2dd0ac"
+      },
+      {
+        "id": 38848061,
+        "filename": "coj0m403-kb24-20210315-0108-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:13:44.109000Z",
+        "EXPTIME": 20.236,
+        "md5": "0d542963be0777cb046b72c484202914"
+      },
+      {
+        "id": 38848097,
+        "filename": "coj0m403-kb24-20210315-0109-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:19.142000Z",
+        "EXPTIME": 20.233,
+        "md5": "640dbe09dbca65b289b956188b1e7a6f"
+      },
+      {
+        "id": 38848138,
+        "filename": "coj0m403-kb24-20210315-0110-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:14:53.742000Z",
+        "EXPTIME": 20.233,
+        "md5": "c27de1d3d1196660ea52dbce7430d8de"
+      },
+      {
+        "id": 38848170,
+        "filename": "coj0m403-kb24-20210315-0111-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:15:29.122000Z",
+        "EXPTIME": 20.232,
+        "md5": "c201e039ed183cc596cbf2f64a629e7b"
+      },
+      {
+        "id": 38848212,
+        "filename": "coj0m403-kb24-20210315-0112-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:04.104000Z",
+        "EXPTIME": 20.234,
+        "md5": "e298ae8fd65c7d0db72c22dff114dae6"
+      },
+      {
+        "id": 38848254,
+        "filename": "coj0m403-kb24-20210315-0113-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:16:38.503000Z",
+        "EXPTIME": 20.234,
+        "md5": "5c4c255f83678353d47e83fd00c7ec72"
+      },
+      {
+        "id": 38848287,
+        "filename": "coj0m403-kb24-20210315-0114-e91.fits.fz",
+        "DATE_OBS": "2021-03-15T10:17:13.042000Z",
+        "EXPTIME": 20.235,
+        "md5": "795f2c2e2731c2b25da0661759fb8bdf"
+      }
+    ]
+  }
+}
