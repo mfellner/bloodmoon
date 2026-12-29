@@ -906,3 +906,7 @@ Jobs 11517, 11540, 11543, 11545–11546, 11549, 11559, 11566. [All 39 compressed
 ### BM-129 · Bayer sampling
 
 [Planted, previously measured M31 and executable controls](registered-color.md). The constrained half-phase reconstruction passed five fixed checks on known M31 positions. The CLI, native editor and both Wasm builds agree on the planted field, including signed output and independent recovery. Keep the failed geometric filter, original field comparison and incomplete validation visible. Next check the 44-light CLI mean at every sample and rerun the matched trials without changing any input or threshold. BM-129 stays open.
+
+### BM-129 · Signed projection
+
+[One three-step error and corrected 44-light rerun](registered-color.md#one-signed-rounding-failure--bm-129). Jobs 11722, 11790, 11795, 11798, 11803, 11804, 11806 and 11812. At `def85fc` every sample passed the one-step limit. Keep the M31 performance and interruption work open pending all five pairs. BM-128 through BM-131 remain open.

@@ -67,3 +67,21 @@ python3 -B tests/registered_color_ui.py "$replay" "$renders"
 Job 11722 ran pilot `5e7cf5bc042ea6801473dfc91bb1a6e2ef96d8b57adcf8473a4ac5d93dbde435` from the native changes in `38bba8a`. All 44 registration rows matched exactly, all five photometric and image criteria passed, and all 85 originals were unchanged. [The sample test failed](registered-color-rounding.json). In 63,078,912 samples, 29 values differed. One exceeded the one-step limit. Blue at zero-based (3912,207) was 0.7995098233 instead of 0.7995096445, a three-step difference. Preserve the threshold and this failure.
 
 Jobs 11790, 11795 and 11798 reconstructed the 29 positions. Only light 36 caused the outlier. The four neighboring color samples agreed even with an independent 80-decimal-digit constrained filter. The x coordinate rounded up by 2.80 × 10⁻¹³ px. Bilinear interpolation rounded to −70.6316146850586. The independent value −70.63161849984656 was below the midpoint −70.63161849975586. The rounded contribution should be −70.63162231445312. Cancellation in the final signed stack magnified this single difference. Job 11803 reproduced the original value before the fix. Job 11804 passed both full and tiled projection and rechecked calibration, guides and failure handling. Keep the measured coefficients, interpolation kernel, coverage and comparison unchanged. Retain the lost product and addition terms when projecting rotating mosaics. Distinguish the changed checkpoint arithmetic.
+
+## Corrected executable
+
+Jobs 11806, 11812 and 11821 at `def85fc37c0b9d9cc360a2dac9bd93e36ee23dde`. `make mac-test web-test` passed 397/397, zero lint, relocation and both web suites. Mac CLI `28872c532bca6cf1e2991717377d563dc9e2de3da48e98ec3dbe47eca4abadb4` and site engine `44f76e4b71bc43faf885d8f39293d4933c0625cb990861b1ff206f0a7ef971ac`. [Four-light controls](registered-color-compensated.json) passed again. Desktop and emulated phone cancel 31.29 and 38.81 ms. Compact and default Mac cancel ≤18.80 ms and highest stage p95 ≤43.42 ms. Every FITS matched on retry and reopen.
+
+[All-sample and aperture receipt](registered-color-native.json). All 44 registration rows unchanged. Fourteen values differ by one float32 step, 63,078,898 exact, zero over limit. All 13,558 negatives retained. The field width, SNR, flux, color and magnitude checks pass. This remains a new reduction on a known field. The independent camera and other final comparisons remain necessary. No further filter changes.
+
+Jobs 11825 and 11871. The [paired verifier](../tests/registered_color_receipt.py) must reject the first correction, reproduce both historical timing records, preserve exact prior Siril pixels and require the new warm and timed Blood Moon means to match the verified executable's FITS file. Run a fresh end-to-end warm-up and five alternating pairs with the unchanged [M31 reduction and interruption protocol](m31.md#interruption-protocol--bm-130). Keep failures, distinct original hashes and the exact older timing records. No other benchmark during timed reductions. Ongoing public downloads are separate from timing.
+
+```sh
+python3 -B tests/registered_color_native.py predict "$cli151" "$case" "$lab" "$run"
+python3 -B tests/registered_color_native.py build "$cli151" "$case" "$lab" "$run"
+python3 -B tests/registered_color_native.py check "$cli151" "$case" "$lab" "$run"
+python3 -B tests/dslr_night.py inventory "$cli151" "$siril" "$raw" "$biases" "$new"
+python3 -B tests/registered_color_receipt.py "$cli151" "$siril" "$run" "$new"
+python3 -B tests/dslr_night.py paired "$cli151" "$siril" "$raw" "$biases" "$new"
+python3 -B tests/registered_color_receipt.py "$cli151" "$siril" "$run" "$new" --report "$report"
+```
