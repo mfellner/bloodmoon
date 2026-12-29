@@ -1709,3 +1709,40 @@ test "Noise weighted keeps a sky reference without showing registration tools" {
         assert !scene.a11y.speak(ref).contains("Set reference") && s.review.reference==1
     }
 }
+
+test "Review keeps the target, UTC night, filter, time and reads visible above stack controls" {
+    for w in [760.0f32,1170.0] {
+        let s=review_fixture()
+        s.page=1
+        s.align=.Off
+        s.review=Review {w:2400,h:2400,preview:ui.ImageId {raw:1},current:1}
+        s.review.masters.push("night")
+        let obs:Vec<str>=["WISE J151344.9-591600","2026-03-12","zs","300.0","sq39","0.78","central","1.0","2026-03-11","5"]
+        for i in 0..3 { s.review.rows.push(Exposure {path:"night-$i.fit",obs:obs.clone()}) }
+        let scene=ui.Scene.open<Msg>(1536,w,if w==760.0 {590.0} else {800.0})
+        let sh=ui.FakeShell {}
+        let text=ui.OutlineText {advance:7.0}
+        let settings=ui.key("root").child("stacking").child("settings")
+        for pane in 0..2 {
+            s.review.pane=pane
+            scene.invalidate()
+            let _=scene.step_with(s,mut sh,text,draw)
+            let scroll=settings.child("choices$pane")
+            let area=scene.rect_of(scroll) ?? { assert false; return }
+            let footer=scene.rect_of(settings.child("summary")) ?? { assert false; return }
+            assert footer.y>=area.y+area.h+16.0
+            let meta=scroll.child("group")
+            let words=""
+            for i in 0..5 {
+                let key=meta.child("part$i")
+                let rect=scene.rect_of(key) ?? { break }
+                assert rect.y>=area.y && rect.y+rect.h<=area.y+area.h && rect.w<=area.w
+                words.push(scene.a11y.speak(key))
+            }
+            for field in [obs[0].clone(),"Night 2026-03-11","zs","300 s","5 reads"] {
+                assert words.contains(field)
+            }
+        }
+    }
+    assert duration_button(300.0)=="Keep 300 s lights" && duration_button(0.125)=="Keep 0.125 s lights"
+}

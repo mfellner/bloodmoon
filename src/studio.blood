@@ -438,6 +438,7 @@ priv fn editor_problem(s: Studio, msg: Msg, e: Problem) -> str {
             .Header => "$name has an invalid header. Check the FITS file."
             .Unsupported => "$name has an unsupported layout. Try mono or RGB."
             .NonFinite => "$name has non-finite pixels. Check the data."
+            .Precision => "$name needs more precision. Keep the original."
             .Size => "$name has invalid dimensions. Check the file."
             _ => "Could not open $name. Choose another file."
         }

@@ -97,6 +97,24 @@ const stored = [0,1,-1,2,-2,3,-3,4,...Array(8).fill(-32768),...Array(4).fill([32
 for (const [i,v] of stored.entries()) assert.equal(science.readFloatBE(2880+4*i),32768+v)
 const mixed = await run([fz,new Blob([science])],4,'',24)
 assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
+// CFITSIO Rice1 bytes for 8-pixel rows of signed int32, including
+// the stored pedestal and a raw 32-bit block. Compare physical samples.
+const wideMeta = {...fzMeta,ZBITPIX:32,ZVAL2:4,PCOUNT:51,TFORM1:"'1PB(37)'",BZERO:0}
+const wideRows=Buffer.alloc(2880)
+;[9,0,5,9,37,14].forEach((v,i)=>wideRows.writeUInt32BE(v,i*4))
+Buffer.from('000000001cdd9cc718ffff80000000000000d00000000400000007fffffffc000000000000000400000007fffffffc00000000','hex').copy(wideRows,24)
+const wideFile=(meta=wideMeta,rows=wideRows)=>new Blob([fzPrimary,fzHeader(meta),rows])
+const rice32=wideFile()
+const wideOutput=Buffer.from((await run([rice32],4,'',24)).bytes)
+const wideStored=[0,1,-1,2,-2,3,-3,4,...Array(8).fill(-32768),...[0,1073741824,-1073741824,0,0,1073741824,-1073741824,0]]
+assert.deepEqual(wideStored.map((_,i)=>wideOutput.readFloatBE(2880+4*i)),wideStored)
+const invalidWide=Buffer.from(wideRows)
+invalidWide[28]=0xf8
+await assert.rejects(run([wideFile(wideMeta,invalidWide)],0))
+await assert.rejects(run([wideFile({...wideMeta,ZVAL2:2})],0))
+const inexact=Buffer.from(wideRows)
+inexact.writeInt32BE(16777217,33)
+await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
 // This path must never materialize the complete input list. The wrappers
 // deliberately expose only size and range reads, as a file picker would.
 {
@@ -118,6 +136,57 @@ assert.deepEqual(Buffer.from(mixed.bytes).subarray(2880),science.subarray(2880))
     return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\nverify='+wanted,
       ranges:16777216,a,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
   }
+  // Subexposures are summed over the same total integration time.
+  // Remove one bias per read, and one thermal exposure overall.
+  {
+    const exposure=(reads,first,second,extra={})=>{
+      const header=fzHeader({SIMPLE:'T',BITPIX:-32,NAXIS:2,NAXIS1:2,NAXIS2:1,INSTRUME:"'camera'",
+        'DATE-OBS':"'2026-03-11T23:59:59'",EXPTIME:300,GAIN:0.78,CCDSTEMP:1,CCDSUM:"'1 1'",
+        OBJECT:"'sky'",FILTER:"'zs'",CONFMODE:"'central30x30'",NSUBREAD:reads,SUBREAD:reads>1?'T':'F',...extra})
+      const data=Buffer.alloc(2880)
+      data.writeFloatBE(first,0)
+      data.writeFloatBE(second,4)
+      return new Blob([header,data])
+    }
+    const a=exposure(5,19,7), b=exposure(2,13,-2,{'DATE-OBS':"'2026-03-12T00:05:00'"})
+    const bias=exposure(1,2,3), dark=exposure(1,5,7), same=exposure(5,13,19)
+    const single=exposure(1,3,6)
+    const mixed=[a,b,bias,exposure(3,6,9),dark,same,single,exposure(3,7,12)]
+    const compare=async(files,settings,expected)=>{
+      const result=await run(files,4,'',2,settings)
+      assert.deepEqual((await streamed(files,settings,2)).bytes,result.bytes)
+      const view=new DataView(result.bytes)
+      assert.deepEqual([view.getFloat32(2880),view.getFloat32(2884)],expected)
+      return new Blob([result.bytes])
+    }
+    for (const suffix of ['',',median:median:median:night']) {
+      await compare([a,a,bias,dark,single],'mean,off,LLBDF'+suffix,[12,-8])
+      await compare([a,a,same],'mean,off,LLD'+suffix,[6,-12])
+      for(const rule of ['mean','weighted']) await compare(mixed,rule+',off,LLBBDDFF'+suffix,[12,-8])
+    }
+    const reject=async(files,roles)=>{
+      const settings='mean,off,'+roles
+      await assert.rejects(run(files,4,'',2,settings))
+      await assert.rejects(streamed(files,settings,2))
+    }
+    await reject([a,a,dark],'LLD')
+    for (const bad of [{SUBREAD:'F'},{NSUBREAD:0},{NSUBREAD:"'bad'"},{CONFMODE:"'offset'"}]) {
+      await reject([a,exposure(5,19,7,bad),bias],'LLB')
+    }
+    // A saved master dark must have the same behavior when used again.
+    for(const mode of ['mean','median']) {
+      const master=await compare([same,same],mode+',off',[13,19])
+      await compare([a,a,master],'mean,off,LLD',[6,-12])
+      const mixedMaster=await compare([same,dark],mode+',off',[9,13])
+      await reject([a,a,bias,mixedMaster],'LLBD')
+    }
+  }
+  for(const combination of [[rice32,rice32],[rice32,fz]]) {
+    const expected=await run(combination,4,'',24,'mean,off')
+    assert.deepEqual((await streamed(combination)).bytes,expected.bytes)
+  }
+  await assert.rejects(streamed([rice32,wideFile(wideMeta,invalidWide)]))
+  await assert.rejects(streamed([rice32,wideFile(wideMeta,inexact)]),/precision/)
   // Identity must survive review, preflight, and later reads. A reader
   // can return different bytes even with the same size, name and date.
   function swap(file,after,other) {

@@ -4,9 +4,11 @@ namespace bloodmoon
 // order first, then rebuild each local master while integrating lights.
 // Alignment needs the same calibration in detector coordinates during
 // registration and resampling. Retain one subtractor and one normalized
-// flat per group, independent of the number of source exposures.
+// flat per group. Only mixed read counts within one group need an
+// additional per-read bias plane.
 priv struct Correction {
     subtract: Vec<f32> = []
+    pedestal: Vec<f32> = []
     flat: Vec<f32> = []
 }
 
@@ -15,6 +17,10 @@ priv struct MasterTiles {
     maps: Vec<Correction> = []
     lights: Vec<u64> = []
     group_of: Vec<u64> = []
+    // Empty for the ordinary single-read path. A zero base means lights
+    // within the group use different numbers of reads.
+    reads: Vec<u64> = []
+    base: Vec<u64> = []
     roles: str = ""
     methods: Vec<str> = ["median","median","median"]
     groups: Vec<Vec<u64>> = []
@@ -31,7 +37,7 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
     if plan.roles.is_empty() { return }
     if master_methods(std.text.join(plan.methods,":")).is_none() || plan.roles.len() != count { fail .Arguments }
     let dated = plan.methods.len() == 4
-    if dated {
+    if dated || uses_masters(plan.roles) {
         if group_problem(obs,plan.roles,plan.methods) is .Some(p) { fail .Grouping(p) }
     }
     let days: Vec<str> = []
@@ -47,6 +53,22 @@ priv fn plan_tiles(mut plan: MasterTiles, obs: Vec<Vec<str>>, count: u64, channe
         plan.group_of.push(k)
     }
     if lights < 2 { fail .Arguments }
+    if uses_masters(plan.roles) {
+        let any=false
+        for row in obs { if read_count(row)>1 { any=true } }
+        if any {
+            for row in obs { plan.reads.push(read_count(row)) }
+            for group in plan.groups {
+                let base=0u64
+                for i in group {
+                    if plan.roles.byte(i)!=76 { continue }
+                    if base==0 { base=plan.reads[i] }
+                    else if base!=plan.reads[i] { base=0; break }
+                }
+                plan.base.push(base)
+            }
+        }
+    }
     plan.measuring = plan.roles.contains("F")
     if aligned {
         plan.building = true
@@ -61,15 +83,20 @@ priv fn reserve_corrections(mut plan:MasterTiles,n:u64,limit:u64) fails {Problem
     let total=0u64
     for k in 0..plan.maps.len() {
         let dark=false
+        let bias=false
         let flat=false
         for i in plan.groups[k] {
             if plan.roles.byte(i)==70 { flat=true }
-            if plan.roles.byte(i)==66 || plan.roles.byte(i)==68 { dark=true }
+            if plan.roles.byte(i)==66 { bias=true }
+            if plan.roles.byte(i)==68 { dark=true }
         }
-        if dark { total+=n }
+        let separate=bias && !plan.base.is_empty() && plan.base[k]==0
+        if separate { total+=n }
+        if dark || (bias && !separate) { total+=n }
         if flat { total+=n }
         if limit>0 && total>limit { fail .Size }
-        if dark { plan.maps[k].subtract=Vec.with_capacity<f32>(n) }
+        if separate { plan.maps[k].pedestal=Vec.with_capacity<f32>(n) }
+        if dark || (bias && !separate) { plan.maps[k].subtract=Vec.with_capacity<f32>(n) }
         if flat { plan.maps[k].flat=Vec.with_capacity<f32>(n) }
     }
 }
@@ -96,6 +123,11 @@ priv fn apply_map(plan: MasterTiles, i: u64, start: u64, mut data: Vec<f32>) fai
         let subtract=map.subtract[start..end]
         for j in 0..data.len() { data[j]-=subtract[j] }
     }
+    if !map.pedestal.is_empty() {
+        let bias=map.pedestal[start..end]
+        let count=plan.reads[i].to_f32()
+        for j in 0..data.len() { data[j]-=count*bias[j] }
+    }
     if !map.flat.is_empty() {
         let flat=map.flat[start..end]
         for j in 0..data.len() { data[j]/=flat[j] }
@@ -119,18 +151,41 @@ priv fn correction(mut plan: MasterTiles, mut data: Vec<Vec<f32>>, plane:u64, of
     let biases: Vec<Frame> = []
     let darks: Vec<Frame> = []
     let flats: Vec<Frame> = []
+    let dark_reads: Vec<u64> = []
+    let flat_reads: Vec<u64> = []
+    let summed=!plan.reads.is_empty()
+    let base=if summed { plan.base[k] } else { 1u64 }
     for j in 0..plan.groups[k].len() {
         let i = plan.groups[k][plan.groups[k].len()-1-j]
         if plan.roles.byte(i) == 76 || data[i].is_empty() { continue }
         let f = Frame {w:n,h:1,data:std.mem.replace(mut data[i],[])}
         match plan.roles.byte(i) {
-            66 => biases.push(move f)
-            68 => darks.push(move f)
-            70 => flats.push(move f)
+            66 => {
+                if summed && plan.reads[i]!=1 {
+                    let count=plan.reads[i].to_f32()
+                    for value in mut f.data { value/=count }
+                }
+                biases.push(move f)
+            }
+            68 => {
+                if summed { dark_reads.push(plan.reads[i]) }
+                darks.push(move f)
+            }
+            70 => {
+                if summed { flat_reads.push(plan.reads[i]) }
+                flats.push(move f)
+            }
             _ => { fail .Arguments }
         }
     }
     let bias = tile_master(move biases,plan.methods[0])?
+    // Bring each dark to the light pedestal before reduction. The
+    // thermal term is already for the full exposure. A flat keeps one
+    // pedestal here because flat normalization below subtracts it.
+    if summed && !bias.is_empty() {
+        match_pedestal(mut darks,bias,dark_reads,base)
+        match_pedestal(mut flats,bias,flat_reads,1)
+    }
     let dark = tile_master(move darks,plan.methods[1])?
     let flat = tile_master(move flats,plan.methods[2])?
     if !flat.is_empty() {
@@ -146,13 +201,31 @@ priv fn correction(mut plan: MasterTiles, mut data: Vec<Vec<f32>>, plane:u64, of
         }
         if plan.measuring && (offset+n)%plane == 0 { plan.means[idx]/=plane.to_f64() }
     }
+    if base==0 { return Correction {subtract:move dark,pedestal:move bias,flat:move flat} }
+    if dark.is_empty() && base!=1 {
+        for value in mut bias { value*=base.to_f32() }
+    }
     let subtract = if dark.is_empty() { move bias } else { move dark }
     Correction {subtract:move subtract,flat:move flat}
 }
 
-priv fn correct_light(mut data: Vec<f32>, start:u64, n:u64, map:Correction) fails { Problem } {
+priv fn match_pedestal(mut frames:Vec<Frame>,bias:[f32],counts:[u64],base:u64) {
+    for i in 0..frames.len() {
+        if counts[i]==base { continue }
+        let delta=base.to_f64()-counts[i].to_f64()
+        for j in 0..bias.len() {
+            frames[i].data[j]=(frames[i].data[j].to_f64()+delta*bias[j].to_f64()).to_f32()
+        }
+    }
+}
+
+priv fn correct_light(mut data: Vec<f32>, start:u64, n:u64, map:Correction, reads:u64) fails { Problem } {
     if !map.subtract.is_empty() {
         for j in 0..n { data[start+j]-=map.subtract[j] }
+    }
+    if !map.pedestal.is_empty() {
+        let count=reads.to_f32()
+        for j in 0..n { data[start+j]-=count*map.pedestal[j] }
     }
     if !map.flat.is_empty() {
         for j in 0..n { data[start+j]/=map.flat[j] }
@@ -167,11 +240,12 @@ priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64
         if plan.measuring { continue }
         if plan.building {
             for x in map.subtract { plan.maps[k].subtract.push(x) }
+            for x in map.pedestal { plan.maps[k].pedestal.push(x) }
             for x in map.flat { plan.maps[k].flat.push(x) }
             continue
         }
         for i in plan.groups[k] {
-            if plan.roles.byte(i) == 76 { correct_light(mut data[i],0,n,map)? }
+            if plan.roles.byte(i) == 76 { correct_light(mut data[i],0,n,map,if plan.reads.is_empty() { 1 } else { plan.reads[i] })? }
         }
     }
     let lights: Vec<Vec<f32>> = []

@@ -6,7 +6,7 @@ The reference is [Siril at 45cfd57](https://gitlab.com/free-astro/siril/-/tree/4
 
 | Area | Available | Main gaps |
 | --- | --- | --- |
-| Data | Primary FITS, [16-bit Rice rows](#compressed-fits), SER frame access, PNG16, uncompressed TIFF, uncompressed and lossless JPEG Bayer DNG strips and tiles at even bit depths from 10–16, camera linearization tables, [12- and 14-bit CR2](m17.md), common 8-bit raster formats | Other RAW, compressed TIFF, XISF, other compressed FITS, FITS sequences, general extensions |
+| Data | Primary FITS, [16- and 32-bit integer Rice rows](#compressed-fits), SER frame access, PNG16, uncompressed TIFF, uncompressed and lossless JPEG Bayer DNG strips and tiles at even bit depths from 10–16, camera linearization tables, [12- and 14-bit CR2](m17.md), common 8-bit raster formats | Other RAW, compressed TIFF, XISF, other compressed FITS, FITS sequences, general extensions |
 | Calibration | Bias, dark, per-plane normalized flat, calendar and noon UTC observing-night groups, defect maps, four Bayer patterns | Dark optimization, X-Trans |
 | Alignment | Integer and subpixel translation, centroid-based rotation and uniform scale, target drift and centroid tracking | Joint distortion estimation, mosaics |
 | Integration | Mean, median, trimmed and robust means, sum, min, max, noise weighting, median sky matching, rejection map and similarity drizzle | Distorted fields, streaming output |
@@ -54,9 +54,17 @@ Night uses the complete UTC DATE-OBS when supplied. For a valid bare date only, 
 
 ## Compressed FITS
 
-The [FITS tiled image convention](https://fits.gsfc.nasa.gov/registry/tilecompression/tilecompression2.3.pdf) permits many layouts. The current reader accepts an empty primary followed by one image table containing a single `1PB` column, contiguous full-width row tiles with no heap gap, `ZBITPIX=16` and `ZCMPTYPE=RICE_1`. Specify `BYTEPIX=2`. Block sizes 16 and 32 are supported. Missing block size means 32. Omit both tile sizes for the default one-row layout. Scaling uses BSCALE and BZERO. Integer blank sentinels, quantized floats, optional mask columns and multiple images are unsupported. Compression checksums are discarded. Verify the input digest independently.
+The [FITS tiled image convention](https://fits.gsfc.nasa.gov/registry/tilecompression/tilecompression2.3.pdf) permits many layouts. The current reader accepts an empty primary followed by one image table containing a single `1PB` column, contiguous full-width row tiles with no heap gap, `ZBITPIX=16` or `32` and `ZCMPTYPE=RICE_1`. Use `BYTEPIX=2` for 16 bits, `4` for 32 bits. Omitting BYTEPIX means four bytes per sample. Block sizes 16 and 32 are supported. Missing block size means 32. Omit both tile sizes for the default one-row layout. Scaling uses BSCALE and BZERO. The 32-bit path rejects physical integers that cannot round-trip through float32. Fractional values round to the workspace precision. The predictor uses modular arithmetic and a five-bit code on the wide path. Codes 27 through 31 are reserved. Integer blank sentinels, quantized floats, optional mask columns and multiple images are unsupported. Compression checksums are discarded. Verify the input digest independently.
 
 Use [the codec test](../tests/rice.py) with Astropy 8.0.3. It uses Astropy's internal C encoder to produce a 16-sample block fixture. The [field check](lco-night.md) compares raw detector counts, mixed-size rejection, calibration and resume. Native tiles read only the required heap rows after checking the complete descriptor table. Checkpoint input checks include the table. The GUI and web caps still apply to expanded pixels. All FITS output is uncompressed.
+
+### Summed reads
+
+[Five-read field protocol](independent-nights.md). Read `NSUBREAD` when present. Assume one read for inputs without this keyword unless `SUBREAD` asserts a sum. Reject malformed, duplicated or contradictory counts when calibrating. Match `CONFMODE` as part of the detector window and preserve it on crops. An unsummed exposure and a summed exposure can share a grid.
+
+Normalize each raw bias to one read before combining it. Bring darks to the light pedestal before reduction. When read counts differ among the lights themselves, retain the thermal term and apply each light’s pedestal separately. Darks cover the **total** exposure. For a common count N and a single-read dark D, subtract `D + (N − 1) × B` with per-read bias B. For each flat remove its own bias count before normalization. The normalized flat has unit mean in each plane. When a bias is missing, forbid incompatible light and dark counts. Equal counts allow raw dark subtraction. A group with no supplied dark receives only the specified bias and flat corrections.
+
+A reusable raw mean or median keeps a common summed read count. A mixture without one meaningful count carries `BMREADS='MIXED'` and cannot be reused as a detector master. An explicit sum accumulates reported counts. Checkpoints for changed arithmetic have a separate option identifier. Standalone arithmetic commands keep their literal subtraction semantics.
 
 ### Calibration median
 

@@ -452,7 +452,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.disk.cp.path = s.review.checkpoint.clone()
     }
     job.masters = s.review.masters.clone()
-    if job.masters.len() == 4 && job.order.len() > n {
+    if job.order.len() > n {
         let obs: Vec<Vec<str>> = []
         for i in job.order { obs.push(s.review.rows[i].obs.clone()) }
         if group_problem(obs,job.roles,job.masters) is .Some(p) {

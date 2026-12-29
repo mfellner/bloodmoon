@@ -58,7 +58,8 @@ Operations run left to right
   @recipe.txt  (one operation per line, # comments)
   @image.bmedits  (selected history revision on matching original pixels)
 Input    Selected Canon .cr2 and Bayer .dng files open as unscaled mosaics.
-         .fits.fz supports 16-bit Rice images with one compressed row per tile.
+         .fits.fz accepts 16- or 32-bit integer Rice images with one row per tile.
+         For summed reads use calibrate. Include bias if light and dark read counts differ.
 Output   .fits .fit .fts .png .tif .tiff .jpg .webp .ppm
 Bayer FITS uses BAYERPAT, offsets and ROWORDER. Match all sensor patterns.
 Alignment and drizzle convert calibrated lights to RGB before resampling.
@@ -318,13 +319,13 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             if a[start].starts_with("--checkpoint=") {
                 cp = a[start][13..a[start].len()].clone()
                 if force || cp.is_empty() || !fits_name(a[3]) { fail .Arguments }
-                if std.sys.Fs.exists(a[3]) ?? true { fail .Exists }
                 start+=1
             }
             if start+2 > n { fail .Arguments }
             let align = alignment_option(a[start])?
             if !(align is .Off) { start+=1 }
             if start+2 > n || a[1].len() != n-start { fail .Arguments }
+            if !replace && (std.sys.Fs.exists(a[3]) ?? true) { fail .Exists }
             let tiled = tile_mode(a[2])
             for i in start..n { if !fits_source(a[i]) { tiled = false } }
             if tiled {
@@ -447,6 +448,7 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
             let align: Alignment = if a[3]=="--ser" { .Off } else { alignment_option(a[3])? }
             let start: u64 = if align is .Off { 3 } else { 4 }
             if n < start+2 { fail .Arguments }
+            if !replace && (std.sys.Fs.exists(a[2]) ?? true) { fail .Exists }
             let result = prepare(a,start,n,align,a[1],if replace { a[2].clone() } else { "" })?
             save(a[2],result,replace)?
         }

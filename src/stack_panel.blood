@@ -1,5 +1,38 @@
 namespace bloodmoon
 
+// The inspector has 232 points between its insets. Keep values and
+// units together, including the read count after a long target name.
+priv fn observation_summary(mut v:ui.View<Msg>,obs:Vec<str>,methods:Vec<str>) {
+    let tag=review_group(obs,methods)
+    if tag.is_empty() { return }
+    let font=ui.Font {size_pt:11.0,face:ui.FACE_MEDIUM,explicit_face:true}
+    let lines:Vec<str>=[]
+    let line=""
+    for field in tag.split(" · ") {
+        let next=if line.is_empty() { field.clone() } else { "$line · $field" }
+        if v.measure_text(next,font)<=230.0 { line=move next; continue }
+        if !line.is_empty() { lines.push(move line) }
+        line=field.clone()
+        // A FITS target identifier can itself exceed one line.
+        while v.measure_text(line,font)>230.0 {
+            let at=line.len()
+            while at>0 && v.measure_bytes(std.bytes.of_str(line)[0..at],font)>230.0 {
+                at-=1
+                while at>0 && line.byte(at)>=128 && line.byte(at)<192 { at-=1 }
+            }
+            if at==0 { break }
+            lines.push(line[0..at].clone())
+            line=line[at..line.len()].clone()
+        }
+    }
+    if !line.is_empty() { lines.push(move line) }
+    v.col("group",ui.Box {h:.Hug,gap:2.0}) { v =>
+        for i in 0..lines.len() {
+            label(mut v,"part$i",lines[i],11.0,MUTED,ui.FACE_MEDIUM)
+        }
+    }
+}
+
 priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
     v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
         v.row("workspaces",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
@@ -45,8 +78,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
                         label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
                     } else { label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM) }
-                    let tag = review_group(row.obs,s.review.masters)
-                    if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
+                    observation_summary(mut v,row.obs,s.review.masters)
                 }
                 let has_calibration = for item in s.review.rows { if item.included && item.role != "L" { break true } } else { false }
                 if has_calibration {
@@ -60,7 +92,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     }
                     if group > 0 {
                         let time = if group == 2 { "12:00" } else { "00:00" }
-                        label(mut v,"dateHint","Each set starts at $time UTC. Scan first.",11.0,MUTED,ui.FACE_MEDIUM)
+                        label(mut v,"dateHint","Each group starts at $time UTC.",11.0,MUTED,ui.FACE_MEDIUM)
                     }
                 }
                 let names: Vec<str> = ["BIAS","DARK","FLAT"]
@@ -89,8 +121,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 } else {
                     let row = s.review.rows[s.review.current]
                     label(mut v,"metrics",quality_label(row.metrics),11.0,INK,ui.FACE_MEDIUM)
-                    let tag = review_group(row.obs,s.review.masters)
-                    if !tag.is_empty() { label(mut v,"group",shorten(tag,32),11.0,MUTED,ui.FACE_MEDIUM) }
+                    observation_summary(mut v,row.obs,s.review.masters)
                     v.row("scan",ui.Box { gap:4.0 }) { v =>
                         button(mut v,"go",if s.review.scanning { "Pause" } else { "Scan" },.Review(.Scan),false)
                         button(mut v,"best","Best ref",.Review(.Best),false)
@@ -191,13 +222,16 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             if t < 0.0 { total = -1.0; break }
             total += t
         }
+        v.rect("scrollInset",ui.Box {h:.Fixed(10.0)})
+        rule(mut v,"summaryRule")
+        v.rect("summaryInset",ui.Box {h:.Fixed(8.0)})
         if count > 0 {
             let alignment = if s.align is .Track(_,_) | .Follow(_,_,_,_) { "track" } else { alignment_key(s.align) }
             let summary = "${alignment_title(alignment)} · ${method_title(stack_mode(s.mode))}"
             label(mut v,"summary",summary,12.0,INK,ui.FACE_MEDIUM)
             if total > 0.0 { label(mut v,"duration","Exposure · ${duration_label(total)}",11.0,MUTED,ui.FACE_MONO) }
         }
-        rule(mut v,"footer")
+        v.rect("footer",ui.Box {h:.Fixed(2.0)})
         v.row("run",ui.Box { h: .Fixed(48.0), align: .Center, gap: 6.0 }) { v =>
             if count < 2 { label(mut v,"need","Include at least 2 lights",13.0,MUTED,ui.FACE_MEDIUM) }
             else if count == 2 && s.mode == 6 { label(mut v,"rejection","Include 3 lights for rejection",12.0,CORAL,ui.FACE_MEDIUM) }

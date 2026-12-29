@@ -1,11 +1,11 @@
 namespace bloodmoon
 
-// FITS tiled-image convention, RICE_1 with BYTEPIX=2. One independently
-// compressed row per P descriptor. The first signed sample seeds the predictor.
-// Even the first pixel has a coded difference. Arithmetic wraps at 16 bits.
+// RICE_1, one independently compressed row per P descriptor. The first
+// signed sample seeds the predictor and also has a coded difference.
+// Predictor arithmetic wraps at the original 16- or 32-bit word boundary.
 @derive(Copy)
 priv struct RiceBits {
-    at: u64 = 2
+    at: u64
     bits: u64 = 0
     buffer: u64 = 0
 }
@@ -24,34 +24,44 @@ priv fn rice_bits(mut r: RiceBits, bytes: [u8], count: u64) -> u64 fails { Probl
     value
 }
 
-priv fn rice_row(bytes: [u8], width: u64, begin: u64, end: u64, scale: f64, zero: f64, mut out: Vec<f32>, block: u64 = 32) fails { Problem } {
-    if block != 16 && block != 32 { fail .Unsupported }
-    if bytes.len() < 3 || width == 0 || begin > end || end > width { fail .Truncated }
-    let previous = std.bytes.load_u16_be(bytes,0).to_u64()
-    let r = RiceBits {}
+priv fn rice_row(bytes: [u8], width: u64, begin: u64, end: u64, scale: f64, zero: f64, mut out: Vec<f32>, block: u64 = 32, stride: u64 = 2) fails { Problem } {
+    if (block != 16 && block != 32) || (stride != 2 && stride != 4) { fail .Unsupported }
+    if bytes.len() <= stride || width == 0 || begin > end || end > width { fail .Truncated }
+    let wide = stride == 4
+    let level_bits = if wide { 5u64 } else { 4u64 }
+    let raw_code = if wide { 26u64 } else { 15u64 }
+    let modulus = 1u64 << (stride*8)
+    let mask = modulus-1
+    let previous = if wide { std.bytes.load_u32_be(bytes,0).to_u64() } else { std.bytes.load_u16_be(bytes,0).to_u64() }
+    let r = RiceBits {at:stride}
     let x: u64 = 0
     while x < width {
-        let code = rice_bits(mut r,bytes,4)?
+        let code = rice_bits(mut r,bytes,level_bits)?
+        if code > raw_code { fail .Format }
         let stop = std.num.min(x+block,width)
         while x < stop {
             let mapped: u64 = 0
-            if code == 15 { mapped = rice_bits(mut r,bytes,16)? }
+            if code == raw_code { mapped = rice_bits(mut r,bytes,stride*8)? }
             else if code > 0 {
                 let split = code-1
                 let high: u64 = 0
                 while rice_bits(mut r,bytes,1)? == 0 {
                     high+=1
-                    if high > (65535u64 >> split) { fail .Format }
+                    if high > (mask >> split) { fail .Format }
                 }
                 mapped = (high << split)+rice_bits(mut r,bytes,split)?
             }
             if x == 0 && mapped != 0 { fail .Format }
-            if mapped%2 == 0 { previous = (previous+mapped/2) & 65535 }
-            else { previous = (previous+65535-mapped/2) & 65535 }
+            if mapped%2 == 0 { previous = (previous+mapped/2) & mask }
+            else { previous = (previous+mask-mapped/2) & mask }
             if x >= begin && x < end {
-                let value = if previous >= 32768 { previous.to_f64()-65536.0 } else { previous.to_f64() }
-                let physical = (value*scale+zero).to_f32()
+                let value = if previous >= modulus/2 { previous.to_f64()-modulus.to_f64() } else { previous.to_f64() }
+                let scaled = value*scale+zero
+                let physical = scaled.to_f32()
                 if !std.f32.is_finite(physical) { fail .NonFinite }
+                // Refuse to merge different detector counts in the float
+                // workspace. A fractional physical scale rounds only once.
+                if wide && scaled != physical.to_f64() && scaled == std.f64.round(scaled) { fail .Precision }
                 out.push(physical)
             }
             x+=1
@@ -74,6 +84,22 @@ test "Rice 16-bit rows include the seed and one last short block" {
     assert (try rice_row([0,0,1],7,0,7,1.0,0.0,mut values)) is .Err(.Format)
 }
 
+test "Rice 32-bit rows reject reserved codes, malformed seeds and lost integer precision" {
+    let v:Vec<f32>=[]
+    rice_row([0,0,0,3,0],1,0,1,0.25,0.25,mut v,32,4)?
+    assert v==[1.0]
+    v.clear()
+    rice_row([128,0,0,0,0,0],17,15,17,1.0,2147483648.0,mut v,16,4)?
+    assert v==[0.0,0.0]
+    for code in [216u8,224,232,240,248] {
+        assert (try rice_row([0,0,0,0,code],1,0,1,1.0,0.0,mut v,32,4)) is .Err(.Format)
+    }
+    assert (try rice_row([0,0,0,0],1,0,1,1.0,0.0,mut v,32,4)) is .Err(.Truncated)
+    assert (try rice_row([0,0,0,0,1],1,0,1,1.0,0.0,mut v,32,4)) is .Err(.Format)
+    assert (try rice_row([0,0,0,0,10],1,0,1,1.0,0.0,mut v,32,4)) is .Err(.Format)
+    assert (try rice_row([1,0,0,1,0],1,0,1,1.0,0.0,mut v,32,4)) is .Err(.Precision)
+}
+
 // An empty primary HDU followed by one image table. Reject other codecs,
 // layouts and additional HDUs explicitly. Never guess which plane to use.
 priv fn empty_image_primary(bytes: [u8]) -> bool {
@@ -88,13 +114,13 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
     let fixed: Vec<Vec<str>> = [
         ["XTENSION","BINTABLE"],["BITPIX","8"],["NAXIS","2"],["NAXIS1","8"],
         ["GCOUNT","1"],["TFIELDS","1"],["TTYPE1","COMPRESSED_DATA"],["ZIMAGE","T"],
-        ["ZCMPTYPE","RICE_1"],["ZBITPIX","16"],["ZNAXIS","2"]
+        ["ZCMPTYPE","RICE_1"],["ZNAXIS","2"]
     ]
     let cards: Vec<str> = []
-    let required: Vec<str> = ["NAXIS2","PCOUNT","TFORM1","ZNAME1","ZVAL1","ZNAXIS1","ZNAXIS2"]
+    let required: Vec<str> = ["NAXIS2","PCOUNT","TFORM1","ZBITPIX","ZNAXIS1","ZNAXIS2"]
     for entry in fixed { required.push(entry[0].clone()) }
     let optional: Vec<str> = ["BSCALE","BZERO","THEAP","ZPCOUNT","ZGCOUNT","ZSIMPLE","ZTENSION",
-        "ZTILE1","ZTILE2","ZNAME2","ZVAL2"]
+        "ZTILE1","ZTILE2","ZNAME1","ZVAL1","ZNAME2","ZVAL2"]
     while true {
         if at+80 > bytes.len() || at > 8000000 { fail .Header }
         for k in at..at+80 { if bytes[k] < 32 || bytes[k] > 126 { fail .Header } }
@@ -118,10 +144,14 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
     for entry in fixed {
         if (fields.lookup(entry[0]) ?? "") != entry[1] { fail .Unsupported }
     }
+    let bits = match fields.lookup("ZBITPIX") ?? "" {
+        "16" => 16i64, "32" => 32i64, _ => { fail .Unsupported }
+    }
+    let stride = if bits == 32 { 4u64 } else { 2u64 }
     let form = fields.lookup("TFORM1") ?? ""
     if form != "1PB" {
         if !form.starts_with("1PB(") || !form.ends_with(")") || form.len() < 6 { fail .Unsupported }
-        if axis(form[4..form.len()-1].clone())? < 3 { fail .Header }
+        if axis(form[4..form.len()-1].clone())? <= stride { fail .Header }
     }
     let w = axis(fields.lookup("ZNAXIS1") ?? "")?
     let h = axis(fields.lookup("ZNAXIS2") ?? "")?
@@ -132,25 +162,29 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
         let height = fields.lookup("ZTILE2") ?? { fail .Header }
         if axis(width)? != w || height != "1" { fail .Unsupported }
     } else if fields.contains("ZTILE2") { fail .Header }
-    // Read named parameters in either order. The default block is 32,
-    // but the default BYTEPIX is 4 and therefore outside this decoder.
-    if fields.contains("ZNAME2") != fields.contains("ZVAL2") { fail .Header }
+    // The FITS tiled-image convention defaults to 32 samples and four
+    // bytes per word. Parameter pairs may appear in either order.
+    if fields.contains("ZNAME1") != fields.contains("ZVAL1") || fields.contains("ZNAME2") != fields.contains("ZVAL2") { fail .Header }
+    if fields.contains("ZNAME2") && !fields.contains("ZNAME1") { fail .Header }
     let rice_block: u64 = 32
     let has_bytes = false
+    let has_block = false
     for i in ["1","2"] {
         let .Some(name) = fields.lookup("ZNAME$i") else { continue }
         let value = fields.lookup("ZVAL$i") ?? { fail .Header }
         if name == "BYTEPIX" {
-            if has_bytes || value != "2" { fail .Unsupported }
+            if has_bytes || value != "$stride" { fail .Unsupported }
             has_bytes = true
         } else if name == "BLOCKSIZE" {
+            if has_block { fail .Header }
+            has_block = true
             rice_block = axis(value)?
             if rice_block != 16 && rice_block != 32 { fail .Unsupported }
         } else { fail .Unsupported }
     }
-    if !has_bytes { fail .Unsupported }
+    if !has_bytes && stride != 4 { fail .Unsupported }
     let rice = axis(fields.lookup("PCOUNT") ?? "")?
-    if rice < 3*h || rice > 2147483647 { fail .Size }
+    if rice < (stride+1)*h || rice > 2147483647 { fail .Size }
     let scale: f64 = 1.0
     let zero: f64 = 0.0
     for key in optional {
@@ -175,7 +209,7 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
         cards.push(line.clone())
     }
     at = (at+2879)/2880*2880
-    FitsLayout {w,h,planes:1,at,bits:16,stride:2,scale,zero,cards,rice,rice_block}
+    FitsLayout {w,h,planes:1,at,bits,stride,scale,zero,cards,rice,rice_block}
 }
 
 priv fn fits_end(a: FitsLayout) -> u64 {
@@ -202,7 +236,7 @@ priv fn rice_span(table: [u8], a: FitsLayout, first: u64) -> (u64,u64) fails { P
     for i in 0..table.len()/8 {
         let n = std.bytes.load_u32_be(table,8*i).to_u64()
         let offset = std.bytes.load_u32_be(table,8*i+4).to_u64()
-        if n < 3 || n > a.w*5+16 || offset != end || offset+n > a.rice { fail .Truncated }
+        if n <= a.stride || n > a.w*5+16 || offset != end || offset+n > a.rice { fail .Truncated }
         end+=n
     }
     if first+table.len()/8 == a.h && end != a.rice { fail .Format }
@@ -225,7 +259,7 @@ priv fn rice_rows(table:[u8],bytes:[u8],a:FitsLayout,index:u64,n:u64,stopped:() 
         let row = (index/a.w+i)*a.w
         let begin = if i == 0 { index%a.w } else { 0u64 }
         let stop = std.num.min(index+n-row,a.w)
-        rice_row(bytes[pos..pos+size],a.w,begin,stop,a.scale,a.zero,mut output,a.rice_block)?
+        rice_row(bytes[pos..pos+size],a.w,begin,stop,a.scale,a.zero,mut output,a.rice_block,a.stride)?
         pos+=size
     }
     if output.len() != n || pos != bytes.len() { fail .Truncated }

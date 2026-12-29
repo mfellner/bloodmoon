@@ -36,7 +36,7 @@ priv fn tiled_inputs(data: [u8], mode: str, align: Alignment, move plan: MasterT
             let at = pos+a.at
             let _ = rice_span(data[at..at+a.h*8],a,0)?
         }
-        if plan.methods.len() == 4 { obs.push(header_obs(a)) }
+        if plan.methods.len()==4 || uses_masters(plan.roles) { obs.push(header_obs(a)) }
         a.at += pos
         retain_phase(mut a,layouts.len(),plan.roles,align,mode,mut sky)?
         layouts.push(move a)

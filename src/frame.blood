@@ -13,7 +13,7 @@ pub struct Frame {
 
 @derive(Show, Eq, Copy)
 pub enum Problem {
-    Read, Write, Header, Unsupported, Truncated, NonFinite, Size, Format,
+    Read, Write, Header, Unsupported, Truncated, NonFinite, Precision, Size, Format,
     ChangedInput, Mismatch, Grouping(GroupProblem), Negative, BadFlat, NoStars, Rotation, Registration(u64,bool), Distortion, Arguments, Exists, Source, Publish, Staging, Empty, Bayer
 }
 
@@ -38,6 +38,8 @@ priv fn fits(bytes: [u8]) -> Frame fails { Problem } {
 priv struct FitsLayout {
     pattern: str = ""
     grid: str = ""
+    reads: u64 = 1
+    reported_reads: bool = false
     w: u64, h: u64, planes: u64, at: u64, bits: i64, stride: u64
     scale: f64, zero: f64, cards: Vec<str>
     header_digest: str = ""

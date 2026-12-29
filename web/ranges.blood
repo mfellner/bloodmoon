@@ -132,7 +132,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                 }
                 if a.w>32768 || a.h>32768 { fail .Size }
                 fits_extent(a,s.sizes[i])?
-                if s.plan.methods.len()==4 { s.obs.push(header_obs(a)) }
+                if s.plan.methods.len()==4 || uses_masters(s.plan.roles) { s.obs.push(header_obs(a)) }
                 retain_phase(mut a,i,s.plan.roles,s.align,s.mode,mut s.sky)?
                 if a.rice>0 { s.table_bytes+=a.h*8 }
                 if s.table_bytes>2*INPUT_SPAN { fail .Size }

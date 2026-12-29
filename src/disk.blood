@@ -101,7 +101,7 @@ priv fn read_layouts(mut d:DiskStack,paths:[str],mode:str) -> bool needs {std.sy
     let i=d.layouts.len()
     if i==paths.len() { return true }
     let item=disk_layout(paths[i])?
-    if d.plan.methods.len()==4 { d.obs.push(header_obs(item)) }
+    if d.plan.methods.len()==4 || uses_masters(d.plan.roles) { d.obs.push(header_obs(item)) }
     retain_phase(mut item,i,d.plan.roles,d.align,mode,mut d.sky)?
     d.layouts.push(move item)
     false
@@ -178,6 +178,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?
     }
+    if !d.plan.reads.is_empty() { key.push("/subreads1") }
     if uses_guides(d.align) { key.push("/guides2") }
     if checkpoints {
         if d.cp.manifest.is_empty() {
@@ -557,5 +558,89 @@ test "calibrated checkpoint restores validated tiles before measuring flats or r
             while !disk_step(mut partial,paths,"mean",29)? {}
             assert partial.cp.restored==244 && partial.output.data==first.output.data
         }
+    }
+}
+
+priv fn read_fixture(count:u64, a:f32, b:f32) -> Frame {
+    Frame {w:2,h:1,data:[a,b],cards:[
+        sky_card("NSUBREAD","$count"),sky_card("SUBREAD",if count>1 { "T" } else { "F" }),
+        sky_card("CONFMODE","'central30x30'"),sky_card("INSTRUME","'camera'"),
+        sky_card("GAIN","0.78"),sky_card("CCDSUM","'1 1'"),sky_card("CCDSTEMP","1.0"),
+        sky_card("OBJECT","'sky'"),sky_card("EXPTIME","300.0"),sky_card("FILTER","'zs'"),
+        sky_card("DATE-OBS","'2026-03-11T23:59:59'")
+    ]}
+}
+
+test "Summed reads remove every bias pedestal and exactly one exposure of dark current" {
+    provide { FilePublication, std.sys.MemFs } {
+        // Per-read bias [2,3], total thermal signal [3,4], true sky
+        // [6,-12], normalized flat [0.5,1.5]. The two lights differ only
+        // in the readout strategy. Never multiply dark current by five.
+        let a=read_fixture(5,19.0,7.0)
+        let b=read_fixture(2,13.0,-2.0)
+        b.cards[10]=sky_card("DATE-OBS","'2026-03-12T00:05:00'")
+        assert review_group(observation(a),["median","median","median","night"]).contains("5 reads")
+        let bias=read_fixture(1,2.0,3.0)
+        let dark=read_fixture(1,5.0,7.0)
+        let single=read_fixture(1,3.0,6.0)
+        let same=read_fixture(5,13.0,19.0)
+        let flat=read_fixture(3,7.0,12.0)
+        let triple=read_fixture(3,6.0,9.0)
+        let out: Vec<f32> = [12.0,-8.0]
+        let normal: Vec<str> = ["median","median","median"]
+        let night: Vec<str> = ["median","median","median","night"]
+        assert calibrated([a.clone(),a.clone(),bias.clone(),dark.clone(),single.clone()],"LLBDF",.Off,"mean")?.data==out
+        assert calibrated([a.clone(),a.clone(),same.clone()],"LLD",.Off,"mean")?.data==[6.0,-12.0]
+        assert calibrated([a.clone(),b.clone(),bias.clone()],"LLB",.Off,"mean")?.data==[9.0,-8.0]
+        assert (try calibrated([a.clone(),a.clone(),dark.clone()],"LLD",.Off,"mean")) is .Err(.Grouping(_))
+        let inputs:Vec<Frame>=[a.clone(),b.clone(),bias.clone(),triple.clone(),dark.clone(),same.clone(),single.clone(),flat.clone()]
+        let paths: Vec<str> = []
+        for i in 0..inputs.len() { paths.push("/input$i.fit"); save(paths[i],inputs[i],false)? }
+        for methods in [normal,night] {
+            for mode in ["mean","weighted"] {
+                let combined=calibrated(inputs.clone(),"LLBBDDFF",.Off,mode,methods)?
+                assert combined.data==out
+                let d=DiskStack {align:.Off,plan:MasterTiles {roles:"LLBBDDFF",methods:methods.clone()}}
+                while !disk_step(mut d,paths,mode,1)? {}
+                assert d.output.data==out
+            }
+        }
+        for mode in ["mean","median"] {
+            let master=stack([same.clone(),same.clone()],.Off,mode)?
+            assert subreads(master)==5
+            assert calibrated([a.clone(),a.clone(),master.clone()],"LLD",.Off,"mean")?.data==[6.0,-12.0]
+            let mixed=stack([same.clone(),dark.clone()],.Off,mode)?
+            assert subreads(mixed)==0
+            assert (try calibrated([a.clone(),a.clone(),bias.clone(),mixed.clone()],"LLBD",.Off,"mean")) is .Err(.Grouping(_))
+        }
+        let summed=stack([same.clone(),dark.clone()],.Off,"sum")?
+        assert subreads(summed)==6
+        let running=RunningMean {}
+        running.add(same.clone())?
+        running.add(same.clone())?
+        assert subreads(running.finish()?)==5
+        let wrong=dark.clone()
+        wrong.cards[2]=sky_card("CONFMODE","'offset'")
+        assert (try calibrated([a.clone(),a.clone(),bias.clone(),wrong.clone()],"LLBD",.Off,"mean")) is .Err(.Mismatch)
+        let missing=dark.clone()
+        let _=missing.cards.remove(2)?
+        assert (try calibrated([a.clone(),a.clone(),bias.clone(),missing.clone()],"LLBD",.Off,"mean")) is .Err(.Mismatch)
+        wrong.cards[2]=dark.cards[2].clone()
+        wrong.cards.push(dark.cards[2].clone())
+        assert (try calibrated([a.clone(),a.clone(),bias.clone(),wrong.clone()],"LLBD",.Off,"mean")) is .Err(.Mismatch)
+        for token in ["0","-1","1.5","'unknown'","'two'"] {
+            let invalid=a.clone()
+            invalid.cards[0]=sky_card("NSUBREAD",token)
+            assert (try calibrated([invalid,a.clone(),bias.clone()],"LLB",.Off,"mean")) is .Err(.Grouping(_))
+        }
+        let duplicate=a.clone()
+        duplicate.cards.push(a.cards[0].clone())
+        assert (try calibrated([duplicate,a.clone(),bias.clone()],"LLB",.Off,"mean")) is .Err(.Grouping(_))
+        let conflict=a.clone()
+        conflict.cards[1]=sky_card("SUBREAD","F")
+        assert (try calibrated([conflict,a.clone(),bias.clone()],"LLB",.Off,"mean")) is .Err(.Grouping(_))
+        let crop=geometry(a,"crop",0,0,1,1)?
+        assert wcs_card(crop,"NSUBREAD")==wcs_card(a,"NSUBREAD")
+        assert wcs_card(crop,"CONFMODE")==wcs_card(a,"CONFMODE")
     }
 }

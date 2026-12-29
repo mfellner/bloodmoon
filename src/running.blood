@@ -62,6 +62,7 @@ pub fn RunningMean.finish(move s: RunningMean) -> Frame fails { Problem } {
     let frame = blank(s.w,s.h,s.channels)
     tag_sensor(mut frame,s.pattern)
     stack_grid(mut frame,s.grid.cards,!s.grid.key.is_empty(),s.alignment is .Off)
+    if s.alignment is .Off { preserve_reads(mut frame,s.grid.reads,"mean") }
     for card in s.sky { frame.cards.push(card.clone()) }
     for i in 0..frame.data.len() {
         let n = if s.coverage.is_empty() { s.count } else { s.coverage[i%s.coverage.len()] }

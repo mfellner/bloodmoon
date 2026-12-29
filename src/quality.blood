@@ -199,6 +199,32 @@ priv fn camera_binning(f: Frame) -> str {
     "${f.w}x${f.h}x${f.planes}@$x,$y"
 }
 
+// LCO records the sum of several integrations in a single exposure.
+// Keep an unknown or contradictory count distinct from a single read.
+priv fn subreads(f:Frame) -> u64 {
+    let count = ""
+    let flag = ""
+    for card in f.cards {
+        if card.len() != 80 { continue }
+        let name=card[0..8].clone().trim()
+        if name=="BMREADS" { return 0 }
+        if name!="NSUBREAD" && name!="SUBREAD" { continue }
+        if card[8..10].clone()!="= " { return 0 }
+        let v=wcs_card(f,name) ?? { return 0 }
+        let raw=std.text.upper(unquote_detector(v) ?? { return 0 })
+        if name=="NSUBREAD" {
+            if !count.is_empty() { return 0 }
+            count=raw.clone()
+        } else {
+            if !flag.is_empty() || (raw!="T" && raw!="F") { return 0 }
+            flag=raw.clone()
+        }
+    }
+    let n=if count.is_empty() { 1u64 } else { std.num.parse_u64(count) ?? 0 }
+    if n==0 || n>16777216 || (flag=="T" && n<2) || (flag=="F" && n!=1) { return 0 }
+    n
+}
+
 // Keep the diagnostic values visible, but invalidate the geometry key
 // if two settings could describe different acquisitions. The group matcher
 // already requires a valid geometry for both lights and calibration frames.
@@ -257,6 +283,8 @@ priv fn observation(f: Frame) -> Vec<str> {
         stamp.push("T$clock")
     }
     fields.push(if std.text.lower(system) == "utc" { observing_date(stamp,12) } else { "" })
+    let reads=subreads(f)
+    if reads!=1 { fields.push("$reads") }
     fields
 }
 

@@ -263,7 +263,12 @@ pub fn group_label(meta: Vec<str>) -> str {
     let parts: Vec<str> = []
     for i in 0..4 {
         if meta[i].is_empty() { continue }
-        parts.push(if i == 3 { "${meta[i]} s" } else { meta[i].clone() })
+        parts.push(if i == 3 { "${seconds_text(meta[i])} s" } else { meta[i].clone() })
+    }
+    if !parts.is_empty() {
+        let n=read_count(meta)
+        if n>1 { parts.push("$n reads") }
+        if n==0 { parts.push("Check read count") }
     }
     std.text.join(parts," · ")
 }
@@ -533,7 +538,8 @@ pub fn selected_group(light: Vec<str>, other: Vec<str>, role: str, methods: Vec<
 @derive(Show, Eq, Copy)
 pub enum GroupIssue {
     Roles, Lights, Scan, Date, Time, NoLight, Missing(u64), TooFew(u64),
-    Object, Target, Camera, Gain, Geometry, Temperature, Exposure, Filter, Flat, Settings
+    Object, Target, Camera, Gain, Geometry, Temperature, Exposure, Filter, Flat, Settings,
+    ReadCount, ReadBias
 }
 
 @derive(Show, Eq, Copy)
@@ -554,7 +560,9 @@ pub fn group_hint(issue: GroupIssue) -> str {
         .Target => "Choose lights of the same target."
         .Camera => "Check the camera (INSTRUME)."
         .Gain => "Check the camera gain (GAIN)."
-        .Geometry => "Check binning, detector area and duplicate FITS keys."
+        .Geometry => "Check binning, detector area, readout mode and duplicate FITS keys."
+        .ReadCount => "Check SUBREAD and NSUBREAD in the original FITS file."
+        .ReadBias => "Add bias frames. Lights and darks use different read counts."
         .Temperature => "Check the sensor temperature setting."
         .Exposure => "Check the exposure time."
         .Filter => "Choose lights with the same FILTER."
@@ -582,6 +590,31 @@ priv fn group_difference(anchor: Vec<str>, row: Vec<str>, role: str) -> GroupIss
     .Settings
 }
 
+// A tenth field is present only for a summed exposure or an invalid
+// read count. Older observations and ordinary images are single reads.
+pub fn read_count(row: Vec<str>) -> u64 {
+    if row.len()<=9 { 1 } else { std.num.parse_u64(row[9]) ?? 0 }
+}
+
+priv fn read_problem(obs:Vec<Vec<str>>,roles:str,members:Vec<u64>) -> Option<GroupProblem> {
+    let bias=false
+    let dark=false
+    let first=0u64
+    let changed=obs.len()
+    for i in members {
+        let n=read_count(obs[i])
+        if n==0 { return .Some(GroupProblem {index:i,issue:.ReadCount}) }
+        let role=roles.byte(i)
+        if role==66 { bias=true }
+        if role==68 { dark=true }
+        if role!=76 && role!=68 { continue }
+        if first==0 { first=n }
+        else if n!=first && changed==obs.len() { changed=i }
+    }
+    if !bias && dark && changed<obs.len() { return .Some(GroupProblem {index:changed,issue:.ReadBias}) }
+    .None
+}
+
 pub fn group_problem(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Option<GroupProblem> {
     if obs.len()!=roles.len() || methods.len()<3 { return .Some(GroupProblem {index:0,issue:.Roles}) }
     for i in 0..roles.len() {
@@ -589,6 +622,11 @@ pub fn group_problem(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Optio
         if c!=76 && c!=66 && c!=68 && c!=70 { return .Some(GroupProblem {index:i,issue:.Roles}) }
     }
     let first=roles.find("L") ?? { return .Some(GroupProblem {index:0,issue:.Lights}) }
+    if methods.len()==3 {
+        let members:Vec<u64>=[]
+        for i in 0..obs.len() { members.push(i) }
+        return read_problem(obs,roles,members)
+    }
     let days: Vec<str> = []
     for i in 0..obs.len() {
         let row=obs[i]
@@ -616,6 +654,7 @@ pub fn group_problem(obs: Vec<Vec<str>>, roles: str, methods: Vec<str>) -> Optio
                 return .Some(GroupProblem {index:ref,issue:.Missing(k)})
             }
         }
+        if read_problem(obs,roles,members) is .Some(p) { return .Some(p) }
         if mad_shortage(group,methods) is .Some(k) {
             let pos=group.find(ids[k..k+1].clone()) ?? 0
             return .Some(GroupProblem {index:members[pos],issue:.TooFew(k)})
@@ -889,9 +928,14 @@ pub fn duration_cut(rows:[DurationRow],reference:u64,seconds:f64) -> Option<Dura
     .Some(move cut)
 }
 
+priv fn seconds_text(value:str) -> str {
+    if value.ends_with(".0") { value[0..value.len()-2].clone() } else { value.clone() }
+}
+
 pub fn duration_button(t:f64) -> str {
     if t<=0.0 { return "Keep same exposure time" }
-    "Keep $t s lights"
+    let seconds=seconds_text("$t")
+    "Keep $seconds s lights"
 }
 
 test "unknown duration blocks a partial cut and omitted timestamps on excluded rows do not" {

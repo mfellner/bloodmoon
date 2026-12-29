@@ -65,6 +65,8 @@ priv fn retain_phase(mut a: FitsLayout, index:u64, roles:str, align:Alignment, m
     if index==(roles.find("L") ?? 0) { sky=stacked_sky(f,align,mode) }
     a.pattern = sensor_pattern(f)?
     a.grid = camera_geometry(f)
+    a.reads = subreads(f)
+    a.reported_reads = wcs_card(f,"NSUBREAD").is_some()
     if !a.grid.is_empty() { a.cards = footprint(f) }
     if (align is .Field) && (roles.is_empty() || (index<roles.len() && roles.byte(index)==76)) {
         for card in reorient_sky(f,"crop",0,0,f.w,f.h)? { a.cards.push(card.clone()) }
@@ -90,6 +92,13 @@ priv fn tiled_output(layouts: Vec<FitsLayout>, aligned: bool, mode: str, roles: 
     let raw = !aligned && mode != "rejection"
     if raw { tag_sensor(mut out,a.pattern) }
     stack_grid(mut out,a.cards,common,raw)
+    if raw && !roles.contains("B") && !roles.contains("D") {
+        let group=ReadHistory {}
+        for i in 0..layouts.len() {
+            if roles.is_empty() || (i<roles.len() && roles.byte(i)==76) { include_reads(mut group,layouts[i].reads,layouts[i].reported_reads) }
+        }
+        preserve_reads(mut out,group,mode)
+    }
     for card in sky { out.cards.push(card.clone()) }
     out
 }

@@ -71,6 +71,7 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] Opt-in separate calibration masters for each UTC date, then integrate lights in original order
 - [x] [Real CCD calibration and header checks](feder.md), TRIMSEC, detector border diagnostics and 32-file checkpoint replay
 - [x] Opt-in noon UTC grouping for mixed dates spanning midnight with portable sessions and per-group master checks
+- [x] [Decode 32-bit Rice camera sums, use the actual read count for bias and recover a 72-file development run](independent-nights.md)
 - [ ] 0.4.2 · Verify a full cross-midnight acquisition with other camera-specific headers
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] [Check the original bytes at restart and before publication](release-plan.md#content-checked-restart). Reject a same-size, same-time substitution and quarantine mixed tiles.

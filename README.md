@@ -121,11 +121,13 @@ With a solved FITS image open, **Measure → Catalog photometry** on the web or 
 
 ## Open a compressed observatory image
 
-Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads single 16-bit images with lossless Rice compression and one row per tile. **Preview stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
+Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads single 16- or 32-bit integer images with lossless Rice compression and one row per tile. The editor stops if a 32-bit detector count would lose integer precision. **Preview stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
 
 Use the Mac app or CLI for images above the web limit of 12 megapixels. The [NGC 1365 night](tracking/lco-night.md) includes H-alpha lights and calibrations from opposite sides of UTC midnight. Inspect each detector border before trimming. Never apply the example crop blindly to a different camera.
 
 Use the same [detector window](tracking/detector-window.md) for all lights, bias, darks and flats. If calibration reports a mismatch, check binning and repeat the same crop and orientation from the originals. A shift of two columns can keep the Bayer pattern unchanged while moving every hot pixel.
+
+For [cameras that sum several reads](tracking/independent-nights.md), check the read count beside the exposure time after scanning. Match darks to the **total** exposure. Include bias frames when lights and darks use different read counts. A 300 s light made from five reads needs four more bias levels removed than a single-read 300 s dark supplies. Blood Moon applies that correction when stacking. Keep the raw masters and use the same camera mode and detector window throughout.
 
 To [reuse a dark](tracking/detector-window.md#reuse-a-saved-dark), choose Median with No alignment, save the raw FITS and assign it as a dark in a shared stack. Date and Night need the timed originals. Mixed windows and resampled products cannot serve as raw detector masters.
 

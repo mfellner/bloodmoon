@@ -18,6 +18,7 @@ def main(executable):
         def run(*args, expected=0):
             r = subprocess.run([cli, *args], cwd=root, capture_output=True, timeout=90)
             assert r.returncode == expected, (args[:3], r.returncode, r.stderr)
+            return r
 
         def pack(name, array, **kwargs):
             hdu = fits.CompImageHDU(array, compression_type='RICE_1')
@@ -98,6 +99,112 @@ def main(executable):
         for name in ['missing','duplicate','partial','incomplete','illegal']:
             run('process',name+'.fz',name+'.fits',expected=1)
             assert not (root/(name+'.fits')).exists()
+
+        # A camera may sum several short integrations into signed 32-bit
+        # storage while keeping the same pedestal as its 16-bit masters.
+        wide = rng.integers(-32768, 294903, (503, 317), dtype='i4')
+        wide[0] = -32768
+        wide[1] = np.arange(317)*3
+        wide[2, ::2] = 294902
+        wide[2, 1::2] = -32768
+        wide[3, ::2] = 16744448
+        wide[3, 1::2] = -16744448
+        pack('wide.fz', wide, BZERO=32768, NSUBREAD=5, SUBREAD=True)
+        reference = wide.astype('f8') + 32768
+        np.testing.assert_array_equal(fits.getdata(root/'wide.fz'),reference)
+        before = (root/'wide.fz').read_bytes()
+        run('process','wide.fz','wide.fits')
+        found, meta = fits.getdata(root/'wide.fits',header=True)
+        np.testing.assert_array_equal(found,reference)
+        assert meta['NSUBREAD'] == 5 and meta['SUBREAD'] and meta['OBJECT'] == 'Science test'
+        assert (root/'wide.fz').read_bytes() == before
+        # Re-encode 32-bit rows in 16-sample blocks and check both
+        # decoders, including the short final block and scaled samples.
+        encoder = Rice1(blocksize=16, bytepix=4, tilesize=wide.shape[1])
+        with fits.open(root/'wide.fz', disable_image_compression=True) as hdus:
+            table = hdus[1]
+            at = table.fileinfo()['datLoc']
+            for i, row in enumerate(wide):
+                tile = np.frombuffer(encoder.encode(row), dtype='u1')
+                np.testing.assert_array_equal(encoder.decode(tile),row)
+                table.data['COMPRESSED_DATA'][i] = tile
+            table.header['ZVAL1'] = 16
+            hdus.writeto(root/'blocks32.fz')
+        np.testing.assert_array_equal(fits.getdata(root/'blocks32.fz'),reference)
+        run('process','blocks32.fz','blocks32.fits')
+        np.testing.assert_array_equal(fits.getdata(root/'blocks32.fits'),reference)
+        # A seed still needs a block code. Reject truncated and
+        # overlapping descriptors as well as a nonzero pad or reserved code.
+        for n in range(6):
+            bad = bytearray(before)
+            size = int.from_bytes(before[at:at+4], 'big')
+            start = at+len(wide)*8
+            if n < 3:
+                bad[at:at+4] = (4, size-1, size+1)[n].to_bytes(4, 'big')
+            elif n == 3:
+                bad[start+4] |= 27 << 3
+            elif n == 4:
+                bad[start+size-1] |= 1
+            else:
+                bad[at+8*(len(wide)-1):at+8*(len(wide)-1)+4] = (2**31-1).to_bytes(4,'big')
+            p = root/f'corrupt32-{n}.fz'
+            p.write_bytes(bad)
+            run('process',p,'bad32.fit',expected=1)
+            assert not (root/'bad32.fit').exists()
+        # A colliding output must stop a long night before any input
+        # reads. The deliberately missing second file proves that order.
+        protected = root/'earlier.fits'
+        protected.write_bytes(b'earlier result')
+        for args in [('stack','mean',protected,files[0],'missing.fits.fz'),
+                     ('calibrate','LL','mean',protected,files[0],'missing.fits.fz')]:
+            refusal = run(*args, expected=1)
+            assert b'Output exists' in refusal.stderr, refusal.stderr
+            assert protected.read_bytes() == b'earlier result'
+        # Compare mixed storage widths on the same grid over a tile boundary.
+        other = rng.integers(-32768,32767,wide.shape,dtype='i2')
+        pack('narrow.fz',other)
+        run('resume','mean','mixed.bmresume','mix.fits','wide.fz','narrow.fz')
+        run('resume','mean','mixed.bmresume','replay.fits','wide.fz','narrow.fz')
+        assert (root/'mix.fits').read_bytes() == (root/'replay.fits').read_bytes()
+        np.testing.assert_array_equal(fits.getdata(root/'mix.fits'),((reference+other)/2).astype('f4'))
+        assert fits.getheader(root/'mix.fits')['BMREADS'] == 'MIXED'
+        run('stack','mean','saved32.fits','wide.fz','blocks32.fz')
+        assert fits.getheader(root/'saved32.fits')['NSUBREAD'] == 5
+        # Exercise 32-bit modular addition, raw blocks and exact BZERO recovery.
+        extrema = np.array([[2147483647,-2147483648]*19,
+                            [0,-2147483648]*19],dtype='i4')
+        pack('wrap.fz',extrema,BSCALE=0.25,BZERO=0.25)
+        run('process','wrap.fz','wrap.fits')
+        np.testing.assert_array_equal(fits.getdata(root/'wrap.fits'),fits.getdata(root/'wrap.fz').astype('f4'))
+        pack('unsigned32.fz',np.array([[0,65535,65536,16777216,2147483648]],dtype='u4'))
+        run('process','unsigned32.fz','unsigned32.fits')
+        np.testing.assert_array_equal(fits.getdata(root/'unsigned32.fits'),fits.getdata(root/'unsigned32.fz'))
+        # The float32 workspace cannot distinguish adjacent integers here.
+        for value in (16777217, -16777217, 2147483647):
+            name = f'precision-{value}.fz'
+            pack(name,np.full((2,33),value,dtype='i4'))
+            rejected = run('process',name,'lost.fits',expected=1)
+            assert b'precision' in rejected.stderr and not (root/'lost.fits').exists()
+
+        for label, updates in [
+                ('defaults32',{'ZNAME1':None,'ZVAL1':None,'ZNAME2':None,'ZVAL2':None}),
+                ('defaultBytes',{'ZNAME2':None,'ZVAL2':None}),
+                ('reorder32',{'ZNAME1':'BYTEPIX','ZVAL1':4,'ZNAME2':'BLOCKSIZE','ZVAL2':32}),
+                ('wrongBytes',{'ZVAL2':2}), ('badDepth',{'ZBITPIX':-32}),
+                ('orphan',{'ZNAME1':None,'ZVAL1':None}), ('duplicateBlock',{'ZNAME2':'BLOCKSIZE','ZVAL2':16})]:
+            with fits.open(root/'wide.fz',disable_image_compression=True) as hdus:
+                for key, val in updates.items():
+                    if val is None:
+                        del hdus[1].header[key]
+                    else:
+                        hdus[1].header[key] = val
+                hdus.writeto(root/(label+'.fz'))
+            good = label in ('defaults32','defaultBytes','reorder32')
+            run('process',label+'.fz',label+'.fits',expected=0 if good else 1)
+            if good:
+                np.testing.assert_array_equal(fits.getdata(root/(label+'.fits')),reference)
+            else:
+                assert not (root/(label+'.fits')).exists()
 
         buf = (root/files[0]).read_bytes()
         with fits.open(root/files[0], disable_image_compression=True) as hdus:

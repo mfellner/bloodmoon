@@ -75,7 +75,7 @@ priv fn Editor.selection(s: Editor) -> Selection {
     if run.lights == 2 && s.method == "rejection" { run.message = "Include at least 3 lights for a rejection map."; return run }
     let roles = ""
     for f in run.files { roles.push(f.role) }
-    if s.masters.len() == 4 && run.files.len() > run.lights {
+    if run.files.len() > run.lights {
         let obs: Vec<Vec<str>> = []
         for f in run.files { obs.push(f.obs.clone()) }
         if group_problem(obs,roles,s.masters) is .Some(p) {

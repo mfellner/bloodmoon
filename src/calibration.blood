@@ -30,7 +30,7 @@ priv fn memory_masters(frames: Vec<Frame>, roles: str, methods: Vec<str>) -> Mas
     for f in frames {
         if !compatible(first,f) || f.data.len() != first.w*first.h*first.planes { fail .Mismatch }
         if sensor_pattern(f)? != pattern || (check && (grid.is_empty() || grid != camera_geometry(f))) { fail .Mismatch }
-        if methods.len() == 4 { obs.push(observation(f)) }
+        if methods.len() == 4 || check { obs.push(observation(f)) }
     }
     let plan = MasterTiles {roles:roles.clone(),methods:methods.clone()}
     plan_tiles(mut plan,obs,frames.len(),first.planes,false)?
@@ -53,7 +53,7 @@ priv fn calibrate_step(mut plan: MasterTiles, mut frames: Vec<Frame>, budget: u6
         let map=correction(mut plan,mut raw,plane,start,n,k)?
         if plan.measuring { continue }
         for i in plan.groups[k] {
-            if plan.roles.byte(i) == 76 { correct_light(mut frames[i].data,start,n,map)? }
+            if plan.roles.byte(i) == 76 { correct_light(mut frames[i].data,start,n,map,if plan.reads.is_empty() { 1 } else { plan.reads[i] })? }
         }
     }
     if plan.measuring {
@@ -62,8 +62,20 @@ priv fn calibrate_step(mut plan: MasterTiles, mut frames: Vec<Frame>, budget: u6
     }
     plan.cursor+=n
     if plan.cursor < total { return false }
+    let clear_reads=plan.roles.contains("B") || plan.roles.contains("D")
     for i in 0..frames.len() {
-        if plan.roles.byte(i) != 76 { frames[i] = blank(1,1,1) }
+        if plan.roles.byte(i) != 76 { frames[i] = blank(1,1,1); continue }
+        // Corrected data no longer carries the raw read pedestal.
+        if clear_reads && (wcs_card(frames[i],"NSUBREAD").is_some() || wcs_card(frames[i],"SUBREAD").is_some()) {
+            let cards=std.mem.replace(mut frames[i].cards,[])
+            for card in cards {
+                if card.len()==80 {
+                    let name=card[0..8].clone().trim()
+                    if name=="NSUBREAD" || name=="SUBREAD" { continue }
+                }
+                frames[i].cards.push(card.clone())
+            }
+        }
     }
     true
 }

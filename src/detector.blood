@@ -90,7 +90,7 @@ priv fn origin_value(f:Frame,key:str,saved:str) -> str fails {Problem} {
 }
 
 priv fn detector_fields() -> Vec<str> {
-    ["BMGRID","XORGSUBF","YORGSUBF","BMSUBX","BMSUBY","CCDSEC","DETSEC","BMCCDSEC","BMDETSEC","XBINNING","YBINNING","CCDSUM"]
+    ["BMGRID","XORGSUBF","YORGSUBF","BMSUBX","BMSUBY","CCDSEC","DETSEC","BMCCDSEC","BMDETSEC","XBINNING","YBINNING","CCDSUM","CONFMODE"]
 }
 
 priv fn detector(f:Frame) -> Detector fails { Problem } {
@@ -115,7 +115,10 @@ priv fn camera_geometry(f:Frame) -> str {
     if base.is_empty() { return "" }
     let d=detector(f) ?? { return "" }
     let phase=sensor_pattern(f) ?? { return "" }
-    "$base|${grid_text(d.grid)}|${d.x},${d.y}|${d.ccd}|${d.det}|$phase"
+    let mode=binning_value(f,"CONFMODE") ?? { return "" }
+    let key="$base|${grid_text(d.grid)}|${d.x},${d.y}|${d.ccd}|${d.det}|$phase"
+    if !mode.is_empty() { key.push("|${std.text.lower(mode)}") }
+    key
 }
 
 priv fn carry_grid(mut out:Frame,f:Frame,op:str,left:u64,top:u64,w:u64,h:u64) {
@@ -152,13 +155,46 @@ priv fn footprint(f:Frame) -> Vec<str> {
     cards
 }
 
+// A reusable dark made from like-for-like integrations has the
+// pedestal of one input. An uncalibrated sum retains all the reads.
+// Never reinterpret an ambiguous master as a single detector read.
+@derive(Copy)
+priv struct ReadHistory {
+    explicit:bool=false
+    prior:u64=0
+    total:u64=0
+    mixed:bool=false
+    invalid:bool=false
+}
+
+priv fn include_reads(mut group:ReadHistory,n:u64,reported:bool) {
+    if reported { group.explicit=true }
+    if n==0 { group.invalid=true }
+    if group.prior!=0 && group.prior!=n { group.mixed=true }
+    group.prior=n
+    group.total+=n
+}
+
+priv fn preserve_reads(mut out:Frame,group:ReadHistory,mode:str) {
+    if !group.explicit && !group.invalid { return }
+    let count=if mode=="sum" { group.total } else { group.prior }
+    if group.invalid || (group.mixed && mode!="sum") || count>16777216 {
+        out.cards.push(sky_card("BMREADS","'MIXED'"))
+    } else if count>1 {
+        out.cards.push(sky_card("SUBREAD","T"))
+        out.cards.push(sky_card("NSUBREAD","$count"))
+    }
+}
+
 priv struct CommonGrid {
+    reads:ReadHistory=ReadHistory {}
     key:str=""
     cards:Vec<str> = []
     seen:bool=false
 }
 
 priv fn collect_grid(mut g:CommonGrid,f:Frame) {
+    include_reads(mut g.reads,subreads(f),wcs_card(f,"NSUBREAD").is_some())
     if !g.seen {
         g.seen=true
         g.key=camera_geometry(f)
