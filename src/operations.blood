@@ -242,7 +242,15 @@ priv fn section_axis(text: str, extent: u64) -> (u64,u64) fails { Problem } {
     (first-1,last-first+1)
 }
 
-priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
+@derive(Copy,Eq)
+priv struct TrimBox { left:u64=0, top:u64=0, w:u64=0, h:u64=0 }
+
+priv fn trim_bounds(f:Frame,margins:str) -> TrimBox fails {Problem} {
+    let count=0u64
+    for card in f.cards {
+        if card.len()==80 && card[0..8].clone().trim()=="TRIMSEC" { count+=1 }
+    }
+    if count!=1 { fail .Header }
     let section = (wcs_card(f,"TRIMSEC") ?? { fail .Header }).replace("'","").trim()
     if !section.starts_with("[") || !section.ends_with("]") { fail .Header }
     let axes = section[1..section.len()-1].clone().split(",")
@@ -262,8 +270,13 @@ priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
         w-=x+right
         h-=y+bottom
     }
-    let out = geometry(f,"crop",left,top,w,h)?
-    let note="HISTORY Blood Moon trim $left,$top $w x $h"
+    TrimBox {left,top,w,h}
+}
+
+priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
+    let box=trim_bounds(f,margins)?
+    let out=geometry(f,"crop",box.left,box.top,box.w,box.h)?
+    let note="HISTORY Blood Moon trim ${box.left},${box.top} ${box.w} x ${box.h}"
     note.push(std.text.repeat(" ",80-note.len()))
     out.cards.push(move note)
     out
@@ -272,6 +285,9 @@ priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
 test "trimsec retains camera identity and removes stale sections and sky coordinates" {
     let f = Frame {w:4,h:3,data:[1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0]}
     f.cards=[sky_card("TRIMSEC","'[2:3, 2:3]'"),sky_card("EXPOSURE","90"),sky_card("CRPIX1","2"),sky_card("IMAGETYP","'Light Frame'")]
+    let duplicate=f.clone()
+    duplicate.cards.push(sky_card("TRIMSEC","'[1:2, 1:2]'"))
+    assert (try trim_sensor(duplicate)) is .Err(.Header)
     let g=trim_sensor(f)?
     assert g.data == [6.0,7.0,10.0,11.0]
     assert acquisition_role(g) == "L" && light_duration(observation(g)) == 90.0

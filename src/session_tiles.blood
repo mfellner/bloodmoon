@@ -10,7 +10,7 @@ priv struct SessionTiles {
 
 priv fn open_stack_session(mut s:Studio,text:str) -> SessionTiles needs {std.sys.Fs} fails {Problem} {
     let keys=exposure_keys(s.review)?
-    let plan=read_session(text,keys) ?? { fail .Mismatch }
+    let plan=read_session(text,keys,true) ?? { fail .Mismatch }
     if plan.digests.is_empty() { fail .Mismatch }
     let tiled=tile_mode(plan.method)
     for i in 0..plan.keys.len() {
@@ -36,7 +36,7 @@ priv fn open_stack_session(mut s:Studio,text:str) -> SessionTiles needs {std.sys
     }
     while !verify_files(mut j)? {}
     originals_match(j,s.review)?
-    let verified=relink(text,keys,j.session.digests) ?? { fail .Mismatch }
+    let verified=relink(text,keys,j.session.digests,true) ?? { fail .Mismatch }
     apply_selection(mut s,verified)?
     std.mem.replace(mut j.session.tiles,SessionTiles {})
 }

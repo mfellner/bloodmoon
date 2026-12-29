@@ -67,3 +67,38 @@ await assert.rejects(stack([changed,b],'mean,off',{},[a,b]),/changed after revie
 assert.ok(interrupted)
 assert.ok((await stack([a,b])).bytes instanceof Blob)
 console.log('Streamed FITS agrees byte for byte for five reductions. Late changes, bad flat and short outputs rejected.')
+
+// Trim only on request, in original detector coordinates. The pretrimmed
+// reference uses the ordinary full-frame operation before calibration.
+const grid={TRIMSEC:"'[6:1530,5:285]'",CCDSUM:"'1 1'",ROWORDER:"'TOP-DOWN'"}
+const command='mean,off,LLBF,median:median:median'
+const edges='trimsec=8,2,7,5'
+const exposed=[fits(w,h,i=>i%511-400,grid),fits(w,h,i=>18-(i%683)*.25,grid),
+  fits(w,h,i=>2+i%4,grid),fits(w,h,i=>i%w<13?0:80+i%19,grid)]
+const trimmed=[]
+for(const file of exposed){
+  const done=await execute(wasm,{files:[file],symbol:'bm_run',argument:'mean,off\n'+edges,
+    a:4,b:93,header:8192,capacity:n*4+16384})
+  trimmed.push(new Blob([done.bytes]))
+}
+const precise=await stack(trimmed,command)
+await assert.rejects(stack(exposed,command),/flat/i)
+await assert.rejects(stack(exposed,command+'\ntrimsec=0,0,0,0'),/flat/i)
+const integrated=await stack(exposed,command+'\n'+edges)
+assert.deepEqual(JSON.parse(integrated.message).slice(0,3),[1510,274,1])
+assert.deepEqual(Buffer.from(await integrated.bytes.arrayBuffer()),Buffer.from(await precise.bytes.arrayBuffer()))
+for(const bad of ['trimsec=1525,0,0,0','trimsec=0,0,1','trimsec=1.5,0,0,0','trimsec=-1,0,0,0','crop=6,5,11,11']){
+  await assert.rejects(stack(exposed,command+'\n'+bad))
+}
+await assert.rejects(stack([a,b],'mean,off\n'+edges))
+const shifted=fits(w,h,i=>i%511,{...grid,TRIMSEC:"'[7:1531,5:285]'"})
+await assert.rejects(stack([exposed[0],shifted],'mean,off\n'+edges))
+await assert.rejects(stack(exposed,command+'\n'+edges,{a:4,stream:0,capacity:4*n+8192}))
+const slender=await stack(exposed.slice(0,2),'mean,off\ntrimsec=99,9,1425,4')
+assert.deepEqual(JSON.parse(slender.message).slice(0,3),[1,268,1])
+const col=Buffer.from(await slender.bytes.arrayBuffer())
+for(let y=0;y<268;y++){
+  const i=(13+y)*w+104
+  assert.equal(col.readFloatBE(2880+4*y),(i%511-400+18-(i%683)*.25)/2)
+}
+console.log('Explicit detector margins agree with separate preparation. Rejected bad borders, different grids and missing sections.')

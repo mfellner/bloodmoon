@@ -704,3 +704,7 @@ A [verified public 61.65 MP detector](large-web.md) fails both review and range 
 ## BM-062 and BM-120 · editor review and linear export
 
 [Large mono control and original public detector](large-web.md#editor-review-and-export--29-december-2026) on `62866fe` with the editor changes. Retained the original dispatch and active-measurement failures (9765, 9770). Generated modules passed (9780). Two browser engines matched the CLI digest and recovered (9777, 9783). Next verify explicit shared sensor borders, the untrimmed failure and full camera calibration. The DSLR timing run still uses its fixed earlier executable. Count 110/131.
+
+## BM-062, BM-052 and BM-120 · portable detector crop
+
+On `4bf1e02` plus the [explicit detector section changes](large-web.md#cross-midnight-control), Mac, web and CLI agreed on all 12,456,000 signed control values. Local jobs 9931 and 9943 checked reverse order, cancellation, failures, retry, checkpoints and reopens. The failed native restore and append regressions are retained. The next check is the 111-file public NGC 1365 case against the pinned NumPy plane. Keep this separate from NGC 896 and wait for the matched M31 timings before another heavy reduction. No gate changed. Local work remains on the 110/131 baseline.

@@ -1,0 +1,78 @@
+namespace bloodmoon
+
+// The stored layouts remain unchanged for I/O, digests and checkpoint
+// validation. Only the working grid and its metadata reach calibration.
+priv struct DetectorTrim {
+    margins:str=""
+    box:TrimBox=TrimBox {}
+    width:u64=0
+    height:u64=0
+    cropped:Vec<FitsLayout>=[]
+}
+
+priv fn admit_detector(mut a:FitsLayout,i:u64,plan:MasterTiles,align:Alignment,mode:str,
+    mut obs:Vec<Vec<str>>,mut sky:Vec<str>,mono:bool) fails {Problem} {
+    if plan.methods.len()==4 || uses_masters(plan.roles) { obs.push(header_obs(a)) }
+    retain_phase(mut a,i,plan.roles,align,mode,mut sky)?
+    if mono && !a.pattern.is_empty() { fail .Bayer }
+}
+
+priv fn detector_layout(mut t:DetectorTrim,mut a:FitsLayout,i:u64,plan:MasterTiles,align:Alignment,
+    mode:str,mut obs:Vec<Vec<str>>,mut sky:Vec<str>,mono:bool=false) fails {Problem} {
+    if t.margins.is_empty() {
+        admit_detector(mut a,i,plan,align,mode,mut obs,mut sky,mono)?
+        return
+    }
+    if !(align is .Off) || mode=="weighted" || a.planes!=1 || !valid_margins(t.margins) { fail .Arguments }
+    let source=Frame {w:a.w,h:a.h,data:[],cards:std.mem.replace(mut a.cards,[])}
+    let b=trim_bounds(source,t.margins)?
+    if i>0 && (b!=t.box || a.w!=t.width || a.h!=t.height) { fail .Mismatch }
+    t.box=b
+    t.width=a.w
+    t.height=a.h
+    let frame=geometry_header(source,"crop",b.left,b.top,b.w,b.h)?
+    let grid=a.clone()
+    grid.w=b.w
+    grid.h=b.h
+    grid.cards=std.mem.replace(mut frame.cards,[])
+    admit_detector(mut grid,i,plan,align,mode,mut obs,mut sky,true)?
+    t.cropped.push(move grid)
+}
+
+priv fn detector_output(t:DetectorTrim,layouts:Vec<FitsLayout>,aligned:bool,mode:str,roles:str,sky:Vec<str>,allocate:bool) -> Frame fails {Problem} {
+    if t.margins.is_empty() { return tiled_output(layouts,aligned,mode,roles,sky,allocate)? }
+    if t.cropped.len()!=layouts.len() || aligned || mode=="weighted" { fail .Mismatch }
+    tiled_output(t.cropped,false,mode,roles,sky,allocate)?
+}
+
+// Fit even a single-column crop into a bounded transfer. Prefer complete
+// rows to avoid repeated Rice decoding. The sum order remains unchanged.
+priv fn detector_budget(b:TrimBox,width:u64,budget:u64) -> u64 {
+    let n=if b.w>0 { std.num.min(budget,std.num.max(1,1048576/width)*b.w) } else { budget }
+    let row=if b.w>0 { b.w } else { width }
+    if n>=row { n/row*row } else { n }
+}
+
+// A contiguous interval on the working grid can include overscan and
+// discarded columns on the detector. Decode from the first kept sample
+// through the last, then compact the rows in their physical order.
+priv fn stored_interval(b:TrimBox,width:u64,start:u64,amount:u64) -> (u64,u64) {
+    if b.w==0 { return (start,amount) }
+    let at=(b.top+start/b.w)*width+b.left+start%b.w
+    let last=start+amount-1
+    let end=(b.top+last/b.w)*width+b.left+last%b.w+1
+    (at,end-at)
+}
+
+priv fn kept_samples(b:TrimBox,width:u64,start:u64,amount:u64,move source:Vec<f32>) -> Vec<f32> fails {Problem} {
+    if b.w==0 || b.w==width { return move source }
+    let out=Vec.with_capacity<f32>(amount)
+    let pos=0u64
+    while out.len()<amount {
+        let n=std.num.min(b.w-(start+out.len())%b.w,amount-out.len())
+        if pos+n>source.len() { fail .Truncated }
+        for v in source[pos..pos+n] { out.push(v) }
+        pos+=n+width-b.w
+    }
+    move out
+}

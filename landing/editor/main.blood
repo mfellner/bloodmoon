@@ -8,6 +8,7 @@ pub struct File {
     digest: str = ""
     bayer: bool = false
     overview: bool = false
+    section: Vec<u64> = []
     role: str = "L"
     assigned: bool = false
     band: str = ""
@@ -74,6 +75,8 @@ pub struct Editor {
     shown: str = ""
     pin: str = ""
     align: str = "shift"
+    trim_section:bool=false
+    margins:Vec<str>=["0","0","0","0"]
     corrected_report:bool = false
     retry_report:bool = false
     timed: bool = false

@@ -927,6 +927,7 @@ priv fn docs_page() -> web.Document {
         v.el("p") { v =>
             v.text("For up to 512 FITS files, choose a reference and alignment, then Mean, Median, Maximum, Trimmed mean, Sigma clipping, Noise weighted or Rejection map. Noise weighted favors quieter lights. Pin a reference to match its sky level, even with No alignment. For moving targets the first light sets the level. Use No alignment for raw masters. Check stars before and after a field rotation. For alignment or weighting, each file can have up to 12 million pixels. Larger mono FITS files up to 64 million pixels and 256 MiB each open as overviews. Choose No alignment and an unweighted method to stack them on their original grid. Export saves every sample as float32 FITS. Use Mac for full-size edits and measurement. Save the session before stacking. If a file changed since review, restore the original and retry or choose the files again. Cancel keeps your choices so you can start again. Other stacks take up to 32 files, 24 million pixels and 160 MiB combined. Use fewer frames on devices with limited memory.")
         }
+        v.p { v => v.text("For large mono FITS with a known active area, choose Setup → Trim each frame to TRIMSEC. All included files must share that section. The four margins remove extra pixels inside it. Top starts at the first stored row. Check the output size. Never guess a crop to hide a bad flat. Review still shows the whole frame. Save the session with trimming enabled to keep the crop for Mac and CLI replay.") }
         v.el("h2") { v =>
             v.text("Save your work")
         }
@@ -1256,6 +1257,38 @@ priv fn review_controls(mut v:web.View<web.NoMsg>) {
                                 v.text("Maximum")
                             }
                         }
+                    }
+                }
+                v.div { v =>
+                    v.id("detectorTrim")
+                    v.bool_attr("hidden",true)
+                    v.el("label") { v =>
+                        v.class("pref")
+                        v.el("input") { v => v.id("trimSection"); v.type_attr("checkbox") }
+                        v.text("Trim each frame to TRIMSEC")
+                    }
+                    v.div { v =>
+                        v.id("margins")
+                        v.bool_attr("hidden",true)
+                        v.p { v => v.text("Extra pixels to remove inside the section, in stored row order. Check your detector borders first.") }
+                        let edges:Vec<str>=["Left","Top","Right","Bottom"]
+                        v.div { v =>
+                            v.class("marginGrid")
+                            for i in 0..4 {
+                                v.el("label") { v =>
+                                    v.text(edges[i])
+                                    v.el("input") { v =>
+                                        v.id("margin-$i")
+                                        v.type_attr("number")
+                                        v.attr("inputmode","numeric")
+                                        v.attr("min","0"); v.attr("max","32767")
+                                        v.attr("step","1"); v.attr("value","0")
+                                        v.attr("data-live","")
+                                    }
+                                }
+                            }
+                        }
+                        v.p { v => v.id("trimResult"); v.attr("role","status") }
                     }
                 }
                 v.div { v =>

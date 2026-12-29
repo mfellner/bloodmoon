@@ -4,7 +4,8 @@ namespace bloodmoon
 // Validate the row count before expanding any sequence into individual frames.
 priv fn listed_inputs(text:str, inputs:[str]) needs { std.sys.Fs } fails { Problem } {
     let rows=std.json.decode<Vec<Vec<str>>>(text) ?? { fail .Mismatch }
-    if rows.len()!=5 || rows[0].is_empty() || rows[0][0]!="Blood Moon 3" { fail .Mismatch }
+    if rows.is_empty() || rows[0].is_empty() { fail .Mismatch }
+    if !(rows.len()==5 && rows[0][0]=="Blood Moon 3") && !(rows.len()==6 && rows[0][0]=="Blood Moon 4") { fail .Mismatch }
     let remaining=rows[1].len()
     if remaining==0 || inputs.len()>remaining { fail .Mismatch }
     let seen=Set.new<str>()
@@ -22,7 +23,7 @@ priv fn listed_inputs(text:str, inputs:[str]) needs { std.sys.Fs } fails { Probl
 // native preview can round those values to f32 or pick a default reference.
 priv fn save_duration(r:Review,text:str,seconds:f64,path:str) needs {FilePublication,std.sys.Fs,std.sys.Stdio} fails {Problem} {
     let list=std.json.decode<Vec<Vec<str>>>(text) ?? { fail .Mismatch }
-    if list.len()!=5 || list[0].len()<5 || list[2].len()!=r.rows.len() { fail .Mismatch }
+    if (list.len()!=5 && list.len()!=6) || list[0].len()<5 || list[2].len()!=r.rows.len() { fail .Mismatch }
     let reference=std.num.parse_u64(list[0][4]) ?? { fail .Mismatch }
     let rows:Vec<DurationRow>=[]
     for row in r.rows {
@@ -44,7 +45,7 @@ priv fn save_duration(r:Review,text:str,seconds:f64,path:str) needs {FilePublica
     }
     list[0][4]="${cut.reference}"
     let next=std.json.encode(list)
-    if relink(next,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
+    if relink(next,exposure_keys(r)?,session_digests(r)?,true).is_none() { fail .Mismatch }
     publish_new(path,std.bytes.of_str(next),384)?
     print_line("${included_count(r)-cut.removed} lights · ${cut.removed} excluded by exposure time · saved new session")?
 }
@@ -89,6 +90,7 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
     let lights=included_count(s.review)
     if !stack {
         print_line("Verified $n exposures · $lights lights · ${stack_mode(s.mode)}")?
+        if s.review.trim_section { print_line("TRIMSEC · extra pixels left, top, right, bottom · ${s.review.margins}")? }
         return
     }
     s.review.confirm=true
@@ -112,7 +114,7 @@ priv fn cli_session(a:[str]) needs { FilePublication, std.sys.Fs, std.sys.Stdio 
 
 priv fn save_session_master(output:str, f:Frame, text:str, r:Review, cp:Checkpoint) needs { FilePublication, std.sys.Fs } fails { Problem } {
     // A changed source, including a rejected frame, invalidates the selection.
-    if relink(text,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
+    if relink(text,exposure_keys(r)?,session_digests(r)?,true).is_none() { fail .Mismatch }
     if cp.path.is_empty() { save(output,f,false)? }
     else { checkpoint_master(cp,output,f)? }
 }

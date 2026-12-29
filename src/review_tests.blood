@@ -1842,3 +1842,76 @@ test "Save master keeps the integrated FITS bytes and export records its own his
         assert std.sys.Fs.read("/export.fits")?!=expected
     }
 }
+
+test "trimmed detector sessions preserve the original grid through native and streamed stacks" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        let paths:Vec<str>=["/one.fit","/two.fit","/bias.fit","/flat.fit"]
+        for k in 0..paths.len() {
+            let frame=blank(9,7,1)
+            frame.cards=[sky_card("TRIMSEC","'[2:9,2:7]'"),sky_card("CCDSUM","'1 1'")]
+            for i in 0..frame.data.len() {
+                frame.data[i]=match k {
+                    2=>32.0
+                    3=>if i%9<2 { 10.0 } else { 42.0 }
+                    _=>(i+2*k).to_f32()
+                }
+            }
+            save(paths[k],frame,false)?
+        }
+        let p=Session {align:"off",method:"mean",flags:["on","on","onB","onF"],reference:1,selected:1,margins:"1,2,0,1"}
+        add_exposures(mut s.review,paths)?
+        p.keys=exposure_keys(s.review)?
+        p.digests=session_digests(s.review)?
+        let text=session_text(p)
+        let reversed=review_fixture()
+        add_exposures(mut reversed.review,["/flat.fit","/bias.fit","/two.fit","/one.fit"])?
+        resume_session(mut reversed,text)?
+        assert reversed.review.rows[0].path==paths[0] && reversed.review.reference==1
+        let stored=selection_text(reversed)?
+        let .Some(checked)=relink(stored,p.keys,p.digests,true) else { assert false; return }
+        assert checked.margins==p.margins
+        reversed.review.confirm=true
+        integrate_selection(mut reversed)?
+        assert reversed.job.active
+        while !advance(mut reversed.job,reversed.review)? {}
+        let f=collect_result(mut reversed.job)?
+        assert f.w==7 && f.h==3 && f.data.len()==21
+        for i in 0..21 { assert f.data[i]==(29+(i/7)*9+i%7).to_f32()-31.0 }
+        let pins=open_stack_session(mut s,text)?
+        s.review.confirm=true
+        integrate_selection(mut s)?
+        s.job.session.tiles=move pins
+        stream_master(mut s.job,"/stack.fit",false,s.review,text)?
+        let master=load("/stack.fit")?
+        assert master.data==f.data && master.cards==f.cards
+        assert wcs_card(master,"BMGRID").is_some()
+        let cp="/border.bmresume"
+        let first=DiskStack {trim:DetectorTrim {margins:p.margins.clone()},plan:MasterTiles {roles:"LLBF"},cp:Checkpoint {path:cp.clone()}}
+        while first.offset==0 { assert !disk_step(mut first,paths,"mean",5)? }
+        assert first.offset==5
+        let changed=DiskStack {trim:DetectorTrim {margins:"0,2,1,1"},plan:MasterTiles {roles:"LLBF"},cp:Checkpoint {path:cp.clone()}}
+        let mismatch=try {
+            while !disk_step(mut changed,paths,"mean",5)? {}
+        }
+        assert mismatch is .Err(.Mismatch) && changed.cp.restored==0
+        let retry=DiskStack {trim:DetectorTrim {margins:p.margins.clone()},plan:MasterTiles {roles:"LLBF"},cp:Checkpoint {path:cp}}
+        while !disk_step(mut retry,paths,"mean",5)? {}
+        assert retry.cp.restored==5 && retry.output.data==f.data
+        let raw=DiskStack {plan:MasterTiles {roles:"LLBF"}}
+        let invalid=try {
+            while !disk_step(mut raw,paths,"mean",5)? {}
+        }
+        assert invalid is .Err(.BadFlat) && raw.offset==0
+        edit_selection(mut reversed.review,.TrimSection)
+        assert !reversed.review.trim_section
+        edit_selection(mut reversed.review,.TrimSection)
+        assert reversed.review.trim_section && reversed.review.margins==p.margins
+        add_exposures(mut reversed.review,["/stack.fit"])?
+        assert reversed.review.trim_section && reversed.review.margins==p.margins
+        edit_selection(mut reversed.review,.Remove)
+        assert reversed.review.trim_section && reversed.review.margins==p.margins
+        edit_selection(mut reversed.review,.Clear)
+        assert !reversed.review.trim_section && reversed.review.margins.is_empty()
+    }
+}

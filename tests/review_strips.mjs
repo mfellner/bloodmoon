@@ -44,6 +44,8 @@ const lines=preview.message.split('\n')
 assert.deepEqual(lines.slice(0,4),before.slice(0,4))
 const shape=[Math.ceil(w/2),Math.ceil(h/2)]
 assert.deepEqual(JSON.parse(lines[5]),shape)
+assert.deepEqual(JSON.parse(lines[6]),[5,6,2499,413])
+assert.equal(checked[6],lines[6])
 assert.equal(preview.bytes.byteLength,shape[0]*shape[1]*4)
 await assert.rejects(scan(17,'view\nauto\nverify='+'a'.repeat(64),limit),/changed after review/i)
 const read=await scan(17,'view\nauto\nverify='+before[3],limit)

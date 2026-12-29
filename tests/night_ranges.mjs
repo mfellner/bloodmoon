@@ -12,36 +12,40 @@ assert.ok(align==='off'||align===(which==='holomon'?'similarity':'shift'))
 const registered=align!=='off'
 const rgb=which==='whirlpool'
 if(rgb)assert.ok(registered)
-assert.ok(['holomon','ls-her','whirlpool'].includes(which))
+assert.ok(['holomon','ls-her','whirlpool','detector'].includes(which))
 const her=which==='ls-her'
-const manifest=JSON.parse(await readFile('tracking/'+which+'.json','utf8'))
+const detector=which==='detector'?JSON.parse(await readFile(reportPath,'utf8')):null
+if(detector)assert.ok(!registered)
+const manifest=detector?detector.rows:JSON.parse(await readFile('tracking/'+which+'.json','utf8'))
 const rows=her ? manifest.filter(r=>r.split!=='control').map(r=>[r.id+'.fits.fz',r.sha256,r.role]) : manifest
 const files=[], roles=[]
-for(const [file,sha,role,,,duration] of rows){
+for(const [file,sha,role,include,,duration] of rows){
   const filename=path.join(root,file)
   const hash=createHash('sha256')
   for await (const chunk of createReadStream(filename)) hash.update(chunk)
   assert.equal(hash.digest('hex'),sha)
+  if(detector&&!include)continue
   if(role==='Light Frame' && duration!==60) continue
   if(registered && file==='hatp16b-275.fit') continue
   roles.push(role[0])
   files.push(await openAsBlob(filename))
 }
-assert.equal(files.length,her?52:rgb?43:registered?367:368)
+assert.equal(files.length,detector?(detector.field?62:5):her?52:rgb?43:registered?367:368)
 if(registered){
   const first=her?1:roles.indexOf('L')
   assert.equal(roles[first],'L')
   files.unshift(files.splice(first,1)[0])
   roles.unshift(roles.splice(first,1)[0])
 }
-const pixels=her?2400*2400:rgb?3056*2048*3:1688*1288
+const pixels=detector?detector.shape[0]*detector.shape[1]:her?2400*2400:rgb?3056*2048*3:1688*1288
 const compiled=await WebAssembly.compile(await readFile(modulePath))
 // Equivalent to inspecting one file at a time in the editor. Measure
 // integration separately, including the second pass before reduction.
 const keys=[]
 for (const file of files) {
-  const inspected=await execute(compiled,{files:[file],symbol:'bm_run',argument:'source-key',
-    a:0,b:0,header:8192,capacity:0})
+  const inspected=await execute(compiled,detector?
+    {files:[file],symbol:'bm_ranges',argument:'source-key',a:18,b:0,header:8192,capacity:1048576,ranges:16777216}:
+    {files:[file],symbol:'bm_run',argument:'source-key',a:0,b:0,header:8192,capacity:0})
   assert.match(inspected.message,/^[0-9a-f]{64}$/)
   keys.push(inspected.message)
 }
@@ -62,7 +66,8 @@ if(rgb){
   }
   console.log('Original M51 flat and bias refused. Retrying all 41 lights.')
 }
-const argument='mean,'+align+','+roles.join('')+(her?',median:median:median:night':'')+'\nverify='+keys.join('')
+const argument='mean,'+align+','+roles.join('')+(her||detector?',median:median:median:night':'')+
+  (detector?'\ntrimsec=24,0,0,0':'')+'\nverify='+keys.join('')
 const start=performance.now()
 let memory,total=0,peakBatch=0,batches=0,largest=0,reads=0,limit=0
 // Observe the actual memory at the Wasm boundary without changing the engine.
@@ -91,7 +96,7 @@ const log=[]
 let result
 try {
   result=await execute(compiled,{files,symbol:'bm_ranges',argument,ranges:16777216,
-    a:4,b:93,header:8192,capacity:4*pixels+8*1024*1024},note=>{
+    a:detector?14:4,b:93,header:8192,capacity:detector?1048576:4*pixels+8*1024*1024,stream:detector?268435456:0},note=>{
       log.push(note)
       if(performance.now()-limit>5000){ console.log(note,memory.buffer.byteLength);limit=performance.now() }
     })
@@ -101,15 +106,34 @@ try {
   Blob.prototype.arrayBuffer=arrayBuffer
 }
 const elapsed=(performance.now()-start)/1000
-const hash=createHash('sha256').update(new Uint8Array(result.bytes)).digest('hex')
+const rssKiB=process.resourceUsage().maxRSS
+let hash
+if(detector) {
+  assert.ok(result.bytes instanceof Blob)
+  const ref=await openAsBlob(expected)
+  assert.equal(result.bytes.size,ref.size)
+  const digest=createHash('sha256')
+  for(let at=0;at<ref.size;at+=1048576) {
+    const next=at+1048576
+    const part=Buffer.from(await result.bytes.slice(at,next).arrayBuffer())
+    assert.ok(part.equals(Buffer.from(await ref.slice(at,next).arrayBuffer())),'FITS mismatch at block '+at)
+    digest.update(part)
+  }
+  hash=digest.digest('hex')
+  assert.equal(hash,detector.sha256)
+} else {
+  hash=createHash('sha256').update(new Uint8Array(result.bytes)).digest('hex')
+}
 console.log({which,align,checked:rows.length,selected:files.length,elapsed,linear:memory.buffer.byteLength,
-  rssKiB:process.resourceUsage().maxRSS,total,reads,batches,largest,peakBatch,sha256:hash})
+  rssKiB,total,reads,batches,largest,peakBatch,sha256:hash})
 assert.ok(log.some(s=>s.includes('Checking originals')))
 assert.ok(log.some(s=>s.includes('Stacking')))
 if(!her&&!rgb)assert.ok(log.some(s=>s.includes('Measuring flats')))
-const ref=await readFile(expected)
-assert.equal(hash,createHash('sha256').update(ref).digest('hex'))
-assert.ok(Buffer.from(result.bytes).equals(ref))
+if(!detector){
+  const ref=await readFile(expected)
+  assert.equal(hash,createHash('sha256').update(ref).digest('hex'))
+  assert.ok(Buffer.from(result.bytes).equals(ref))
+}
 assert.ok(memory.buffer.byteLength<(rgb?512:256)*1024*1024)
 if(registered) {
   assert.ok(log.some(s=>s.includes('Registering')))

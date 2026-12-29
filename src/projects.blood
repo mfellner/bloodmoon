@@ -18,6 +18,7 @@ priv fn verified_text(s:Studio, digests:Vec<str>) -> str needs { std.sys.Fs } fa
     let align = match s.align { .Off => "off", .Shift => "shift", .Subpixel => "subpixel", .Correlation => "correlation", .Similarity => "similarity", .Field => "field", .StarField => "star-field", .JointField => "joint-field", .Track(_,_) | .Follow(_,_,_,_) | .Timed(_,_,_) => "${track_name(s.review.timed)}:${track_settings(s.review.motion,s.review.anchor)}" }
     let p = Session { digests:digests.clone(),keys:exposure_keys(s.review)?,selected:s.review.current,reference:s.review.reference,
         align,masters:s.review.masters.clone(),method:stack_mode(s.mode) }
+    if s.review.trim_section { p.margins=s.review.margins.clone() }
     for row in s.review.rows { p.flags.push(saved_flag(row.included,row.role,row.band)) }
     if p.reference<p.flags.len() && (!s.review.rows[p.reference].included || s.review.rows[p.reference].role!="L") {
         p.reference=p.flags.len()
@@ -35,12 +36,12 @@ priv fn verified_text(s:Studio, digests:Vec<str>) -> str needs { std.sys.Fs } fa
         p.view.stretch=t.stretch.to_f64()
     }
     let text = session_text(p)
-    if relink(text,p.keys,digests).is_none() { fail .Mismatch }
+    if relink(text,p.keys,digests,true).is_none() { fail .Mismatch }
     text
 }
 
 priv fn resume_session(mut s: Studio, text: str) needs { std.sys.Fs } fails { Problem } {
-    let p = relink(text,exposure_keys(s.review)?,session_digests(s.review)?) ?? { fail .Mismatch }
+    let p = relink(text,exposure_keys(s.review)?,session_digests(s.review)?,true) ?? { fail .Mismatch }
     apply_selection(mut s,p)?
 }
 
@@ -71,6 +72,8 @@ priv fn apply_selection(mut s:Studio,p:Session) fails { Problem } {
     s.review.current = p.selected
     s.review.reference = p.reference
     s.review.masters = p.masters.clone()
+    s.review.margins=p.margins.clone()
+    s.review.trim_section=!p.margins.is_empty()
     s.mode = match p.method { "mean" => 0,"median" => 1,"trim" => 2,"sigma" => 3,"weighted" => 5,"rejection" => 6,"drizzle" => 7,"sho" => 8,"hoo" => 9,"rgb" => 10,_ => 4 }
     if track_header(p.align) {
         s.review.timed=p.align.starts_with("track-utc:")
@@ -81,7 +84,7 @@ priv fn apply_selection(mut s:Studio,p:Session) fails { Problem } {
         s.align = .Track(0.0,0.0)
     } else { s.align = match p.align { "off" => .Off,"shift" => .Shift,"subpixel" => .Subpixel,"correlation" => .Correlation,"field" => .Field,"star-field" => .StarField,"joint-field" => .JointField,_ => .Similarity } }
     update_review(mut s.review,true)
-    s.review.notice = "Session restored"
+    s.review.notice = if s.review.trim_section { "Session restored · TRIMSEC applies before stacking" } else { "Session restored" }
 }
 
 priv fn session_dialog(mut s: Studio, op: u64) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {

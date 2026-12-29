@@ -117,7 +117,8 @@ priv fn replace_master(target:Sidecar,temp:str,stamp:std.sys.Stat,paths:[str]) n
 // while reading tiles to the very same per-file digests. A second full
 // session check at publication also includes the excluded rows.
 priv fn pin_session_tiles(mut j:StackJob,r:Review,text:str) needs {FilePublication,std.sys.Fs} fails {Problem} {
-    let saved=read_session(text,exposure_keys(r)?) ?? { fail .Mismatch }
+    let saved=read_session(text,exposure_keys(r)?,true) ?? { fail .Mismatch }
+    if saved.margins!=j.disk.trim.margins { fail .Mismatch }
     if saved.digests.len()!=r.rows.len() || j.order.len()!=j.paths.len() { fail .Mismatch }
     while j.stamps.len()<j.paths.len() { let _=advance(mut j,r)? }
     if j.disk.layouts.len()!=j.paths.len() { fail .Mismatch }
@@ -164,7 +165,7 @@ priv fn stream_master(mut j:StackJob,path:str,replace:bool,r:Review,text:str) ne
         if closed is .Err(_) || file!=st { fail .Write }
         // A changed original invalidates a saved selection even if excluded.
         if !text.is_empty() {
-            if relink(text,exposure_keys(r)?,session_digests(r)?).is_none() { fail .Mismatch }
+            if relink(text,exposure_keys(r)?,session_digests(r)?,true).is_none() { fail .Mismatch }
         }
         check_direct_bytes(j.paths,before)?
         verify_stage(temp,st,digest)?

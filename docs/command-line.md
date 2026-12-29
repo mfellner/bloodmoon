@@ -177,6 +177,8 @@ bloodmoon session stack Night.bmoon result.fit --checkpoint=night.bmresume incom
 bloodmoon session stack Night.bmoon fresh.fit incoming/*.fit
 ```
 
+A session saved with **Trim each frame to TRIMSEC** enabled uses format 4. `session verify` checks every file and prints the four extra margins in left, top, right, bottom order. `session stack` reads the original FITS files directly, applies the common section and extra margins, then calibrates on that grid. Supply the original files including any unchecked rows. Use **No alignment** and an unweighted tiled method. A changed crop needs a fresh checkpoint, even if both output images have the same size. Older builds reject a version 4 session. For an explicit batch crop, see `trimsec` above.
+
 ### Keep one exposure length
 
 To keep checked lights of exactly 60 seconds, write a new session and verify it before integrating. Include all the original files again, even exposures you excluded earlier.
@@ -191,11 +193,11 @@ Each included light needs a readable positive FITS exposure time in seconds. A m
 
 Apply the same detector crop and orientation to each role. To [reuse a saved median dark](../tracking/detector-window.md#reuse-a-saved-dark), leave alignment off and use shared masters with an explicit D role. A [mismatched window](../tracking/detector-window.md) stops calibration before the checkpoint is created. Keep outputs outside the input glob. To restart after interruption, repeat the second command with the same list, paths and checkpoint. If the previous result exists, choose another output. The checkpoint option works for eligible tiled FITS jobs only. Omit it for SER, camera RAW and in-memory methods. See [Stack and resume](#stack-and-resume) for checkpoint storage.
 
-`verify` matches the complete version 3 list, including each file’s content digest. An excluded frame may be unreadable as an image. Verification does not certify metadata, alignment or calibration. `stack` applies the saved inclusion flags, roles, filters, master methods, grouping, registration and integration order. Night still requires matching metadata. A display stretch, zoom and pan never enter the linear FITS. Existing outputs are protected even if you supply `--force`. Avoid editing inputs or writing to the destination while processing.
+`verify` matches the complete version 3 or 4 list, including each file’s content digest. An excluded frame may be unreadable as an image. Verification does not certify metadata, alignment or calibration. `stack` applies the saved inclusion flags, roles, filters, master methods, grouping, registration and integration order. Night still requires matching metadata. A display stretch, zoom and pan never enter the linear FITS. Existing outputs are protected even if you supply `--force`. Avoid editing inputs or writing to the destination while processing.
 
 For a [tiled FITS session](../tracking/stream-output.md#saved-session-verification-cost-protocol), the CLI also checks the blocks it reads against the saved inputs. Allow time to verify the whole set, including excluded files, before the new master appears. If a changed-file warning interrupts the run, finish any pending copies and check the originals before retrying.
 
-If verification fails, reopen the originals in the editor. Older lists require manual inspection and a new save. Missing, extra, duplicate or changed files fail before reduction. When a browser exposes only whole seconds, version 3 accepts a unique match within that second with the same filename, byte count, sequence index and full digest. A changed timestamp in a different second needs a new session. Keep checkpoints and lists local. They can identify your files.
+If verification fails, reopen the originals in the editor. Older lists require manual inspection and a new save. Missing, extra, duplicate or changed files fail before reduction. When a browser exposes only whole seconds, versions 3 and 4 accept a unique match within that second with the same filename, byte count, sequence index and full digest. A changed timestamp in a different second needs a new session. Keep checkpoints and lists local. They can identify your files.
 
 ## Stack and resume
 

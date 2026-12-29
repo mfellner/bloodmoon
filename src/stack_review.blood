@@ -18,6 +18,8 @@ priv struct Exposure {
 priv enum RetryTarget { Stack, RawReport, CorrectedReport }
 
 priv struct Review {
+    margins:str=""
+    trim_section:bool=false
     suspect:Option<u64> = .None
     retry:RetryTarget=.Stack
     undo_match: MatchUndo = MatchUndo {}
@@ -102,6 +104,7 @@ priv fn add_exposures(mut r: Review, paths: [str]) needs { std.sys.Fs } fails { 
     r.current = r.rows.len()
     for row in additions { r.rows.push(row.clone()) }
     update_review(mut r,true)
+    if r.trim_section { r.notice="Added files · Check TRIMSEC in Setup." }
 }
 
 priv fn update_review(mut r: Review, refresh_preview: bool) {
@@ -110,6 +113,8 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
     r.scanning = false
     r.confirm = false
     if r.rows.is_empty() {
+        r.margins=""
+        r.trim_section=false
         r.current = 0
         r.reference = 0
         r.locked = .None
@@ -136,7 +141,7 @@ priv fn update_review(mut r: Review, refresh_preview: bool) {
 
 @derive(Copy)
 priv enum ReviewAction {
-    RateUnit(bool), Previous, Next, Toggle, Fit, Inspect, Pan(f32,f32), Detail(f32,f32), LockStretch, ChooseMethod, ChooseAlignment, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
+    TrimSection, RateUnit(bool), Previous, Next, Toggle, Fit, Inspect, Pan(f32,f32), Detail(f32,f32), LockStretch, ChooseMethod, ChooseAlignment, Band(u64), Target(f32,f32), Pane(u64), Select(u64), Include(u64), All(bool), Remove, Reference, Stretch, Vectors, Clear,
     Align(Alignment), Master(u64,u64), Grouping(u64), Method(u64), Role(u64), Scan, Duration, Match, UndoMatch, Nights, Best, Cancel, Metric, Filter, UndoFilter
 }
 
@@ -374,6 +379,7 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
             r.rows[r.current].included = true
             r.reference = r.current
         }
+        .TrimSection => { if !r.margins.is_empty() { r.trim_section=!r.trim_section } }
         .Clear => r.rows.clear()
         .Vectors => { r.vectors = !r.vectors; r.detail=false; reload = true }
         .Stretch => { r.stretch = !r.stretch
@@ -460,7 +466,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
     }
     s.review.confirm = false
     let align = reviewed_alignment(s)?
-    let first = if moving(align) { 0u64 } else { s.review.reference }
+    let first = if moving(align) || s.review.trim_section { 0u64 } else { s.review.reference }
     let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
     if field_alignment(align) && job.mode=="drizzle" {
         s.review.notice=if align is .JointField { "Joint stars can’t use Drizzle. Choose Mean or another method." }
@@ -478,6 +484,13 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         job.paths.push(row.path.clone())
         job.roles.push(row.role)
         if !fits_source(row.path) { job.tiled = false }
+    }
+    if s.review.trim_section {
+        if !job.tiled || !(align is .Off) || job.mode=="weighted" || !valid_margins(s.review.margins) {
+            s.review.notice="Use No alignment and an unweighted FITS method or turn off TRIMSEC."
+            return
+        }
+        job.disk.trim.margins=s.review.margins.clone()
     }
     if palette(job.mode) {
         if job.order.len() != n { s.review.notice = "Use calibrated mono lights only."; return }

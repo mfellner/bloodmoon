@@ -232,13 +232,20 @@ priv fn oriented_sensor(mut out: Frame, f: Frame, op: str, left: u64, top: u64, 
     }
 }
 
-pub fn geometry(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame fails { Problem } {
+// Detector and sky metadata can be prepared from the header alone.
+priv fn geometry_header(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame fails { Problem } {
     if w == 0 || h == 0 || w > f.w || h > f.h || left > f.w-w || top > f.h-h { fail .Size }
     let turn = op == "rotate" || op == "rotate=270"
-    let out = blank(if turn { h } else { w }, if turn { w } else { h }, f.planes)
+    let out = Frame {w:if turn { h } else { w },h:if turn { w } else { h },planes:f.planes,data:[]}
     oriented_sensor(mut out,f,op,left,top,w,h)?
     carry_grid(mut out,f,op,left,top,w,h)
     for card in mapped_sky(f,op,left,top,w,h) { out.cards.push(card.clone()) }
+    out
+}
+
+pub fn geometry(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame fails { Problem } {
+    let out=geometry_header(f,op,left,top,w,h)?
+    out.data=Vec.filled<f32>(w*h*f.planes,0.0)
     for c in 0..f.planes {
         for y in 0..h {
             for x in 0..w {

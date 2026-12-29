@@ -2,6 +2,7 @@ namespace astro_editor
 
 priv fn Editor.manifest(s: Editor) -> Session {
     let p = Session { masters:s.masters.clone(),align:s.align.clone(),method:s.method.clone(),selected:s.position(s.selected),reference:s.position(s.pin) }
+    if s.trim_section { p.margins=std.text.join(s.margins,",") }
     p.view=s.review_settings
     p.view.zoom=s.viewport.zoom
     p.view.actual=s.viewport.actual
@@ -29,11 +30,15 @@ pub fn Editor.session_action(mut s: Editor, id: str) {
     if id == "restoreList" { s.cmd(["click","manifest"]); return }
     if s.align == "track" && !valid_motion(track_settings(s.motion,s.anchor)) { s.status("Check motion before saving.",true); return }
     let saved=s.manifest()
+    if s.trim_section && !valid_margins(saved.margins) {
+        s.status("Check the four TRIMSEC margins before saving.",true)
+        return
+    }
     let text=session_text(saved)
     for digest in saved.digests {
         if digest.is_empty() { s.status("Wait for previews to finish. Retry or remove unreadable frames before saving.",true); return }
     }
-    if relink(text,saved.keys,saved.digests).is_none() {
+    if relink(text,saved.keys,saved.digests,true).is_none() {
         s.status("Check the selected frame, reference and file identities before saving.",true)
         return
     }
@@ -45,7 +50,7 @@ pub fn Editor.session_action(mut s: Editor, id: str) {
 pub fn Editor.restore_list(mut s: Editor, text: str) {
     if !s.reviewing || s.busy { return }
     let current=s.manifest()
-    let .Some(p) = relink(text,current.keys,current.digests) else {
+    let .Some(p) = relink(text,current.keys,current.digests,true) else {
         s.status("Session mismatch. Add the same unmodified files first.",true)
         return
     }
@@ -62,6 +67,7 @@ pub fn Editor.restore_list(mut s: Editor, text: str) {
     }
     s.undo_match = MatchUndo {}
     s.frames = move frames
+    s.detector_controls(p.margins)
     s.align = p.align.clone()
     s.masters = p.masters.clone()
     s.method = p.method.clone()

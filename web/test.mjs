@@ -137,6 +137,18 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     return execute(wasm,{files:files.map(parts),symbol:'bm_ranges',argument:settings+'\nverify='+wanted,
       ranges:16777216,a,b:93,header:8192,capacity:4*pixels+16384},v=>updates.push(v))
   }
+  async function cropped(file,width,height,indices) {
+    const digest=await key(file)
+    const result=await execute(wasm,{files:[parts(file),parts(file)],symbol:'bm_ranges',
+      argument:'mean,off\ntrimsec=1,0,1,0\nverify='+digest.repeat(2),
+      ranges:16777216,stream:268435456,a:14,b:93,header:8192,capacity:1048576})
+    assert.deepEqual(JSON.parse(result.message).slice(0,3),[width,height,1])
+    const full=Buffer.from((await run([file],4,'',24)).bytes)
+    const actual=Buffer.from(await result.bytes.arrayBuffer())
+    for(const [k,i] of indices.entries())assert.equal(actual.readUInt32BE(2880+4*k),full.readUInt32BE(2880+4*i))
+  }
+  await cropped(new Blob([fzPrimary,fzHeader({...fzMeta,TRIMSEC:"'[2:7,2:3]'"}),fzTable]),
+    4,2,[10,11,12,13,18,19,20,21])
   // Three dithered rows. Wrap from the last seed index to the first.
   // A partial descriptor or an unexpected GZIP tile must invalidate the stack.
   {
@@ -165,6 +177,8 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     const memoryResult=await run(pair,4,'',15)
     assert.deepEqual(Buffer.from(streamedResult.bytes),Buffer.from(memoryResult.bytes))
     assert.deepEqual(Buffer.from(memoryResult.bytes).subarray(2880),result.subarray(2880))
+    const section=Buffer.from(header.toString().replace('END',"TRIMSEC =           '[1:5,2:3]'".padEnd(80)+'END').slice(0,2880))
+    await cropped(new Blob([fzPrimary,section,t]),3,2,[6,7,8,11,12,13])
     t.writeUInt32BE(1,72)
     await assert.rejects(run([source()],4,'',15))
     await assert.rejects(streamed([file,source()],'mean,off',15))

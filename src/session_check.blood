@@ -90,7 +90,7 @@ priv fn session_digests(r:Review) -> Vec<str> needs { std.sys.Fs } fails { Probl
 priv fn begin_session(mut s:Studio, op:u64, path:str, text:str) needs { std.sys.Fs } fails { Problem } {
     if s.job.active || (op!=1 && op!=2) { fail .Arguments }
     if op==2 {
-        let parsed=read_session(text,exposure_keys(s.review)?) ?? { fail .Mismatch }
+        let parsed=read_session(text,exposure_keys(s.review)?,true) ?? { fail .Mismatch }
         if parsed.digests.is_empty() {
             apply_selection(mut s,parsed)?
             s.review.notice="Older session · check originals and save again for byte checks."
@@ -115,7 +115,7 @@ priv fn session_step(mut s:Studio) -> bool needs { FilePublication, std.sys.Fs }
         publish_sidecar(s,s.job.session.target,text)?
         s.review.notice="Session saved · keep the source files"
     } else {
-        let p=relink(s.job.session.text,exposure_keys(s.review)?,s.job.session.digests) ?? { fail .Mismatch }
+        let p=relink(s.job.session.text,exposure_keys(s.review)?,s.job.session.digests,true) ?? { fail .Mismatch }
         apply_selection(mut s,p)?
     }
     true

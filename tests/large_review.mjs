@@ -24,5 +24,6 @@ const shape=result.message.split('\n')[5]
 console.log({shape,n,bytes,largest,seconds:(performance.now()-start)/1000,wasm:mem.buffer.byteLength,peakRSS:process.resourceUsage().maxRSS*1024})
 assert.ok(largest<=16777216&&mem.buffer.byteLength<268435456)
 assert.deepEqual(JSON.parse(shape),[1920,1285])
+assert.deepEqual(JSON.parse(result.message.split('\n')[6]),[0,34,9576,6388])
 assert.equal(result.bytes.byteLength,1920*1285*4)
 console.log('preview SHA',createHash('sha256').update(Buffer.from(result.bytes)).digest('hex'))

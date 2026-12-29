@@ -11,6 +11,7 @@ priv struct Selection {
     size: u64 = 0
     ranges: bool = false
     overview: bool = false
+    trimmed: str = ""
 }
 
 priv fn shape(f: File) -> str {
@@ -50,6 +51,39 @@ pub fn Editor.motion_interval(s:Editor,at:u64) -> Option<f64> {
         }
     }
     motion_step(s.timed,k,s.frames[first].obs,s.frames[at].obs)
+}
+
+pub fn Editor.detector_controls(mut s:Editor,borders:str) {
+    s.trim_section=!borders.is_empty()
+    s.margins=if s.trim_section { borders.split(",") } else { ["0","0","0","0"] }
+    s.flag("trimSection","checked",s.trim_section)
+    for i in 0..4 { s.value("margin-$i",s.margins[i]) }
+}
+
+priv fn Editor.prepare_section(s:Editor,mut run:Selection) {
+    if !run.overview || run.files.is_empty() {
+        run.message="Turn off TRIMSEC or include large mono FITS files."
+        return
+    }
+    let box=run.files[0].section
+    for f in run.files {
+        if f.section.len()!=4 || f.section!=box {
+            run.problem_id=f.id.clone()
+            run.message="${f.name} needs a matching TRIMSEC. Check the header or turn off trimming."
+            return
+        }
+    }
+    if !valid_margins(std.text.join(s.margins,",")) {
+        run.message="Enter four whole pixel margins from 0 to 32767."
+        return
+    }
+    let x=(std.num.parse_u64(s.margins[0]) ?? 0)+(std.num.parse_u64(s.margins[2]) ?? 0)
+    let y=(std.num.parse_u64(s.margins[1]) ?? 0)+(std.num.parse_u64(s.margins[3]) ?? 0)
+    if x>=box[2] || y>=box[3] {
+        run.message="Reduce the margins to leave part of the TRIMSEC image."
+        return
+    }
+    run.trimmed="${box[2]-x} × ${box[3]-y}"
 }
 
 // One ordered selection drives the recap, eligibility and engine input.
@@ -94,6 +128,10 @@ priv fn Editor.selection(s: Editor) -> Selection {
     if run.overview && (s.align!="off" || s.method=="weighted") {
         run.message="Large mono FITS need No alignment and an unweighted method. Use Mac for registration."
         return run
+    }
+    if s.trim_section {
+        s.prepare_section(mut run)
+        if !run.message.is_empty() { return run }
     }
     if run.files.len() >= 2 && run.lights < 2 { run.message = "Include at least two light frames."; return run }
     if run.lights == 2 && s.align=="joint-field" { run.message="Include at least 3 lights for Joint stars."; return run }
@@ -258,6 +296,10 @@ pub fn Editor.recap(mut s: Editor) {
     }
     let mp = if run.pixels < 100000 { "<0.1" } else { std.text.fmt_f64_fixed(run.pixels.to_f64()/1000000.0,1) }
     let suffix = if total > 0.0 { " · ${duration_label(total)}" } else { "" }
+    s.flag("detectorTrim","hidden",!run.overview && !s.trim_section)
+    s.flag("margins","hidden",!s.trim_section)
+    s.text("trimResult",if run.trimmed.is_empty() { "" } else { "Output · ${run.trimmed} pixels" })
+    if !run.trimmed.is_empty() { suffix.push(" · Trim ${run.trimmed}") }
     s.text("stackCount",if amount == 0 { "Add at least two matching exposures." } else { "$n of $amount included$suffix · $mp MP" })
     s.flag("stackSummary","hidden",amount == 0)
     let alignment = if s.align=="track" && s.timed { "Target · UTC" } else { alignment_title(s.align) }
@@ -475,6 +517,7 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
         s.frames[i].digest = field(header.lines(),3)
         s.frames[i].bayer = field(header.lines(),4)=="bayer"
         s.frames[i].overview = field(header.lines(),4)=="mono"
+        s.frames[i].section=std.json.decode<Vec<u64>>(field(header.lines(),6)) ?? []
         s.frames[i].obs = std.json.decode<Vec<str>>(field(header.lines(),1)) ?? []
         let role = field(header.lines(),2)
         if !s.frames[i].assigned && (role == "L" || role == "B" || role == "D" || role == "F") {
@@ -553,6 +596,10 @@ pub fn Editor.integrate(mut s: Editor) {
         for f in run.files { settings.push(f.role) }
         if s.masters != ["median","median","median"] { settings.push(",${std.text.join(s.masters,":")}") }
     }
+    if s.trim_section {
+        settings.push("\ntrimsec=${std.text.join(s.margins,",")}")
+        s.summary_text.push(" · Trim ${run.trimmed}")
+    }
     let action=if run.overview { 14u64 } else { 4 }
     s.job("stack","Stacking $count frames…",move run.files,action,"",settings,12000000,93,run.ranges)
 }
@@ -580,6 +627,23 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     let at = s.position(s.selected)
     let n = s.frames.len()
     if s.replace_stack { return true }
+    if (kind=="input" || kind=="change") && key=="margin" && s.trim_section {
+        let i=std.num.parse_u64(field(parts,1)) ?? 4
+        if i<4 {
+            s.margins[i]=e[2].clone()
+            s.recap()
+            if kind=="change" && s.task.is_empty() { s.status("Trim changed") }
+        }
+        return true
+    }
+    if kind=="change" && id=="trimSection" {
+        s.trim_section=e[2]=="true"
+        s.recap()
+        if s.task.is_empty() {
+            s.status(if s.trim_section { "Trim enabled" } else { "Full detector" })
+        }
+        return true
+    }
     let action = id.clone()
     if kind=="click" && id=="integrate" && s.retry_report {
         action=if s.corrected_report { "calibratedReport" } else { "alignmentReport" }
@@ -806,6 +870,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         } else { s.review_settings.locked=false }
         s.preview_frame()
     } else if action == "clear" {
+        s.detector_controls("")
         s.undo_match = MatchUndo {}
         while !s.frames.is_empty() {
             let f = s.frames.pop() ?? { break }
@@ -821,6 +886,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     } else if key == "discard" && row < n {
         s.undo_match = MatchUndo {}
         let f = s.frames.remove(row) ?? { return true }
+        if s.frames.is_empty() { s.detector_controls("") }
         s.cmd(["release",f.id.clone()])
         if f.id == s.pin { s.pin = "" }
         s.undo_exclude = ""

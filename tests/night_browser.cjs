@@ -9,12 +9,15 @@ const path=require('node:path')
 const {execFileSync}=require('node:child_process')
 const withSite=require('./site.cjs')
 const [which,root,binary,expected,engine='chrome',kind='desktop',align='off',reportPath]=process.argv.slice(2)
-assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland'].includes(which))
+assert.ok(['ls-her','holomon','whirlpool','weighted','sutherland','detector'].includes(which))
 const weighted=which==='weighted',method=weighted?'weighted':'mean'
 const rgb=which==='whirlpool',hol=which==='holomon'
 const registered=align===(hol?'similarity':'shift')
 assert.ok(registered||(!rgb&&align==='off'))
-const south=which==='sutherland'?require(path.resolve(reportPath)):null
+const large=which==='detector'
+const south=which==='sutherland'||large?require(path.resolve(reportPath)):null
+const fullNight=large&&south.field
+const stageLimit=fullNight?1500000:60000
 const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/41 of 43/:/52 of 52/
 const her=which==='ls-her'
 function aroundMidnight(){
@@ -50,7 +53,7 @@ async function trial(base,page,dir){
   const press=el=>mobile ? el.tap() : el.click()
   const click=name=>press(id(name))
   const ready=async()=>{
-    await id('cancel').waitFor({state:'hidden',timeout:240000})
+    await id('cancel').waitFor({state:'hidden',timeout:fullNight?1500000:240000})
     await id('preview').waitFor()
   }
   const download=async key=>{
@@ -76,7 +79,7 @@ async function trial(base,page,dir){
   await page.goto(base+'/app/')
   await add(files)
   assert.doesNotMatch(await id('stackError').textContent(),/No alignment/)
-  const reference=south?7:weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
+  const reference=large?rows.findIndex(r=>r[2]==='L'&&r[3]):south?7:weighted?17:her?1:rgb?0:rows.findIndex(r=>r[2]==='Light Frame'&&r[5]===60)
   assert.ok(reference>=0)
   const selected=reference+1
   await press(row('pin').nth(reference))
@@ -204,7 +207,7 @@ async function trial(base,page,dir){
   if(south) {
     assert.ok(await id('integrate').isDisabled())
     await click('workspace-1')
-    assert.match(await id('groupLabel').textContent(),/5 reads/)
+    if(!large)assert.match(await id('groupLabel').textContent(),/5 reads/)
     const flags=async()=>row('include').evaluateAll(nodes=>nodes.map(el=>el.checked))
     await click('groupOnly')
     assert.deepEqual(await flags(),rows.map(row=>row[3]))
@@ -215,7 +218,39 @@ async function trial(base,page,dir){
     assert.deepEqual(await flags(),rows.map(row=>row[3]))
     await click('workspace-2')
     assert.equal(await id('groupByDate').inputValue(),'night')
-    console.log('Central detector roster, read count, match, undo and repeat passed')
+    console.log('Detector roster, match, undo and repeat passed')
+    if(large){
+      assert.ok(!await id('trimSection').isChecked())
+      const original=await id('frameName').textContent()
+      await click('integrate')
+      await ready()
+      assert.match(await id('stackError').textContent(),/flat/i)
+      assert.equal(await id('frameName').textContent(),original)
+      assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
+      await click('trimSection')
+      const left=id('margin-0')
+      await left.fill('32767')
+      await left.blur()
+      assert.ok(await id('integrate').isDisabled())
+      assert.match(await id('stackError').textContent(),/Reduce the margins/)
+      await left.fill('24')
+      await left.blur()
+      assert.match(await id('status').textContent(),/Trim changed/)
+      const inspect=async()=>{
+        assert.equal(await id('trimResult').textContent(),'Output · '+south.shape.join(' × ')+' pixels')
+        assert.deepEqual(await flags(),rows.map(row=>row[3]))
+        await id('trimResult').scrollIntoViewIfNeeded()
+        if(page.viewportSize().height>=590)await page.locator('.marginGrid').evaluate(el=>el.scrollIntoView({block:'center'}))
+        if(process.env.NIGHT_RENDER)await page.screenshot({path:process.env.NIGHT_RENDER+'-'+page.viewportSize().width+'.png'})
+      }
+      await inspect()
+      if(mobile){
+        await page.setViewportSize(landscape)
+        await inspect()
+        await page.setViewportSize(portrait)
+      }
+      console.log('Recovered from bad flat, invalid margin and shape check')
+    }
   }
   if(weighted) {
     assert.ok(await id('integrate').isDisabled())
@@ -263,12 +298,14 @@ async function trial(base,page,dir){
   await press(page.locator('summary').filter({hasText:'Session'}))
   const session=await download('saveList')
   const saved=JSON.parse(session)
-  assert.deepEqual(saved[0].slice(0,5),['Blood Moon 3',align,method,String(selected),String(reference)])
+  assert.deepEqual(saved[0].slice(0,5),[large?'Blood Moon 4':'Blood Moon 3',align,method,String(selected),String(reference)])
   assert.equal(saved[4].length,rows.length)
+  if(large)assert.deepEqual(saved[5],['trimsec','24,0,0,0'])
   const list=path.join(dir,'list.bmoon')
   await fs.writeFile(list,session,{flag:'wx'})
+  if(large&&process.env.NIGHT_RENDER)await fs.writeFile(process.env.NIGHT_RENDER+'.bmoon',session,{flag:'wx'})
   console.log('Saved',session.length,'bytes, verifying CLI with reversed file order')
-  execFileSync(cli,['session','stack',list,'cli.fit',...files.toReversed()],{cwd:dir,timeout:150000})
+  execFileSync(cli,['session','stack',list,'cli.fit',...files.toReversed()],{cwd:dir,timeout:fullNight?1500000:150000})
   assert.equal(hash(await fs.readFile(path.join(dir,'cli.fit'))),sha)
   const frame=await id('frameName').textContent()
   const scale=await id('preview').evaluate(el=>el.getBoundingClientRect().width)
@@ -280,7 +317,7 @@ async function trial(base,page,dir){
   await page.reload()
   await add(files.toReversed())
   await id('manifest').setInputFiles(list)
-  await page.waitForFunction(value=>document.getElementById('frameName').textContent===value,frame)
+  await page.waitForFunction(value=>document.getElementById('frameName').textContent===value,frame,{timeout:fullNight?1500000:60000})
   await ready()
   assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
   assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-scale)<1)
@@ -318,12 +355,17 @@ async function trial(base,page,dir){
     assert.equal(await id('method').inputValue(),method)
     if(weighted)assert.equal(await id('reference').textContent(),'Pinned reference · '+rows[reference][0])
     if(south) {
+      if(large) {
+        assert.ok(await id('trimSection').isChecked())
+        assert.equal(await id('margin-0').inputValue(),'24')
+        assert.equal(await id('trimResult').textContent(),'Output · '+south.shape.join(' × ')+' pixels')
+      }
       assert.equal(await id('groupByDate').inputValue(),'night')
       assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(row=>row[3]))
     }
     for(const phase of (weighted?['Measuring flats','Measuring sky noise']:['Measuring flats'])){
       await click('integrate')
-      await page.waitForFunction(phase=>document.getElementById('status').textContent.startsWith(phase),phase,{timeout:60000})
+      await page.waitForFunction(phase=>document.getElementById('status').textContent.startsWith(phase),phase,{timeout:stageLimit})
       const start=performance.now()
       await click('cancel')
       await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
@@ -338,7 +380,7 @@ async function trial(base,page,dir){
   }
   await click('integrate')
   await page.waitForFunction(aligned=>(aligned?/Registering · [2-9]/:/Stacking · [1-9]/)
-    .test(document.getElementById('status').textContent),registered,{timeout:60000})
+    .test(document.getElementById('status').textContent),registered,{timeout:stageLimit})
   const stop=performance.now()
   await click('cancel')
   await page.waitForFunction(()=>document.getElementById('status').textContent==='Cancelled')
@@ -350,7 +392,7 @@ async function trial(base,page,dir){
   assert.match(await id('stackCount').textContent(),counts)
   const start=performance.now()
   await click('integrate')
-  await id('saveMaster').waitFor({timeout:180000})
+  await id('saveMaster').waitFor({timeout:fullNight?1500000:180000})
   console.log('Retry',((performance.now()-start)/1000).toFixed(3),'s')
   await click('saveMaster')
   const master=await download('download')

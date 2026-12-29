@@ -123,6 +123,7 @@ priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u
 }
 
 priv struct DiskStack {
+    trim:DetectorTrim=DetectorTrim {}
     survey:WeightSurvey = WeightSurvey {}
     measuring:Vec<Frame> = []
     reading:Vec<f32> = []
@@ -161,10 +162,17 @@ priv fn read_layouts(mut d:DiskStack,paths:[str],mode:str) -> bool needs {std.sy
     let i=d.layouts.len()
     if i==paths.len() { return true }
     let item=disk_layout(paths[i])?
-    if d.plan.methods.len()==4 || uses_masters(d.plan.roles) { d.obs.push(header_obs(item)) }
-    retain_phase(mut item,i,d.plan.roles,d.align,mode,mut d.sky)?
+    detector_layout(mut d.trim,mut item,i,d.plan,d.align,mode,mut d.obs,mut d.sky)?
     d.layouts.push(move item)
     false
+}
+
+priv fn detector_read(path:str,a:FitsLayout,b:TrimBox,start:u64,amount:u64,stopped:() -> bool) -> Vec<f32> needs {std.sys.Fs} fails {Problem} {
+    if b.w==0 { return disk_read(path,a,start,amount,stopped)? }
+    if amount==0 || start>=b.w*b.h || amount>b.w*b.h-start { fail .Truncated }
+    let (at,n)=stored_interval(b,a.w,start,amount)
+    let stored=disk_read(path,a,at,n,stopped)?
+    kept_samples(b,a.w,start,amount,move stored)?
 }
 
 priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
@@ -177,11 +185,11 @@ priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool)
     let raw:Vec<Vec<f32>>=[]
     for i in 0..paths.len() {
         if stopped() { fail .Read }
-        if needs_piece(d.plan,i) { raw.push(disk_read(paths[i],d.layouts[i],start,amount,stopped)?) }
+        if needs_piece(d.plan,i) { raw.push(detector_read(paths[i],d.layouts[i],d.trim.box,start,amount,stopped)?) }
         else { raw.push([]) }
     }
     let _=correct_tile(mut d.plan,move raw,plane,start,amount,d.window.limit==0)?
-    finish_preparation(mut d.plan,amount,detector_samples(d.layouts[0]))
+    finish_preparation(mut d.plan,amount,if d.trim.box.w==0 { detector_samples(d.layouts[0]) } else { plane })
 }
 
 // A full detector read can take longer than a cancel gesture. Decode
@@ -271,16 +279,18 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         size=std.num.min(budget,std.num.min(131072,side*width))
         size-=size%width
     } else if gather { size=std.num.min(size,std.num.max(1,retained/paths.len())) }
+    if d.trim.box.w>0 { size=detector_budget(d.trim.box,width,size) }
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
+    if !d.trim.margins.is_empty() { key.push("/trimsec1-${d.trim.margins}") }
     if d.align is .Timed(_,_,.Some(_)) { key.push("/profile1") }
     if d.align is .JointField { key.push("/network2-band85-8-64") }
     else if d.align is .StarField { key.push("/band85-8-64") }
     else if d.align is .Field { key.push("/cubic64") }
     else if aligned { key.push("/bilinear64-strict") }
     if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty() || (d.align is .JointField)) {
-        d.output = tiled_output(d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
+        d.output = detector_output(d.trim,d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?
         if weighted && detector_samples(d.layouts[0])>DETECTOR_BATCH { return false }
     }
@@ -388,7 +398,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         let piece=if !aligned || (k==0 && a.pattern.is_empty()) {
             // Keep the reference samples in detector units with no interpolation.
             let span=if columns.w==0 { amount } else { n }
-            let raw=disk_read(paths[i],a,start,span,stopped)?
+            let raw=detector_read(paths[i],a,d.trim.box,start,span,stopped)?
             apply_detector(mut d,paths,i,start,mut raw,stopped)?
             work+=span
             if !ordered { move raw } else {

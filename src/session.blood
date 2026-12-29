@@ -53,7 +53,21 @@ priv fn read_view(v:Vec<str>) -> Option<ReviewView> {
 
 // The manifest can only refer to exposures the photographer has already opened.
 // Identity is independent of list order and doesn't contain an absolute path.
+// A reader must explicitly support trimmed detector integration before
+// it may apply these settings. Never restore the files without the crop.
+pub fn valid_margins(text:str) -> bool {
+    if text.is_empty() || text.len()>23 { return false }
+    let parts=text.split(",")
+    if parts.len()!=4 { return false }
+    for value in parts {
+        let n=std.num.parse_u64(value) ?? { return false }
+        if n>32767 || "$n"!=value { return false }
+    }
+    true
+}
+
 pub struct Session {
+    margins:str=""
     digests: Vec<str> = []
     view: ReviewView = ReviewView {}
     keys: Vec<str> = []
@@ -77,12 +91,16 @@ pub fn session_text(p: Session) -> str {
         rows[0][0]="Blood Moon 3"
         rows.push(p.digests.clone())
     }
+    if !p.margins.is_empty() {
+        rows[0][0]="Blood Moon 4"
+        rows.push(["trimsec",p.margins.clone()])
+    }
     std.json.encode(rows)
 }
 
 // The digest list is in the caller's current order, never the saved order.
-pub fn relink(text: str, keys: Vec<str>, digests: Vec<str> = []) -> Option<Session> {
-    let result=read_session(text,keys) ?? { return .None }
+pub fn relink(text: str, keys: Vec<str>, digests: Vec<str> = [], can_trim:bool=false) -> Option<Session> {
+    let result=read_session(text,keys,can_trim) ?? { return .None }
     if !result.digests.is_empty() {
         if digests.len()!=keys.len() { return .None }
         for i in 0..keys.len() {
@@ -107,16 +125,17 @@ priv fn second_key(key:str) -> Option<str> {
 }
 
 // Parsing alone is a preflight. Use relink before applying any saved state.
-priv fn read_session(text: str, keys: Vec<str>) -> Option<Session> {
+priv fn read_session(text: str, keys: Vec<str>, can_trim:bool=false) -> Option<Session> {
     if text.len() > 4194304 || keys.is_empty() { return .None }
     let rows = std.json.decode<Vec<Vec<str>>>(text) ?? { return .None }
     let n = keys.len()
-    if (rows.len()<3 || rows.len()>5) || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
+    if (rows.len()<3 || rows.len()>6) || (rows[0].len() != 5 && rows[0].len() != 6) || rows[1].len() != n || rows[2].len() != n { return .None }
     let h = rows[0]
     let aligns: Vec<str> = ["off","shift","similarity","subpixel","correlation","field","star-field","joint-field"]
     let methods: Vec<str> = ["mean","median","trim","sigma","max","weighted","rejection","drizzle","sho","hoo","rgb"]
     let legacy = rows.len()==3 && h[0]=="Blood Moon 1"
-    let verified=rows.len()==5 && h[0]=="Blood Moon 3"
+    let trimmed=can_trim && rows.len()==6 && h[0]=="Blood Moon 4"
+    let verified=trimmed || (rows.len()==5 && h[0]=="Blood Moon 3")
     if !legacy && !verified && (rows.len()!=4 || h[0]!="Blood Moon 2") { return .None }
     if verified && rows[4].len()!=n { return .None }
     if !methods.contains(h[2]) { return .None }
@@ -139,6 +158,10 @@ priv fn read_session(text: str, keys: Vec<str>) -> Option<Session> {
         }
     }
     let result = Session { align:h[1].clone(),method:h[2].clone(),reference:pin,selected:at }
+    if trimmed {
+        if rows[5].len()!=2 || rows[5][0]!="trimsec" || !valid_margins(rows[5][1]) { return .None }
+        result.margins=rows[5][1].clone()
+    }
     if verified {
         for digest in rows[4] {
             if digest.len()!=64 { return .None }
@@ -1102,4 +1125,25 @@ test "unknown duration blocks a partial cut and omitted timestamps on excluded r
     assert cut.included==[true,false,false,true] && cut.removed==1 && cut.reference==4
     assert duration_cut(rows,0,99.0).is_none()
     assert duration_cut(rows,0,-1.0).is_none()
+}
+
+test "detector trim relinks only with an explicit grid reader and original identities" {
+    let a="4:1000:0:a.fits"
+    let b="7:1001:0:b.fits"
+    let x=std.text.repeat("c",64)
+    let y=std.text.repeat("d",64)
+    let p=Session {keys:[a.clone(),b.clone()],digests:[x.clone(),y.clone()],flags:["on","on"],align:"off",reference:2,margins:"24,0,0,0"}
+    let saved=session_text(p)
+    assert relink(saved,p.keys,p.digests).is_none()
+    assert relink(saved,p.keys,[y.clone(),x.clone()],true).is_none()
+    let .Some(s)=relink(saved,[b.clone(),a.clone()],[y.clone(),x.clone()],true) else { assert false; return }
+    assert s.margins=="24,0,0,0" && s.keys==["1","0"]
+    for bad in ["0,1,-1,0","24,0,0","0,32768,0,0","24,1.5,0,0","0,0,0,0,0",""] {
+        assert relink(saved.replace("24,0,0,0",bad),p.keys,p.digests,true).is_none()
+    }
+    assert relink(saved.replace("Blood Moon 4","Blood Moon 3"),p.keys,p.digests,true).is_none()
+    p.margins=""
+    let plain=session_text(p)
+    assert relink(plain,p.keys,p.digests).is_some()
+    assert relink(plain,p.keys,p.digests,true).is_some()
 }

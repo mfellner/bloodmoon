@@ -28,3 +28,35 @@ Run `node tests/large_review.mjs "$originals" build/web/engine.wasm` on [public 
 On `62866fe` plus the editor changes, the initial 4001 × 3001 regression selected the packed reader and the first overview left Measure enabled. [Compiled editor control](../tests/large_editor.mjs) now passes. All 12,007,001 float32 means are 18 from a 16-bit image of 12 and an 8-bit image of 24. Verified the retained master, re-export, cancellation, stale reply, smaller detector above the probe size, compressed-size fallback, alignment guard and return to ordinary editing. [Changed bytes](../tests/review_strips.mjs) on preview or export prevent replacement. This is a linear FITS view. The overview lacks per-pixel inspection, tone edits and photometry. No alignment or weighting is inferred.
 
 Run `node tests/compressed.cjs "$originals"` from the built site checkout with Playwright, Chrome and WebKit. Generated editor `1b9ff3cc26b60bb1baa8a014ee4b743c96a4c02baf8a68f3a1ee0a4ef6209022` and linked engine `3547846492948f2988e4bef8aa31ad71022f99cfa6d4b2a1ad992d82c798308b`. Chrome 1440 × 900 and WebKit touch emulation 390 × 844 plus 844 × 390 displayed the same field. On both engines, cancellation, a truncated compressed file and 64,008,000-pixel header left the preceding 2400 × 2400 image. Retried exposure 100512263 and reopened its 246,625,920-byte download. SHA-256 `ffdead1f85dc346f8d47d2bdfe6f88357772ec1b27743c70174331e34e94a895` matched `bloodmoon process 100512263.fits.fz linear.fits` with CLI `26740c0`. The original small bias-pair mean and metadata checks still passed. No physical input or full-night result claimed.
+
+## Cross-midnight control
+
+BM-062, BM-052 and BM-120, 29 December 2026. On `4bf1e02` plus this change, [the detector reader](../src/detector_trim.blood) keeps the acquired file geometry and digests for every read. A separate grid applies the same `TRIMSEC` and explicit inward margins as `batch` before computing calibration. All included files must agree. No interpolation. Off by default. Review metrics describe the entire frame. Enabling the section writes a version 4 session with the original digests plus the four margins. Disabling restores full-detector behavior and saves a version 3 list, with no pending crop. Old readers must reject version 4. A changed crop requires a new checkpoint.
+
+Failures retained. The first large crop returned a changed-input error (9802). The version 4 fixture did not compile against the old session type (9811). Browser controls were missing (9818) and native restoration failed (9841). The first browser runs (9874, 9877) left the previous failure in the footer even after a valid margin. The regression initially failed (9892). The Mac control sent Escape without drawing the progress screen (9912). Drawing it first made the real key binding available. Appending a frame cleared the crop in the original implementation (9918). Both front ends now retain the setting for the current list and clear it with the final row.
+
+The [six-file synthetic sequence](../tests/camera_inputs.py) includes two 4177 × 3001 lights, a bias, a matching dark and a flat across UTC midnight plus one mismatched bias. The first 24 columns have a bad divisor. The predicted mean after the section and 24 further columns is `(x mod 17) − 6`. The independently cropped inputs match their source slices. All 12,456,000 output samples match, including 4,404,000 negatives. The common output is 4152 × 3000 with SHA-256 `7b57d1058bf5d8c66714b59615c34c77fe0b549876ed34efaa5c5f6d0c194ba7`.
+
+Jobs 9929, 9931, 9943. Generated editor `c8663ae0c04b4b7c6e5d240e8bb8bd342679f36088a9a0b27d73ed5fa6c836d5`, linked engine `bb8f495236776ec2e2bbaebf102ef02a07e843d36df3b93b12b0cf45b9574aaa`, local CLI `bb870691f8604f34e153955cadb0b6739563a63c0affc14fbbf5a3e1422a67aa` then `ae3b848e464a99b830a8e2b335f2ad5fc814b96d3f0d8d803c48ec9aed8a771c` after correcting version help. The [linked Node run](../tests/night_ranges.mjs) used 22,740,992 Wasm bytes, 255,184 KiB peak process RSS and at most 16,733,824 bytes per read batch. These are control measurements during development alongside the ongoing DSLR run.
+
+| Local host | Restore and signed export | Cancel during flats | Cancel during stacking |
+| --- | --- | ---: | ---: |
+| Chrome 158.0.8127.108 desktop | Exact | 38.95 ms | 38.51 ms |
+| WebKit 27.2 emulated phone | Exact | 39.99 ms | 37.63 ms |
+| Mac headless host, job 9943 | Exact | 5.63 ms | 4.72 ms |
+
+[Browser test](../tests/night_browser.cjs) used a loopback site. Twenty desktop arrows measured p95 3.15 ms. Verified the phone layout at 390 × 844 and 844 × 390. Match, undo, repeat, invalid flat and margin, pin, zoom, full content verification in reverse order, both cancellations, retry, export and reopen passed. [Mac check](../tests/camera_ui.py) used the browser list on a Metal headless host at 760 × 590 and 1170 × 800. The default run toggled back to the full sensor and failed safely, restored the crop and paused and cancelled during both phases. Saved selection, view, roles and digests survived CLI replay. The CLI refused a collision, shifted equal-size checkpoint and same-time changed excluded file. Verified duration copying and clean replay with the intact originals. Browser requests stayed on loopback or local blobs. No installed, physical or field result inferred.
+
+Reproduce with Node 22+, Playwright, Chrome, WebKit and Python with NumPy and Astropy. Start from the built site, set `cli` to the absolute binary path and `out` to a fresh absolute scratch directory.
+
+```sh
+python3 tests/camera_inputs.py "$cli" "$out/control"
+case_dir="$out/control"
+raw="$case_dir/raw"
+node tests/night_ranges.mjs detector "$raw" "$case_dir/reference.fit" build/site/engine.wasm off "$case_dir/check.json"
+NIGHT_RENDER="$out/chrome" node tests/night_browser.cjs detector "$raw" "$cli" "$case_dir/reference.fit" chrome desktop off "$case_dir/check.json"
+NIGHT_RENDER="$out/webkit" node tests/night_browser.cjs detector "$raw" "$cli" "$case_dir/reference.fit" webkit phone off "$case_dir/check.json"
+python3 tests/camera_ui.py "$cli" "$out/chrome.bmoon" "$raw" "$case_dir" "$out/mac"
+```
+
+For the real night prepare the fixture with `python3 tests/camera_inputs.py --field "$originals" "$historical/master.fit" "$out/field"`, using the [pinned 17-light plane](lco-night.md#all-17-lights). Set `raw` to the 111 originals, `case_dir` to `"$out/field"` and use fresh output names. The expected master includes only the original common CONFMODE and CCDSUM cards plus the independently specified detector transform and source CCDSEC. Before running, SHA-256 predicted from those cards and the prior exact NumPy plane was `a220c14e3c7f1613d15d84c14c0e9b3baa8d49e173af8522f2b138cef7ca4957` (9903). Keep the previous digest, the negative count and all unequal-pixel limits.

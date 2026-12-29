@@ -215,7 +215,14 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
                     }
                 }
-                if count > 1 && !(s.align is .Off) {
+                if !s.review.margins.is_empty() {
+                    let trim=if s.review.trim_section { "Use full detector" } else { "Apply saved TRIMSEC" }
+                    section(mut v,"trimTitle","SAVED DETECTOR SECTION")
+                    label(mut v,"trimOrder","Extra pixels · left, top, right, bottom",11.0,MUTED,ui.FACE_MEDIUM)
+                    label(mut v,"margins",s.review.margins,12.0,INK,ui.FACE_MONO)
+                    command(mut v,"trim",trim,.Review(.TrimSection),232.0)
+                }
+                if count > 1 && !(s.align is .Off) && !s.review.trim_section {
                     let masters=for row in s.review.rows { if row.included && row.role!="L" { break true } } else { false }
                     let motion_title=if masters { "Raw motion report…" } else { "Motion report…" }
                     command(mut v,"report",if moving(s.align) { motion_title } else if masters { "Raw alignment report…" } else if s.align is .JointField { "Joint alignment report…" } else { "Alignment report…" },.Report,232.0)
@@ -264,6 +271,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
             let alignment = stack_alignment(s.align)
             let title=if alignment=="track" && s.review.timed { "Target · UTC" } else { alignment_title(alignment) }
             let summary = "$title · ${method_title(stack_mode(s.mode))}"
+            if s.review.trim_section { summary="TRIMSEC · ${method_title(stack_mode(s.mode))} · Setup" }
             label(mut v,"summary",summary,12.0,INK,ui.FACE_MEDIUM)
             if total > 0.0 { label(mut v,"duration","Exposure · ${duration_label(total)}",11.0,MUTED,ui.FACE_MONO) }
         }

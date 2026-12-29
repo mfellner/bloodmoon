@@ -811,3 +811,10 @@ footer #status.error{flex:1;padding:5px 0;font-size:12px;line-height:1.35;color:
  #runStack{grid-column:2}
  #runStack #integrate{font-size:12px;line-height:1.15;white-space:normal}
 }
+
+#detectorTrim{margin:12px 0}
+#detectorTrim .pref{min-height:44px;margin:0;color:var(--ink)}
+.marginGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.marginGrid label{min-width:0}
+.marginGrid input[type=number]{display:block;width:100%;margin:4px 0 0;min-height:44px}
+#trimResult{color:var(--ink);font-variant-numeric:tabular-nums}
