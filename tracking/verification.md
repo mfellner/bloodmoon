@@ -662,3 +662,7 @@ At `f4511f8` the [first M31 run](m31.md#m31-geometry--first-measurement) verifie
 ## BM-102 and BM-126 · four-amplifier input
 
 The [2024 ON detector check](2024-on.md#read-the-detector--bm-102-and-bm-126) went from an unreadable primary to exact active detector counts on the first exposure. Retain the virtual-header, initial inspection and web build failures. See the linked checks for scope, binaries and independent sums. Next verify the complete development request and its reference. The [frozen register](v1-acceptance.md) remains 110/131 with all four validation rows open. Local work only.
+
+## BM-120 and BM-130 · repeated calibration reads
+
+[M31 warm-up](m31.md#warm-up-and-detector-reuse--bm-037-bm-120-and-bm-130) exposed 1,944.435 s in the stack step. The new treatment of neighboring reads passed seven focused native tests. Five alternating pairs on the frozen binary are in progress. Only count direct performance on measured runs. Next original `check`, one detector supplement, recovery and a separate integrated run. Retain the failed original coverage. The large-image browser, interactive memory, Rice and slower-storage checks are still open.
