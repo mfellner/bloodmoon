@@ -760,3 +760,7 @@ Jobs 10144 and 10150. [Both HAT-P-32 exposure sets](holomon.md#bm-031--both-prel
 ### BM-102 and BM-130 · Preserve interrupted motion evidence
 
 Job 10211 hit a fixture setup error, 10212 reached the timing callback after a planted interruption, 10214 and 10216 rejected interrupted and changed evidence. See [the motion receipt protocol](2024-on.md#bm-102-and-bm-130--require-the-complete-motion-audit). Actual full and gapped Cerro Tololo trials remain pending behind the frozen M31 comparison. The Teide split is still sealed.
+
+### BM-128 and BM-130 · DSLR receipt controls
+
+[Original timing checks](m31.md#check-five-pairs--bm-128-and-bm-130) on the frozen trial. Fault injections failed correctly (10223). Nine warm and measured arms had complete stage records as of 10224. After job 9283 finishes, verify the entire lab, preserve its original recipe digest, then test the integrated application with a separate lab.
