@@ -114,7 +114,7 @@ priv fn start_track(f:Frame,anchor:Option<Point>) -> TimedTrack fails {Problem} 
     let t=motion_clock(f) ?? { fail .Timing(1) }
     let track=TimedTrack {origin:t,last:t}
     if anchor is .Some(a) {
-        track.start=target_center(f,a.x,a.y) ?? { fail .LostTarget(1) }
+        track.start=timed_center(f,a.x,a.y) ?? { fail .LostTarget(1) }
     }
     track
 }
@@ -127,7 +127,7 @@ priv fn next_track(mut track:TimedTrack,f:Frame,dx:f64,dy:f64,anchor:Option<Poin
     if !std.f64.is_finite(model.dx) || !std.f64.is_finite(model.dy) ||
         std.f64.abs(model.dx)>=f.w.to_f64() || std.f64.abs(model.dy)>=f.h.to_f64() { fail .Size }
     if anchor is .Some(a) {
-        let p=target_center(f,a.x+model.dx,a.y+model.dy) ?? { fail .LostTarget(index) }
+        let p=timed_center(f,a.x+model.dx,a.y+model.dy) ?? { fail .LostTarget(index) }
         model.dx=p.x-track.start.x
         model.dy=p.y-track.start.y
     }

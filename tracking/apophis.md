@@ -131,3 +131,31 @@ python3 tests/apophis_motion.py "$bin" "$work/all" "$work/positions" "$work/moti
 ```
 
 The baseline exits nonzero. No method passed. The field failures, invalid embedded checksums and unmet distribution requirements remain open. Next protect native raw reports against same-size input changes, then test broad sources without changing ordinal stacking.
+
+### Windowed UTC measurements on the development camera
+
+Local 111 after `05a5cd4`. The [synthetic test](../tests/motion_profiles.py) requires centroid RMS ≤0.25 pixel, first-relative displacement RMS ≤0.4 pixel and each error <0.75 pixel in two 32-light series. Also require no accepted negative control, gradient bias <0.15 pixel, gradient RMS <0.25 pixel, independent mean within one float32 rounding step at every pixel, and exact restart and Wasm FITS. On the old build, a close pair and a streak were accepted, and the broad series stopped on light 30. The first windowed implementation passed 29 negatives but accepted a four-pixel defect and three flat cores added during review. It also reached the 24-update limit on real light 27. The measured center step in a separate reproduction was 1.007 × 10⁻⁸ pixel at that point. Keep the 10⁻⁸ tolerance, allow 48 updates and reject flat peaks before subtracting the sky slope.
+
+Use [windowed centers](NOTES.md#utc-target-position) for marked UTC only. The Mac preview and stack agree on a noisy single peak that still triggers ordinal refusal. The first test run with the new implementation passed 349 tests, with one lint advisory. After marking the moment accumulator copyable, `make mac-test web-test` repeated with 349 passes, zero lint, and the packaging, relocation, renders, linked and unlinked engines and worker checks. Native SHA-256 `189ffe5b47a4c3fe9ea17299f7e0510eba6cd88b10a79069fb996651325b128c`.
+
+| Test input | Centroid RMS, px | Displacement RMS, px | Largest displacement error, px | Mean pixels identical to SciPy / total |
+| --- | ---: | ---: | ---: | ---: |
+| Synthetic narrow | 0.04098 | 0.05276 | 0.09556 | 14,334 / 14,336 |
+| Synthetic broad | 0.14525 | 0.15103 | 0.38696 | 14,332 / 14,336 |
+
+All six differing values were one float32 step from SciPy using the exported offsets. Both noise-plus-slope series passed, with bias 0.01916 and 0.02252 pixel. All 35 negative controls failed as intended. The [Wasm comparison](../tests/motion_profiles.mjs) matched both synthetic CSVs and both means byte for byte in both memory and range execution. It also tested six negative cases as reports and stacks. Reusing an old marked UTC checkpoint failed without changing it. Old constant UTC and refined ordinal checkpoints matched a fresh calculation. Chrome and touch WebKit repeated the synthetic marks, motion report, relink, export and reopen tests.
+
+| kb88 [development result](apophis-motion-development.json) | Measured / included | Scored | RMS, px | p95, px | Maximum, px | Mean error X, Y, px |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full, refined UTC | 28 / 28 | 26 | 0.155090 | 0.254980 | 0.383345 | −0.01170, −0.10601 |
+| Gap, refined UTC | 18 / 18 | 16 | 0.175231 | 0.289278 | 0.383345 | −0.00170, −0.11992 |
+
+The first centroid differed by 0.04016 pixel and the last by 0.31701. No absolute centroid differed by more than 0.408 pixel. The nominal uncertainties on the independent displacements were 0.269–0.318 pixel and share the first measurement. The algorithms use the same photons. A small difference does not establish that either has that absolute accuracy. The Y bias, single-night dependence and invalid embedded checksums remain limitations. The [other methods](apophis-motion-baseline.json) still miss the threshold or fail on light 9. Native and Wasm range reports agreed on every row and refusal in the eight trials.
+
+```sh
+python3 tests/motion_profiles.py "$bin" --keep "$work/profiles" --prior "$previous_bin"
+python3 tests/apophis_motion.py "$bin" "$work/all" "$work/positions" "$work/motion-new"
+node tests/motion_profiles.mjs "$work/profiles" "$work/all" "$work/motion-new"
+```
+
+Use local `05a5cd4` for the optional prior build. Next exercise the real end-to-end stack, compare Siril on the same files, freeze all measurement procedures and verify a clean build before opening any validation pixels.

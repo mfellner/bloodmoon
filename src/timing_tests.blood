@@ -252,3 +252,42 @@ test "Raw CSV refuses changed bytes at read and before publication despite match
         assert (std.sys.Fs.read_text("/motion.csv") ?? "").contains("3,refined,utc_minute")
     }
 }
+
+test "A noisy seeing disk remains one UTC target in the preview and in the stack" {
+    provide { FilePublication,std.sys.MemFs } {
+        let f=target_sample("2024-06-10T02:12:34","30",64,56)
+        for j in 0..f.h {
+            for i in 0..f.w {
+                let x=i.to_f64()-64.0
+                let y=j.to_f64()-56.0
+                let v=std.f64.exp(-0.5*(x*x+y*y)/(2.4*2.4))
+                f.data[j*f.w+i]=(-35.0+25.0*v).to_f32()
+            }
+        }
+        f.data[56*f.w+68]=-15.0
+        assert (try target_center(f,64.0,56.0)) is .Err(.NoStars)
+        let point=timed_center(f,64.0,56.0)?
+        assert point.x>=64.0 && point.x<64.12 && std.f64.abs(point.y-56.0)<0.000001
+        let track=start_track(f,.Some(Point {x:64.0,y:56.0}))?
+        assert track.start.x==point.x && track.start.y==point.y
+        save("/broad.fit",f,false)?
+        let r=Review {timed:true,anchor:"64,56",motion:"0,0",rows:[Exposure {path:"/broad.fit",obs:review_observation(f)}]}
+        let q=frame_request(r,.Track(0.0,0.0),.Preview,0)
+        assert q.timed && q.target==.Some((64.0,56.0))
+        let reply=read_frame(q)
+        assert reply.residual=="Target · ${std.text.fmt_f64_fixed(point.x,1)}, 56.0"
+        r.timed=false
+        let old=read_frame(frame_request(r,.Track(0.0,0.0),.Preview,0))
+        assert old.residual.starts_with("Target unclear")
+        assert (try timed_center(f,12.0,56.0)) is .Err(.Size)
+        assert (try timed_center(f,44.0,56.0)) is .Err(.NoStars)
+        let rgb=blank(128,112,3)
+        for i in 0..f.data.len() { rgb.data[f.data.len()+i]=f.data[i] }
+        let green=timed_center(rgb,64.0,56.0)?
+        assert green.x==point.x && green.y==point.y
+        for j in 55..57 {
+            for i in 63..65 { f.data[j*128+i]=100.0 }
+        }
+        assert (try timed_center(f,64.0,56.0)) is .Err(.NoStars)
+    }
+}

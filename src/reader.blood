@@ -14,6 +14,7 @@ priv struct FrameRequest {
     reference: Vec<Exposure> = []
     compare: bool = false
     target: Option<(f64,f64)> = .None
+    timed: bool = false
     stretch: bool = true
     locked: Option<Tune> = .None
     zoom: f32 = 1.0
@@ -39,7 +40,7 @@ priv struct FrameReply {
 priv fn frame_request(r: Review, align: Alignment, kind: ReadKind, pos: u64) -> FrameRequest {
     let row = r.rows[pos]
     let request = FrameRequest {kind,pos,epoch:r.scan_epoch,row:Exposure {path:row.path.clone(),index:row.index},align,
-        stretch:r.stretch,locked:r.locked,zoom:if r.detail { r.detail_zoom } else { 1.0 },cx:r.cx,cy:r.cy}
+        timed:r.timed,stretch:r.stretch,locked:r.locked,zoom:if r.detail { r.detail_zoom } else { 1.0 },cx:r.cx,cy:r.cy}
     if !(kind is .Preview) { return request }
     if r.vectors && !(align is .Off) && !(align is .Track(_,_)) && r.reference < r.rows.len() && r.rows[r.reference].role == "L" {
         request.compare = true
@@ -145,7 +146,8 @@ priv fn read_requested(q: FrameRequest, stop: std.sync.Atomic<bool>) -> FrameRep
     }
     if q.target is .Some(pair) {
         let (x,y) = pair
-        if (try target_center(f,x,y)) is .Ok(p) {
+        let center=if q.timed { try timed_center(f,x,y) } else { try target_center(f,x,y) }
+        if center is .Ok(p) {
             let _ = draw_residuals(mut im,f,[[p.x,p.y,0.0,0.0]])
             reply.residual="Target · ${std.text.fmt_f64_fixed(p.x,1)}, ${std.text.fmt_f64_fixed(p.y,1)}"
         } else { reply.residual="Target unclear · check position" }

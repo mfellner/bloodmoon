@@ -1,0 +1,211 @@
+namespace bloodmoon
+
+// Work on linear mono or the green plane. Fit a local sky in two passes
+// so a gradient does not pull the windowed centroid toward the bright side.
+priv struct MotionPatch {
+    data:Vec<f64>=[]
+    noise:f64=0.0
+}
+
+priv fn ring_level(values:Vec<f64>,ring:Vec<u64>) -> (f64,f64) {
+    let v=Vec.with_capacity<f64>(ring.len())
+    for i in ring { v.push(values[i]) }
+    let level=median(mut v)
+    for x in mut v { x=std.f64.abs(x-level) }
+    (level,1.4826*median(mut v))
+}
+
+priv fn motion_patch(f:Frame,x:u64,y:u64,refine:bool) -> MotionPatch fails {Problem} {
+    let r:u64=if refine { 11 } else { 13 }
+    let inner:u64=if refine { 8 } else { 10 }
+    let outer:u64=if refine { 11 } else { 14 }
+    if x<r || y<r || x+r>=f.w || y+r>=f.h { fail .Size }
+    let c:u64=if f.planes==3 { 1 } else { 0 }
+    let at=(c*f.h+y-r)*f.w+x-r
+    let size=2*r+1
+    let values=Vec.with_capacity<f64>(size*size)
+    let ring:Vec<u64>=[]
+    for j in 0..size {
+        let v=j.to_f64()-r.to_f64()
+        for i in 0..size {
+            let u=i.to_f64()-r.to_f64()
+            let d=u*u+v*v
+            if d>=(inner*inner).to_f64() && d<=(outer*outer).to_f64() { ring.push(values.len()) }
+            let z=f.data[at+j*f.w+i].to_f64()
+            if !std.f64.is_finite(z) { fail .NoStars }
+            values.push(z)
+        }
+    }
+    if refine {
+        // Four or more samples tied at the local maximum can represent
+        // a clipped core or a block of detector defects. Check before
+        // subtracting the slope, which otherwise breaks the tie.
+        let peak=values[r*size+r]
+        let count=0u64
+        for j in r-2..=r+2 {
+            for i in r-2..=r+2 {
+                let z=values[j*size+i]
+                if z>peak { peak=z; count=0 }
+                if z==peak { count+=1 }
+            }
+        }
+        if count>=4 { fail .NoStars }
+    }
+    let (background,sigma)=ring_level(values,ring)
+    let slope_x:f64=0.0
+    let slope_y:f64=0.0
+    let scale:f64=0.0
+    for i in ring {
+        let u=(i%size).to_f64()-r.to_f64()
+        let v=(i/size).to_f64()-r.to_f64()
+        let h=std.num.max(-3.0*sigma,std.num.min(3.0*sigma,values[i]-background))
+        slope_x+=h*u
+        slope_y+=h*v
+        scale+=u*u
+    }
+    // A circular annulus on a square patch has equal diagonal normal
+    // terms and zero cross term, including when corners are truncated.
+    for i in 0..values.len() {
+        let u=(i%size).to_f64()-r.to_f64()
+        let v=(i/size).to_f64()-r.to_f64()
+        values[i]-=background+(slope_x*u+slope_y*v)/scale
+    }
+    let (level,noise)=ring_level(values,ring)
+    for z in mut values { z-=level }
+    MotionPatch {data:move values,noise}
+}
+
+priv fn motion_maximum(values:Vec<f64>,i:u64) -> bool {
+    for k in [i-27,i,i+27] {
+        if values[k-1]>values[i] || values[k]>values[i] || values[k+1]>values[i] { return false }
+    }
+    true
+}
+
+// Compare distinct maxima after binomial smoothing. A noisy pixel on
+// the wing of a broad seeing disk need not be a second source.
+priv fn motion_seed(p:MotionPatch,x:f64,y:f64) -> (u64,u64) fails {Problem} {
+    let a=p.data
+    let sm=Vec.filled<f64>(27*27,0.0)
+    for j in 1..26 {
+        for i in 1..26 {
+            let k=j*27+i
+            sm[k]=(a[k-28]+2.0*a[k-27]+a[k-26]+
+                2.0*(a[k-1]+2.0*a[k]+a[k+1])+a[k+26]+2.0*a[k+27]+a[k+28])/16.0
+        }
+    }
+    let best=0u64
+    for j in 1..26 {
+        for i in 1..26 {
+            let dx=i.to_f64()-13.0-x
+            let dy=j.to_f64()-13.0-y
+            let k=j*27+i
+            if dx*dx+dy*dy<=144.0 && sm[k]>sm[best] { best=k }
+        }
+    }
+    // The filter's noise gain for independent pixels is 3/8.
+    if sm[best]<=3.0*p.noise || !motion_maximum(sm,best) { fail .NoStars }
+    let px=best%27
+    let py=best/27
+    for j in 1..26 {
+        for i in 1..26 {
+            let k=j*27+i
+            if sm[k]<0.75*sm[best] { continue }
+            let dx=i.to_f64()-px.to_f64()
+            let dy=j.to_f64()-py.to_f64()
+            if dx*dx+dy*dy>=9.0 && motion_maximum(sm,k) { fail .NoStars }
+        }
+    }
+    (px,py)
+}
+
+@derive(Copy)
+priv struct TargetMoments {
+    total:f64=0.0
+    norm:f64=0.0
+    dx:f64=0.0
+    dy:f64=0.0
+    xx:f64=0.0
+    xy:f64=0.0
+    yy:f64=0.0
+}
+
+priv fn target_moments(p:MotionPatch,x:f64,y:f64,s:f64) -> TargetMoments {
+    let weights:Vec<f64>=[]
+    let factor=0.5/(s*s)
+    for i in 0..23 {
+        let v=i.to_f64()-11.0-x
+        weights.push(std.f64.exp(-v*v*factor))
+    }
+    let m=TargetMoments {}
+    for j in 0..23 {
+        let v=j.to_f64()-11.0-y
+        let wy=std.f64.exp(-v*v*factor)
+        for i in 0..23 {
+            let u=i.to_f64()-11.0-x
+            let g=wy*weights[i]
+            let a=p.data[j*23+i]*g
+            m.total+=a
+            m.norm+=g*g
+            m.dx+=a*u
+            m.dy+=a*v
+            m.xx+=a*u*u
+            m.xy+=a*u*v
+            m.yy+=a*v*v
+        }
+    }
+    m
+}
+
+// Restrict refinement to compact sources. Compare second moments using
+// both axes, including diagonal trails and close unresolved pairs.
+priv fn target_window(p:MotionPatch) -> Point fails {Problem} {
+    let support=0u64
+    for j in 10..=12 {
+        for i in 10..=12 { if p.data[j*23+i]>2.0*p.noise { support+=1 } }
+    }
+    if support<4 { fail .NoStars }
+    let width:f64=0.0
+    let best:f64=0.0
+    for scale in [0.8f64,1.0,1.25,1.5,1.8,2.1,2.4,2.8,3.2,3.6,4.2,5.0] {
+        let m=target_moments(p,0.0,0.0,scale)
+        let score=m.total/std.f64.sqrt(m.norm)
+        if score>best { best=score; width=scale }
+    }
+    if best<=10.0*p.noise || width>=4.2 { fail .NoStars }
+    let x:f64=0.0
+    let y:f64=0.0
+    for _ in 0..48 {
+        let m=target_moments(p,x,y,width)
+        if m.total<=10.0*p.noise*std.f64.sqrt(m.norm) { fail .NoStars }
+        let dx=m.dx/m.total
+        let dy=m.dy/m.total
+        if dx*dx+dy*dy<1.0e-16 {
+            let trace=m.xx+m.yy
+            let diff=m.xx-m.yy
+            if trace<=0.0 || diff*diff+4.0*m.xy*m.xy>0.09*trace*trace { fail .NoStars }
+            return Point {x,y}
+        }
+        // A matched Gaussian halves a small center error per step.
+        x+=1.5*dx
+        y+=1.5*dy
+        if x*x+y*y>4.0 { fail .NoStars }
+    }
+    fail .NoStars
+}
+
+priv fn timed_center(f:Frame,x:f64,y:f64) -> Point fails {Problem} {
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) ||
+        x<13.0 || y<13.0 || x+14.0>=f.w.to_f64() || y+14.0>=f.h.to_f64() { fail .Size }
+    let cx=(x+0.5).to_u64()
+    let cy=(y+0.5).to_u64()
+    let (a,b)=motion_seed(motion_patch(f,cx,cy,false)?,x-cx.to_f64(),y-cy.to_f64())?
+    let px=cx-13+a
+    let py=cy-13+b
+    let offset=target_window(motion_patch(f,px,py,true)?)?
+    let point=Point {x:px.to_f64()+offset.x,y:py.to_f64()+offset.y}
+    let dx=point.x-x
+    let dy=point.y-y
+    if dx*dx+dy*dy>144.0 { fail .NoStars }
+    point
+}

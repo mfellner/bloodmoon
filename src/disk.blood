@@ -266,6 +266,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
+    if d.align is .Timed(_,_,.Some(_)) { key.push("/window1") }
     if d.align is .JointField { key.push("/network2-band85-8-64") }
     else if d.align is .StarField { key.push("/band85-8-64") }
     else if d.align is .Field { key.push("/cubic64") }
