@@ -202,7 +202,7 @@ priv fn reduce_tile(mut f: Frame, offset: u64, samples: Vec<Vec<f32>>, mode: str
 }
 
 // A registered tile is a run within one output plane. Read only the
-// overlapping source rows, including the bottom bilinear neighbour.
+// overlapping source rows and the full support of the sampler.
 priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64) {
     let y = (offset/a.w)%a.h
     let end = ((offset+n-1)/a.w)%a.h
@@ -233,8 +233,9 @@ priv fn row_window(a: FitsLayout, offset: u64, n: u64, t: Transform) -> (u64,u64
     let lo = std.num.clamp(low,0.0,(a.h-1).to_f64()).to_u64()
     let last = std.num.clamp(high,0.0,(a.h-1).to_f64()).to_u64()
     if t.field.is_some() {
-        let first=std.num.max(1,lo)-1
-        return (first,std.num.min(a.h,last+3)-first)
+        let extra=if t.spline { 2u64 } else { 1u64 }
+        let first=std.num.max(extra,lo)-extra
+        return (first,std.num.min(a.h,last+2+extra)-first)
     }
     (lo,std.num.min(a.h,last+2)-lo)
 }
@@ -249,7 +250,7 @@ priv fn registered_tile(move piece: Vec<f32>, a: FitsLayout, first: u64, offset:
         for i in 0..n {
             let p = project(t,Point {x:((offset+i)%a.w).to_f64(),y:((offset+i)/a.w%a.h).to_f64()})
             p.y-=first.to_f64()
-            samples.push(sample_at(f,0,p,t.field.is_some()) ?? missing)
+            samples.push(sample_at(f,0,p,sampling(t)) ?? missing)
         }
         return samples
     }

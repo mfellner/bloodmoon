@@ -61,8 +61,8 @@ test "subpixel solved fields reproduce planar gradients and finite detector extr
     b.data[5]=top
     b.data[6]=top
     let p=Point {x:1.5,y:1.0}
-    assert (sample_at(b,0,p,true) ?? 0.0)==top
-    assert (sample_at(a,1,Point {x:17.0,y:13.0},true) ?? 0.0)==a.data[503]
+    assert (sample_at(b,0,p,.CatmullRom) ?? 0.0)==top
+    assert (sample_at(a,1,Point {x:17.0,y:13.0},.CatmullRom) ?? 0.0)==a.data[503]
 }
 
 test "star patterns keep a distinct alignment key and require measured stars" {
@@ -111,5 +111,64 @@ test "star patterns recovery keeps the reference and identifies the failed light
         integrate_selection(mut s)?
         while s.job.active { tick_stack(mut s) }
         assert s.status.contains("Stacked 2") && s.frame.data!=old
+    }
+}
+
+test "local spline has symmetric unit response, signed lobes and linear precision" {
+    let a=blank(17,15,3)
+    let plane=a.w*a.h
+    for i in 0..a.data.len() {
+        let v=(i/plane)*100+3*(i%a.w)+5*(i%plane/a.w)
+        a.data[i]=v.to_f32()-140.25
+    }
+    for k in 0..3 {
+        for y in 0..a.h {
+            for x in 0..a.w {
+                let p=Point {x:x.to_f64(),y:y.to_f64()}
+                let v=a.data[k*plane+y*a.w+x]
+                assert sample_at(a,k,p,.LocalSpline)==.Some(v)
+                if x>=2 && x+3<a.w && y>=2 && y+3<a.h {
+                    let q=Point {x:p.x+0.125,y:p.y+0.75}
+                    assert sample_at(a,k,q,.LocalSpline)==.Some(v+4.125)
+                }
+            }
+        }
+    }
+    let b=blank(13,13,1)
+    b.data[84]=1.0
+    let values:Vec<f32>=[]
+    let sum=0.0
+    for x in 0..12 {
+        let p=Point {x:x.to_f64()+0.5,y:6.0}
+        let v=sample_at(b,0,p,.LocalSpline) ?? -1000.0
+        values.push(v)
+        sum+=v.to_f64()
+    }
+    for i in 0..6 { assert values[i]==values[11-i] }
+    assert std.f64.abs(sum-1.0)<1.0e-6
+    assert values[3]>0.0 && values[4]<0.0 && values[5]>0.5
+    let top=std.f32.from_bits(0x7f7fffff)
+    b.data[84]=top
+    b.data[85]=top
+    assert sample_at(b,0,Point {x:6.5,y:6.0},.LocalSpline)==.Some(top)
+    assert sample_at(b,0,Point {x:12.000002,y:6.0},.LocalSpline).is_none()
+    assert sample_at(b,0,Point {x:12.0000001,y:6.0},.LocalSpline)==.Some(0.0)
+}
+
+test "local spline tiles use the complete six row support across short bands" {
+    let a=FitsLayout {w:31,h:43,planes:1,at:0,bits:-32,stride:4,scale:1.0,zero:0.0,cards:[]}
+    let f=blank(31,43,1)
+    for i in 0..f.data.len() { f.data[i]=((i*i+17*i)%149).to_f32()-85.25 }
+    let t=Transform {field:.Some(FieldMap {ux:1.0,u0:0.375,vx:0.25,vxx:-0.008,vy:1.0,v0:-1.375}),spline:true}
+    for y in 0..f.h {
+        let off=y*f.w
+        let (first,n)=row_window(a,off,f.w,t)
+        let piece:Vec<f32>=[]
+        for v in f.data[first*f.w..(first+n)*f.w] { piece.push(v) }
+        let row=registered_tile(move piece,a,first,off,f.w,t)
+        for x in 0..f.w {
+            if interpolate(f,0,x,y,t) is .Some(expected) { assert row[x]==expected }
+            else { assert !std.f32.is_finite(row[x]) }
+        }
     }
 }

@@ -22,7 +22,7 @@ def run(cli,*args,ok=True):
             int(re.search(r'(\d+)\s+maximum resident set size',p.stderr)[1]))
 
 
-def independent(a,b,c):
+def independent(a,b,c,spline=False):
     y,x=np.indices(a.shape,dtype='f8')
     u,v=np.einsum('ijk,kl->lij',np.stack([1+x*0,x,y,x*x,x*y,y*y],axis=-1),c)
     valid=(u>=-1e-6)&(v>=-1e-6)&(u<=a.shape[1]-1+1e-6)&(v<=a.shape[0]-1+1e-6)
@@ -30,6 +30,19 @@ def independent(a,b,c):
     # Work in distances from each tap, without using the application polynomial.
     def axis(t,size):
         t=t.clip(0,size-1)
+        if spline:
+            # Cubic Hermite basis. Solve for the two interior slopes with
+            # second-derivative continuity and centered outer slopes.
+            e=np.eye(6)
+            rhs=3*(e[3:5]-e[1:3])-.5*(e[2:6:3]-e[0:4:3])
+            d=np.linalg.solve([[4,1],[1,4]],rhs)
+            frac=t-t.astype(int)
+            left,right=1-frac,frac
+            h=(left**2*(1+2*right),right**2*(1+2*left),left**2*right,-right**2*left)
+            for i,k in enumerate(range(-2,4)):
+                w=h[0]*e[2,i]+h[1]*e[3,i]+h[2]*d[0,i]+h[3]*d[1,i]
+                yield (t.astype(int)+k).clip(0,size-1),w
+            return
         for k in (-1,0,1,2):
             pos=t.astype(int)+k
             r=np.abs(t-pos)
@@ -136,7 +149,7 @@ def stack(cli,root,out,a,b,extra,stars=False):
     points,q=external_points(root,a,b,xy,uv,stars)
     product=out/(a+'-'+b+'.fit')
     elapsed,rss=run(cli,'stack','mean',product,flag,*files)
-    predicted,valid=independent(*raw,coeff)
+    predicted,valid=independent(*raw,coeff,stars)
     actual,h=fits.getdata(product,header=True)
     np.testing.assert_array_equal(actual[~valid],raw[0][~valid])
     np.testing.assert_array_max_ulp(predicted,actual.astype('f4'),maxulp=1)
@@ -232,7 +245,7 @@ def stack(cli,root,out,a,b,extra,stars=False):
     assert pre==[omega.sha(p) for p in files]
     print(a,b,'covered',int(valid.sum()),'sample differences',int((predicted!=actual).sum()),
           'seconds',elapsed,'peak bytes',rss,'SHA-256',omega.sha(product))
-    affine,_=independent(*raw,linear)
+    affine,_=independent(*raw,linear,stars)
     return compare(actual,affine,*raw,points,q)
 
 

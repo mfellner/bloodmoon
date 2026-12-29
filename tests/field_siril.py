@@ -153,6 +153,16 @@ def evaluate(cli,root,a,b,folder,matched,stars=False):
                           scatter=round(float(np.median(sky[valid])),4),
                           fwhm=round(float(np.median(widths[name][both])),4) if paired>=50 else None,
                           paired_blood=round(float(np.median(widths['blood'][both])),4) if paired>=50 else None)
+        if stars:
+            # Decide with full precision. Keep incomplete comparisons separate
+            # from an actual regression on a common set of stars.
+            checks=dict(width_count=paired>=50,snr=bool(ci[1]>=0))
+            if name=='blood':
+                checks['aperture']=bool(abs(np.median((2*flux/(f+g))[valid])-1)<=.01)
+            if name=='wcslib':
+                checks['resolution']=paired>=50 and bool(
+                    np.median(widths['blood'][both])<=1.02*np.median(widths[name][both]))
+            result[name]['checks']=checks
         if paired<50:
             print('FAILED width threshold',name,paired,flush=True)
     return result
@@ -178,6 +188,7 @@ def main():
     print('CLI',omega.sha(cli),'Siril',omega.sha(siril),'test',omega.sha(__file__))
     pairs=field.DEVELOPMENT if args.split=='development' else field.VALIDATION
     failed=[]
+    quality=[]
     for i,(a,b) in enumerate(pairs):
         target=folder/f'{i+1}'
         if not args.evaluate_only:
@@ -201,8 +212,12 @@ def main():
         print(metrics,flush=True)
         if not trials[0]['siril']['success'] or any(row['fwhm'] is None for row in metrics.values()):
             failed.append(i+1)
-    if failed:
-        raise AssertionError(f'Incomplete Siril comparisons for pairs {failed}')
+        for name,row in metrics.items():
+            for check,passed in row.get('checks',{}).items():
+                if not passed:
+                    quality.append((i+1,name,check))
+    if failed or quality:
+        raise AssertionError(f'Incomplete Siril comparisons for pairs {failed}, failed measurements {quality}')
 
 
 if __name__=='__main__':

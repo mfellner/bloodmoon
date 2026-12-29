@@ -434,3 +434,7 @@ A second issue surfaced when replaying the old solved controls. The metadata rea
 ## Local 88 · Linked images
 
 [Read paths, file identity, editor replay and checkpoint controls](inspection.md#local-88--explicit-links-to-images) passed locally on Apple silicon. No deployment or installed-app claim. Next isolate field geometry and sampling on development images. Use the same coordinates for each kernel and the same kernel for both geometries. Require common-star comparisons, no additional loss of sky SNR beyond uncertainty, ≤1% aperture bias and preserved stellar width. Keep the failed [external comparison](unsolved-fields.md#matched-runs-without-sky-coordinates) and test joint registration separately.
+
+## Local 89 · Star patterns resampling
+
+[Fixed-coordinate controls, sampler, thresholds and rerun](field-sampling.md). The four-sample method failed even with independent coordinates. The six-sample implementation passed five development pairs and preserved all 11 Solved field means byte for byte. Continue with the reused validation images at the frozen revision and a separate acquisition before generalizing. Preserve the earlier failures. No change to deployment, public versions or the installed build.
