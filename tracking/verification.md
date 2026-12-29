@@ -452,3 +452,7 @@ A second clean output directory reproduced all four statistical summaries byte f
 ## Local 91 · Constrained interpolation
 
 [Development controls and selection](tucanae.md#eight-sample-interpolation) after `13cc1911`. The 300-test local gate passed, as did all nine image-quality comparisons. More computation and a small aperture bias remain costs. Two geometry failures are unchanged. Freeze and measure reserved and reused inputs separately. The next engineering task is bounded registration across overlapping lights, with explicit ambiguity and disconnected-field rejection.
+
+**Frozen `c4390788`.** All [reused Omega Centauri controls](tucanae.md#frozen-c4390788--reused-omega-centauri-controls) met the quality thresholds, with three incomplete Siril matches. Preserve the digest of each new 47 Tucanae original. Test under the frozen measurement code independently of local speed work.
+
+**Independent `c4390788`.** [Six reserved 47 Tucanae pairs](tucanae.md#reserved-47-tucanae-results) passed sampling, including independent sky coordinates and all Siril 1.4.6 comparisons. The two affine ties failed strict geometry improvement. Neither those nor the earlier development corner regression is closed. Keep these cases frozen. A joint model needs its own independent sequences.

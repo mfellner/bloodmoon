@@ -94,3 +94,60 @@ The first Wasm build failed until the shared unit was listed in `web/build.sh`. 
 ### Validation commitment
 
 Freeze this sampler, detector, geometry and measurement code. The sampling candidate passes the development screens and merits a separate test. Run the reserved 11 products once for the six comparisons and the non-overlap control. Also rerun the six reused Omega Centauri pairs and report those separately. Keep the two development geometry failures open even if the new exposures pass. Joint fitting will require additional independent exposures.
+
+### Frozen c4390788 · reused Omega Centauri controls
+
+All 6,169,176 pixels matched the reference implementation exactly. All six flux, affine and independent sky checks passed. The [Siril comparison](unsolved-fields.md#matched-runs-without-sky-coordinates) exited 1 because three pairs had no registration in Siril. Both scripts verified the frozen CLI and same input order. Each trial retained 4,118,400 bytes here and 12,356,541–12,356,551 bytes in successful Siril trials.
+
+| Pair | Flux ratio | WCS → Blood FWHM | SNR vs WCS | SNR vs Siril | Blood s median [range] | Siril s median [range] |
+| --- | ---: | --- | --- | --- | --- | --- |
+| 1 | 0.994816 | 1.3861 → 1.3542 | −0.095 to 0.125 | −0.123 to 0.135 | 0.08 [0.08–0.08] | 0.48 [0.48–0.48] |
+| 2 | 1.004341 | 1.4123 → 1.3911 | −0.183 to 0.098 | No match | 0.09 [0.09–0.10] | 0.42 [0.41–0.42] |
+| 3 | 1.001208 | 1.4388 → 1.4176 | −0.142 to 0.166 | No match | 0.09 [0.09–0.09] | 0.41 [0.41–0.41] |
+| 4 | 1.000638 | 1.4227 → 1.4040 | −0.153 to 0.150 | 1.863 to 3.175 | 0.10 [0.09–0.10] | 0.47 [0.46–0.48] |
+| 5 | 0.996978 | 1.4446 → 1.4259 | −0.029 to 0.182 | −0.040 to 0.494 | 0.10 [0.10–0.10] | 0.47 [0.47–0.47] |
+| 6 | 1.005221 | 1.4024 → 1.3773 | −0.168 to 0.083 | No match | 0.10 [0.10–0.10] | 0.42 [0.42–0.42] |
+
+Peak RSS at most 29,917,184 and 57,360,384 bytes respectively. Blood Moon completed 30/30 and Siril completed 15/30. The remaining timings are time to failure. The common WCS width sets contained 127, 128, 128, 128, 127 and 126 stars. Changes in which fits are usable also change the reference median.
+
+### Reserved 47 Tucanae results
+
+At `c4390788` and the same CLI digest recorded above, downloaded the [11 reserved products](tucanae-sha256.json) after the freeze. Seven unique F160W lights and four F110W witnesses. All 18 recorded digests matched on recheck. The acquisition dates, centers and filter assignments are in [the locked manifest](tucanae.json). The first pair lies on a separate field. The other five pairs share some sky and exposures. The stated bootstrap intervals do not account for that dependence.
+
+```sh
+python3 tests/tucanae.py "$CACHE" --split validation --fetch \
+  --prepare "$NEW_RESULTS" --compare "$CLI" "$SIRIL"
+```
+
+Both orders of the intentionally unrelated fields were rejected. Both engines completed 30 of 30 matched runs. All 6,169,176 mean pixels agreed with the independent oracle exactly. Every SNR, aperture and width check passed. **The command exited 1.** The first two dithers retained the affine fit and tied it on the external stars. The strict improvement gate failed twice. It passed for the other four. Corner order follows the array quadrants in `omega.regions`. The first and third corners had no checks for pairs 4 and 6. The totals over comparisons were 320, 381, 376 and 444. All populated corners on the quadratic fits improved.
+
+| Pair | Source | Matches / independent | Affine → final RMS px | Final 95% | Worst populated corner p95 px |
+| --- | --- | ---: | --- | --- | ---: |
+| 1 | 10o4 → 10oe | 165 / 1200 | 0.055172 → 0.055172 | 0.053526–0.056873 | 0.107649 |
+| 2 | 24u6 → 24v5 | 108 / 1667 | 0.062658 → 0.062658 | 0.060597–0.064988 | 0.114588 |
+| 3 | 24u6 → 18sv | 120 / 1766 | 0.158854 → 0.072971 | 0.067683–0.079069 | 0.114593 |
+| 4 | 18sv → 22lp | 98 / 729 | 0.221398 → 0.095040 | 0.084374–0.106273 | 0.103108 |
+| 5 | 22lp → 23pn | 111 / 1558 | 0.075031 → 0.064866 | 0.060045–0.071642 | 0.166474 |
+| 6 | 24u6 → 23pn | 63 / 528 | 0.228109 → 0.097449 | 0.081824–0.114696 | 0.145067 |
+
+| Pair | Stars / widths | Flux ratio | WCS → Blood FWHM | SNR vs affine | vs WCS | vs Siril |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| 1 | 1158 / 128 | 1.005976 | 1.4648 → 1.4226 | 0 | 0.056 to 0.458 | −0.326 to 0.136 |
+| 2 | 1593 / 128 | 1.004641 | 1.4376 → 1.4097 | 0 | 0.071 to 0.350 | −0.222 to 0.096 |
+| 3 | 1675 / 127 | 1.003755 | 1.4484 → 1.4156 | −0.063 to 0.143 | 0.101 to 0.406 | −0.200 to 0.062 |
+| 4 | 679 / 128 | 1.003127 | 1.4220 → 1.3957 | −0.158 to 0.236 | 0.103 to 0.487 | −0.399 to 0.105 |
+| 5 | 1489 / 127 | 1.004714 | 1.4051 → 1.3937 | −0.030 to 0.044 | −0.006 to 0.241 | −0.250 to 0.085 |
+| 6 | 499 / 128 | 1.002576 | 1.4135 → 1.3919 | −0.229 to 0.266 | −0.073 to 0.411 | −0.367 to 0.394 |
+
+The paired Siril intervals span zero. This does not establish exact equivalence. Blood Moon had narrower fitted cores here. Both showed positive median aperture biases. Compare normalized apertures with matched seeing before inferring photometric calibration.
+
+| Pair | Blood s median [range] | Siril s median [range] | Peak RSS bytes Blood / Siril | FWHM Blood / Siril | Median sky SNR Blood / Siril |
+| --- | --- | --- | ---: | --- | --- |
+| 1 | 0.08 [0.08–0.09] | 0.35 [0.34–0.35] | 25165824 / 57753600 | 1.4226 / 1.5079 | 123.219 / 125.191 |
+| 2 | 0.07 [0.07–0.07] | 0.42 [0.42–0.42] | 25100288 / 57688064 | 1.4097 / 1.4650 | 94.778 / 94.573 |
+| 3 | 0.08 [0.08–0.08] | 0.42 [0.41–0.42] | 25100288 / 58064896 | 1.4156 / 1.4767 | 87.969 / 87.922 |
+| 4 | 0.06 [0.06–0.07] | 0.41 [0.40–0.41] | 26558464 / 57802752 | 1.3957 / 1.4383 | 84.287 / 85.646 |
+| 5 | 0.08 [0.08–0.08] | 0.40 [0.40–0.40] | 25100288 / 57901056 | 1.3937 / 1.4223 | 111.125 / 111.828 |
+| 6 | 0.05 [0.05–0.05] | 0.39 [0.39–0.40] | 25165824 / 57671680 | 1.3919 / 1.4476 | 88.893 / 90.091 |
+
+Both engines received the same two stripped images. Wall time includes process startup and output, at 0.01 s precision. Retained working files were 4,118,400 bytes here and 12,356,548–12,356,560 bytes in Siril. This is a one-machine, single-thread comparison using [the scripted Siril 1.4.6 options](../tests/field_siril.py). It does not measure a full reduction, peak scratch space or blind identification.

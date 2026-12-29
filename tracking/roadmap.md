@@ -94,7 +94,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Estimate relative field distortion on solved images and compare disjoint check stars](omega-centauri.md#relative-field-registration)
 - [x] [Measure pairwise field distortion on unsolved exposures in the CLI](unsolved-fields.md)
 - [x] [Apply unsolved maps in both editors and verify calibrated stacks, sessions and failure recovery](unsolved-fields.md#local-87--apply-the-map)
-- [ ] Validate the [recovered dither and external SNR](field-sampling.md) on independent data without introducing flux or width regressions
+- [x] [Check the revised sampler on six reserved pairs](tucanae.md#reserved-47-tucanae-results) against fixed aperture, width and sky SNR limits
+- [ ] Resolve two affine ties and the development corner regression. Preserve the [independent measurements](tucanae.md#reserved-47-tucanae-results)
 - [ ] Joint field distortion estimation across the full sequence, including unsolved inputs
 - [x] [Compare residuals and sky-only SNR on dithered and rotated real fields](omega-centauri.md#held-out-mean-stacks)
 - [x] [Compare core width and flux to an independently registered external master](omega-centauri.md#comparison-with-siril-and-an-independently-resampled-reference)
