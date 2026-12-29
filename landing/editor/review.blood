@@ -180,7 +180,7 @@ pub fn Editor.develop(mut s: Editor) {
     s.status("Ready")
 }
 
-pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
+pub fn Editor.stack_problem(mut s:Editor,message:str,report:bool) -> bool {
     if !message.starts_with("registration=") { return false }
     let parts=message.split("\n")
     if parts.len()!=2 { return false }
@@ -193,13 +193,16 @@ pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
         if light!=number { continue }
         let row=s.position(f.id)+1
         s.failed_id=f.id.clone()
+        let prefix="Light $number · "
         let hint=if s.align=="joint-field" { "Check for 32 shared stars with a nearby light or choose another reference." }
-            else if s.align=="star-field" { "Check for 32 shared stars or choose another reference." } else { parts[1].clone() }
+            else if s.align=="star-field" { "Check for 32 shared stars or choose another reference." }
+            else if parts[1].starts_with(prefix) { parts[1][prefix.len()..parts[1].len()].clone() } else { parts[1].clone() }
         s.text("stackError","Couldn’t align ${f.name}. $hint")
         s.status("Frame $row · $hint",true)
         s.text("inspectFailure","Review frame $row")
         s.flag("inspectFailure","hidden",false)
-        s.text("integrate","Retry")
+        s.retry_report=report
+        s.text("integrate",if report { "Retry report" } else { "Retry" })
         return true
     }
     false
@@ -207,6 +210,7 @@ pub fn Editor.stack_problem(mut s:Editor,message:str) -> bool {
 
 pub fn Editor.recap(mut s: Editor) {
     s.failed_id=""
+    s.retry_report=false
     s.flag("inspectFailure","hidden",true)
     let run = s.selection()
     let n = run.files.len()
@@ -288,6 +292,9 @@ pub fn Editor.recap(mut s: Editor) {
     s.flag("groupOnly","disabled",group.is_empty() || index >= amount || s.frames[index].role != "L")
     s.flag("motionBox","hidden",s.align != "track")
     s.flag("targetBox","hidden",s.align != "track")
+    let rates=if s.align=="track" { rate_readout(s.motion) } else { "" }
+    s.text("rateReadout",rates)
+    s.flag("rateReadout","hidden",rates.is_empty())
     s.flag("prediction","hidden",true)
     if s.align == "track" && index < amount && s.shown == s.selected && s.frames[index].on && s.frames[index].role == "L" {
         let step=s.motion_interval(index) ?? -1.0
@@ -557,6 +564,9 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
     let n = s.frames.len()
     if s.replace_stack { return true }
     let action = id.clone()
+    if kind=="click" && id=="integrate" && s.retry_report {
+        action=if s.corrected_report { "calibratedReport" } else { "alignmentReport" }
+    }
     if kind == "click" && (key == "workspace" || id == "stackSummary" || id=="inspectFailure") {
         let pane = if id == "stackSummary" { 2u64 } else { std.num.parse_u64(field(parts,1)) ?? 0 }
         if pane > 2 { return true }
@@ -649,6 +659,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         let run=s.selection()
         if run.lights<2 || !run.message.is_empty() { return true }
         if !s.task.is_empty() { s.cancel() }
+        if !s.failed_id.is_empty() { s.recap() }
         s.corrected_report=action=="calibratedReport"
         let method=s.alignment_spec()
         if s.corrected_report {

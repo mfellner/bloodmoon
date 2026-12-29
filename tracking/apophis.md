@@ -159,3 +159,31 @@ node tests/motion_profiles.mjs "$work/profiles" "$work/all" "$work/motion-new"
 ```
 
 Use local `05a5cd4` for the optional prior build. Next exercise the real end-to-end stack, compare Siril on the same files, freeze all measurement procedures and verify a clean build before opening any validation pixels.
+
+### Field review, cancel and retry
+
+Local 112, before checking other cameras. In the 28-light kb88 run, a long X rate filled the field, hiding Y. Cancelling registration produced an unrelated preview warning. The synthetic missing-target report exposed an internal ordinal. Check [controls](editor-controls.md#moving-target-rates--local-112) and [report recovery](web-ux.md#retry-a-motion-report--local-112). The fix retains the exact rate and first mark. After cancelling, the selected light must remain visible and retryable within 500 ms. Require no transfer off the loopback origin, unchanged source digests and byte-identical motion report and exported FITS. Use the same CLI invocation as [the motion audit](../tests/apophis_motion.py) with `stack mean` in place of `registration`.
+
+```sh
+# Use a new directory for the two CLI means. Keep their names kb88-full.fit
+# and kb88-gap.fit. Each case uses the ids in motion.json, in order.
+mkdir "$work/field-shots"
+for case_name in kb88-full kb88-gap; do
+  for engine in chrome webkit; do
+    node tests/apophis_browser.cjs "$work/all" "$work/motion-new" "$work/means" "$case_name" "$engine" "$work/field-shots"
+  done
+done
+```
+
+| Browser and case | Review, ms | Report, ms | Cancel, ms | Retry to master, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Chrome, full | 1828 | 1566 | 42.70 | 3325 |
+| Touch WebKit, full | 1816 | 1459 | 39.02 | 2815 |
+| Chrome, gap | 1326 | 944 | 37.39 | 2321 |
+| Touch WebKit, gap | 1318 | 937 | 39.10 | 1817 |
+
+Single local runs including event dispatch, not latency distributions. The first Chrome run overlapped a short synthetic browser test. The browser loaded all 28 or 18 unmodified science planes, checked the report, cancelled at registration, switched viewport, retried and downloaded the unedited master. The test reopens that file in a new editor state. The original acquisition and calibrated raw files are separate tests. WebKit exercised phone layouts through emulation. No physical phone result.
+
+Native SHA-256 `addae7f1e3050d140472fcf5dbb5d5283c1299513e785dad4ee3fcf8289f8974` after `b3735df`. Integrated `make mac-test web-test` passed 350 cases, zero lint, packaging, relocation, CLI round trip, native renders, both WebAssembly builds and worker checks. Repeated both synthetic profiles, 35 negative controls, UTC and ordinal restart, relink, memory, range and eight real CSV comparisons including the expected refusals. Unmodified full FITS SHA-256 `e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f`, gapped `835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897`. The earlier and new CLI executables agreed. Known limitations include the embedded checksums and the bias above.
+
+After revising the browser guide, the local web suite and the same four flows passed again. Cancellation ranged from 36.53 to 43.45 ms. Each downloaded CSV and FITS matched the new executable. Next compare raw signed means with Siril and record its input scaling explicitly.

@@ -189,7 +189,7 @@ pub fn Editor.gesture(mut s: Editor, e: Vec<str>) {
             } else {
                 s.motion = target_rate(s.anchor,step,px,py,s.timed) ?? { s.status("Mark the first included light first.",true); return }
                 s.value("motion",s.motion)
-                s.status("Motion · ${s.motion} ${motion_label(s.timed)}.")
+                s.status(motion_notice(s.motion,s.timed))
             }
             s.recap()
         } else if s.reviewing || s.tab != "measure" {

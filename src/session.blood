@@ -784,6 +784,29 @@ pub fn swap_rate(mut active:str,mut other:str) {
     other=move old
 }
 
+// Keep the full string for editing, replay and reduction. The companion
+// readout lets both axes remain visible in compact setup panes.
+priv fn short_rate(n:f64) -> str {
+    let a=std.f64.abs(n)
+    if a>=100.0 || (a>0.0 && a<0.0001) { return std.text.fmt_f64_sci(n,3) }
+    std.text.fmt_f64_fixed(n,5)
+}
+
+pub fn rate_readout(raw:str) -> str {
+    if raw.len()<=12 || !valid_motion(raw) { return "" }
+    let parts=raw.split(",")
+    if parts.len()!=2 { return "" }
+    let x=std.num.parse_f64(parts[0]) ?? { return "" }
+    let y=std.num.parse_f64(parts[1]) ?? { return "" }
+    "X ≈ ${short_rate(x)}   Y ≈ ${short_rate(y)}"
+}
+
+pub fn motion_notice(raw:str,timed:bool) -> str {
+    let short=rate_readout(raw)
+    if !short.is_empty() { return "$short ${motion_label(timed)}." }
+    "Motion · $raw ${motion_label(timed)}."
+}
+
 pub fn motion_label(timed:bool) -> str {
     if timed { "px per UTC minute" } else { "px per included light" }
 }

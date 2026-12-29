@@ -100,7 +100,7 @@ priv fn Editor.recover(mut s: Editor, key: str) {
         s.cmd(["release",move id])
         s.opening = File {}
     }
-    if s.reviewing { s.text("stackError","Choose a frame to retry preview checks, or try stacking again.") }
+    if s.reviewing && key=="review" { s.text("stackError","Preview cancelled. Select a frame to try again.") }
 }
 
 pub fn Editor.cancel(mut s: Editor) {
@@ -113,7 +113,7 @@ pub fn Editor.cancel(mut s: Editor) {
     s.task = ""
     s.lock(false)
     s.flag("cancel","hidden",true)
-    if key=="validate" || key=="sourceKey" { s.recap() }
+    if key=="validate" || key=="sourceKey" || (s.reviewing && (key=="report" || key=="stack")) { s.recap() }
     s.status("Cancelled")
 }
 
@@ -239,7 +239,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
             s.cmd(["focus","source"])
             return
         }
-        if (key=="stack" || (key=="report" && s.align=="joint-field")) && s.reviewing && s.stack_problem(error) { return }
+        if (key=="stack" || key=="report") && s.reviewing && s.stack_problem(error,key=="report") { return }
         if key == "vectors" {
             let hint=if error.contains("changed after review") { error.clone() }
                      else if s.align=="joint-field" { "No direct match. Check for 32 shared stars in this pair or use the joint report to check other links." }

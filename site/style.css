@@ -349,6 +349,7 @@ dialog .primary{width:100%;padding:11px}
 #workspacePane2>.pair label:has(select){position:relative}
 #workspacePane2>.pair label:has(select)::after{content:"";position:absolute;right:11px;bottom:18px;pointer-events:none;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #motionBox input{width:100%;min-width:0;height:39px}
+#rateReadout{display:block;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 6px}
 #workspacePane2>.pair select{appearance:none;height:39px;padding-right:24px;text-overflow:ellipsis}
 @media(max-width:850px),(pointer:coarse){
  #workspacePane2>.pair select,#workspacePane2 button,#motionBox input,#startTarget{min-height:44px}

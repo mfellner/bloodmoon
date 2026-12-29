@@ -265,7 +265,7 @@ priv fn edit_selection(mut r: Review, action: ReviewAction) {
                 r.notice = "Start at $x,$y · mark the same object on a later light."
             } else {
                 r.motion = target_rate(r.anchor,step,x,y,r.timed) ?? { r.notice = "Mark the target on the first light first."; return }
-                r.notice = "Motion · ${r.motion} ${motion_label(r.timed)}."
+                r.notice = motion_notice(r.motion,r.timed)
             }
             return
         }
