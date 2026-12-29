@@ -23,6 +23,10 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 - Use the same names in the app, guide and terminal help. Keep related tools together. Check the narrowest layout and keyboard operation before publishing.
 - Collect user actions and timings alongside scientific errors. Publish comparative claims only for measured inputs and versions.
 
+## Verified source preview · 0.4.13 build 62
+
+[Public prerelease](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) from [`57da9523`](https://github.com/mfellner/bloodmoon/commit/57da952398fbdc988a51b81667ad2e71bfd0461f). [Release evidence](verification.md#published-0413-build-62) includes both CI runs, installation, public archives and live browser checks. The [210-file reverse review](independent-nights.md#build-62-release-repeat) missed the unchanged time limit. Resume the local BM-052 and BM-120 investigation with these files. Keep the public release and previous kit fixed. Follow the [frozen register](v1-acceptance.md) and continue the matched comparisons separately. No per-iteration pushes.
+
 ## Source preview · 0.4.13 build 62
 
 Max requested publication of the hands-on candidate after [BM-052 recovery](web-ux.md#bm-052--resume-frame-checks). Use the [release checklist](../docs/releasing.md) for this checkpoint. Retain the [earlier local kit](local-candidate.md), the installed build for rollback and all failed evidence. No unsigned or ad-hoc binary distribution. The [frozen register](v1-acceptance.md) remains at 116/131 with 15 open, including all four final gates.
