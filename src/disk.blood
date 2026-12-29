@@ -124,6 +124,7 @@ priv fn disk_bytes(fd: std.os.Fd, a: FitsLayout, begin: u64, end: u64) -> (Vec<u
 
 priv struct DiskStack {
     trim:DetectorTrim=DetectorTrim {}
+    compressed:bool=false
     survey:WeightSurvey = WeightSurvey {}
     measuring:Vec<Frame> = []
     reading:Vec<f32> = []
@@ -163,6 +164,7 @@ priv fn read_layouts(mut d:DiskStack,paths:[str],mode:str) -> bool needs {std.sy
     if i==paths.len() { return true }
     let item=disk_layout(paths[i])?
     detector_layout(mut d.trim,mut item,i,d.plan,d.align,mode,mut d.obs,mut d.sky)?
+    if item.rice>0 { d.compressed=true }
     d.layouts.push(move item)
     false
 }
@@ -186,8 +188,13 @@ priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool)
     let plane=d.output.w*d.output.h
     let start=d.plan.cursor
     let amount=std.num.min(d.plan.sampling_limit,std.num.min(size,plane-start%plane))
+    if d.compressed { amount=whole_rows(d.output.w,amount) }
     if start==0 && d.plan.building && !d.plan.measuring {
         d.window=prepare_maps(mut d.plan,correction_samples(d),16777216)?
+        if d.compressed && d.window.limit>0 {
+            d.window.limit=whole_rows(d.output.w,d.window.limit)
+            d.plan.sampling_limit=whole_rows(d.output.w,d.plan.sampling_limit)
+        }
     }
     let raw:Vec<Vec<f32>>=[]
     for i in 0..paths.len() {
@@ -212,6 +219,7 @@ priv fn light_samples(mut d:DiskStack,paths:[str],i:u64,stopped:() -> bool,limit
     if start>0 && d.reading_index!=i { fail .Mismatch }
     let amount=if d.window.limit==0 { limit } else { std.num.min(limit,d.window.limit) }
     let count=std.num.min(amount,total-start)
+    if d.compressed && count<total-start && count>=a.w { count-=(start+count)%a.w }
     let part=disk_read(paths[i],a,start,count,stopped)?
     apply_detector(mut d,paths,i,start,mut part,stopped)?
     if stopped() { fail .Read }
@@ -286,7 +294,10 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         size=std.num.min(budget,std.num.min(131072,side*width))
         size-=size%width
     } else if gather { size=std.num.min(size,std.num.max(1,retained/paths.len())) }
+    // A Rice interval decodes every touched row. Avoid cutting a row
+    // twice in the direct pass. Keep checkpoint and projected tiles fixed.
     if d.trim.box.w>0 { size=detector_budget(d.trim.box,width,size) }
+    else if d.compressed && !checkpoints && !aligned { size=whole_rows(width,size) }
     if size == 0 || !tile_mode(mode) { fail .Arguments }
     let key = if aligned { "$mode/${alignment_key(d.align)}" } else { mode.clone() }
     if !d.plan.roles.is_empty() { key.push("/${d.plan.roles}/${std.text.join(d.plan.methods,":")}") }
@@ -299,6 +310,11 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
     if d.output.w==0 && (weighted || !aligned || !d.plan.roles.is_empty() || (d.align is .JointField)) {
         d.output = detector_output(d.trim,d.layouts,aligned,mode,d.plan.roles,d.sky,!d.streamed)?
         plan_tiles(mut d.plan,d.obs,paths.len(),d.layouts[0].planes,aligned || weighted)?
+        // Keep substeps of an unregistered checkpoint unchanged too.
+        // A rounded sampling limit would split its last row a second time.
+        if d.compressed && !checkpoints && !aligned && !weighted {
+            d.plan.sampling_limit=whole_rows(d.output.w,d.plan.sampling_limit)
+        }
         if weighted && detector_samples(d.layouts[0])>DETECTOR_BATCH { return false }
     }
     if !d.plan.reads.is_empty() { key.push("/subreads1") }
@@ -1111,5 +1127,57 @@ test "Rice row reads keep a partial start and the next row at a column cut" {
         assert disk_piece("/three.fz",a,513,1)?==[6.0]
         assert disk_piece("/three.fz",a,511,3)?==[4.0,5.0,6.0]
         assert disk_piece("/three.fz",a,1023,2)?==[6.0,-2.0]
+    }
+}
+
+test "a direct mean decodes whole compressed rows when the budget permits" {
+    provide {FilePublication,std.sys.MemFs} {
+        let b=std.bytes.Bytes.new()
+        card(mut b,"SIMPLE","T")
+        card(mut b,"BITPIX","8")
+        card(mut b,"NAXIS","0")
+        card(mut b,"EXTEND","T")
+        b.push_str("END")
+        while b.len()%2880!=0 { b.push_byte(32) }
+        let fields:Vec<Vec<str>>=[
+            ["XTENSION","'BINTABLE'"],["BITPIX","8"],["NAXIS","2"],["NAXIS1","8"],["NAXIS2","3"],
+            ["PCOUNT","30"],["GCOUNT","1"],["TFIELDS","1"],["TFORM1","'1PB'"],
+            ["TTYPE1","'COMPRESSED_DATA'"],["ZIMAGE","T"],["ZCMPTYPE","'RICE_1'"],["ZBITPIX","16"],
+            ["ZNAXIS","2"],["ZNAXIS1","512"],["ZNAXIS2","3"],["ZNAME1","'BYTEPIX'"],["ZVAL1","2"]
+        ]
+        for item in fields { card(mut b,item[0],item[1]) }
+        b.push_str("END")
+        while b.len()%2880!=0 { b.push_byte(32) }
+        for i in 0..3 {
+            b.push_u32_be(10)
+            b.push_u32_be((10*i).to_u32())
+        }
+        // Three constant rows, including a negative one.
+        for seed in [4u16,5,65534] {
+            b.push_u16_be(seed)
+            for _ in 0..8 { b.push_byte(0) }
+        }
+        while b.len()%2880!=0 { b.push_byte(0) }
+        std.sys.Fs.write("/three.fz",std.bytes.Bytes.into_vec(move b))?
+        save("/plain.fit",blank(512,3,1),false)?
+        let paths:Vec<str>=["/plain.fit","/three.fz"]
+        let d=DiskStack {}
+        while !read_layouts(mut d,paths,"mean")? {}
+        assert !disk_step(mut d,paths,"mean",899)?
+        assert d.offset==512
+        assert (try disk_turn(mut d,paths,"mean",899,{ => true })) is .Err(.Read)
+        assert d.offset==512
+        assert !disk_step(mut d,paths,"mean",899)? && d.offset==1024
+        assert disk_step(mut d,paths,"mean",899)?
+        assert d.output.data[0]==2.0 && d.output.data[512]==2.5 && d.output.data[1535]==-1.0
+        assert disk_stack(paths,"mean",117)?.data==d.output.data
+        let r=DiskStack {}
+        while !read_layouts(mut r,paths,"weighted")? {}
+        assert light_samples(mut r,paths,1,{ => false },889)?.is_none()
+        assert r.reading.len()==512
+        assert light_samples(mut r,paths,1,{ => false },201)?.is_none()
+        assert r.reading.len()==713
+        let all=light_samples(mut r,paths,1,{ => false },900)? ?? []
+        assert all[511]==4.0 && all[512]==5.0 && all[1024]==-2.0
     }
 }

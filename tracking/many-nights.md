@@ -54,3 +54,28 @@ node tests/many_browser.cjs "$ten" webkit
 ## Next action
 
 Complete the [independent observing-night plan](independent-nights.md) on the frozen implementation. Profile large output in the inspector and CLI information command. Investigate the measured throughput cost while keeping the memory and precision limits unchanged.
+
+## BM-120 · Count repeated Rice rows
+
+Protocol at `db4df7e`. Requesting part of a Rice row still decodes every sample from that row. At 2,400 × 2,400 with a 131,072-sample budget, an unregistered two-light mean requests 44 pieces of each file and splits 43 row boundaries per light. Even more boundaries are possible during calibration with smaller budgets. Avoid a second decode at avoidable boundaries without keeping unverified rows. Retain the current file checks, sum order, cancellation and tile caps, including jobs with a budget smaller than a row. Checkpoint tile positions must remain compatible.
+
+Count the actual successful reads in a temporary instrumented build. For an ordinary unregistered mean with enough space for a row require exactly one decode per physical row per compressed input. For median-master calibration and aligned lights require fewer complete row decodes, unchanged result bytes through reopen and no change to the original files. Count any remaining repeats, including sampling support and distinct calibration phases. Use Astropy integer and offset arrays with negative and saturated samples, checkpoint restore, a truncated source and a mixed uncompressed stack. Compare against NumPy and the uninstrumented executable. Repeat on the three development NGC 896 [O III] lights and their 49 calibrators. Keep all instrumented runs out of the Siril times. Do not fetch validation data for this work.
+
+The separate interactive-output and slower-media requirements remain open. No new release criteria.
+
+### Compressed row checks · 29 December 2026
+
+Job 10271 used a plain light followed by a compressed one. An 899-sample turn ended 387 samples into the second 512-sample row. The [native scheduler](../src/disk.blood) now groups direct reads, master preparation, survey and registration reads by whole rows when any input is compressed and a row fits. A crop uses the active width. If a smaller range is necessary it still makes progress. Previously published checkpoint boundaries and transformed output geometry stay fixed. No unverified data cache was added.
+
+The first diagnostic build was refused because a helper cannot grant itself Host. The [counter](../tests/rice_reads.py) now uses the existing file service to append only size and range numbers in private scratch after a successful decode. The application contains no trace output. On 581 × 2,400 synthetic samples the first patch reduced a direct mean from 1,773 to 1,743 decoded rows. A new checkpoint increased from 1,773 to **1,800**. Rounding within a checkpoint split a final partial row a second time. Restored the original substeps as well as tile boundaries.
+
+Job 10297 used CLI `26f0a790590d99121858f3b57bd9f1874bc98b83ca617cc97bdeed96e3dcd046`. The all-compressed case now reads 1,743 rows directly, 1,773 during a new checkpoint and 0 during replay of the original. With an uncompressed reference, direct compressed rows fell from 1,182 to 1,162, fresh checkpoints stayed at 1,182 and replay used 0. Both direct counts are exactly one decode per physical compressed row per file. Every reopened FITS matched the prior bytes and NumPy float64 averaging cast once to float32. Truncation produced no master. Job 10303 passed eight native cases and the Astropy signed, unsigned, scaled, wrapped, dithered, mask and damaged-row controls.
+
+```sh
+python3 -B tests/rice_reads.py build "$old_probe" --revision db4df7e3cb34a4ca4a071bfecba2161586e57321
+python3 -B tests/rice_reads.py build "$new_probe"
+python3 -B tests/rice_reads.py check "$old_probe" "$new_probe" "$cli" "$fresh_controls"
+python3 -B tests/rice_reads.py check "$old_probe" "$new_probe" "$cli" "$fresh_field" --development "$ngc896"
+```
+
+Run each command with fresh destinations. The last needs the [development folder](ngc896.md) containing `raw` and `development.json`. Only use the ordinary CLI for user work or timing.
