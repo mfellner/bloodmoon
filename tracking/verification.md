@@ -684,3 +684,7 @@ The [NGC 896 controls](ngc896.md#development-intake--bm-062) passed on the locke
 ## BM-102 and BM-129 · reference ambiguity
 
 At `4d3d9aa` a new off-line [reference test](2024-on.md#detector-orientation--bm-102-and-bm-129) accepted an ambiguous planted field with a second solution eight pixels away. A follow-up also rejected one real field before refinement. Retain both results. Comparing fitted maps now rejects all planted ties and gives a single orientation on the first development exposure. No application or blind solver pass. Next measure the entire development request with the existing independent controls. No change to 110/131.
+
+## BM-102 · independent astrometry before the real position test
+
+The [2024 ON synthetic checks](2024-on.md#independent-calibration-and-position-protocol) on `fd3578e` plus the reference scripts passed after recording a missed read-noise floor in the expected variance. Apply them to all 103 development lights after the separate M31 timings. Keep all failed fields and identities. Leave the 81 held-out originals sealed until the workflow and applications are fixed. The frozen denominator remains 131.
