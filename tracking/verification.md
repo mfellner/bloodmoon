@@ -868,3 +868,7 @@ Jobs 10752, 10886, 10911, 10915, 10919, 10922, 10929 and 10937 recorded [the ori
 ### BM-120 · Repeated interactive memory
 
 Job 11035 completed 48 fresh runs on `9484190`. Job 11048 checked all baseline hashes, inputs and script identity. [All four memory and latency checks passed](many-nights.md#ten-night-retention-limit). Physical slower storage remains open. Jobs 11022, 11023, 11026, 11027, 11031 and 11032 checked space before the DSLR run. The first attribute helper was unavailable, the next excluded all files with provenance. The native attribute check identified 725 identical, separately derived task outputs suitable for APFS clones. Rechecked content, mode, modification time and attribute identity, kept separate paths and matching SHA-256. No capture files included. Job 11049 verified the [original DSLR manifest](m31-inputs.json), the CLI from `335eb3e` and original Siril with a new lab before repeating the timed protocol (11052).
+
+### BM-037 · Independent transform audit
+
+Job 11157 recomputed all [five recorded position sets](m31.md#independent-check-of-both-dslr-transform-formats) from the retained coordinates and both native map formats. Six altered records were refused. Confirmed the historical headroom and coverage failures as well as both final positional results. Keep 111/131 while measuring the bounded projection and testing interrupted recovery. No new positional fit or change to the quality criteria.
