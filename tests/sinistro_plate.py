@@ -18,13 +18,14 @@ class NoPlate(ValueError):
 
 
 def peaks(image):
-    if image.shape != (1024, 1024) or not np.isfinite(image).all():
+    if image.shape not in ((1024, 1024), (1022, 1024)) or not np.isfinite(image).all():
         raise NoPlate('geometry or finite samples')
     z = ndimage.gaussian_filter(image.astype('f4'), .9)
     maxima = z == ndimage.maximum_filter(z, size=5)
     found = []
-    for x, y in [(0, 0), (512, 0), (512, 512), (0, 512)]:
-        tile = np.s_[y:y+512, x:x+512]
+    half = image.shape[0]//2
+    for x, y in [(0, 0), (512, 0), (512, half), (0, half)]:
+        tile = np.s_[y:y+half, x:x+512]
         v = z[tile]
         m = np.median(v)
         d = 1.4826*np.median(abs(v-m))

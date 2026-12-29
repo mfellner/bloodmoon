@@ -328,17 +328,20 @@ test "trimming and orientation retain detector limits without reusing stale sect
         sky_card("TRIMSEC","'[1:3,2:3]'"),sky_card("BIASSEC","'[1:4,1:1]'"),
         sky_card("SATURATE","60000.0"),sky_card("MAXLIN","55000.0"),
         sky_card("RDNOISE","3.1"),sky_card("DARKCURR","0.01"),
-        sky_card("GAIN","0.77"),sky_card("BUNIT","'ADU'")
+        sky_card("GAIN","0.77"),sky_card("BUNIT","'ADU'"),
+        sky_card("BMGAIN1","6.1"),sky_card("BMGAIN2","6.2"),
+        sky_card("BMGAIN3","6.3"),sky_card("BMGAIN4","6.4")
     ]
     let active=trim_sensor(source)?
     assert active.data==[60000.0,60100.0,65535.0,5.0,4.0,3.0]
     for g in [active.clone(),geometry(active,"rotate",0,0,3,2)?,geometry(source,"flip",0,0,4,3)?] {
         let saved=fits(encode_fits(g)?)?
-        for key in ["SATURATE","MAXLIN","RDNOISE","DARKCURR","GAIN","BUNIT"] {
+        for key in ["SATURATE","MAXLIN","RDNOISE","DARKCURR","GAIN","BUNIT","BMGAIN1","BMGAIN2","BMGAIN3","BMGAIN4"] {
             assert wcs_card(saved,key)==wcs_card(source,key)
         }
         assert wcs_card(saved,"BIASSEC").is_none() && wcs_card(saved,"TRIMSEC").is_none()
     }
     let master=stack([active.clone(),active],.Off,"mean")?
     assert wcs_card(master,"SATURATE").is_none() && wcs_card(master,"RDNOISE").is_none()
+    assert wcs_card(master,"BMGAIN1").is_none()
 }

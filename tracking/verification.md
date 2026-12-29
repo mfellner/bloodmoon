@@ -804,3 +804,7 @@ Job 10441 [completed five pairs](joint-sequences.md#rotated-sequence-quality-and
 ### BM-102, BM-128 and BM-129 · Invalid 2024 ON flat
 
 [Full section failure](2024-on.md#full-section-failure-and-common-section-check), jobs 10452, 10458, 10480. First position attempt stopped at calibration. Preserve 2,048 invalid detector sites. Implement the predeclared two-row supplementary check using the existing explicit trim with unchanged full-frame controls. No validation pixels opened. OIII development audit 10485 passed, 56/56 input checks and 299,520,000 exact samples in each conversion. Paired development trials precede holdout access.
+
+### BM-102 and BM-126 · Preserve physical gain mapping
+
+Jobs 10503, 10510, 10514 and 10518 over `096d562`. [Amplifier metadata](2024-on.md#amplifier-metadata-and-position-controls) survived the corrected crop with a verified origin. Jobs 10504, 10521, 10523 establish the additional common-section reference tests. Local review raised coordinate and receipt concerns. Keep original IDs and MD5 tied to original files, and check full and cropped data separately. Holdout access remains closed pending development results.

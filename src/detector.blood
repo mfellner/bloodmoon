@@ -132,6 +132,14 @@ priv fn carry_grid(mut out:Frame,f:Frame,op:str,left:u64,top:u64,w:u64,h:u64) {
     let v=if axes.sy<0.0 {-g.v} else {g.v}
     let next=DetectorGrid {w:g.w,h:g.h,x,y,u:if axes.swap {v} else {u},v:if axes.swap {u} else {v}}
     out.cards.push(sky_card("BMGRID","'${grid_text(next)}'"))
+    // The gain suffix identifies the physical amplifier. BMGRID maps the
+    // new pixels back to it, including after a reflection or a quarter turn.
+    for card in f.cards {
+        let key=card[0..8].clone().trim()
+        if key=="BMGAIN1" || key=="BMGAIN2" || key=="BMGAIN3" || key=="BMGAIN4" {
+            out.cards.push(card.clone())
+        }
+    }
     if !d.x.is_empty() {
         out.cards.push(sky_card("BMSUBX",d.x))
         out.cards.push(sky_card("BMSUBY",d.y))

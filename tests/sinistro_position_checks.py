@@ -48,17 +48,24 @@ def check():
     for k, point in enumerate(positions):
         inject(base, point, 170. if held[k] else 60.)
 
-    def trial(move):
+    def trial(move, edge=0):
         z = base.copy()
         inject(z, target+move, 80.)
-        record, plate = measure([1, 'source', '', 110.], (header, z, noise, mask, 35000.), sky, 0, None)
-        assert np.linalg.norm(to_pixel(plate, *predicted[0, 1:3])-target-shift) < .15
+        section = np.s_[edge:1024-edge, :]
+        record, plate = measure([1, 'source', '', 110.],
+                                (header, z[section], noise[section], mask[section], 35000.), sky, 0, None)
+        assert np.linalg.norm(to_pixel(plate, *predicted[0, 1:3])-target-shift+[0, edge]) < .15
         return record, assess(record)
 
     ok, problems = trial([0., 0.])
     assert not problems, problems
     assert ok['controls']['count'] == 24 and ok['controls']['loo_max'] < .05
     assert ok['target']['corrected_distance'] < .05
+    trimmed, problems = trial([0., 0.], 1)
+    assert not problems, problems
+    assert trimmed['controls']['count'] == 24 and trimmed['controls']['loo_max'] < .05
+    assert trimmed['target']['corrected_distance'] < .05
+    np.testing.assert_allclose(trimmed['predicted'], np.array(ok['predicted'])-[0., 1.], atol=.05)
     wrong, problems = trial([2.5, 0.])
     assert problems == [[1, 'identity']]
     assert wrong['controls'] == ok['controls'] and wrong['guide'] == ok['guide']

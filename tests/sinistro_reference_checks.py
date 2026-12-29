@@ -11,7 +11,26 @@ def reject(fn, *args):
     raise AssertionError('unexpected acceptance')
 
 
+def edge_cases():
+    from sinistro_reference import edge_rows
+    valid = np.ones((1024, 1024))
+    assert edge_rows(valid, True) == edge_rows(valid, False) == 0
+    border = valid.copy()
+    border[[0, -1]] = -1
+    reject(edge_rows, border, False)
+    assert edge_rows(border, True) == 1
+    partial = border.copy()
+    partial[0, 0] = 3
+    interior = border.copy()
+    interior[10, 4] = 0
+    invalid = border.copy()
+    invalid[0, 42] = np.nan
+    for a in [partial, np.roll(border, 1, 0), interior, invalid, border.T, border[:, 1:]]:
+        reject(edge_rows, a, True)
+
+
 def check():
+    edge_cases()
     gains = gain_map([1, 2, 3, 4], 2)
     np.testing.assert_array_equal(gains, [[2, 2, 3, 3], [2, 2, 3, 3], [1, 1, 4, 4], [1, 1, 4, 4]])
     reject(gain_map, [1, 0, 4, 3], 2)

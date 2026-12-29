@@ -93,16 +93,36 @@ class Calibration:
         return z, np.sqrt(var), mask
 
 
-def masters(raw, refs):
+def edge_rows(response, allow_section):
+    """Reject the entire acquisition unless the exact locked condition holds."""
+    if response.shape != (1024, 1024) or not np.isfinite(response).all():
+        raise ValueError('invalid detector shape or nonfinite response')
+    if (response > 0).all():
+        return 0
+    if allow_section and (response[[0, -1]] <= 0).all() and (response[1:-1] > 0).all():
+        return 1
+    raise ValueError('invalid master response')
+
+
+def section(a, edge):
+    assert edge in (0, 1) and a.shape[-2:] == (1024, 1024)
+    return a[..., edge:1024-edge, :]
+
+
+def masters(raw, refs, allow_section=False):
     def stack(k):
         subset = [raw/r[1] for r in refs if r[7] == k]
         return np.stack([detector(p) for p in subset])
-    return Calibration(stack('BIAS'), stack('SKYFLAT'))
+    bias, flat = stack('BIAS'), stack('SKYFLAT')
+    response = np.median(flat, axis=0).astype('f4')-np.median(bias, axis=0).astype('f4')
+    edge = edge_rows(response, allow_section)
+    return Calibration(section(bias, edge), section(flat, edge)), edge
 
 
 def frame(raw, row, reference, gains):
     source = raw/row[1]
     h = fits.getheader(source)
     limit = min(h['MAXLIN'], h['SATURATE'])
-    z, error, mask = reference.light(detector(source), gains, h['RDNOISE'], limit)
+    edge = (1024-reference.flat.shape[0])//2
+    z, error, mask = reference.light(section(detector(source), edge), gains, h['RDNOISE'], limit)
     return h, z, error, mask, limit
