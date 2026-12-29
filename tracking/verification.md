@@ -918,3 +918,7 @@ Jobs 11304, 11586–11598, 11602, 11607 and 11612 at `06759b1`. [Full and gapped
 ### BM-062 and BM-128 through BM-130 · Helix lock
 
 Jobs 11893, 11897, 11902 and 11903. [One SII night](helix.md), 95 public records, 51 eligible, four detector or filter controls. Lock SHA-256 `a9f7f62bf1a2be625f14f017f48dcd8178e5ca0c6aa2f2d8c101b6c5b35c07f1`, CLI `335eb3e`, Siril 1.4.6 and 28 scripts. All 400 synthetic samples and eight refusal checks passed. No image access before this lock. Next verify all 55 original files, audit both arms, then run paired, quality and recovery separately. Keep both NGC 896 failures and the large-camera results. Fixed count remains 114/131, 17 open.
+
+### BM-031 · no TrES-1b reversal
+
+Jobs 11974–12004 and 12189. The [complete raw orientation series](holomon.md#tres-1b-decision) at `cb8e5f7` failed the turn requirement, 111 of 111 upright. No calibration or stack comparison on this ineligible field. Preserve the WASP-11 fits and both HAT-P-32b coverage failures. Next apply the [unchanged predeclared screen](holomon.md#bm-031--wasp-21b-archive-lock) to one remaining candidate.
