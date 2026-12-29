@@ -43,3 +43,21 @@ Jobs 11640 and 11660, `f267a71`. [All fixed measurements](registered-color-m31.j
 | Green SNR, ratio vs Siril (95%) | 54.677, 1.00953 (0.99575–1.04918) |
 
 All five criteria passed on these known data. The SNR interval includes equality. Do not select any further filter. Implement the same half-phase calculation only for Bayer inputs to Rotation + scale. Keep registration on the original bilinear green image. Compare the executable to the independent mean at every sample (at most one float32 step), verify the registration CSV, exercise both directions of checkpoint mismatch, and test full frames and tiled native and Wasm paths before new paired runs. The [original failures](m31.md#rotated-field-result) stand.
+
+## Mac and browser controls
+
+Job 11710 reproduced the old half-peak interpolation on a signed isolated site. Job 11712 passed that memory test and failed the still unchanged tiled path. Jobs 11715 and 11726 passed the three reducers, calibration before conversion, all four sensor patterns, both height parities, bottom-up rows, quadratic signals, one-row strips, exact original sites, overflow fallback, narrow field, changed rotation, empty guides and previous transform. The bounded review in 11717 prompted the explicit row-parity check. Flipping an odd height changes the row index by an even number. No phase change is needed.
+
+Job 11730 passed native tests but omitted the new unit from the web build list. Job 11738 at `18af3bb3aef1d728ce594a8a53f0d118b1efbdb5` passed `make mac-test web-test`, 396/396 native checks, zero lint findings, relocated bundle, CLI and both Wasm modules. The CLI SHA-256 is `96cc06c8366a9848c08d25d642179de5e06a8310701b94f16dcee821173b3942` and site engine `134a4deb1bf42f3b5ccd890708c867e9fbebefb8448f693d2341e10cd82bcb07`.
+
+Use the same planted field, now with one signed detector value on each of four distinct lights. Jobs 11742 and 11753 exposed two test errors. The manifest contains a digest and the browser returns an ArrayBuffer. Compare manifests as opaque records and hash the returned bytes. Jobs 11746, 11749, 11756 and 11760 passed the following controls.
+
+- [Native receipts](registered-color-replay.json) for `6171965` and `18af3bb`. Identical registration CSV, manual Debayer, raw and preconverted RGB checkpoints. Each version agrees exactly with its own SciPy reference on 1,769,472 samples. Remove one of 15 private tiles. Both incompatible replays refused, preserved all other files and wrote no output. Both original producers recovered exactly.
+- The linked and unlinked engines matched the new CLI on both packed and ranged inputs. Local Chrome at 1440 × 900 and WebKit phone emulation at 390 × 844 cancelled at compact 760 × 590 and landscape 844 × 390 in 29.11 and 39.81 ms. Selection, pinned reference, CSV, retry, FITS export, reopen and original export matched. No off-site request.
+- Mac headless Metal with the live editor code and scripted input. Reordered sessions restored the selected light, reference, locked stretch, zoom and center. Compact and default registration cancellation took 18.29 and 17.55 ms. Combining cancellation took 5.40 and 6.05 ms. Highest per-stage p95 39.51 and 54.15 ms. The two results reopened exactly and both matched the CLI. This leaves human and device checks open.
+
+```sh
+python3 -B tests/registered_color_replay.py "$cli150" "$cli151" "$replay"
+node tests/registered_color.cjs "$replay"
+python3 -B tests/registered_color_ui.py "$replay" "$renders"
+```

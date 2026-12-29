@@ -151,6 +151,8 @@ For a single Bayer FITS, choose **Process → Debayer → Use file pattern**. Bl
 
 To build a raw master dark or flat, combine matching FITS with **No alignment** and choose Mean or Median. **Save master** keeps the pattern so the file reopens as a mosaic. Alignment and drizzle convert each calibrated light to RGB before shifting or resizing it. Registered FITS files keep the reference light’s valid `ROWORDER` value. Check orientation when opening the master in an editor that assumes bottom-up rows. Start a **fresh checkpoint** for aligned jobs from earlier builds. The [Whirlpool example](tracking/bayer.md) explains how to check the output.
 
+For a rotating Bayer sequence, select **Rotation + scale**. Blood Moon measures the star positions on the usual green preview, then estimates missing colors from nearby sites of the same color. Inspect bright stars at 100%. The filter can produce negative values around sharp peaks. Save a floating-point FITS to retain them. [See the detector checks](tracking/registered-color.md).
+
 ## Open a digital negative
 
 Open a full-resolution Canon CR2 v2.0 Bayer file to see the raw detector plane. A dark border is normal. Use `trimsec` on the CLI to keep the camera’s active rectangle. To calibrate a set, crop the lights and all matching calibration files the same way. Leave the mosaic intact through calibration. Select **Process → Debayer → Use file pattern** for color. The [M17 example](tracking/m17.md) compares 5D Mark II images with LibRaw, NumPy and Siril.

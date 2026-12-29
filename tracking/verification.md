@@ -902,3 +902,7 @@ Jobs 11475–11538 at `6171965`. [Protocol, paired widths and exact repeat instr
 ### BM-126 · interchange decision
 
 Jobs 11517, 11540, 11543, 11545–11546, 11549, 11559, 11566. [All 39 compressed and damaged cases](arw.md#real-compressed-negative-and-decision) refused on `f65a334` and `6171965`. The two oversized-file diagnostic assumptions failed and were corrected. The [integrated replay](#bm-126--integrated-replay) covers exact detector counts and channels, sequence metadata and all eleven supported commands. The [matrix](../docs/compatibility.md) records the real subset, absent cases and differences. All five RAW PIXLS Sony files remain unverified. No claims beyond the tested layouts. **114/131, 17 open, 0/4 final checks.** Next finish the development workflow and failure controls for the [pre-impact Didymos comparison](didymos.md) before validation on the reserved filter.
+
+### BM-129 · Bayer sampling
+
+[Planted, previously measured M31 and executable controls](registered-color.md). The constrained half-phase reconstruction passed five fixed checks on known M31 positions. The CLI, native editor and both Wasm builds agree on the planted field, including signed output and independent recovery. Keep the failed geometric filter, original field comparison and incomplete validation visible. Next check the 44-light CLI mean at every sample and rerun the matched trials without changing any input or threshold. BM-129 stays open.
