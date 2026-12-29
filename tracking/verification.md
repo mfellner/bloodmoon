@@ -958,3 +958,7 @@ Jobs 12010–12018, 12193. [Full and gap measurement checks](didymos.md#matched-
 ### BM-031 · no TrES-1b reversal
 
 Jobs 11974–12004 and 12189. The [complete raw orientation series](holomon.md#tres-1b-decision) at `cb8e5f7` failed the turn requirement, 111 of 111 upright. No calibration or stack comparison on this ineligible field. Preserve the WASP-11 fits and both HAT-P-32b coverage failures. Next apply the [unchanged predeclared screen](holomon.md#bm-031--wasp-21b-archive-lock) to one remaining candidate.
+
+### BM-062 · held-out mono comparison and replay
+
+Jobs 11905, 12208, 12216, 12231, 12234, 12241, 12242, 12245, 12254 and 12264–12267. [Helix results](helix.md#held-out-sii-result) at `335eb3e`. All embedded checks, 293,760,000 detector samples, 89 independent positions and 36 matched stars. SNR interval narrowly includes one, with a lower point estimate. Median peak RSS 106.562 versus 721.191 MB. Slower by 1.894 s including reopen. Interrupted and retried results matched. [Both web engines and both Mac sizes](helix.md#editor-replay) at `fbdef8b` reconstructed the same registered master. Preserve the timestamp precision difference, the NGC 896 failures and [the separate large-camera result](large-web.md). No tuning or replacement inputs.
