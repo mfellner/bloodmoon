@@ -1,0 +1,28 @@
+{
+  "projection": "623369594dfd9942c9606e4a07cc79d4862b79b9a57823bc966912ed839508fb",
+  "baseline": "905eb8acd718445b8a9784e826aa40e55626fd8be6f28577b9339383e5973086",
+  "recipe": "9314f695a7ac5de112a18c5e742a25ad5d478e7c2c1cbedf5535cb37a593912b",
+  "blood": {
+    "seconds": 142.66761666699313,
+    "tiles": 2,
+    "bytes": 204648,
+    "retry": 452.3365548750153,
+    "peak": 411189248,
+    "replay": 6.6414381669601426,
+    "sha256": "74e3d22779e9ef07914a23c1fef7ff431bd1d3db1b472748e5aa44647cccc04d",
+    "checkpoint_bytes": 252374987,
+    "executable": "3d3d19b91a0eaa33a0fde36064df734314d31d391b6b87094009b038d1af9435"
+  },
+  "siril": {
+    "seconds": 1.2707195000257343,
+    "partial": {
+      "logical": 11354754184,
+      "allocated": 11354861568,
+      "files": 49
+    },
+    "registered": 1,
+    "retry": 115.23266933398554,
+    "pixels": "53f5819675fc19cde3047d4ce3fc3f5e5904b5a288d5b86da079dc873b32dc92",
+    "executable": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4"
+  }
+}

@@ -1,6 +1,6 @@
 # Blood Moon 1.0 acceptance
 
-**111/131 complete · 20 open · 0/4 final validation gates complete.** Frozen on 29 December 2026 by Max at local main `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. The [roadmap](roadmap.md) at that revision is authoritative. Its file SHA-256 is `d30a4c974dc47d543451a516297eccb5ee5dd5d79f84aa3f69a1a6d159ec0c71`. Recover it with `git show 950860e:tracking/roadmap.md`.
+**112/131 complete · 19 open · 0/4 final validation gates complete.** Frozen on 29 December 2026 by Max at local main `950860e6a84cddf34a588b7a9875f1834f7d6b3e`. The [roadmap](roadmap.md) at that revision is authoritative. Its file SHA-256 is `d30a4c974dc47d543451a516297eccb5ee5dd5d79f84aa3f69a1a6d159ec0c71`. Recover it with `git show 950860e:tracking/roadmap.md`.
 
 BM-001 through BM-131 are the one-based checkbox positions in that frozen revision. The original 110 checked items retain their IDs. The 21 open items are reproduced verbatim below. Keep the denominator, ordering, criteria, [numerical gates](verification.md#decision-criteria), [full milestone requirements](release-plan.md) and [release procedure](../docs/releasing.md) fixed. The [workflow queue](stable-1.0.md) supplies detail. Passing a subset, changing the version, or completing a benchmark never closes the whole row. Reopen the same ID if a regression invalidates prior evidence.
 
@@ -21,7 +21,7 @@ Next take remaining actionable rows in dependency order. Perform focused tests d
 | BM-021 | Open | Check physical Finder drags and the accessible alternative in both native window sizes. | [Window checks](0.2-workspace.md). Drag files, then use keyboard and VoiceOver to reproduce the same selection and error recovery. |
 | BM-022 | Open | [Validate pointer zoom and AppKit magnification on a physical trackpad](0.2-workspace.md#zoom-in-develop) | [Zoom](0.2-workspace.md). Verify anchor, bounds and preserved view on a real trackpad. |
 | BM-031 | Open | Verify astrometric accuracy, corner residuals and image quality on an independent meridian flip. [WASP-11](holomon.md#two-reserved-nights--29-december-2026) lacked measurement coverage and has two unresolved fits. | [Flip measurements](holomon.md). Keep both failures. Check coverage, corners and matched quality on a distinct complete flip. |
-| BM-037 | Open | Verify DSLR positions on stars excluded from matching and run the [separate night](m17.md#prospective-independent-dslr-night) against Siril. | [DSLR](m17.md). Check withheld stars and the reserved M31 reduction. Feed BM-128–130. |
+| BM-037 | Done | Verify DSLR positions on stars excluded from matching and run the [separate night](m17.md#prospective-independent-dslr-night) against Siril. | `950860e` [M17](m17.md#bm-037--withheld-dslr-positions), `26740c0` and `335eb3e` [M31](m31.md#bm-037-decision). Retain initial coverage failure. BM-129 still fails width and blue bias. |
 | BM-052 | Open | 0.4.1 · Verify a full night of exposures, accessibility and device layouts | [Night](night-selection.md) and [web](web-ux.md). Repeat the complete cross-midnight cull, calibration, retry and export with verified inputs and devices. |
 | BM-062 | Open | Check registered quality, large-camera browser processing and matched Siril timing on an independent night with a complete narrowband calibration set. | [Narrowband](independent-nights.md). Check the complete calibration set, registration, memory limits and paired reductions. Feed BM-128–130. |
 | BM-081 | Open | Resolve two affine ties and the development corner regression. Preserve the [independent measurements](tucanae.md#reserved-47-tucanae-results) | [Ties](tucanae.md). Reproduce both ties and the earlier regression. Apply the original affine and corner tests. |
@@ -55,3 +55,4 @@ These are parts of the rows above. Simulators, headless renders, scripted inputs
 | --- | --- | --- |
 | `950860e` | 110/131 | Local baseline. All 21 entries above open. Final validation BM-128 to BM-131 open. No remote verification counted for the local candidate. |
 | `39c5dbc` | 111/131 | BM-121 closed. [Numerical controls, field intervals and fallback decision](acceleration.md). All four final checks remain open. |
+| `335eb3e` | 112/131 | BM-037 closed with [withheld positions, paired separate night and interrupted recovery](m31.md#bm-037-decision). All four final checks remain open. |
