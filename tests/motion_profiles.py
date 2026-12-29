@@ -64,7 +64,7 @@ def score(cli,folder,wide):
         rms=np.sqrt(np.mean(err**2))
         print(key,name,'rms',round(rms,5),'max',round(max(err),5),flush=True)
         assert np.isfinite(err).all() and rms<=gate and max(err)<.75
-    # Reconstruct the mean independently from the nine-place CSV offsets.
+    # Reconstruct the mean independently from the full-precision CSV offsets.
     # Include partial coverage at the edges and round one sample per light.
     master=folder/(key+'-mean.fit')
     subprocess.run([cli,'stack','mean',master,OPTION,*files],cwd=folder,timeout=30,check=True)

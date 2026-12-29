@@ -1,0 +1,4053 @@
+{
+  "versions": {
+    "blood": {
+      "version": "0.4.13",
+      "sha256": "a4a10aaef9944ec1d33d597483242b6332a1ecf37117c6e3cdfa4b84cea10b06"
+    },
+    "siril": {
+      "version": "1.4.6",
+      "sha256": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4"
+    }
+  },
+  "split": "development",
+  "trials": {
+    "kb88-full": {
+      "ids": [
+        38847798,
+        38847840,
+        38847870,
+        38847908,
+        38847935,
+        38847959,
+        38847987,
+        38848026,
+        38848063,
+        38848090,
+        38848135,
+        38848165,
+        38848204,
+        38848258,
+        38848282,
+        38848313,
+        38848352,
+        38848381,
+        38848409,
+        38848449,
+        38848470,
+        38848496,
+        38848533,
+        38848573,
+        38848618,
+        38848663,
+        38848680,
+        38848709
+      ],
+      "marks": [
+        [
+          1130,
+          217
+        ],
+        [
+          1125,
+          219
+        ]
+      ],
+      "option": "--track-utc=-0.31984204067751243,0.12793681627100498,1130,217",
+      "unstacked": {
+        "mean": 4713.225518964713,
+        "sample_se": 76.68146547171969,
+        "distribution": {
+          "n": 28,
+          "median": 4609.824322811146,
+          "p05": 4203.643679614167,
+          "p95": 5425.944145984528
+        }
+      },
+      "independent": {
+        "sky": {
+          "n": 1228,
+          "median": 14.562971115112305,
+          "p05": 14.077717971801757,
+          "p95": 16.30440797805786
+        },
+        "sky_span": 2.226690006256103,
+        "pixel_sigma": 2.0652393639564512,
+        "aperture_sigma": 85.92357635092735,
+        "zeros": 0,
+        "negative": 1281,
+        "minimum": -1395.4017333984375,
+        "maximum": 14431.142578125,
+        "median": 14.71919059753418,
+        "xy": [
+          1130.081487593432,
+          216.8401082552207
+        ],
+        "fwhm": 6.0045542539389904,
+        "flux": 4738.4799455702305,
+        "snr": 55.14761078167214,
+        "center_error": 0.05654148180345917,
+        "sky_snr_bootstrap": {
+          "n": 512,
+          "median": 55.28457960247643,
+          "p05": 51.82462662506361,
+          "p95": 59.15820998352977
+        }
+      },
+      "raw": {
+        "prepare_s": 1.25030055642128e-07,
+        "max_input_rounding": 0,
+        "input_bytes": 699148800,
+        "hashes": [
+          "d0c1239ec3a2d9c27aefe993ac48928f385f3051ffdeb45f97ac172b37c6bdde",
+          "9ec822caab8cbfd6cdcde089686538d24c76c9323bb3efbc399671220be667df",
+          "6a70e8915c7533c0fbe736466edfe25055c8f1fd42af08f42ce2dd56611d36f9",
+          "7783dbb66160d5435ef63fdc47008c0bb1016a25d05e82b6917c30e8ef4a069c",
+          "3f2289c356509b418ad0059fa00550d237172fbcbc75d18da09b6ca2399c657c",
+          "4bb5ab871b651efe5c68d324740d32af9047726ab012a4ad2ea9f5e4976a861e",
+          "cdfa12f8a0a810e5821227fd880d6f9a83f885dbe5e30c7ac81e3998566015b2",
+          "1812d518ba947f838c148735aa0651cbf4cfdebf43ca74f96bd4e8d521783bdd",
+          "21e9913da1501668a32c09ab824f66d2c16126d375cda8ed0a403f891f6fa71c",
+          "e54b1618ed891f954c124ad8bfd2b8bd029269234b2b6695a544607d83f2dcf5",
+          "8d93ec8b3044a609cd8cf354cb7fc001ff480c2266415262c70e3e31381b7155",
+          "fbf9bf1bece3e1e7138f40077eaa2df7a74c3f570822c96bf07e1770d9e55998",
+          "789ff032f05d7fa53db387e22048276323ff895320bc88399ae045bd80cc67cd",
+          "e07e9914ff2a8110875168253f7eabc511385969e326b398f5d575b3b04b7a99",
+          "065abf8327731bfd51ad8c6efbc5444bb96d70113dd1d08dac789603f72efe84",
+          "9cdc1ead5c42fb833d25a6392481bdfa09f8b6066c0ffff1673491e6fba94b7a",
+          "cd09b5d1e960d8fa2b86c6214ca0bcff787b7ec6a8d0f6226e2a714b6e648afc",
+          "b19d612bd2f0f2097761e8ff34a34a836a1fc7aeb27ebf4b6861ef662a7154e5",
+          "a8d9157fdcbab1338c5c18615720cf81ad1201f2e5cfd3e5d79b9bf6ba9646d7",
+          "120e287f3db8b59c7ab265a62dcc8d080186f11087d909267db5a92d6a150117",
+          "aaf2d97d48d7594679d0283fe55a5f9718ebb748925b18e4437543841eeb55dd",
+          "56532559640954b483187d70e181ac9732d6d69ec2cf3e8e431e81bfec18687d",
+          "24ab57696eb845c3571c3c2dcaf062ebd2509230640c01df4a906f789ba6d40a",
+          "c54d9ffe7ed6cb4fb98d6f98366395a35251fe474f905d7aa3804c584a8c322d",
+          "5294812914111b238ea0f806346085694cba3064f44f88b2c22b4c8937647e00",
+          "0cb4e7e20b486d1642747e82624de0eaf08e179024517226724eb781feaf59a5",
+          "cc1bed49d6c69b32eecd5ea4f279ac835e5d5ab92e47bb274d2d5a5c7bf0a1e9",
+          "5f50942aa06002a6165a51de82d935a0f055ef7a2a9a6761ee0931a211667e8c"
+        ],
+        "arms": {
+          "blood_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.4860720420256257,
+                    "status": 0,
+                    "rss": 18956288
+                  }
+                ],
+                "seconds": 0.48651070799678564,
+                "peak_rss": 18956288,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "442832db91bc3a93ff2d7107a00ee1dd07b122a378ff7a12d5a764a9b76e21be",
+                "output": "6096f458b3ea44a268ad8ba4a87a31afc7ac2aa9831319dae97e3e1830ac4e2c"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.4927238749805838,
+                    "status": 0,
+                    "rss": 31375360
+                  }
+                ],
+                "seconds": 0.4931024170364253,
+                "peak_rss": 31375360,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "442832db91bc3a93ff2d7107a00ee1dd07b122a378ff7a12d5a764a9b76e21be",
+                "output": "6096f458b3ea44a268ad8ba4a87a31afc7ac2aa9831319dae97e3e1830ac4e2c"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.4850032919785008,
+                    "status": 0,
+                    "rss": 18939904
+                  }
+                ],
+                "seconds": 0.4853087079827674,
+                "peak_rss": 18939904,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "442832db91bc3a93ff2d7107a00ee1dd07b122a378ff7a12d5a764a9b76e21be",
+                "output": "6096f458b3ea44a268ad8ba4a87a31afc7ac2aa9831319dae97e3e1830ac4e2c"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.49372949998360127,
+                    "status": 0,
+                    "rss": 18939904
+                  }
+                ],
+                "seconds": 0.49403225001879036,
+                "peak_rss": 18939904,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "442832db91bc3a93ff2d7107a00ee1dd07b122a378ff7a12d5a764a9b76e21be",
+                "output": "6096f458b3ea44a268ad8ba4a87a31afc7ac2aa9831319dae97e3e1830ac4e2c"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.5111762909800746,
+                    "status": 0,
+                    "rss": 18939904
+                  }
+                ],
+                "seconds": 0.5114856250002049,
+                "peak_rss": 18939904,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "442832db91bc3a93ff2d7107a00ee1dd07b122a378ff7a12d5a764a9b76e21be",
+                "output": "6096f458b3ea44a268ad8ba4a87a31afc7ac2aa9831319dae97e3e1830ac4e2c"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.4853087079827674,
+              "median": 0.4931024170364253,
+              "rms": 0.4941766108117785,
+              "p95": 0.507994950003922,
+              "maximum": 0.5114856250002049
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 18939904.0,
+              "median": 18939904.0,
+              "rms": 21999608.9076883,
+              "p95": 28891545.599999998,
+              "maximum": 31375360.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  28,
+                  28
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 2128,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.575979709625244,
+                  "p05": 14.035662364959716,
+                  "p95": 16.588063573837278
+                },
+                "sky_span": 2.552401208877562,
+                "pixel_sigma": 3.7215447896003724,
+                "aperture_sigma": 96.76911795256287,
+                "zeros": 0,
+                "negative": 2128,
+                "minimum": -6973.60205078125,
+                "maximum": 77662.6015625,
+                "median": 14.786332607269287,
+                "xy": [
+                  1128.0397441129776,
+                  218.16659236217055
+                ],
+                "fwhm": 6.152644746249889,
+                "flux": 4668.3705512955785,
+                "snr": 48.24235923679761,
+                "center_error": 2.4857787290356534,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 48.30502748529393,
+                  "p05": 45.528433003572445,
+                  "p95": 51.360700913070346
+                }
+              },
+              "relative": {
+                "flux": -0.014795756250945757,
+                "fwhm": 0.0246630284360827,
+                "snr": -0.12521397476696194,
+                "pixel_sigma": 0.8019919891856404,
+                "sky_span": 0.14627595296441886
+              },
+              "unit": "SCI",
+              "comparable": true
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            }
+          },
+          "siril_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.17989895801292732,
+                    "status": 0,
+                    "rss": 753369088
+                  }
+                ],
+                "seconds": 0.1805080000194721,
+                "peak_rss": 753369088,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "3fb4d5fe8ec82d7f543d40bccb60298f23448b02e35d1d8122cf6083b3d9263c",
+                "output": "f5e82dcc907e61728e43c52b3f4537c058064ecd34b80f602dda114ed7fb2e4d"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.17842312500579283,
+                    "status": 0,
+                    "rss": 753139712
+                  }
+                ],
+                "seconds": 0.17905024997889996,
+                "peak_rss": 753139712,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "3fb4d5fe8ec82d7f543d40bccb60298f23448b02e35d1d8122cf6083b3d9263c",
+                "output": "03f4a691b40ddb7be8033c3ea35c9194699a256884458c7e0fb1fc5b6ce4eec9"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.17646804102696478,
+                    "status": 0,
+                    "rss": 753221632
+                  }
+                ],
+                "seconds": 0.1771374589879997,
+                "peak_rss": 753221632,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "3fb4d5fe8ec82d7f543d40bccb60298f23448b02e35d1d8122cf6083b3d9263c",
+                "output": "55809d1d400ea02dcf6e50d633b420591816f4cf5c2014381bd969886632a31f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.16949499998008832,
+                    "status": 0,
+                    "rss": 753221632
+                  }
+                ],
+                "seconds": 0.1701185829588212,
+                "peak_rss": 753221632,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "3fb4d5fe8ec82d7f543d40bccb60298f23448b02e35d1d8122cf6083b3d9263c",
+                "output": "749f406206ef67ef044a7c341fecb532bad1101396eb9e2d390057ecec5668b6"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.17388804099755362,
+                    "status": 0,
+                    "rss": 753025024
+                  }
+                ],
+                "seconds": 0.17450650001410395,
+                "peak_rss": 753025024,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "3fb4d5fe8ec82d7f543d40bccb60298f23448b02e35d1d8122cf6083b3d9263c",
+                "output": "3820cdc44f1606a708e62f350c718917320c83fffb51f7acdea79b7e655c43d8"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.1701185829588212,
+              "median": 0.1771374589879997,
+              "rms": 0.1763023881178876,
+              "p95": 0.18021645001135767,
+              "maximum": 0.1805080000194721
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 753025024.0,
+              "median": 753221632.0,
+              "rms": 753195426.0537012,
+              "p95": 753339596.8,
+              "maximum": 753369088.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24974724.0,
+              "median": 24974724.0,
+              "rms": 24974724.0,
+              "p95": 24974724.0,
+              "maximum": 24974724.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  28,
+                  28
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 2188281571,
+                "over_one": 6236268,
+                "exact": 0,
+                "max_error": 77661.6015625,
+                "full_max": 77661.6015625,
+                "full_p95": 21.19694951864657,
+                "full_median": 14.27812515761616,
+                "expected_negative": 2128,
+                "lost_negative": 2128,
+                "scale_assumed": 1.0
+              },
+              "received_zero": 423291,
+              "received_one": 2125321,
+              "unit": "as_written",
+              "comparable": false
+            },
+            "checks": {
+              "repeated": true,
+              "scale": false,
+              "reference_samples": false,
+              "negative": false
+            }
+          },
+          "blood_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.227183791983407,
+                    "status": 0,
+                    "rss": 39878656
+                  }
+                ],
+                "seconds": 1.2275182920275256,
+                "peak_rss": 39878656,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "eff518f2a0103ed76645add400e42af31ea253790db586db1be81967d3284c12",
+                "output": "e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2207507090060972,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 1.2210705420002341,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "eff518f2a0103ed76645add400e42af31ea253790db586db1be81967d3284c12",
+                "output": "e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.216582750028465,
+                    "status": 0,
+                    "rss": 38256640
+                  }
+                ],
+                "seconds": 1.2169019159628078,
+                "peak_rss": 38256640,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "eff518f2a0103ed76645add400e42af31ea253790db586db1be81967d3284c12",
+                "output": "e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2308807079680264,
+                    "status": 0,
+                    "rss": 38240256
+                  }
+                ],
+                "seconds": 1.231170832994394,
+                "peak_rss": 38240256,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "eff518f2a0103ed76645add400e42af31ea253790db586db1be81967d3284c12",
+                "output": "e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.232568999985233,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 1.2328598750173114,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "eff518f2a0103ed76645add400e42af31ea253790db586db1be81967d3284c12",
+                "output": "e4c8226a265ebba18dfaf7eca497f564b22e2543c86f7660bcbb970ef2461e2f"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 1.2169019159628078,
+              "median": 1.2275182920275256,
+              "rms": 1.2259192298288402,
+              "p95": 1.232522066612728,
+              "maximum": 1.2328598750173114
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 38223872.0,
+              "median": 38240256.0,
+              "rms": 38570257.112822674,
+              "p95": 39554252.8,
+              "maximum": 39878656.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  28
+                ],
+                "complete": 6219960,
+                "complete_fraction": 0.9973849744751188,
+                "partial": 16308,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 1285,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.560640335083008,
+                  "p05": 14.078237175941467,
+                  "p95": 16.2967378616333
+                },
+                "sky_span": 2.218500685691833,
+                "pixel_sigma": 2.0795192241668703,
+                "aperture_sigma": 85.12955081349313,
+                "zeros": 0,
+                "negative": 1285,
+                "minimum": -1559.5999755859375,
+                "maximum": 11809.2216796875,
+                "median": 14.719633102416992,
+                "xy": [
+                  1130.0818952756351,
+                  216.95492265722166
+                ],
+                "fwhm": 5.984154654883301,
+                "flux": 4730.559377007186,
+                "snr": 55.568945587075596,
+                "center_error": 0.1657635081888048,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 55.227095082070576,
+                  "p05": 52.14924292913067,
+                  "p95": 58.62341300637934
+                }
+              },
+              "relative": {
+                "flux": -0.001671542067081755,
+                "fwhm": -0.0033973544401414424,
+                "snr": 0.007640128002489588,
+                "pixel_sigma": 0.006914385063367501,
+                "sky_span": -0.0036778000266141087
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 26,
+                  "minimum": 0.015256243725550461,
+                  "median": 0.11834672250832323,
+                  "rms": 0.1616793239885642,
+                  "p95": 0.26536570541640825,
+                  "maximum": 0.4070453395567963
+                },
+                "displacement": {
+                  "n": 26,
+                  "minimum": 0.023296297065226124,
+                  "median": 0.11994337562288307,
+                  "rms": 0.15508992598627797,
+                  "p95": 0.25497994468797114,
+                  "maximum": 0.38334502932152276
+                },
+                "endpoint_error": 0.29725475363803183,
+                "mean_error": [
+                  -0.011697339585208074,
+                  -0.10600518119589161
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          },
+          "siril_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.34287462499924004,
+                    "status": 0,
+                    "rss": 51429376
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.3176077919779345,
+                    "status": 0,
+                    "rss": 1386250240
+                  }
+                ],
+                "psf": [
+                  [
+                    1130.12,
+                    216.77999999999997
+                  ],
+                  [
+                    1129.61,
+                    217.72000000000003
+                  ],
+                  [
+                    1130.04,
+                    217.3599999999999
+                  ],
+                  [
+                    1129.52,
+                    217.56999999999994
+                  ],
+                  [
+                    1129.84,
+                    217.3699999999999
+                  ],
+                  [
+                    1129.62,
+                    217.26999999999998
+                  ],
+                  [
+                    1129.39,
+                    218.3499999999999
+                  ],
+                  [
+                    1128.82,
+                    217.99
+                  ],
+                  [
+                    1129.09,
+                    218.1199999999999
+                  ],
+                  [
+                    1128.61,
+                    218.02999999999997
+                  ],
+                  [
+                    1127.85,
+                    217.79999999999995
+                  ],
+                  [
+                    1127.76,
+                    218.57999999999993
+                  ],
+                  [
+                    1128.15,
+                    218.77999999999997
+                  ],
+                  [
+                    1127.58,
+                    218.6400000000001
+                  ],
+                  [
+                    1127.63,
+                    218.1099999999999
+                  ],
+                  [
+                    1128.45,
+                    217.8499999999999
+                  ],
+                  [
+                    1128.15,
+                    217.8800000000001
+                  ],
+                  [
+                    1127.67,
+                    218.6099999999999
+                  ],
+                  [
+                    1127.47,
+                    218.6099999999999
+                  ],
+                  [
+                    1127.11,
+                    218.21000000000004
+                  ],
+                  [
+                    1126.92,
+                    218.58999999999992
+                  ],
+                  [
+                    1127.05,
+                    218.51
+                  ],
+                  [
+                    1127.11,
+                    218.3900000000001
+                  ],
+                  [
+                    1126.6,
+                    218.99
+                  ],
+                  [
+                    1126.28,
+                    218.66000000000008
+                  ],
+                  [
+                    1127.18,
+                    218.19000000000005
+                  ],
+                  [
+                    1125.43,
+                    219.03999999999996
+                  ],
+                  [
+                    1125.42,
+                    219.1199999999999
+                  ]
+                ],
+                "seconds": 1.6763158749672584,
+                "peak_rss": 1386250240,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 28,
+                "master_bytes": 24969600,
+                "pixels": "6d2873428f22999e6656612ba1ce9a7854837b6b4bad7ab19bf64f48bb7d44ce",
+                "output": "048bbcd6e635fdbf892d28f17a8cc51487ab0a79d1774754ae9549e888cdb715"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.3392958749900572,
+                    "status": 0,
+                    "rss": 51478528
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.1640325000043958,
+                    "status": 0,
+                    "rss": 1411399680
+                  }
+                ],
+                "seconds": 1.518635666987393,
+                "peak_rss": 1411399680,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 28,
+                "master_bytes": 24969600,
+                "pixels": "6d2873428f22999e6656612ba1ce9a7854837b6b4bad7ab19bf64f48bb7d44ce",
+                "output": "5353d1dc032a8286e52af29932e6003380853ea6457ba0db1a67d478e7eacbdd"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.34105812496272847,
+                    "status": 0,
+                    "rss": 51429376
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2156149169895798,
+                    "status": 0,
+                    "rss": 1411497984
+                  }
+                ],
+                "seconds": 1.5737623340100981,
+                "peak_rss": 1411497984,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 28,
+                "master_bytes": 24969600,
+                "pixels": "6d2873428f22999e6656612ba1ce9a7854837b6b4bad7ab19bf64f48bb7d44ce",
+                "output": "73950face3920f65ed89f1863f3f20df0df683056336bf6ca8a430664c3b7f07"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.338873540982604,
+                    "status": 0,
+                    "rss": 51429376
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.1244901250465773,
+                    "status": 0,
+                    "rss": 1411203072
+                  }
+                ],
+                "seconds": 1.478813458001241,
+                "peak_rss": 1411203072,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 28,
+                "master_bytes": 24969600,
+                "pixels": "6d2873428f22999e6656612ba1ce9a7854837b6b4bad7ab19bf64f48bb7d44ce",
+                "output": "f711706697bf80991b58cdd300846d1946dcee98665f121d2d5c01a01fa10dda"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.3434767500148155,
+                    "status": 0,
+                    "rss": 51380224
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2028710420127027,
+                    "status": 0,
+                    "rss": 1411284992
+                  }
+                ],
+                "seconds": 1.5617017080076039,
+                "peak_rss": 1411284992,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 28,
+                "master_bytes": 24969600,
+                "pixels": "6d2873428f22999e6656612ba1ce9a7854837b6b4bad7ab19bf64f48bb7d44ce",
+                "output": "4a223728b2cf35bb672d3e890d2dfd17804011d66ede73be2bce51b54caac1a0"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 1.478813458001241,
+              "median": 1.5617017080076039,
+              "rms": 1.5632542054331315,
+              "p95": 1.6558051667758265,
+              "maximum": 1.6763158749672584
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 1386250240.0,
+              "median": 1411284992.0,
+              "rms": 1406363024.4362159,
+              "p95": 1411478323.2,
+              "maximum": 1411497984.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 724127637.0,
+              "median": 724127637.0,
+              "rms": 724127637.0,
+              "p95": 724127637.0,
+              "maximum": 724127637.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  28
+                ],
+                "complete": 6216911,
+                "complete_fraction": 0.9968960602719447,
+                "partial": 19357,
+                "max_ulp": 2202008491,
+                "over_one": 6234321,
+                "exact": 1808,
+                "max_error": 1452.2427978515625,
+                "full_max": 1452.2427978515625,
+                "full_p95": 0.08455815714842174,
+                "full_median": 0.028492472498328425,
+                "expected_negative": 1271,
+                "lost_negative": 1271
+              },
+              "received_zero": 914,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.555017343682266,
+                  "p05": 14.065827339485622,
+                  "p95": 16.302978800162236
+                },
+                "sky_span": 2.237151460676614,
+                "pixel_sigma": 2.0660752760802863,
+                "aperture_sigma": 86.71817524194583,
+                "zeros": 914,
+                "negative": 0,
+                "minimum": 0.0,
+                "maximum": 13594.79743950069,
+                "median": 14.718942159015569,
+                "xy": [
+                  1130.078343720809,
+                  216.86362991905736
+                ],
+                "fwhm": 6.002103054442744,
+                "flux": 4741.201236394816,
+                "snr": 54.673673923220235,
+                "center_error": 0.07887983595024975,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 55.00543974111409,
+                  "p05": 52.022219289066484,
+                  "p95": 58.95006883905584
+                }
+              },
+              "relative": {
+                "flux": 0.0005742961573846905,
+                "fwhm": -0.00040822339054369383,
+                "snr": -0.008593969017591907,
+                "pixel_sigma": 0.00040475314310950417,
+                "sky_span": 0.004698208727357045
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 26,
+                  "minimum": 0.0066906215346459125,
+                  "median": 0.06929628071186503,
+                  "rms": 0.10126120966494699,
+                  "p95": 0.1823778633437708,
+                  "maximum": 0.24510311383738115
+                },
+                "displacement": {
+                  "n": 26,
+                  "minimum": 0.018158567721115564,
+                  "median": 0.05593038703741601,
+                  "rms": 0.09737006139017594,
+                  "p95": 0.17469207813878154,
+                  "maximum": 0.2529847626756146
+                },
+                "endpoint_error": 0.06770480519467366,
+                "mean_error": [
+                  2.1530497371294096e-05,
+                  -0.023513359025409606
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": false,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          }
+        }
+      },
+      "scaled": {
+        "prepare_s": 0.8549068329739384,
+        "max_input_rounding": 0.00390625,
+        "input_bytes": 699148800,
+        "hashes": [
+          "24080375395f91c9ffe1e57f57bf6dba5be001b118e147f1c9bbf82cce8f43d3",
+          "24332e41d4b6571141815f0593f97eae902de7194cba87bb3ba9fbec3a87a7ee",
+          "598a1716bc8cea7221663c396a9c97beaeca0c151347df4731b991a51a71b86a",
+          "1c13c05181ea0ad8d68d399dc6b11cfe9260913645ee768acd3da15aa000f07a",
+          "595da3b890b773f8fa0370d77b8d26b83171945fe5ce5fb58b5c8f16f177a16a",
+          "e5aee36ff3723ef2b7033f16224beaf56f530103bf24d4332e7edbd499af1cd4",
+          "60a29f8b1d966cbddcbdded5721f75c81189dc9b4544d836ddb6f86335405f6c",
+          "fea77d1d36cc18f8d255140e0aff971c00f102071438f7e17b5cb281c5219567",
+          "339837e0b9b7340089e1618beaf943930187bbe1c2ca07d73ad55277ac2d7ecc",
+          "45e7b407c8a8d19ffeebe8b4fe9b0e4e82024ec516183bbd622676e215aad8a1",
+          "391cf5b8f41c2d1df5f70bf58dc5248223e020547413d893d7440b657e5459b6",
+          "051166003ccca123692776b4ada2d3d307d4c7d2e1daff927b221ff786ef0c56",
+          "6b9c262d3b65af696d18ae0e15fd3a66674215f90a83cba72bf824ae74092374",
+          "9ac87c9ffa2946ed650a0c60fdabc19a75f5ab4e1ef06d44b8b44be3726ff303",
+          "83fb4f882cc99c5f7eb733ca0521e0b7068974bf73163ef0d31e5addf1539c2d",
+          "a8689112c9b5026b1429900e9d6cb99bf7de3589813f91c36484bc11c7847094",
+          "82d290ff1a6855e738bcb8a8eef44a1c8e13b55ffc6d06690d86dd8975d19685",
+          "fe57ee6f2ed05d2894c432a19ec8e268251fdd252ff5b97639a18cc1aa8fa47b",
+          "de4a5cbdc9d683491b53c40fd28c6d8729b8866439832a093a99a5cb3413bf71",
+          "8f50c834440519eda87e0e1ed7c2a96c686c7092590e4d7efafe525fcbc01992",
+          "850a264312bed98e8c1f6f257fbce723603f535db4c9b80cf97f1881079923a7",
+          "96ada63d6aa8b27795217efcdb5ce856e915d089e336d449f8fbc51de6a9660f",
+          "f57aefddbcfb2bcec38f205a2eb04b69c89ef53bbdd9f55cf9a9a279ec67182c",
+          "bdebf31c40e69e0214a71ec759853f8b1f1aa5a84a069626bd98dd7291f9f670",
+          "0bf21418e9773c362b421a6dacbad118453616aaa06d8c0778fd08fcf1535927",
+          "73b55242150d8123fae792e72111cde58c1af9e155eb3ad39f06ab7318bda027",
+          "322a675d72414e43cabb100fc42530ed4003f674c1b14d3c150516ed464f2ce6",
+          "8d3ffb7e15de44469458454305a47bab9629d060e869b62ef2b5a78fac7e2cbf"
+        ],
+        "arms": {
+          "blood_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.49569820798933506,
+                    "status": 0,
+                    "rss": 18939904
+                  }
+                ],
+                "seconds": 0.4960002499865368,
+                "peak_rss": 18939904,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "ed4b4c606ba2f6f37f9b8ed9a122bd567884280ea341aa8f1ec6f43244f2696a"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.49433812499046326,
+                    "status": 0,
+                    "rss": 18907136
+                  }
+                ],
+                "seconds": 0.4946375419967808,
+                "peak_rss": 18907136,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "ed4b4c606ba2f6f37f9b8ed9a122bd567884280ea341aa8f1ec6f43244f2696a"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.4950403749826364,
+                    "status": 0,
+                    "rss": 18939904
+                  }
+                ],
+                "seconds": 0.49536299996543676,
+                "peak_rss": 18939904,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "ed4b4c606ba2f6f37f9b8ed9a122bd567884280ea341aa8f1ec6f43244f2696a"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.5028951250133105,
+                    "status": 0,
+                    "rss": 18939904
+                  }
+                ],
+                "seconds": 0.5031965830130503,
+                "peak_rss": 18939904,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "ed4b4c606ba2f6f37f9b8ed9a122bd567884280ea341aa8f1ec6f43244f2696a"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.5018403329886496,
+                    "status": 0,
+                    "rss": 18956288
+                  }
+                ],
+                "seconds": 0.5021629160037264,
+                "peak_rss": 18956288,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "ed4b4c606ba2f6f37f9b8ed9a122bd567884280ea341aa8f1ec6f43244f2696a"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.4946375419967808,
+              "median": 0.4960002499865368,
+              "rms": 0.4982853485783937,
+              "p95": 0.5029898496111855,
+              "maximum": 0.5031965830130503
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 18907136.0,
+              "median": 18939904.0,
+              "rms": 18936634.004220963,
+              "p95": 18953011.2,
+              "maximum": 18956288.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  28,
+                  28
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.576171875,
+                  "p05": 14.03515625,
+                  "p95": 16.5884765625
+                },
+                "sky_span": 2.5533203124999986,
+                "pixel_sigma": 3.72387421875,
+                "aperture_sigma": 96.80317448730469,
+                "zeros": 0,
+                "negative": 2128,
+                "minimum": -6973.6015625,
+                "maximum": 77662.6015625,
+                "median": 14.78515625,
+                "xy": [
+                  1128.039735230552,
+                  218.16657920481566
+                ],
+                "fwhm": 6.152621428736622,
+                "flux": 4668.226745605469,
+                "snr": 48.22390144052235,
+                "center_error": 2.4857788515733197,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 48.30365685076427,
+                  "p05": 45.46963843292526,
+                  "p95": 51.40116681558987
+                }
+              },
+              "relative": {
+                "flux": -0.014826104736485823,
+                "fwhm": 0.024659145131464166,
+                "snr": -0.12554867278948068,
+                "pixel_sigma": 0.8031199112997942,
+                "sky_span": 0.14668871972577957
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "relative_to_scaled": {
+                "flux": -0.014809132781370082,
+                "fwhm": 0.02466987156378475,
+                "snr": -0.12740554543960747,
+                "pixel_sigma": 0.8011204481792717,
+                "sky_span": 0.14715689715689795
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            }
+          },
+          "siril_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.17619904095772654,
+                    "status": 0,
+                    "rss": 753254400
+                  }
+                ],
+                "seconds": 0.17686095897806808,
+                "peak_rss": 753254400,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "9444321daae160348831a978069083808707641a015efe0591bf4e8c071d08bc"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.1766632499638945,
+                    "status": 0,
+                    "rss": 753156096
+                  }
+                ],
+                "seconds": 0.1772501670056954,
+                "peak_rss": 753156096,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "bac6d256a29b625d01c5198798e59fa5b6f7ea297b10d391aa9350c0719788c3"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.1745804169913754,
+                    "status": 0,
+                    "rss": 753123328
+                  }
+                ],
+                "seconds": 0.17517845798283815,
+                "peak_rss": 753123328,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "961e9fa02ade3ae46fed1f2ce634cde91e1019b9f96149e062dc99046e5313a3"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.1874984169844538,
+                    "status": 0,
+                    "rss": 753123328
+                  }
+                ],
+                "seconds": 0.1881012500380166,
+                "peak_rss": 753123328,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "3c77353e9010cf29eaba479d36aed816a5a37bf1c76b026656cd33447d331168"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.18166658299742267,
+                    "status": 0,
+                    "rss": 753369088
+                  }
+                ],
+                "seconds": 0.18233079102355987,
+                "peak_rss": 753369088,
+                "bytes": 24974724,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "008f7475f85388840e0e2e68c95e4e49a57d0ff38a34fae5868f1acc992f1768",
+                "output": "7eebeea4a792af598dc1c0f6bf020dfe42e587c34d06e3aa91dc2d2136099b09"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.17517845798283815,
+              "median": 0.1772501670056954,
+              "rms": 0.18000639448451564,
+              "p95": 0.18694715823512525,
+              "maximum": 0.1881012500380166
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 753123328.0,
+              "median": 753156096.0,
+              "rms": 753205253.9873662,
+              "p95": 753346150.4,
+              "maximum": 753369088.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24974724.0,
+              "median": 24974724.0,
+              "rms": 24974724.0,
+              "p95": 24974724.0,
+              "maximum": 24974724.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  28,
+                  28
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.576171875,
+                  "p05": 14.03515625,
+                  "p95": 16.5884765625
+                },
+                "sky_span": 2.5533203124999986,
+                "pixel_sigma": 3.72387421875,
+                "aperture_sigma": 96.80317448730469,
+                "zeros": 0,
+                "negative": 2128,
+                "minimum": -6973.6015625,
+                "maximum": 77662.6015625,
+                "median": 14.78515625,
+                "xy": [
+                  1128.039735230552,
+                  218.16657920481566
+                ],
+                "fwhm": 6.152621428736622,
+                "flux": 4668.226745605469,
+                "snr": 48.22390144052235,
+                "center_error": 2.4857788515733197,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 48.30365685076427,
+                  "p05": 45.46963843292526,
+                  "p95": 51.40116681558987
+                }
+              },
+              "relative": {
+                "flux": -0.014826104736485823,
+                "fwhm": 0.024659145131464166,
+                "snr": -0.12554867278948068,
+                "pixel_sigma": 0.8031199112997942,
+                "sky_span": 0.14668871972577957
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "relative_to_scaled": {
+                "flux": -0.014809132781370082,
+                "fwhm": 0.02466987156378475,
+                "snr": -0.12740554543960747,
+                "pixel_sigma": 0.8011204481792717,
+                "sky_span": 0.14715689715689795
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            }
+          },
+          "blood_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2384359589777887,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 1.2390120420022868,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "57d435abbb9d81175e0045ee1c5318a47129bd55784ec19e791c2facd7f512fa",
+                "output": "2245e724bf52dcacdf0ce8452d366b18f67c0b80c1c6ed80570a38208e2c7d19"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.247295084001962,
+                    "status": 0,
+                    "rss": 38240256
+                  }
+                ],
+                "seconds": 1.2476409999653697,
+                "peak_rss": 38240256,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "57d435abbb9d81175e0045ee1c5318a47129bd55784ec19e791c2facd7f512fa",
+                "output": "2245e724bf52dcacdf0ce8452d366b18f67c0b80c1c6ed80570a38208e2c7d19"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.26825041603297,
+                    "status": 0,
+                    "rss": 39911424
+                  }
+                ],
+                "seconds": 1.2685779999592341,
+                "peak_rss": 39911424,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "57d435abbb9d81175e0045ee1c5318a47129bd55784ec19e791c2facd7f512fa",
+                "output": "2245e724bf52dcacdf0ce8452d366b18f67c0b80c1c6ed80570a38208e2c7d19"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2500984169892035,
+                    "status": 0,
+                    "rss": 39895040
+                  }
+                ],
+                "seconds": 1.2504277090192772,
+                "peak_rss": 39895040,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "57d435abbb9d81175e0045ee1c5318a47129bd55784ec19e791c2facd7f512fa",
+                "output": "2245e724bf52dcacdf0ce8452d366b18f67c0b80c1c6ed80570a38208e2c7d19"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 1.273077582998667,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 1.2733864579931833,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "57d435abbb9d81175e0045ee1c5318a47129bd55784ec19e791c2facd7f512fa",
+                "output": "2245e724bf52dcacdf0ce8452d366b18f67c0b80c1c6ed80570a38208e2c7d19"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 1.2390120420022868,
+              "median": 1.2504277090192772,
+              "rms": 1.255876711615074,
+              "p95": 1.2724247663863935,
+              "maximum": 1.2733864579931833
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 38223872.0,
+              "median": 38240256.0,
+              "rms": 38907536.39746336,
+              "p95": 39908147.2,
+              "maximum": 39911424.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  28
+                ],
+                "complete": 6219960,
+                "complete_fraction": 0.9973849744751188,
+                "partial": 16308,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.560546875,
+                  "p05": 14.0783203125,
+                  "p95": 16.296777343749998
+                },
+                "sky_span": 2.218457031249997,
+                "pixel_sigma": 2.0791148437499998,
+                "aperture_sigma": 85.03983299560547,
+                "zeros": 0,
+                "negative": 1285,
+                "minimum": -1559.595703125,
+                "maximum": 11809.16796875,
+                "median": 14.71875,
+                "xy": [
+                  1130.0818890207277,
+                  216.95492382835567
+                ],
+                "fwhm": 5.98416217081414,
+                "flux": 4730.565185546875,
+                "snr": 55.62763964730895,
+                "center_error": 0.1657657470953474,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 55.30632667369177,
+                  "p05": 52.12453388072594,
+                  "p95": 58.65386792498853
+                }
+              },
+              "relative": {
+                "flux": -0.0016703162436626506,
+                "fwhm": -0.003396102735098605,
+                "snr": 0.00870443630889528,
+                "pixel_sigma": 0.0067185818921089435,
+                "sky_span": -0.003697405109366003
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 26,
+                  "minimum": 0.015261140515842002,
+                  "median": 0.11834999331559241,
+                  "rms": 0.1616788049391755,
+                  "p95": 0.2653692178702959,
+                  "maximum": 0.407034844192376
+                },
+                "displacement": {
+                  "n": 26,
+                  "minimum": 0.0232848235469344,
+                  "median": 0.1199470673997149,
+                  "rms": 0.15508942151744476,
+                  "p95": 0.25498441729605104,
+                  "maximum": 0.38334035119791127
+                },
+                "endpoint_error": 0.297267276742676,
+                "mean_error": [
+                  -0.011688382957214135,
+                  -0.10600634598567528
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              },
+              "relative_to_scaled": {
+                "flux": -0.0016531176489121835,
+                "fwhm": -0.003385669993337337,
+                "snr": 0.006562480980382812,
+                "pixel_sigma": 0.0056022408963585235,
+                "sky_span": -0.003290628290628317
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          },
+          "siril_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.33586708398070186,
+                    "status": 0,
+                    "rss": 51478528
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.2901612079585902,
+                    "status": 0,
+                    "rss": 1411596288
+                  }
+                ],
+                "psf": [
+                  [
+                    1130.19,
+                    216.73000000000002
+                  ],
+                  [
+                    1129.59,
+                    217.80999999999995
+                  ],
+                  [
+                    1130.11,
+                    217.29999999999995
+                  ],
+                  [
+                    1129.52,
+                    217.56999999999994
+                  ],
+                  [
+                    1129.84,
+                    217.3699999999999
+                  ],
+                  [
+                    1129.62,
+                    217.26999999999998
+                  ],
+                  [
+                    1129.39,
+                    218.3499999999999
+                  ],
+                  [
+                    1128.82,
+                    217.99
+                  ],
+                  [
+                    1129.09,
+                    218.21000000000004
+                  ],
+                  [
+                    1128.6,
+                    218.02999999999997
+                  ],
+                  [
+                    1127.95,
+                    217.70000000000005
+                  ],
+                  [
+                    1127.76,
+                    218.57999999999993
+                  ],
+                  [
+                    1128.15,
+                    218.77999999999997
+                  ],
+                  [
+                    1127.59,
+                    218.71000000000004
+                  ],
+                  [
+                    1127.63,
+                    218.1099999999999
+                  ],
+                  [
+                    1128.45,
+                    217.8499999999999
+                  ],
+                  [
+                    1128.13,
+                    217.91000000000008
+                  ],
+                  [
+                    1127.67,
+                    218.6099999999999
+                  ],
+                  [
+                    1127.44,
+                    218.70000000000005
+                  ],
+                  [
+                    1127.13,
+                    218.08999999999992
+                  ],
+                  [
+                    1126.94,
+                    218.6099999999999
+                  ],
+                  [
+                    1127.05,
+                    218.51
+                  ],
+                  [
+                    1127.19,
+                    218.43000000000006
+                  ],
+                  [
+                    1126.58,
+                    218.94000000000005
+                  ],
+                  [
+                    1126.28,
+                    218.66000000000008
+                  ],
+                  [
+                    1127.15,
+                    218.19000000000005
+                  ],
+                  [
+                    1125.49,
+                    218.8599999999999
+                  ],
+                  [
+                    1125.42,
+                    219.1199999999999
+                  ]
+                ],
+                "seconds": 1.641690207994543,
+                "peak_rss": 1411596288,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "c59c09ebd47f945d2370bce9ba7ac6af48534113b6fecd9f7077db7ed16fddc1",
+                "output": "ea83425a9ad910e29284dc9ad8b1fe84ada6449fdc792b940dac1e3b93867bee"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.34431491600116715,
+                    "status": 0,
+                    "rss": 51527680
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.138971834036056,
+                    "status": 0,
+                    "rss": 1410940928
+                  }
+                ],
+                "seconds": 1.4993265829980373,
+                "peak_rss": 1410940928,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "c59c09ebd47f945d2370bce9ba7ac6af48534113b6fecd9f7077db7ed16fddc1",
+                "output": "725772757f034491cc393104624b27e5b19fb7e5f690795e522d122389684e72"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.336866875004489,
+                    "status": 0,
+                    "rss": 51511296
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.1773312090081163,
+                    "status": 0,
+                    "rss": 1411497984
+                  }
+                ],
+                "seconds": 1.530207917036023,
+                "peak_rss": 1411497984,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "c59c09ebd47f945d2370bce9ba7ac6af48534113b6fecd9f7077db7ed16fddc1",
+                "output": "2225c74e9190c1668a4d3efb39873ccfb62371b8ba6cccc0e1db192d2841772e"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.3370307079749182,
+                    "status": 0,
+                    "rss": 51494912
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.1767619999591261,
+                    "status": 0,
+                    "rss": 1411186688
+                  }
+                ],
+                "seconds": 1.530034999945201,
+                "peak_rss": 1411186688,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "c59c09ebd47f945d2370bce9ba7ac6af48534113b6fecd9f7077db7ed16fddc1",
+                "output": "b5c1620633131512ff60e2aab64e81f8b2392ac505b0b68cbce916fad5f7ac97"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.33510558400303125,
+                    "status": 0,
+                    "rss": 51380224
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 1.1795780420070514,
+                    "status": 0,
+                    "rss": 1411514368
+                  }
+                ],
+                "seconds": 1.530498832988087,
+                "peak_rss": 1411514368,
+                "bytes": 724127637,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "c59c09ebd47f945d2370bce9ba7ac6af48534113b6fecd9f7077db7ed16fddc1",
+                "output": "16b9c5535a3ebd8b336c9284d03f54915b1f1ee2003782d008f99cfffb1a62fc"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 1.4993265829980373,
+              "median": 1.530207917036023,
+              "rms": 1.5471326374751888,
+              "p95": 1.6194519329932517,
+              "maximum": 1.641690207994543
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 1410940928.0,
+              "median": 1411497984.0,
+              "rms": 1411347272.7075922,
+              "p95": 1411579904.0,
+              "maximum": 1411596288.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 724127637.0,
+              "median": 724127637.0,
+              "rms": 724127637.0,
+              "p95": 724127637.0,
+              "maximum": 724127637.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  28
+                ],
+                "complete": 6216911,
+                "complete_fraction": 0.9968960602719447,
+                "partial": 19357,
+                "max_ulp": 498663,
+                "over_one": 5514965,
+                "exact": 242720,
+                "max_error": 0.003715328872203827,
+                "full_max": 0.000386655330657959,
+                "full_p95": 3.129243850708008e-07,
+                "full_median": 1.043081283569336e-07,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.560546875,
+                  "p05": 14.06640625,
+                  "p95": 16.29033203125
+                },
+                "sky_span": 2.2239257812499993,
+                "pixel_sigma": 2.08490625,
+                "aperture_sigma": 84.91020503540038,
+                "zeros": 0,
+                "negative": 948,
+                "minimum": -1424.10546875,
+                "maximum": 14919.71875,
+                "median": 14.71875,
+                "xy": [
+                  1130.1430462530868,
+                  216.81552068585256
+                ],
+                "fwhm": 6.000512067709853,
+                "flux": 4756.217956542969,
+                "snr": 56.01467991462307,
+                "center_error": 0.040217913131706313,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 55.96638443368924,
+                  "p05": 53.14382054358353,
+                  "p95": 59.44279413726938
+                }
+              },
+              "relative": {
+                "flux": 0.003743396864920978,
+                "fwhm": -0.0006731867276384973,
+                "snr": 0.015722696244876877,
+                "pixel_sigma": 0.009522811925234853,
+                "sky_span": -0.0012414054036875566
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 26,
+                  "minimum": 0.0066906215346459125,
+                  "median": 0.0831936185750628,
+                  "rms": 0.12785371130319625,
+                  "p95": 0.24012700205921822,
+                  "maximum": 0.295845900037844
+                },
+                "displacement": {
+                  "n": 26,
+                  "minimum": 0.006020254156901354,
+                  "median": 0.10957366958262295,
+                  "rms": 0.13724463581656227,
+                  "p95": 0.23799757033656033,
+                  "maximum": 0.2906256097432381
+                },
+                "endpoint_error": 0.12130776742616756,
+                "mean_error": [
+                  -0.061132315656620376,
+                  0.02340971789762464
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              },
+              "relative_to_scaled": {
+                "flux": 0.0037606887237096043,
+                "fwhm": -0.0006627254815941841,
+                "snr": 0.01356583783997678,
+                "pixel_sigma": 0.008403361344537785,
+                "sky_span": -0.0008336258336248958
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": true,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          }
+        },
+        "independent": {
+          "sky": {
+            "n": 1228,
+            "median": 14.5634765625,
+            "p05": 14.078125,
+            "p95": 16.303906249999997
+          },
+          "sky_span": 2.225781249999997,
+          "pixel_sigma": 2.06753203125,
+          "aperture_sigma": 85.73964299926757,
+          "zeros": 0,
+          "negative": 1281,
+          "minimum": -1395.40234375,
+          "maximum": 14431.14453125,
+          "median": 14.71875,
+          "xy": [
+            1130.0815046794414,
+            216.84004516488395
+          ],
+          "fwhm": 6.0044913971627665,
+          "flux": 4738.3983154296875,
+          "snr": 55.264964369750935,
+          "center_error": 0.05647862496766272,
+          "sky_snr_bootstrap": {
+            "n": 512,
+            "median": 55.29106363072489,
+            "p05": 51.79349479751407,
+            "p95": 59.08891683952369
+          }
+        },
+        "rounding_effect": {
+          "flux": -1.7227073129122417e-05,
+          "fwhm": -1.0468183576306522e-05,
+          "snr": 0.002127990431777471,
+          "pixel_sigma": 0.0011101218258577905,
+          "sky_span": -0.00040811978926225123
+        }
+      }
+    },
+    "kb88-gap": {
+      "ids": [
+        38847798,
+        38847840,
+        38847870,
+        38847908,
+        38847935,
+        38847959,
+        38847987,
+        38848026,
+        38848063,
+        38848449,
+        38848470,
+        38848496,
+        38848533,
+        38848573,
+        38848618,
+        38848663,
+        38848680,
+        38848709
+      ],
+      "marks": [
+        [
+          1130,
+          217
+        ],
+        [
+          1125,
+          219
+        ]
+      ],
+      "option": "--track-utc=-0.31984204067751243,0.12793681627100498,1130,217",
+      "unstacked": {
+        "mean": 4820.635839312802,
+        "sample_se": 99.25800193970254,
+        "distribution": {
+          "n": 18,
+          "median": 4795.939930909313,
+          "p05": 4270.474655057816,
+          "p95": 5430.900354866916
+        }
+      },
+      "independent": {
+        "sky": {
+          "n": 1228,
+          "median": 14.802722692489624,
+          "p05": 14.249612855911256,
+          "p95": 16.3378794670105
+        },
+        "sky_span": 2.088266611099243,
+        "pixel_sigma": 2.5120945707321165,
+        "aperture_sigma": 98.87562859196439,
+        "zeros": 0,
+        "negative": 1393,
+        "minimum": -1537.14306640625,
+        "maximum": 15172.8671875,
+        "median": 14.954849243164062,
+        "xy": [
+          1130.0866705444878,
+          216.81560725744058
+        ],
+        "fwhm": 5.994674704488053,
+        "flux": 4876.092149436474,
+        "snr": 49.31540986261556,
+        "center_error": 0.033886947382194645,
+        "sky_snr_bootstrap": {
+          "n": 512,
+          "median": 49.417081266615945,
+          "p05": 46.5748909695013,
+          "p95": 52.683192766565945
+        }
+      },
+      "raw": {
+        "prepare_s": 8.399365469813347e-08,
+        "max_input_rounding": 0,
+        "input_bytes": 449452800,
+        "hashes": [
+          "d0c1239ec3a2d9c27aefe993ac48928f385f3051ffdeb45f97ac172b37c6bdde",
+          "9ec822caab8cbfd6cdcde089686538d24c76c9323bb3efbc399671220be667df",
+          "6a70e8915c7533c0fbe736466edfe25055c8f1fd42af08f42ce2dd56611d36f9",
+          "7783dbb66160d5435ef63fdc47008c0bb1016a25d05e82b6917c30e8ef4a069c",
+          "3f2289c356509b418ad0059fa00550d237172fbcbc75d18da09b6ca2399c657c",
+          "4bb5ab871b651efe5c68d324740d32af9047726ab012a4ad2ea9f5e4976a861e",
+          "cdfa12f8a0a810e5821227fd880d6f9a83f885dbe5e30c7ac81e3998566015b2",
+          "1812d518ba947f838c148735aa0651cbf4cfdebf43ca74f96bd4e8d521783bdd",
+          "21e9913da1501668a32c09ab824f66d2c16126d375cda8ed0a403f891f6fa71c",
+          "120e287f3db8b59c7ab265a62dcc8d080186f11087d909267db5a92d6a150117",
+          "aaf2d97d48d7594679d0283fe55a5f9718ebb748925b18e4437543841eeb55dd",
+          "56532559640954b483187d70e181ac9732d6d69ec2cf3e8e431e81bfec18687d",
+          "24ab57696eb845c3571c3c2dcaf062ebd2509230640c01df4a906f789ba6d40a",
+          "c54d9ffe7ed6cb4fb98d6f98366395a35251fe474f905d7aa3804c584a8c322d",
+          "5294812914111b238ea0f806346085694cba3064f44f88b2c22b4c8937647e00",
+          "0cb4e7e20b486d1642747e82624de0eaf08e179024517226724eb781feaf59a5",
+          "cc1bed49d6c69b32eecd5ea4f279ac835e5d5ab92e47bb274d2d5a5c7bf0a1e9",
+          "5f50942aa06002a6165a51de82d935a0f055ef7a2a9a6761ee0931a211667e8c"
+        ],
+        "arms": {
+          "blood_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.3307545840507373,
+                    "status": 0,
+                    "rss": 18907136
+                  }
+                ],
+                "seconds": 0.3310959580121562,
+                "peak_rss": 18907136,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "fc8f403926a65904fcc21c30556e8c27c2368636dc85c536e611f72f9c3f7788",
+                "output": "c4b0b639682daa07febf030811507ae9e53ad1c7acd39aafd886fe331ed1fbff"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.32829045900143683,
+                    "status": 0,
+                    "rss": 18907136
+                  }
+                ],
+                "seconds": 0.32856062497012317,
+                "peak_rss": 18907136,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "fc8f403926a65904fcc21c30556e8c27c2368636dc85c536e611f72f9c3f7788",
+                "output": "c4b0b639682daa07febf030811507ae9e53ad1c7acd39aafd886fe331ed1fbff"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.3318282919935882,
+                    "status": 0,
+                    "rss": 18874368
+                  }
+                ],
+                "seconds": 0.33217870898079127,
+                "peak_rss": 18874368,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "fc8f403926a65904fcc21c30556e8c27c2368636dc85c536e611f72f9c3f7788",
+                "output": "c4b0b639682daa07febf030811507ae9e53ad1c7acd39aafd886fe331ed1fbff"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.3330023749731481,
+                    "status": 0,
+                    "rss": 18907136
+                  }
+                ],
+                "seconds": 0.3333456250256859,
+                "peak_rss": 18907136,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "fc8f403926a65904fcc21c30556e8c27c2368636dc85c536e611f72f9c3f7788",
+                "output": "c4b0b639682daa07febf030811507ae9e53ad1c7acd39aafd886fe331ed1fbff"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.33181508304551244,
+                    "status": 0,
+                    "rss": 18907136
+                  }
+                ],
+                "seconds": 0.33212804194772616,
+                "peak_rss": 18907136,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "fc8f403926a65904fcc21c30556e8c27c2368636dc85c536e611f72f9c3f7788",
+                "output": "c4b0b639682daa07febf030811507ae9e53ad1c7acd39aafd886fe331ed1fbff"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.32856062497012317,
+              "median": 0.33212804194772616,
+              "rms": 0.33146573106874455,
+              "p95": 0.33311224181670696,
+              "maximum": 0.3333456250256859
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 18874368.0,
+              "median": 18907136.0,
+              "rms": 18900586.944798343,
+              "p95": 18907136.0,
+              "maximum": 18907136.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  18,
+                  18
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 3363,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.832711458206177,
+                  "p05": 14.235218000411987,
+                  "p95": 16.704570722579955
+                },
+                "sky_span": 2.4693527221679688,
+                "pixel_sigma": 4.251739831066131,
+                "aperture_sigma": 110.67296176598444,
+                "zeros": 0,
+                "negative": 3363,
+                "minimum": -6976.13525390625,
+                "maximum": 77638.921875,
+                "median": 15.012165069580078,
+                "xy": [
+                  1128.1103649287106,
+                  218.0674282460934
+                ],
+                "fwhm": 6.305855856251353,
+                "flux": 4735.224100112915,
+                "snr": 42.78573578003129,
+                "center_error": 2.372494881202232,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 42.83309199543074,
+                  "p05": 40.94016000893325,
+                  "p95": 45.13951150669024
+                }
+              },
+              "relative": {
+                "flux": -0.02888953797557714,
+                "fwhm": 0.05190959761842073,
+                "snr": -0.13240636346275625,
+                "pixel_sigma": 0.6925078699672593,
+                "sky_span": 0.18248920374593625
+              },
+              "unit": "SCI",
+              "comparable": true
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            }
+          },
+          "siril_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.15192720800405368,
+                    "status": 0,
+                    "rss": 502939648
+                  }
+                ],
+                "seconds": 0.15249258402036503,
+                "peak_rss": 502939648,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "17a60cce2aeca600bc3ec09a1e359fc6d15d8c58fe5d7e0fd45efce49c0ca177",
+                "output": "50d39e2468eab2559702815a6ccc5bf8a46abba63e08b84cd30e12d0f1e9be5f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.14234654098981991,
+                    "status": 0,
+                    "rss": 502988800
+                  }
+                ],
+                "seconds": 0.1429380420013331,
+                "peak_rss": 502988800,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "17a60cce2aeca600bc3ec09a1e359fc6d15d8c58fe5d7e0fd45efce49c0ca177",
+                "output": "5cd0ea78c03913cd8eeca18579e332e9befd5514ea5c51dd5dff44fddb66ff5a"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.15196487499633804,
+                    "status": 0,
+                    "rss": 502775808
+                  }
+                ],
+                "seconds": 0.1525726669933647,
+                "peak_rss": 502775808,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "17a60cce2aeca600bc3ec09a1e359fc6d15d8c58fe5d7e0fd45efce49c0ca177",
+                "output": "27c7253455d36bb55bd56b84811a54fbc1ced0acdeea8f2ea74861adc78d80be"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.16524579096585512,
+                    "status": 0,
+                    "rss": 502841344
+                  }
+                ],
+                "seconds": 0.16586454201024026,
+                "peak_rss": 502841344,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "17a60cce2aeca600bc3ec09a1e359fc6d15d8c58fe5d7e0fd45efce49c0ca177",
+                "output": "bf36cb4be31766e94da56d0f5db55f95f2e6a24afe66d4ad5071fc0caae72387"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.1419462920166552,
+                    "status": 0,
+                    "rss": 502874112
+                  }
+                ],
+                "seconds": 0.14255612500710413,
+                "peak_rss": 502874112,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "17a60cce2aeca600bc3ec09a1e359fc6d15d8c58fe5d7e0fd45efce49c0ca177",
+                "output": "d30bf6637b4f8a5856dfa40d468e81261491e76d7216b570296c8d85079deb9b"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.14255612500710413,
+              "median": 0.15249258402036503,
+              "rms": 0.1515235861634478,
+              "p95": 0.16320616700686513,
+              "maximum": 0.16586454201024026
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 502775808.0,
+              "median": 502874112.0,
+              "rms": 502883947.908734,
+              "p95": 502978969.6,
+              "maximum": 502988800.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24974654.0,
+              "median": 24974654.0,
+              "rms": 24974654.0,
+              "p95": 24974654.0,
+              "maximum": 24974654.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  18,
+                  18
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 2183850491,
+                "over_one": 6236268,
+                "exact": 0,
+                "max_error": 77637.921875,
+                "full_max": 77637.921875,
+                "full_p95": 22.248414611816393,
+                "full_median": 14.519612297415733,
+                "expected_negative": 3363,
+                "lost_negative": 3363,
+                "scale_assumed": 1.0
+              },
+              "received_zero": 435268,
+              "received_one": 2333444,
+              "unit": "as_written",
+              "comparable": false
+            },
+            "checks": {
+              "repeated": true,
+              "scale": false,
+              "reference_samples": false,
+              "negative": false
+            }
+          },
+          "blood_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.811426832980942,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 0.8117318340227939,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "485c71cd458ec9289e5b40a2d1e4f6ac15e1e04495ae7b14216017ad26a4dc57",
+                "output": "835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8153434169944376,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 0.8156410829978995,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "485c71cd458ec9289e5b40a2d1e4f6ac15e1e04495ae7b14216017ad26a4dc57",
+                "output": "835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8148154999944381,
+                    "status": 0,
+                    "rss": 38191104
+                  }
+                ],
+                "seconds": 0.8151623329613358,
+                "peak_rss": 38191104,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "485c71cd458ec9289e5b40a2d1e4f6ac15e1e04495ae7b14216017ad26a4dc57",
+                "output": "835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8158374580089003,
+                    "status": 0,
+                    "rss": 38191104
+                  }
+                ],
+                "seconds": 0.8161646670196205,
+                "peak_rss": 38191104,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "485c71cd458ec9289e5b40a2d1e4f6ac15e1e04495ae7b14216017ad26a4dc57",
+                "output": "835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8192757919896394,
+                    "status": 0,
+                    "rss": 38207488
+                  }
+                ],
+                "seconds": 0.8195815840153955,
+                "peak_rss": 38207488,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "485c71cd458ec9289e5b40a2d1e4f6ac15e1e04495ae7b14216017ad26a4dc57",
+                "output": "835dfff1f327efdecfd2d91eec41839ccfb7ded61a82ea09759810e5df201897"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.8117318340227939,
+              "median": 0.8156410829978995,
+              "rms": 0.8156601390612876,
+              "p95": 0.8188982006162405,
+              "maximum": 0.8195815840153955
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 38191104.0,
+              "median": 38207488.0,
+              "rms": 38207490.81029149,
+              "p95": 38223872.0,
+              "maximum": 38223872.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  18
+                ],
+                "complete": 6219960,
+                "complete_fraction": 0.9973849744751188,
+                "partial": 16308,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 1372,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.800431728363037,
+                  "p05": 14.262669348716736,
+                  "p95": 16.359124422073364
+                },
+                "sky_span": 2.096455073356628,
+                "pixel_sigma": 2.538795696544647,
+                "aperture_sigma": 100.13342949408441,
+                "zeros": 0,
+                "negative": 1372,
+                "minimum": -1575.8037109375,
+                "maximum": 12649.0673828125,
+                "median": 14.955866813659668,
+                "xy": [
+                  1130.0762170292667,
+                  216.93403771562578
+                ],
+                "fwhm": 5.960790913207005,
+                "flux": 4858.703292235732,
+                "snr": 48.522289876456995,
+                "center_error": 0.14647104126767482,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 48.65642302840456,
+                  "p05": 45.71518616141984,
+                  "p95": 51.824785849543666
+                }
+              },
+              "relative": {
+                "flux": -0.0035661461407680006,
+                "fwhm": -0.005652315255017859,
+                "snr": -0.01608259950323976,
+                "pixel_sigma": 0.010629028908234472,
+                "sky_span": 0.003921176641843882
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 16,
+                  "minimum": 0.015256243725550461,
+                  "median": 0.14055828435006806,
+                  "rms": 0.18376385319776045,
+                  "p95": 0.3013707780395255,
+                  "maximum": 0.4070453395567963
+                },
+                "displacement": {
+                  "n": 16,
+                  "minimum": 0.037212037371520276,
+                  "median": 0.14255206674329637,
+                  "rms": 0.1752310121280213,
+                  "p95": 0.2892777420089756,
+                  "maximum": 0.38334502932152276
+                },
+                "endpoint_error": 0.29725475363803183,
+                "mean_error": [
+                  -0.0017013808224390914,
+                  -0.11992131653422256
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          },
+          "siril_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.24049116700189188,
+                    "status": 0,
+                    "rss": 51511296
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8620244159828871,
+                    "status": 0,
+                    "rss": 1160986624
+                  }
+                ],
+                "psf": [
+                  [
+                    1130.12,
+                    216.77999999999997
+                  ],
+                  [
+                    1129.61,
+                    217.72000000000003
+                  ],
+                  [
+                    1130.04,
+                    217.3599999999999
+                  ],
+                  [
+                    1129.52,
+                    217.56999999999994
+                  ],
+                  [
+                    1129.84,
+                    217.3699999999999
+                  ],
+                  [
+                    1129.62,
+                    217.26999999999998
+                  ],
+                  [
+                    1129.39,
+                    218.3499999999999
+                  ],
+                  [
+                    1128.82,
+                    217.99
+                  ],
+                  [
+                    1129.09,
+                    218.1199999999999
+                  ],
+                  [
+                    1127.11,
+                    218.21000000000004
+                  ],
+                  [
+                    1126.92,
+                    218.58999999999992
+                  ],
+                  [
+                    1127.05,
+                    218.51
+                  ],
+                  [
+                    1127.11,
+                    218.3900000000001
+                  ],
+                  [
+                    1126.6,
+                    218.99
+                  ],
+                  [
+                    1126.28,
+                    218.66000000000008
+                  ],
+                  [
+                    1127.18,
+                    218.19000000000005
+                  ],
+                  [
+                    1125.43,
+                    219.03999999999996
+                  ],
+                  [
+                    1125.42,
+                    219.1199999999999
+                  ]
+                ],
+                "seconds": 1.1133102080202661,
+                "peak_rss": 1160986624,
+                "bytes": 474430222,
+                "produced": true,
+                "normalizations": 18,
+                "master_bytes": 24969600,
+                "pixels": "67238963eb015c81250f57df55b83b97c4bee54941de8d22d86e0059e8034122",
+                "output": "238e254aef6797be05fdc4cc4a0cec6c77f1a6e3c76d86484d1b711ddde0eed3"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.24631800001952797,
+                    "status": 0,
+                    "rss": 51412992
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7816599580110051,
+                    "status": 0,
+                    "rss": 1160740864
+                  }
+                ],
+                "seconds": 1.0388181249727495,
+                "peak_rss": 1160740864,
+                "bytes": 474430222,
+                "produced": true,
+                "normalizations": 18,
+                "master_bytes": 24969600,
+                "pixels": "67238963eb015c81250f57df55b83b97c4bee54941de8d22d86e0059e8034122",
+                "output": "195bdee6f7063f1d8a233e02aa6bd7a189c5c0e7852396e05c181bda589656f2"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.24349870899459347,
+                    "status": 0,
+                    "rss": 51429376
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7882197500439361,
+                    "status": 0,
+                    "rss": 1160921088
+                  }
+                ],
+                "seconds": 1.0434132920345291,
+                "peak_rss": 1160921088,
+                "bytes": 474430222,
+                "produced": true,
+                "normalizations": 18,
+                "master_bytes": 24969600,
+                "pixels": "67238963eb015c81250f57df55b83b97c4bee54941de8d22d86e0059e8034122",
+                "output": "c066d1f53f9fb760fabee232fbd346a709dafddb33d01db5d13d5367b01ed6e7"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.246562417014502,
+                    "status": 0,
+                    "rss": 51331072
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7999648750410415,
+                    "status": 0,
+                    "rss": 1135820800
+                  }
+                ],
+                "seconds": 1.0576820840360597,
+                "peak_rss": 1135820800,
+                "bytes": 474430222,
+                "produced": true,
+                "normalizations": 18,
+                "master_bytes": 24969600,
+                "pixels": "67238963eb015c81250f57df55b83b97c4bee54941de8d22d86e0059e8034122",
+                "output": "d0cde9e6195ea5a4bf5ac0eb46e8842085eecc6036f8956d9822be6c076615f0"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.24411533295642585,
+                    "status": 0,
+                    "rss": 51429376
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7928176250425167,
+                    "status": 0,
+                    "rss": 1185546240
+                  }
+                ],
+                "seconds": 1.0483326670364477,
+                "peak_rss": 1185546240,
+                "bytes": 474430222,
+                "produced": true,
+                "normalizations": 18,
+                "master_bytes": 24969600,
+                "pixels": "67238963eb015c81250f57df55b83b97c4bee54941de8d22d86e0059e8034122",
+                "output": "ad00abd2a409f088a0e64b1c6623d4f810d42272d2b6deec951e2e5ca7dd41e5"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 1.0388181249727495,
+              "median": 1.0483326670364477,
+              "rms": 1.0606608115429714,
+              "p95": 1.102184583223425,
+              "maximum": 1.1133102080202661
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 1135820800.0,
+              "median": 1160921088.0,
+              "rms": 1160909629.8954768,
+              "p95": 1180634316.8,
+              "maximum": 1185546240.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 474430222.0,
+              "median": 474430222.0,
+              "rms": 474430222.0,
+              "p95": 474430222.0,
+              "maximum": 474430222.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  18
+                ],
+                "complete": 6216911,
+                "complete_fraction": 0.9968960602719447,
+                "partial": 19357,
+                "max_ulp": 2202008491,
+                "over_one": 6234325,
+                "exact": 1791,
+                "max_error": 1525.96435546875,
+                "full_max": 1485.311279296875,
+                "full_p95": 0.09571237341151573,
+                "full_median": 0.03225483658025041,
+                "expected_negative": 1354,
+                "lost_negative": 1354
+              },
+              "received_zero": 999,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.799289901493466,
+                  "p05": 14.261204044583792,
+                  "p95": 16.348652141165076
+                },
+                "sky_span": 2.0874480965812836,
+                "pixel_sigma": 2.465487454699316,
+                "aperture_sigma": 98.1157961922931,
+                "zeros": 999,
+                "negative": 0,
+                "minimum": 0.0,
+                "maximum": 13359.685792699456,
+                "median": 14.952763321052771,
+                "xy": [
+                  1130.0773066619297,
+                  216.8445106639097
+                ],
+                "fwhm": 5.992147946641923,
+                "flux": 4861.773757289442,
+                "snr": 49.5513866876344,
+                "center_error": 0.06248356779791126,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 49.38453607430845,
+                  "p05": 46.40231357847575,
+                  "p95": 52.24041377614032
+                }
+              },
+              "relative": {
+                "flux": -0.0029364482270267667,
+                "fwhm": -0.00042150041006194794,
+                "snr": 0.004785052495279496,
+                "pixel_sigma": -0.01855308975060499,
+                "sky_span": -0.0003919588205879565
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 16,
+                  "minimum": 0.018457898983791448,
+                  "median": 0.08996032384941358,
+                  "rms": 0.11370327762600631,
+                  "p95": 0.20715501275625886,
+                  "maximum": 0.24510311383738115
+                },
+                "displacement": {
+                  "n": 16,
+                  "minimum": 0.018158567721115564,
+                  "median": 0.08893401736206855,
+                  "rms": 0.10931059598721707,
+                  "p95": 0.2006044375082621,
+                  "maximum": 0.2529847626756146
+                },
+                "endpoint_error": 0.06770480519467366,
+                "mean_error": [
+                  0.004837254895548426,
+                  -0.028514796026101408
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": false,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          }
+        }
+      },
+      "scaled": {
+        "prepare_s": 0.5219770420226268,
+        "max_input_rounding": 0.00390625,
+        "input_bytes": 449452800,
+        "hashes": [
+          "24080375395f91c9ffe1e57f57bf6dba5be001b118e147f1c9bbf82cce8f43d3",
+          "24332e41d4b6571141815f0593f97eae902de7194cba87bb3ba9fbec3a87a7ee",
+          "598a1716bc8cea7221663c396a9c97beaeca0c151347df4731b991a51a71b86a",
+          "1c13c05181ea0ad8d68d399dc6b11cfe9260913645ee768acd3da15aa000f07a",
+          "595da3b890b773f8fa0370d77b8d26b83171945fe5ce5fb58b5c8f16f177a16a",
+          "e5aee36ff3723ef2b7033f16224beaf56f530103bf24d4332e7edbd499af1cd4",
+          "60a29f8b1d966cbddcbdded5721f75c81189dc9b4544d836ddb6f86335405f6c",
+          "fea77d1d36cc18f8d255140e0aff971c00f102071438f7e17b5cb281c5219567",
+          "339837e0b9b7340089e1618beaf943930187bbe1c2ca07d73ad55277ac2d7ecc",
+          "8f50c834440519eda87e0e1ed7c2a96c686c7092590e4d7efafe525fcbc01992",
+          "850a264312bed98e8c1f6f257fbce723603f535db4c9b80cf97f1881079923a7",
+          "96ada63d6aa8b27795217efcdb5ce856e915d089e336d449f8fbc51de6a9660f",
+          "f57aefddbcfb2bcec38f205a2eb04b69c89ef53bbdd9f55cf9a9a279ec67182c",
+          "bdebf31c40e69e0214a71ec759853f8b1f1aa5a84a069626bd98dd7291f9f670",
+          "0bf21418e9773c362b421a6dacbad118453616aaa06d8c0778fd08fcf1535927",
+          "73b55242150d8123fae792e72111cde58c1af9e155eb3ad39f06ab7318bda027",
+          "322a675d72414e43cabb100fc42530ed4003f674c1b14d3c150516ed464f2ce6",
+          "8d3ffb7e15de44469458454305a47bab9629d060e869b62ef2b5a78fac7e2cbf"
+        ],
+        "arms": {
+          "blood_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.33182633301476017,
+                    "status": 0,
+                    "rss": 18890752
+                  }
+                ],
+                "seconds": 0.33213687501847744,
+                "peak_rss": 18890752,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "fba713f8d4600bb0c473171cba05f8a13eaf2734f37b28559bae4e1566ff0562"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.3317889589816332,
+                    "status": 0,
+                    "rss": 18907136
+                  }
+                ],
+                "seconds": 0.3320773749728687,
+                "peak_rss": 18907136,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "fba713f8d4600bb0c473171cba05f8a13eaf2734f37b28559bae4e1566ff0562"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.33215537504293025,
+                    "status": 0,
+                    "rss": 18874368
+                  }
+                ],
+                "seconds": 0.33247608301462606,
+                "peak_rss": 18874368,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "fba713f8d4600bb0c473171cba05f8a13eaf2734f37b28559bae4e1566ff0562"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.33319333399413154,
+                    "status": 0,
+                    "rss": 18890752
+                  }
+                ],
+                "seconds": 0.33350966696161777,
+                "peak_rss": 18890752,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "fba713f8d4600bb0c473171cba05f8a13eaf2734f37b28559bae4e1566ff0562"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.33088987501105294,
+                    "status": 0,
+                    "rss": 18890752
+                  }
+                ],
+                "seconds": 0.33118704200023785,
+                "peak_rss": 18890752,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "fba713f8d4600bb0c473171cba05f8a13eaf2734f37b28559bae4e1566ff0562"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.33118704200023785,
+              "median": 0.33213687501847744,
+              "rms": 0.33227825304656217,
+              "p95": 0.33330295017221945,
+              "maximum": 0.33350966696161777
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 18874368.0,
+              "median": 18890752.0,
+              "rms": 18890754.841977235,
+              "p95": 18903859.2,
+              "maximum": 18907136.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  18,
+                  18
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.8330078125,
+                  "p05": 14.23505859375,
+                  "p95": 16.7029296875
+                },
+                "sky_span": 2.4678710937499986,
+                "pixel_sigma": 4.2508921875,
+                "aperture_sigma": 110.9506298034668,
+                "zeros": 7,
+                "negative": 3360,
+                "minimum": -6976.134765625,
+                "maximum": 77638.921875,
+                "median": 15.01171875,
+                "xy": [
+                  1128.1103634652802,
+                  218.0674321256063
+                ],
+                "fwhm": 6.305850183918371,
+                "flux": 4734.9892578125,
+                "snr": 42.6765424062924,
+                "center_error": 2.372498201167845,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 42.84273675698538,
+                  "p05": 40.91194636450896,
+                  "p95": 45.13961377827467
+                }
+              },
+              "relative": {
+                "flux": -0.02893769996538742,
+                "fwhm": 0.05190865138976597,
+                "snr": -0.13462054710318605,
+                "pixel_sigma": 0.6921704449451256,
+                "sky_span": 0.1817797021860803
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "relative_to_scaled": {
+                "flux": -0.028945895089893425,
+                "fwhm": 0.051917847956107765,
+                "snr": -0.1353274856596537,
+                "pixel_sigma": 0.6912442396313363,
+                "sky_span": 0.18138469449768602
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            }
+          },
+          "siril_mean": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.14457783300895244,
+                    "status": 0,
+                    "rss": 502906880
+                  }
+                ],
+                "seconds": 0.14513841702137142,
+                "peak_rss": 502906880,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "261c335b8c056b21fa33108e411583bc138636066a4f6aba73aa05d71ae3c7c2"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.13945370801957324,
+                    "status": 0,
+                    "rss": 503070720
+                  }
+                ],
+                "seconds": 0.1400240840157494,
+                "peak_rss": 503070720,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "4b070f96e24c82e6069bad412fac01a52373a3efe149b6bfaa323d37a06a93f8"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.1469262499595061,
+                    "status": 0,
+                    "rss": 502824960
+                  }
+                ],
+                "seconds": 0.14754470897605643,
+                "peak_rss": 502824960,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "75d9328906f15b3a6b75684e11e80fa827b9661e5657cc6b234779af81a944b8"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.14710312499664724,
+                    "status": 0,
+                    "rss": 502857728
+                  }
+                ],
+                "seconds": 0.14774712501093745,
+                "peak_rss": 502857728,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "b03f93649dd8c880906a82427b4fa4e83d6c3f6e7fc65e1bc18c40766dc9c612"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.13920895900810137,
+                    "status": 0,
+                    "rss": 503021568
+                  }
+                ],
+                "seconds": 0.13985833298647776,
+                "peak_rss": 503021568,
+                "bytes": 24974654,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "a92f2ae757a763a4170758b8480639c25794a433e2418078059bc3f66dc43752",
+                "output": "07ebeac4034dd9e017220df5cc4ae99709e568188b4c84bd806625c75f5c82e4"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.13985833298647776,
+              "median": 0.14513841702137142,
+              "rms": 0.14410476161564018,
+              "p95": 0.14770664180396126,
+              "maximum": 0.14774712501093745
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 502824960.0,
+              "median": 502906880.0,
+              "rms": 502936380.10272336,
+              "p95": 503060889.6,
+              "maximum": 503070720.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24974654.0,
+              "median": 24974654.0,
+              "rms": 24974654.0,
+              "p95": 24974654.0,
+              "maximum": 24974654.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  18,
+                  18
+                ],
+                "complete": 6236268,
+                "complete_fraction": 1.0,
+                "partial": 0,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.8330078125,
+                  "p05": 14.23505859375,
+                  "p95": 16.7029296875
+                },
+                "sky_span": 2.4678710937499986,
+                "pixel_sigma": 4.2508921875,
+                "aperture_sigma": 110.9506298034668,
+                "zeros": 7,
+                "negative": 3360,
+                "minimum": -6976.134765625,
+                "maximum": 77638.921875,
+                "median": 15.01171875,
+                "xy": [
+                  1128.1103634652802,
+                  218.0674321256063
+                ],
+                "fwhm": 6.305850183918371,
+                "flux": 4734.9892578125,
+                "snr": 42.6765424062924,
+                "center_error": 2.372498201167845,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 42.84273675698538,
+                  "p05": 40.91194636450896,
+                  "p95": 45.13961377827467
+                }
+              },
+              "relative": {
+                "flux": -0.02893769996538742,
+                "fwhm": 0.05190865138976597,
+                "snr": -0.13462054710318605,
+                "pixel_sigma": 0.6921704449451256,
+                "sky_span": 0.1817797021860803
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "relative_to_scaled": {
+                "flux": -0.028945895089893425,
+                "fwhm": 0.051917847956107765,
+                "snr": -0.1353274856596537,
+                "pixel_sigma": 0.6912442396313363,
+                "sky_span": 0.18138469449768602
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true
+            }
+          },
+          "blood_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8186369590112008,
+                    "status": 0,
+                    "rss": 38207488
+                  }
+                ],
+                "seconds": 0.8189835000084713,
+                "peak_rss": 38207488,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "2ae70e03965b844b34e0fc738376c49f99f8d90ba46b267274249f23914d926e",
+                "output": "7de3d672d9808fbe8e580d1dd4a6851f9a06e4b8d21a5e6c99bc4ef861ad8514"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8209277919959277,
+                    "status": 0,
+                    "rss": 38158336
+                  }
+                ],
+                "seconds": 0.8212556659709662,
+                "peak_rss": 38158336,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "2ae70e03965b844b34e0fc738376c49f99f8d90ba46b267274249f23914d926e",
+                "output": "7de3d672d9808fbe8e580d1dd4a6851f9a06e4b8d21a5e6c99bc4ef861ad8514"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.818040165991988,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 0.8183754170313478,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "2ae70e03965b844b34e0fc738376c49f99f8d90ba46b267274249f23914d926e",
+                "output": "7de3d672d9808fbe8e580d1dd4a6851f9a06e4b8d21a5e6c99bc4ef861ad8514"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8239714169758372,
+                    "status": 0,
+                    "rss": 38223872
+                  }
+                ],
+                "seconds": 0.8242758340202272,
+                "peak_rss": 38223872,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "2ae70e03965b844b34e0fc738376c49f99f8d90ba46b267274249f23914d926e",
+                "output": "7de3d672d9808fbe8e580d1dd4a6851f9a06e4b8d21a5e6c99bc4ef861ad8514"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "mean",
+                    "seconds": 0.820229124976322,
+                    "status": 0,
+                    "rss": 38207488
+                  }
+                ],
+                "seconds": 0.8205551670398563,
+                "peak_rss": 38207488,
+                "bytes": 24949440,
+                "produced": true,
+                "master_bytes": 24949440,
+                "pixels": "2ae70e03965b844b34e0fc738376c49f99f8d90ba46b267274249f23914d926e",
+                "output": "7de3d672d9808fbe8e580d1dd4a6851f9a06e4b8d21a5e6c99bc4ef861ad8514"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 0.8183754170313478,
+              "median": 0.8205551670398563,
+              "rms": 0.8206917323919282,
+              "p95": 0.823671800410375,
+              "maximum": 0.8242758340202272
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 38158336.0,
+              "median": 38207488.0,
+              "rms": 38204218.78843737,
+              "p95": 38223872.0,
+              "maximum": 38223872.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 24949440.0,
+              "median": 24949440.0,
+              "rms": 24949440.0,
+              "p95": 24949440.0,
+              "maximum": 24949440.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  18
+                ],
+                "complete": 6219960,
+                "complete_fraction": 0.9973849744751188,
+                "partial": 16308,
+                "max_ulp": 0,
+                "over_one": 0,
+                "exact": 6236268,
+                "max_error": 0.0,
+                "full_max": 0.0,
+                "full_p95": 0.0,
+                "full_median": 0.0,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.80078125,
+                  "p05": 14.26240234375,
+                  "p95": 16.35986328125
+                },
+                "sky_span": 2.0974609374999993,
+                "pixel_sigma": 2.5366359375,
+                "aperture_sigma": 100.11603984374999,
+                "zeros": 0,
+                "negative": 1372,
+                "minimum": -1575.81640625,
+                "maximum": 12648.9453125,
+                "median": 14.95703125,
+                "xy": [
+                  1130.0761932597295,
+                  216.93405639263932
+                ],
+                "fwhm": 5.960835367552646,
+                "flux": 4858.404968261719,
+                "snr": 48.52773817106808,
+                "center_error": 0.14649478530011195,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 48.62141093119834,
+                  "p05": 45.65709737707088,
+                  "p95": 51.804817820109015
+                }
+              },
+              "relative": {
+                "flux": -0.003627327095694688,
+                "fwhm": -0.005644899615665833,
+                "snr": -0.015972120960604408,
+                "pixel_sigma": 0.0097692845857833,
+                "sky_span": 0.004402850839010597
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 16,
+                  "minimum": 0.015261140515842002,
+                  "median": 0.14055716471457635,
+                  "rms": 0.18376275168375175,
+                  "p95": 0.30136934871679716,
+                  "maximum": 0.407034844192376
+                },
+                "displacement": {
+                  "n": 16,
+                  "minimum": 0.037214460179612316,
+                  "median": 0.14254740112325048,
+                  "rms": 0.17523041070383685,
+                  "p95": 0.2892780172083126,
+                  "maximum": 0.38334035119791127
+                },
+                "endpoint_error": 0.297267276742676,
+                "mean_error": [
+                  -0.0016918543337283154,
+                  -0.11992208734324095
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              },
+              "relative_to_scaled": {
+                "flux": -0.0036357358230323378,
+                "fwhm": -0.00563620622519323,
+                "snr": -0.016775984798604537,
+                "pixel_sigma": 0.009216589861751112,
+                "sky_span": 0.004067131036417537
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": true,
+              "negative": true,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          },
+          "siril_track": {
+            "runs": [
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.23785133298952132,
+                    "status": 0,
+                    "rss": 51445760
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.8876679170061834,
+                    "status": 0,
+                    "rss": 1160790016
+                  }
+                ],
+                "psf": [
+                  [
+                    1130.19,
+                    216.73000000000002
+                  ],
+                  [
+                    1129.59,
+                    217.80999999999995
+                  ],
+                  [
+                    1130.11,
+                    217.29999999999995
+                  ],
+                  [
+                    1129.52,
+                    217.56999999999994
+                  ],
+                  [
+                    1129.84,
+                    217.3699999999999
+                  ],
+                  [
+                    1129.62,
+                    217.26999999999998
+                  ],
+                  [
+                    1129.39,
+                    218.3499999999999
+                  ],
+                  [
+                    1128.82,
+                    217.99
+                  ],
+                  [
+                    1129.09,
+                    218.21000000000004
+                  ],
+                  [
+                    1127.13,
+                    218.08999999999992
+                  ],
+                  [
+                    1126.94,
+                    218.6099999999999
+                  ],
+                  [
+                    1127.05,
+                    218.51
+                  ],
+                  [
+                    1127.19,
+                    218.43000000000006
+                  ],
+                  [
+                    1126.58,
+                    218.94000000000005
+                  ],
+                  [
+                    1126.28,
+                    218.66000000000008
+                  ],
+                  [
+                    1127.15,
+                    218.19000000000005
+                  ],
+                  [
+                    1125.49,
+                    218.8599999999999
+                  ],
+                  [
+                    1125.42,
+                    219.1199999999999
+                  ]
+                ],
+                "seconds": 1.1368684580083936,
+                "peak_rss": 1160790016,
+                "bytes": 474430219,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "d906545b68b52fe741d12b27586337e0b09367ef0ee36ccad3cc311d7f0a9a78",
+                "output": "2928800edf147455d03cf62a68268ab97ab355a3a5489efb8c03d49b99030ed9"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.23506937496131286,
+                    "status": 0,
+                    "rss": 51314688
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7693449159851298,
+                    "status": 0,
+                    "rss": 1160642560
+                  }
+                ],
+                "seconds": 1.0153770000324585,
+                "peak_rss": 1160642560,
+                "bytes": 474430219,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "d906545b68b52fe741d12b27586337e0b09367ef0ee36ccad3cc311d7f0a9a78",
+                "output": "9657d9d23c1b3cd511371b8fb72ed592752e7003bb042debea30c263ac167241"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.23535079101566225,
+                    "status": 0,
+                    "rss": 51380224
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7699900839943439,
+                    "status": 0,
+                    "rss": 1160806400
+                  }
+                ],
+                "seconds": 1.028771124954801,
+                "peak_rss": 1160806400,
+                "bytes": 474430219,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "d906545b68b52fe741d12b27586337e0b09367ef0ee36ccad3cc311d7f0a9a78",
+                "output": "a34903008a0c1238daef1496225e303edff101e38beac17ad228099cb1b6134f"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.2372806659550406,
+                    "status": 0,
+                    "rss": 51363840
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7891994580277242,
+                    "status": 0,
+                    "rss": 1160560640
+                  }
+                ],
+                "seconds": 1.0379525420139544,
+                "peak_rss": 1160560640,
+                "bytes": 474430219,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "d906545b68b52fe741d12b27586337e0b09367ef0ee36ccad3cc311d7f0a9a78",
+                "output": "4677193a96ee0bfced6a1c876eb2891f32a247db2a7084cd6535e45084983370"
+              },
+              {
+                "stages": [
+                  {
+                    "stage": "psf",
+                    "seconds": 0.23448162502609193,
+                    "status": 0,
+                    "rss": 51281920
+                  },
+                  {
+                    "stage": "mean",
+                    "seconds": 0.7958124579745345,
+                    "status": 0,
+                    "rss": 1185939456
+                  }
+                ],
+                "seconds": 1.0416425830335356,
+                "peak_rss": 1185939456,
+                "bytes": 474430219,
+                "produced": true,
+                "normalizations": 0,
+                "master_bytes": 24969600,
+                "pixels": "d906545b68b52fe741d12b27586337e0b09367ef0ee36ccad3cc311d7f0a9a78",
+                "output": "8ccfca5f1dcd5c9e42252b7a4cf0348cd4c07bacaa319464f8d5711f2641f0bc"
+              }
+            ],
+            "first": 0,
+            "seconds": {
+              "n": 5,
+              "minimum": 1.0153770000324585,
+              "median": 1.0379525420139544,
+              "rms": 1.0530142563908687,
+              "p95": 1.117823283013422,
+              "maximum": 1.1368684580083936
+            },
+            "rss": {
+              "n": 5,
+              "minimum": 1160560640.0,
+              "median": 1160790016.0,
+              "rms": 1165791534.0252202,
+              "p95": 1180912844.8,
+              "maximum": 1185939456.0
+            },
+            "bytes": {
+              "n": 5,
+              "minimum": 474430219.0,
+              "median": 474430219.0,
+              "rms": 474430219.0,
+              "p95": 474430219.0,
+              "maximum": 474430219.0
+            },
+            "repeatable": true,
+            "score": {
+              "sampling": {
+                "coverage": [
+                  1,
+                  18
+                ],
+                "complete": 6216911,
+                "complete_fraction": 0.9968960602719447,
+                "partial": 19357,
+                "max_ulp": 531450,
+                "over_one": 5691139,
+                "exact": 183205,
+                "max_error": 0.0039596110582351685,
+                "full_max": 0.0003679990768432617,
+                "full_p95": 4.023313522338867e-07,
+                "full_median": 1.341104507446289e-07,
+                "expected_negative": 0,
+                "lost_negative": 0
+              },
+              "received_zero": 0,
+              "received_one": 0,
+              "profile": {
+                "sky": {
+                  "n": 1228,
+                  "median": 14.8046875,
+                  "p05": 14.25390625,
+                  "p95": 16.368554687499994
+                },
+                "sky_span": 2.1146484374999943,
+                "pixel_sigma": 2.49609609375,
+                "aperture_sigma": 98.0573759033203,
+                "zeros": 1,
+                "negative": 999,
+                "minimum": -1387.087890625,
+                "maximum": 13167.953125,
+                "median": 14.953125,
+                "xy": [
+                  1130.1367447567666,
+                  216.80408110451188
+                ],
+                "fwhm": 5.987032517652389,
+                "flux": 4864.2989501953125,
+                "snr": 49.60666044124278,
+                "center_error": 0.028884413540316678,
+                "sky_snr_bootstrap": {
+                  "n": 512,
+                  "median": 49.484731654074196,
+                  "p05": 46.56877069026062,
+                  "p95": 52.11271597484663
+                }
+              },
+              "relative": {
+                "flux": -0.002418575957906066,
+                "fwhm": -0.0012748292797176708,
+                "snr": 0.0059058736293300385,
+                "pixel_sigma": -0.006368580692984849,
+                "sky_span": 0.012633361209976934
+              },
+              "unit": "SCI",
+              "comparable": true,
+              "track": {
+                "centroid": {
+                  "n": 16,
+                  "minimum": 0.018457898983791448,
+                  "median": 0.10877295927873915,
+                  "rms": 0.14267785966571048,
+                  "p95": 0.25778881038749685,
+                  "maximum": 0.295845900037844
+                },
+                "displacement": {
+                  "n": 16,
+                  "minimum": 0.03982180159546307,
+                  "median": 0.10957366958262295,
+                  "rms": 0.14196104851849217,
+                  "p95": 0.2538589100675515,
+                  "maximum": 0.2906256097432381
+                },
+                "endpoint_error": 0.12130776742616756,
+                "mean_error": [
+                  -0.05391274510459709,
+                  0.01086020397384857
+                ],
+                "over_half": [],
+                "identity_review": [],
+                "passed": true
+              },
+              "relative_to_scaled": {
+                "flux": -0.002426994886304934,
+                "fwhm": -0.0012660976828459125,
+                "snr": 0.0050841374026775465,
+                "pixel_sigma": -0.00691244239631339,
+                "sky_span": 0.012294890374454415
+              }
+            },
+            "checks": {
+              "repeated": true,
+              "scale": true,
+              "reference_samples": false,
+              "negative": true,
+              "position": true,
+              "flux": true,
+              "width": true
+            }
+          }
+        },
+        "independent": {
+          "sky": {
+            "n": 1228,
+            "median": 14.802734375,
+            "p05": 14.248828125,
+            "p95": 16.337792968749998
+          },
+          "sky_span": 2.0889648437499986,
+          "pixel_sigma": 2.5134703125,
+          "aperture_sigma": 98.79568970947265,
+          "zeros": 0,
+          "negative": 1393,
+          "minimum": -1537.142578125,
+          "maximum": 15172.8671875,
+          "median": 14.953125,
+          "xy": [
+            1130.0866716133603,
+            216.81559218815107
+          ],
+          "fwhm": 5.9946222950496875,
+          "flux": 4876.13330078125,
+          "snr": 49.35572913272268,
+          "center_error": 0.0338755492219974,
+          "sky_snr_bootstrap": {
+            "n": 512,
+            "median": 49.391128863822104,
+            "p05": 46.55642207983111,
+            "p95": 52.60138764782585
+          }
+        },
+        "rounding_effect": {
+          "flux": 8.439410805749503e-06,
+          "fwhm": -8.742665940753014e-06,
+          "snr": 0.0008175795399336661,
+          "pixel_sigma": 0.0005476472836301038,
+          "sky_span": 0.0003343599169973732
+        }
+      }
+    }
+  },
+  "failed": [],
+  "comparison_gaps": [
+    "kb88-full/raw/siril_mean/scale",
+    "kb88-full/raw/siril_mean/reference_samples",
+    "kb88-full/raw/siril_mean/negative",
+    "kb88-full/raw/siril_track/reference_samples",
+    "kb88-full/raw/siril_track/negative",
+    "kb88-full/scaled/siril_track/reference_samples",
+    "kb88-gap/raw/siril_mean/scale",
+    "kb88-gap/raw/siril_mean/reference_samples",
+    "kb88-gap/raw/siril_mean/negative",
+    "kb88-gap/raw/siril_track/reference_samples",
+    "kb88-gap/raw/siril_track/negative",
+    "kb88-gap/scaled/siril_track/reference_samples"
+  ],
+  "repeat": 5
+}
