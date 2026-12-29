@@ -70,7 +70,7 @@ def receive(url):
 
 
 def horizon(folder,camera,rows,site,download,target='99942;'):
-    names={'99942;':'99942 Apophis','2024 ON;':'(2024 ON)'}
+    names={'99942;':'99942 Apophis','2024 ON;':'(2024 ON)','2024 MK;':'(2024 MK)'}
     assert target in names
     times=Time([r['DATE_OBS'].rstrip('Z') for r in rows],format='isot',scale='utc')
     mid=times+TimeDelta([r['EXPTIME']/2 for r in rows],format='sec')

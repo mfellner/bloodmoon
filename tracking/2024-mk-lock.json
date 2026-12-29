@@ -1,0 +1,36 @@
+{
+  "cli": "3d3d19b91a0eaa33a0fde36064df734314d31d391b6b87094009b038d1af9435",
+  "plans": {
+    "calibrations": "efc33e3d58af3bf2df0d9c9a37b0d2eeb538c132b955414e7cc64308a8c5130b",
+    "plan": "2fb8f03b1d0bc969c1fc5f6c31b5135f67947ed5fa95744f3a694020e9635c41",
+    "sky": "7aa156f78eaa9dcee4b868470d58e9df86d80f5e8ce7881b6020af0a76b02022"
+  },
+  "siril": "7187d3d2be83fac24528c06591c305b96a6aa0e53b1834f9ba3e27a1bc2666c4",
+  "source": "335eb3e734a2252ba9bc5c7cdb1aabfe0ab7bf53",
+  "tests": {
+    "apophis": "e7447a28aaae8b40df39d2c6c608cd5c75768aa3d8b0060c7da5d7d8537589f4",
+    "apophis_bench": "fccc5673b1e870f09840f10ca1272e9f737fa4dcca411e8a13b77c730678f1b0",
+    "apophis_means": "b8657641e667d4361d72eeec8264344d27ca91206fb8a360e5e765f48e762776",
+    "apophis_motion": "999f810423a28c2c3222c0aa7ef8ee644a892bc432f727a43aeea6c0912f8bfa",
+    "apophis_positions": "682ce2eefd797b4b4100e88ac2d7be1f510942218df6944d124e4abd2038d019",
+    "apophis_quality": "d828ef8c1363142d3f3d24bd2fc4e1e9792b988462c1e450a38cfd5bd5ac7de4",
+    "dslr": "88493fa6257e6025563904d9a294a193e1a05c54da44dfc5f3fedd04af10189c",
+    "dslr_night": "927128f4751298e7020c2f12cc298b9b3438ae2cdd1b285e071250311e162a33",
+    "dslr_registration": "dc243354bc1fb3cb125562343bdd2e7e60b5720ca5b5a4367dc1b1181fcba241",
+    "flip_siril": "6b5b7a256a0ae4846371b05e4001148f21e25fe0b04eb90383af24d2c8e61c33",
+    "lco": "0a662abc7cd85fd08136f8793c06354cf329ea94eb33254ef52f46113f425dd1",
+    "paired_recovery": "9314f695a7ac5de112a18c5e742a25ad5d478e7c2c1cbedf5535cb37a593912b",
+    "sinistro": "a303f78819e1ed0bd05e6dd2b4645e54e274b8f6fcfac95bfb5cbed42b964a36",
+    "sinistro_cli": "d8593d09c148a5e713f16ad1d2da1c0be3615a8b3151678c432cd9d6ce90dca9",
+    "sinistro_plate": "4155b18aa4fe4336cee392a3b4853a2140a93f57de1d07368befb151b9f6be74",
+    "sinistro_positions": "8090e2893e7b7f2c79fd535e48970513bc2adf8e465215c61c38be40a5983d33",
+    "sinistro_quality": "db3de71facbabf248d54b57d378fd3352a8427151cca69db529b8e9428879276",
+    "sinistro_recovery": "72a6c830c48c515fe8f8bafde439cd3da8ba170c79079ff7b4c03d01881b4338",
+    "sinistro_reference": "09db0f0414ccdcf17d9cf829450bf4db0bb9ad0fe936225e02ba4334785c29e9",
+    "sinistro_selection": "3bbad33bfcc36467ace4d23ad7514ea5f5a4199f9fc1e32d58942d18cffc4988",
+    "sinistro_sky": "f893a1f1536a06c1ddb62c91c132a5e3542d1120589371185399643014ece4af",
+    "sinistro_trial": "2b174b3db0c52d17a5975bf1c5e8bd46335ac2d39ce358f2a76d4738dc7b89f1",
+    "sinistro_workflow": "9a41516328f7a41fa23548685837fd0e168d3f8c4688b02e57c045d381796a4d",
+    "standards": "82bd8249214f672e21bce1a113029f8b15810427b923bcb503382dd7d4cd3d40"
+  }
+}

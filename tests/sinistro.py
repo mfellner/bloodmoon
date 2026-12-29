@@ -1,4 +1,4 @@
-"""Verify the frozen public 2024 ON frames and their four amplifier images.
+"""Verify the frozen public 2024 ON and 2024 MK frames and their four amplifier images.
 
 CFITSIO must reconstruct the original HDU header before checking ZHECKSUM.
 Astropy's synthesized compressed-image header loses part of the BZERO card.
@@ -25,24 +25,44 @@ SECTIONS = ['[1025:2048,3072:2049]', '[1025:2048,1025:2048]',
             '[3072:2049,1025:2048]', '[3072:2049,3072:2049]']
 
 
+# Only these camera modes, targets and nights are admitted.
+REQUESTS = {
+    'development': ('2024 ON', 3634646, 103, 'fa03', -90., 10),
+    'validation': ('2024 ON', 3636923, 81, 'fa20', -80., 5),
+    'mk': ('2024 MK', 3581576, 102, 'fa20', -90., 5),
+}
+MANIFESTS = {
+    '2024 ON': (DIGEST, 184, '3d79fb2f59a169087d3cf8a5cb6993a0370b3d53afedfba1a436e22d29f75fba', 49),
+    '2024 MK': ('2fb8f03b1d0bc969c1fc5f6c31b5135f67947ed5fa95744f3a694020e9635c41', 102,
+                'efc33e3d58af3bf2df0d9c9a37b0d2eeb538c132b955414e7cc64308a8c5130b', 22),
+}
+
+
+def manifest(split, calibration=False):
+    target = REQUESTS[split][0]
+    part = 'calibrations' if calibration else 'plan'
+    name = target.lower().replace(' ', '-')
+    plan = LOCK.with_name(f'{name}-{part}.json')
+    config = MANIFESTS[target]
+    checksum, total = config[2:] if calibration else config[:2]
+    assert sha(plan) == checksum
+    rows = json.loads(plan.read_bytes())
+    assert len({r[0] for r in rows}) == len({r[4] for r in rows}) == len(rows) == total
+    return [r for r in rows if r[6] == split]
+
+
 def selection(split):
-    assert sha(LOCK) == DIGEST and split in ('development', 'validation')
-    rows = json.loads(LOCK.read_bytes())
-    assert len({r[0] for r in rows}) == len({r[4] for r in rows}) == 184
-    selected = [r for r in rows if r[-1] == split]
-    count, request = (103, 3634646) if split == 'development' else (81, 3636923)
-    assert len(selected) == count and all(r[5] == request for r in selected)
+    selected = manifest(split)
+    _, request, count, *_ = REQUESTS[split]
+    assert len(selected) == count and all(len(r) == 7 and r[5] == request for r in selected)
     assert all(l[2] < r[2] for l, r in zip(selected, selected[1:]))
     return selected
 
 
 def calibrations(split):
-    plan = LOCK.with_name('2024-on-calibrations.json')
-    assert sha(plan) == '3d79fb2f59a169087d3cf8a5cb6993a0370b3d53afedfba1a436e22d29f75fba'
-    rows = json.loads(plan.read_bytes())
-    assert len({r[0] for r in rows}) == len({r[4] for r in rows}) == len(rows) == 49
-    out = [r for r in rows if r[6] == split]
-    assert [r[7] for r in out] == ['BIAS']*17+['SKYFLAT']*(10 if split == 'development' else 5)
+    out = manifest(split, True)
+    assert [r[7] for r in out] == ['BIAS']*17+['SKYFLAT']*REQUESTS[split][5]
+    assert all(r[3] == 0 if r[7] == 'BIAS' else r[3] > 0 for r in out)
     assert not {r[0] for r in out} & {r[0] for r in selection(split)}
     return out
 
@@ -101,11 +121,11 @@ def verify(lib, source, row, folder):
         assert (primary['NAXIS'], primary['NAXIS1'], primary['NAXIS2']) == (2, 0, 0)
         kind = 'EXPOSE' if len(row) == 7 else row[7]
         assert primary['OBSTYPE'] == kind
-        assert primary['INSTRUME'] == ('fa03' if row[6] == 'development' else 'fa20')
-        assert primary['CCDSTEMP'] == (-90. if row[6] == 'development' else -80.)
+        target, _, _, camera, temp, _ = REQUESTS[row[6]]
+        assert primary['INSTRUME'] == camera and primary['CCDSTEMP'] == temp
         assert primary['FILTER'] == ('U' if kind == 'BIAS' else 'w')
         if kind == 'EXPOSE':
-            assert primary['OBJECT'] == '2024 ON' and primary['TIMESYS'] == 'UTC'
+            assert primary['OBJECT'] == target and primary['TIMESYS'] == 'UTC'
             assert primary['SATURATE'] >= primary['MAXLIN'] > 0
         assert primary['AMPMASK'] == 15
         assert primary['CCDSUM'] == '2 2' and primary['CONFMODE'] == 'central_2k_2x2'
@@ -128,7 +148,7 @@ def verify(lib, source, row, folder):
 
 def receive(lib, raw, row, fetch):
     i, name, stamp, _, md5, number = row[:6]
-    extra = dict(OBJECT='2024 ON', OBSTYPE='EXPOSE') if len(row) == 7 else dict(OBSTYPE=row[7])
+    extra = dict(OBJECT=REQUESTS[row[6]][0], OBSTYPE='EXPOSE') if len(row) == 7 else dict(OBSTYPE=row[7])
     record = acquire(raw, dict(id=i, filename=name, md5=md5, RLEVEL=0,
                                REQNUM=number, DATE_OBS=stamp, **extra), fetch)
     with tempfile.TemporaryDirectory(dir=raw) as tmp:
@@ -144,7 +164,7 @@ def main():
     arg.add_argument('library', type=Path, help='Path to a trusted local CFITSIO dynamic library')
     arg.add_argument('raw', type=Path)
     arg.add_argument('out', type=Path)
-    arg.add_argument('--split', choices=['development', 'validation'], default='development')
+    arg.add_argument('--split', choices=tuple(REQUESTS), default='development')
     arg.add_argument('--first', action='store_true')
     arg.add_argument('--calibrations', action='store_true')
     arg.add_argument('--fetch', action='store_true')

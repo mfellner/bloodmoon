@@ -1,4 +1,4 @@
-"""Audit 2024 ON positions against locked astrometry, independent of both applications."""
+"""Audit Sinistro positions against locked astrometry, independent of both applications."""
 import argparse
 from collections import Counter
 from pathlib import Path
@@ -107,7 +107,7 @@ def main():
     arg = argparse.ArgumentParser(description=__doc__)
     for k in ('raw', 'cache', 'lights', 'calibrations', 'output'):
         arg.add_argument(k, type=Path)
-    arg.add_argument('--split', choices=['development', 'validation'], default='development')
+    arg.add_argument('--split', choices=['development', 'validation', 'mk'], default='development')
     arg.add_argument('--common-section', action='store_true',
                      help='allow exactly the two failed outside rows documented for 2024 ON')
     a = arg.parse_args()
