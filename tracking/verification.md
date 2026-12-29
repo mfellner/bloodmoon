@@ -544,3 +544,9 @@ The [frozen reservation](sky-index.md#original-reservation--frozen-run) failed w
 ### Reserved M83 calibration
 
 [Frozen validation](independent-nights.md#m83-validation-on-reserved-lights) passed three eligible groups on `858cf7d5` with zero differing samples, 57.35 ms maximum phase p95, 96.49 ms maximum turn and 9.76 ms maximum cancellation across six offscreen Mac runs. H-Alpha was a negative control. The original CLI digest and all 113 local input receipts were verified. Combined run pending. Local extraction code integrated at `b661e25e764eb808aa37af78d1bb149002784af4`.
+
+### Clean local installation and full M83 run
+
+The clean `b661e25e764eb808aa37af78d1bb149002784af4` checkout repeated `make mac-test web-test` with 335 passing cases, zero lint findings and the same CLI digest as Local 104. Simulator Safari on iOS 26.3.1 reached controls on 30/30 cold starts. Minimum / median / maximum including the accessibility probe were 1.952 / 2.153 / 4.113 s. Orion, Asteroid and M13 local benchmarks took 10.39, 37.37 and 264.93 ms with 16,859,136, 19,185,664 and 49,414,144 peak bytes. Both installed Mac panels launched without activation in 0.51 s in an isolated home. The installed 0.4.13 build 59 CLI outside the checkout matched all three reference planes, displayed the checksum warnings and refused corrupt input and a collision. Local development installation only. Physical devices, production and distribution checks remain separate.
+
+The [combined M83 run](independent-nights.md#m83-full-cross-midnight-run) on the frozen `858cf7d5` passed three cross-midnight groups with zero differing output samples. Worst phase p95 63.73 ms and cancellation 9.84 ms. The unmatched 600 s group stayed blocked.

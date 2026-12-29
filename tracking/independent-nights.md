@@ -200,3 +200,21 @@ Single-run timings with other local work in progress, same boundaries as develop
 - rp `9aca1da2cd30880e30a3fb32654b4262c83f73eda3c18b6d295fcd8009afd42e`
 
 Next use the same frozen revision and `--split combined --band all --mac`. Continue to treat this as a detector arithmetic and recovery test. Registration, final image quality, Siril comparison and live native interaction have separate evidence requirements.
+
+### M83 full cross-midnight run
+
+The same clean revision `858cf7d52e21ccea81ae87ae90ea320d834a4f96` and CLI ran `--split combined --band all --mac` on all 113 receipts, 6,239,534,400 bytes. Each eligible band used three lights before and 15 after midnight UTC, 15 bias frames, five darks and five flats. The 17 H-Alpha lights lack a matched dark and remain a refusal case. This combined test includes development frames. Only the [reserved run](#m83-validation-on-reserved-lights) measures performance on unseen lights.
+
+| Band | Saturated light samples | Negative results | CLI seconds | CLI peak bytes | Mac seconds compact / default | Max phase p95, ms | Max turn, ms | Max cancel, ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 39,690 | 12,614 | 13.810 | 33,374,208 | 17.518 / 16.896 | 52.50 | 52.50 | 9.17 |
+| V | 75,367 | 7,024 | 13.268 | 33,193,984 | 15.691 / 15.892 | 63.58 | 63.58 | 8.51 |
+| rp | 86,164 | 6,787 | 13.271 | 32,948,224 | 15.304 / 16.884 | 63.73 | 63.73 | 9.84 |
+
+Each band matched all 2,651,001,600 raw, 2,630,373,984 camera and 2,623,781,568 science integers. The two wider grids refused invalid divisors. The fixed rectangle produced zero differences in 183,054,528 output samples across three bands. Each band used 244,102,835 bytes for the restart file. The 27 expected refusals, six offscreen Mac cancel/retry and export/reopen runs, abrupt CLI interruptions, restart, replay and input hashes passed. Reproduced master SHA-256 values follow.
+
+- B `5c31ddd1d0b68516021b394e9608827bc3b2844a40df8e11682f44fcd2630426`
+- V `eef6396b55292869cca3cbe53246fc07df6b91b520a0bad7c8eeb5009cc331a6`
+- rp `801e995df30fcd918d226d92e0d55361d685d8b2bf7a00aca4881c5a250784fc`
+
+As in development, these single detector timings exclude conversion, session work, exports and recovery and overlap other local jobs. Large-camera browser processing, registered quality, independent night transfer, live Mac interaction and matched Siril timing remain open. The saturated samples limit any photometric interpretation.
