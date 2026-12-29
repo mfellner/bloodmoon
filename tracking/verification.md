@@ -460,3 +460,7 @@ A second clean output directory reproduced all four statistical summaries byte f
 ## Local 92 · Bound the matcher
 
 [Matched timings, storage bounds, exact replay and remaining cost](tucanae.md#local-92--registration-memory-and-interpolation-time). Preserved all 21 means and 42 reports against `c4390788`. The optimized candidate completed the integrated 301-test gate. Next build a sequence graph and prove that an intermediate frame connects two images without direct reference correspondence. Keep the pairwise methods and all original field measurements available.
+
+## Local 93 · Joint registration
+
+[Active sequence queue and failure tests](joint-sequences.md). Begin with the CLI geometry diagnostics, then integrate the same fit on all paths and test independent scenes. Retain every direct mode and earlier result. This is local work.
