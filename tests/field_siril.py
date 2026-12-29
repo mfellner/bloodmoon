@@ -34,6 +34,8 @@ def measure(cmd,folder):
     seconds=float(re.findall(r'([.0-9]+) real',log)[-1])
     rss=int(re.findall(r'(\d+)\s+maximum resident set size',log)[-1])
     if p.returncode:
+        if 'Light 2 · No reliable star signal.' in log and not (folder/'blood.fit').exists():
+            return dict(success=False,seconds=seconds,bytes=rss,reason='No registration')
         if 'Cannot perform star matching' in log and 'No image was registered' in log:
             return dict(success=False,seconds=seconds,bytes=rss,reason='No registration')
         raise RuntimeError('Unexpected CLI failure, see trial.log')

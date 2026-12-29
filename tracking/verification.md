@@ -444,3 +444,7 @@ A second issue surfaced when replaying the old solved controls. The metadata rea
 ## Local 90 · Independent WFC3/IR fields
 
 [47 Tucanae selections and failure criteria](tucanae.md) locked from metadata before downloading the selected exposures. First collect seven development files, test the controls and freeze the measurement code. The other 11 stay reserved.
+
+**Selection `2ea305e5`.** [Four development comparisons](tucanae.md#development-evidence) caught a generalization failure. Both WCSLIB and Siril had higher sky-only SNR in all four. The geometry gate failed in two. All 4,112,784 pixels matched the corresponding independent means. A new tile check also covered partial rows, both field kernels and missing overlap. Review suggested that a rotation outside the field map could clip tiles. The explicit test passed because both projection and bounds use only the field when present. Continue sampling checks across both development fields, then joint geometry. Preserve all 11 reserved exposures.
+
+A second clean output directory reproduced all four statistical summaries byte for byte and the same ten failed checks. The integrated Mac and web suites passed with 299 Blood tests. These suites do not replace the field checks.

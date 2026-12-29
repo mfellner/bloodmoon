@@ -19,3 +19,36 @@ Measure independent centroids on a 9 × 9 patch with a local outer background an
 Use [the existing geometry protocol](omega-centauri.md#relative-field-registration) and [all seed exclusions](unsolved-fields.md#image-thresholds-fixed-before-testing-the-six-reused-pairs). Require at least 32 fit plus check pairs, 250 disjoint external positions after exclusions, RMS strictly below same-star affine and ≤0.5 pixel, no worse p95 in any populated corner, center and at least one populated corner in each pair and all four corners across the split. Report empty regions. A selected affine cannot establish improvement over itself.
 
 Use [the frozen sampling thresholds](field-sampling.md#reused-validation-protocol), exact reference outside overlap and ≤1 float32 step inside. Require ≥100 usable common stars and ≥50 paired widths, median absolute departure of the aperture ratio from unity ≤1% (absolute value after taking the median), FWHM no more than 2% wider than WCSLIB with a SciPy spline and no measurable paired sky SNR deficit against affine, WCSLIB or any successful Siril comparison. Use the original 2,000 draws and seed 42. For validation run five alternating trials per engine, with missing matches counted separately. No claim from a case missing enough independent evidence.
+
+## Development evidence
+
+Selection frozen at `2ea305e5`. The [first seven hashes](tucanae-sha256.json) are local SHA-256 receipts from MAST. No CHECKSUM or DATASUM cards were present. File verification used the manifest fields above, FITS structure, SCI, ERR, DQ and round-trip tests. Five unique science exposures share two witnesses. For a fresh local run with Astropy, NumPy, SciPy, curl and Siril 1.4.6, use an empty results directory. The script creates the last directory itself. It never gives either engine the F110W files or WCS controls.
+
+```sh
+python3 tests/tucanae.py "$CACHE" --split development --fetch \
+  --prepare "$RESULTS" --compare "$CLI" "$SIRIL"
+```
+
+Frozen [sampler](field-sampling.md) CLI `6d7376398c9d92e1cc2524f4b36e8511a71978f9615e2a153e62aae94d2d1f10`. All four means matched independent interpolation exactly across 4,112,784 pixels. All input hashes stayed unchanged. **Exit 1**. The first pair retained an affine model and the fourth increased p95 in one corner from 0.113146 to 0.119115 px. The third pair had no witness in the first corner. Total disjoint corner counts across comparisons were 239, 185, 229 and 203. Every populated corner for pairs 2 and 3 improved.
+
+| Pair | Shared → independent | Affine → measured RMS px | Measured RMS 95% | Matched | Center | Result |
+| --- | ---: | --- | --- | ---: | ---: | --- |
+| 14d1 → 14dr | 1181 → 1176 | 0.075520 → 0.075520 | 0.072923–0.078583 | 123 | 332 | Tie |
+| 14d1 → 17ms | 1031 → 1027 | 0.094287 → 0.069540 | 0.061789–0.078937 | 119 | 325 | Pass |
+| 17ms → 19bz | 910 → 903 | 0.223968 → 0.088397 | 0.080764–0.097295 | 107 | 314 | Pass |
+| 19bz → 19de | 1131 → 1119 | 0.064603 → 0.063141 | 0.061050–0.065222 | 126 | 327 | Corner loss |
+
+All four passed flux and width controls but lost sky-only SNR against both references. The corresponding affine intervals each included zero. Widths below are the common WCSLIB and Blood Moon star subset. Intervals use paired median differences. This is a different sky from Omega Centauri.
+
+| Pair | Stars / widths | Aperture ratio | FWHM WCS → Blood | SNR Blood | vs WCS | vs Siril |
+| --- | ---: | ---: | --- | ---: | --- | --- |
+| 1 | 1118 / 128 | 1.000147 | 1.4796 → 1.4911 | 74.484 | −0.361 to −0.148 | −0.894 to −0.503 |
+| 2 | 993 / 127 | 1.000684 | 1.4024 → 1.4047 | 74.449 | −0.255 to −0.096 | −0.598 to −0.349 |
+| 3 | 862 / 128 | 0.999570 | 1.4169 → 1.4175 | 86.293 | −0.211 to −0.062 | −0.853 to −0.492 |
+| 4 | 1070 / 126 | 1.000497 | 1.3821 → 1.3863 | 88.525 | −0.221 to −0.079 | −1.000 to −0.616 |
+
+Each engine ran once per development pair, alternating the first engine. Blood Moon took 0.05 s each with peak RSS ≤24,969,216 bytes. Siril took 0.40–0.42 s with peak RSS ≤58,081,280 bytes. These are exploratory timings. No claim about performance on long sequences. Siril aperture ratios were 1.004862, 1.004350, 1.003785 and 1.004890. Its widths were 1.5167, 1.4205, 1.4551 and 1.3997 px.
+
+### Next test before opening validation
+
+The original five sampling controls with both coordinate sets reproduce the loss even with the telescope coordinates. SciPy spline on measured coordinates is close to WCSLIB but also below Siril. On the combined development sets only, check whether compact, phase-symmetric interpolation can reduce wing errors without changing the mean, input values, aperture, sky region or weights. Test a four-sample kernel with continuous slope and zero-sum symmetric fourth-degree correction, a derivative-corrected six-sample spline, wider cardinal and Lanczos controls. Require constant and linear precision, reflection symmetry, exact integer samples, the same 1% flux and 2% width bounds and all previous SNR checks. Check synthetic faint stars over subpixel phase, including negative backgrounds and correlated noise. Record any trade-off in ringing or centroid bias. A lower sky MAD alone cannot demonstrate accuracy. Keep the 11 reserved products sealed until a development candidate warrants testing.
