@@ -732,3 +732,7 @@ At `1c6955a` the [two development candidates](tucanae.md#bm-081--development-dec
 ### BM-087 · Lock the rotated field
 
 Jobs 10075–10080 on `ac9e979` added the [rotated-field receipt and geometry checks](joint-sequences.md#bm-087--separate-rotated-field). Preserved the failed six-image case. The four development lights still pass. Next verify native FLT downloads for the disjoint field, then geometry. Keep timed comparisons separate from the M31 jobs.
+
+### BM-031 · Inventory control
+
+[Two simultaneous HAT-P-32 cameras](holomon.md#bm-031--hat-p-32b-candidate-inventory) identified. Jobs 10100 and 10103 reproduced the old WASP-11 inventory hash and rejected unsafe inputs. No registration evidence from headers alone. Next record the complete role and duration inventories, freeze the field measurements and keep the original coverage tests.
