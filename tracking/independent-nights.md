@@ -218,3 +218,9 @@ Each band matched all 2,651,001,600 raw, 2,630,373,984 camera and 2,623,781,568 
 - rp `801e995df30fcd918d226d92e0d55361d685d8b2bf7a00aca4881c5a250784fc`
 
 As in development, these single detector timings exclude conversion, session work, exports and recovery and overlap other local jobs. Large-camera browser processing, registered quality, independent night transfer, live Mac interaction and matched Siril timing remain open. The saturated samples limit any photometric interpretation.
+
+## BM-052 · Reopen the mixed detector list
+
+The complete Sutherland session covered all 210 files on Mac. The browser test included 135 under its earlier 12 MP limit. With [large detector review](large-web.md), recheck this specific gap on the combined acquisition. Preserve the earlier receipt and use [the same SHA-256 list](sutherland.json). Keep all 46 target lights across UTC midnight, 34 biases, ten darks and five flats. The added 75 full-frame inputs are controls and must stay excluded along with the 40 central controls. Require 95/210, exactly the prior 95 in the original order. Keep the unaligned mean `884b1029dda12160856fb3c3b92ab7f3800877fb5894a49a9c273560fb7a3326`. Do not mix this case with the separate Helix comparison.
+
+Run the original combined CLI audit, then `python3 -B tests/sutherland_review.py "$raw" "$out" "$out/all.json"`. Run the existing Sutherland browser command with `"$out/all.json"` in place of `"$out/review.json"` on desktop Chrome and phone WebKit. Include both orientations, keyboard p95 ≤100 ms, cancel ≤500 ms, matching, undo, resume after relinking in reverse, exact pin and zoom, retry, linear master export and CLI and browser reopen. Repeat the two Mac sizes. Device and human tests remain open after automated checks.

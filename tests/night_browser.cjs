@@ -21,6 +21,12 @@ assert.ok(registered||(!rgb&&align==='off'))
 const large=which==='detector'
 const south=which==='sutherland'||large||nebula?require(path.resolve(reportPath)):null
 if(helix)assert.equal(south.grouping,grouping)
+const mixed=which==='sutherland'&&south.detectors===210
+if(mixed){
+  assert.equal(south.rows.length,210)
+  assert.equal(south.rows.filter(r=>r[3]).length,95)
+  assert.equal(south.sha256,'884b1029dda12160856fb3c3b92ab7f3800877fb5894a49a9c273560fb7a3326')
+}
 const fullNight=large&&south.field
 const stageLimit=fullNight?1500000:60000
 const counts=south?new RegExp(south.rows.filter(r=>r[3]).length+' of '+south.rows.length):weighted?/115 of 115/:hol?(registered?/367 of 420/:/368 of 420/):rgb?/41 of 43/:/52 of 52/
@@ -225,7 +231,7 @@ async function trial(base,page,dir){
     await click('workspace-2')
     assert.equal(await id('groupByDate').inputValue(),grouping)
     console.log('Detector roster, match, undo and repeat passed')
-    if(nebula&&process.env.NIGHT_RENDER){
+    if((nebula||mixed)&&process.env.NIGHT_RENDER){
       if(mobile)await page.setViewportSize(landscape)
       await page.screenshot({path:process.env.NIGHT_RENDER+'-setup.png'})
       if(mobile)await page.setViewportSize(portrait)
@@ -315,7 +321,7 @@ async function trial(base,page,dir){
   if(large)assert.deepEqual(saved[5],['trimsec','24,0,0,0'])
   const list=path.join(dir,'list.bmoon')
   await fs.writeFile(list,session,{flag:'wx'})
-  if((large||nebula)&&process.env.NIGHT_RENDER)await fs.writeFile(process.env.NIGHT_RENDER+'.bmoon',session,{flag:'wx'})
+  if((large||nebula||mixed)&&process.env.NIGHT_RENDER)await fs.writeFile(process.env.NIGHT_RENDER+'.bmoon',session,{flag:'wx'})
   console.log('Saved',session.length,'bytes, verifying CLI with reversed file order')
   execFileSync(cli,['session','stack',list,'cli.fit',...files.toReversed()],{cwd:dir,timeout:fullNight?1500000:150000})
   assert.equal(hash(await fs.readFile(path.join(dir,'cli.fit'))),sha)
@@ -406,7 +412,7 @@ async function trial(base,page,dir){
   assert.equal(await id('frameName').textContent(),frame)
   assert.equal(await row('pin').nth(reference).getAttribute('aria-pressed'),'true')
   assert.match(await id('stackCount').textContent(),counts)
-  if(nebula){
+  if(nebula||mixed){
     assert.deepEqual(await row('include').evaluateAll(nodes=>nodes.map(el=>el.checked)),rows.map(row=>row[3]))
     assert.ok(Math.abs((await id('preview').evaluate(el=>el.getBoundingClientRect().width))-scale)<1)
   }
