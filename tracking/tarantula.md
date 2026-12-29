@@ -46,3 +46,16 @@ Job 11810 reproduced a +42.3783 count error on one synthetic plane. Jobs 11814 a
 Job 11818 found a byte difference on re-export of the first FITS. Job 11828 identified two negative zeros in each development image. Applying `physical = stored × 1 + 0` turns those into positive zero. Keep the unmodified signed inputs and this raw byte discrepancy. The engine already tests that exact FITS convention. Job 11830 compared every bit of both Wasm outputs with the CLI for all five operations and physical re-export, including the zero signs. It checked the only raw sign differences were negative zero becoming positive zero. The CLI and both Wasm modules rejected all unsafe operations. Every original and injected image passed the two-step criterion. Job 11833 compared all 4,112,784 denoised samples against the independent undirected calculation. Every value matched exactly.
 
 [Validation lock](tarantula-lock.json) `b5a0b440e1009439b4d819f09e8e3a46abc5debfaa7f683123e590dd98b2b8e1`, application `44a52abbca1af1dab31eb330eb9049e002adc506`. The reserved files were absent when the lock was written. Verify both application module hashes and the CLI before acquisition and at audit. Preserve failures, including incomplete fits. No extra visit.
+
+### Reproduce the reserved visit
+
+Use the CLI and both Wasm modules from the lock. Build the web modules in the paths named there. Keep the four HST exposures and processing products outside the checkout. Use a fresh destination. The input reader verifies the [manifest](tarantula-inputs.json) and checks the corresponding receipt again at measurement. Compare all denoised pixels with the independent pairwise calculation and preserve the signed FITS round trip.
+
+```sh
+python3 -B tests/tarantula_lock.py check "$cli" "$cache" "$out"
+python3 -B tests/tarantula.py "$cache" validation "$cache/validation.json" --fetch
+cmp "$cache/validation.json" tracking/tarantula-validation-inputs.json
+python3 -B tests/tarantula_detail.py "$cli" "$cache" validation "$out"
+node tests/tarantula_wasm.mjs "$out" "$cli"
+python3 -B tests/tarantula_lock.py audit "$cli" "$cache" "$out"
+```
