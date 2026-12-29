@@ -47,3 +47,11 @@ node tests/sony.mjs "$first" "$digest" "$work/detector.fit" build/site/engine.wa
 node tests/sony_editor.cjs "$first" "$work" chrome
 node tests/sony_editor.cjs "$first" "$work" webkit
 ```
+
+## Reserved exposure
+
+Job 11413 recorded `ef90524b91a37e5757da0dab982baadecc67591d` before download. Job 11414. Both downloads of DSC03041.ARW agreed at 49,534,464 bytes and SHA-256 `66f7556ee2922cc728f7bb7ac33843e45b5a2470aa936fece4d7bb422ba41fcf`. Job 11422 verified a clean checkout and the three fixed executable digests before running the comparisons.
+
+All 24,337,152 detector words matched LibRaw 0.22.2 and independent little-endian extraction exactly. All 24,240,576 visible samples and 24,000,000 default-crop samples matched their respective sections. The local timestamp, ISO, orientation, exposure, black and white levels, phase and dimensions matched ExifTool 13.55. All 19 invalid cases and output collision failed safely. The full FITS SHA-256 was `676ce336e1eb111d295b55e3d313871b372ea535565eb05af677218a938a8d9c` on CLI, Wasm, Chrome desktop and emulated WebKit phone, including reopen and re-export. The Wasm calls had 1,914 reads and maximum observed memory after a call of 82,509,824 bytes. Both Mac sizes passed the same saves, undo, error and recovery checks as development. The CLI's headless views matched across all 254,400 compared pixels. The two real files are from one α7 III. There is no field result here for another ILCE, compressed ARW, lossy packing or a physical phone.
+
+Keep the unavailable [RAW PIXLS cases](arw-inputs.json) visibly unverified. Keep compressed files unsupported. No change in color rendering or automatic white balance is implied by an exact detector read.
