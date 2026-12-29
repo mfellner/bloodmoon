@@ -73,7 +73,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] Opt-in noon UTC grouping for mixed dates spanning midnight with portable sessions and per-group master checks
 - [x] [Decode 32-bit Rice camera sums, use the actual read count for bias and recover a 72-file development run](independent-nights.md)
 - [x] 0.4.2 · [Verify the complete cross-midnight Sutherland acquisition and camera-specific headers](independent-nights.md#sutherland-complete-night--29-december-2026)
-- [ ] Check the second [M83 acquisition](independent-nights.md) for multi-filter compatibility, controls after noon UTC and missing dark exposures
+- [x] [Check the second M83 acquisition](independent-nights.md#m83-full-cross-midnight-run) for multi-filter compatibility, controls after noon UTC and missing dark exposures. B, V and rp passed detector checks. Reject H-Alpha with no 600 s dark.
+- [ ] Check registered quality, large-camera browser processing and matched Siril timing on an independent night with a complete narrowband calibration set.
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] [Check the original bytes at restart and before publication](release-plan.md#content-checked-restart). Reject a same-size, same-time substitution and quarantine mixed tiles.
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
