@@ -126,6 +126,7 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     return file.slice(start,end)
   }})
   const keys=new WeakMap()
+  const changed=/changed after review/i
   async function key(file) {
     if(!keys.has(file)) keys.set(file,execute(wasm,{files:[file],symbol:'bm_run',
       argument:'source-key',a:0,b:0,header:8192,capacity:0}).then(result=>result.message))
@@ -164,6 +165,21 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
       await compare([a,a,same],'mean,off,LLD'+suffix,[6,-12])
       for(const rule of ['mean','weighted']) await compare(mixed,rule+',off,LLBBDDFF'+suffix,[12,-8])
     }
+    // The second night has a different pedestal and the same calibrated
+    // values. Interleave nights to force repeated changes of correction.
+    const next=(n,x,y)=>exposure(n,x,y,{'DATE-OBS':"'2026-03-13T04:05:00'"})
+    const nights=[a,next(5,29,17),b,next(2,17,2),bias,next(1,4,5),dark,next(1,7,9),single,next(1,5,8)]
+    const grouped=',LLLLBBDDFF,median:median:median:night'
+    await compare(nights,'weighted,off'+grouped,[12,-8])
+    for(const mode of ['weighted','mean']){
+      const opts=mode+',track:0.25:0'+grouped
+      assert.deepEqual((await streamed(nights,opts,2)).bytes,(await run(nights,4,'',2,opts)).bytes)
+    }
+    const lateMaster=swap(nights[5],5,altered(Buffer.from(await nights[5].arrayBuffer()),2880))
+    const edited=nights.slice()
+    edited[5]=lateMaster
+    await assert.rejects(streamed(edited,'weighted,off'+grouped,2,nights),changed)
+    await compare(nights,'weighted,off'+grouped,[12,-8])
     const reject=async(files,roles)=>{
       const settings='mean,off,'+roles
       await assert.rejects(run(files,4,'',2,settings))
@@ -198,7 +214,6 @@ await assert.rejects(run([wideFile(wideMeta,inexact)],0),/precision/)
     copy[at]^=1
     return new Blob([copy])
   }
-  const changed=/changed after review/i
   const riceBytes=Buffer.from(await fz.arrayBuffer())
   for(const turn of [1,2,3,4]) {
     const fake=swap(fz,turn,altered(riceBytes,turn===4?5760+24:5760))

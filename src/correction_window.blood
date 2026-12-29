@@ -1,0 +1,61 @@
+namespace bloodmoon
+
+// For an aligned source, the required detector range can be wider than
+// the destination tile. Split at plane boundaries before choosing a mean.
+priv fn apply_detector(mut d:DiskStack,paths:[str],i:u64,start:u64,mut pixels:Vec<f32>,stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
+    if d.window.limit==0 { apply_map(d.plan,i,start,mut pixels)?; return }
+    if d.plan.measuring || d.plan.building { fail .Mismatch }
+    let plane=d.layouts[i].w*d.layouts[i].h
+    let k=d.plan.group_of[i]
+    let off=0u64
+    while off<pixels.len() {
+        let at=start+off
+        let n=std.num.min(d.window.limit,std.num.min(pixels.len()-off,plane-at%plane))
+        if stopped() { fail .Read }
+        if !window_hit(d.window,k,at,n) {
+            let raw:Vec<Vec<f32>>=[]
+            for _ in paths { raw.push([]) }
+            for j in d.plan.groups[k] {
+                if d.plan.roles.byte(j)==76 { continue }
+                if stopped() { fail .Read }
+                raw[j]=disk_read(paths[j],d.layouts[j],at,n,stopped)?
+            }
+            build_window(mut d.window,mut d.plan,move raw,plane,at,n,k)?
+        }
+        apply_window(d.window,d.plan,i,at,n,mut pixels,off)?
+        off+=n
+    }
+}
+
+test "a correction window never crosses a plane or mixes two detector groups" {
+    let plan=MasterTiles {roles:"LBLB",groups:[[0,1],[2,3]],group_of:[0,0,1,1],building:true}
+    let current=prepare_maps(mut plan,300,128)?
+    assert current.limit>0
+    plan.building=false
+    let a:Vec<Vec<f32>>=[[],[2.0,3.0],[],[]]
+    build_window(mut current,mut plan,move a,100,98,2,0)?
+    let light:Vec<f32>=[12.0,7.0,-17.0]
+    assert (try apply_window(current,plan,2,98,2,mut light,1)) is .Err(.Mismatch)
+    assert (try apply_window(current,plan,0,99,2,mut light,1)) is .Err(.Mismatch)
+    assert (try apply_window(current,plan,0,98,1,mut light,1)) is .Err(.Mismatch)
+    assert (try build_window(mut current,mut plan,[[],[],[],[9.0,8.0]],100,99,2,1)) is .Err(.Mismatch)
+    assert (try build_window(mut current,mut plan,[[],[],[],[9.0]],100,98,2,1)) is .Err(.Truncated)
+    assert window_hit(current,0,98,2)
+    assert light==[12.0,7.0,-17.0]
+    apply_window(current,plan,0,98,2,mut light,1)?
+    assert light==[12.0,5.0,-20.0]
+    build_window(mut current,mut plan,[[],[],[],[9.0,8.0]],100,98,2,1)?
+    assert !window_hit(current,0,98,2)
+    apply_window(current,plan,2,98,2,mut light,0)?
+    assert light==[3.0,-3.0,-20.0]
+}
+
+test "single-group maps observe the same cap across mixed read counts" {
+    for cap in [29u64,30] {
+        let plan=MasterTiles {roles:"LLBDF",groups:[[0,1,2,3,4]],maps:[Correction {}],
+            reads:[2,5,1,1,1],base:[0],building:true}
+        let current=prepare_maps(mut plan,10,cap)?
+        assert (current.limit>0)==(cap<30)
+        assert plan.maps[0].subtract.is_empty() && plan.maps[0].flat.is_empty()
+    }
+}

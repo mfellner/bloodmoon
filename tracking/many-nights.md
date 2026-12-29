@@ -8,6 +8,49 @@
 - Exercise `weighted` without alignment and `mean --align` with fixed stars. Compare every reopened float to independent NumPy within one float32 rounding step. Require exact FITS bytes across versions and replay. Measure the throughput cost. Verify a nonzero transform and short tails separately. Preserve the reference and the per-plane normalizer. Verify mixed read counts, wrong filters and dates, interruption, a corrupted file, replay and an edge tile. Cancellation and interaction gates remain 500 ms maximum acknowledgement and 100 ms p95.
 - Bound the number of retained corrections and work per turn. Prefer computing only the detector region in use. Reuse an existing correction only for identical group, detector coordinates and normalization. Keep the existing plan and estimator order. Run the calibration, report, checkpoint, saved-session and browser tests on the integrated build. State each limit separately for Mac, CLI and browser. Treat synthetic scaling, real observing nights and held-out verification as separate evidence.
 
+## Baseline
+
+With streamed CLI `eebd31dd` and `tests/many_nights.py`, both median and maximum growth failed on both paths. Weighted peaked at a median of 32,473,088 bytes on one group versus 157,548,544 on ten, with maxima 34,684,928 and 162,807,808. Aligned mean was 34,717,696 versus 152,551,424, maxima 34,717,696 and 159,973,376. Both original checkpoint replays passed. The two-light weighted result differed from the independent rearranged formula by at most one float32 rounding step. The three other results were exact. All four digests were recorded before changing the implementation.
+
+## Local 84 · 29 December 2026
+
+### Mechanism and limits
+
+A single group can retain full corrections up to 64 MiB in native code or 96 MiB in the browser's FITS range worker. For larger sets and multiple groups, retain one replaceable correction, keyed by group, absolute sample and count. Limit it to 131,072 samples per correction plane or the tighter master budget. Three planes at that limit occupy 1.5 MiB. Keep the original normalization and complete master pass so an invalid detector edge still fails before integration. Read just the required masters for each new region, splitting at channel boundaries. Discard partial work when the job ends. The same Blood correction and range checks serve the native jobs, calibrated reports and browser. The browser host is unchanged.
+
+This is a bound on retained detector corrections. The current light, registration reference, transform models, source checks, reduction buffers, preview and editable master have separate costs. Disk and browser jobs may read a calibration file again. The packed web fallback and mixed formats retain their existing caps.
+
+### Controlled measurements
+
+[Generator and runner](../tests/many_nights.py), seed 856108. Each 1024 × 1024 detector has 72 synthetic star profiles, signed samples, a two-level flat with a mean of 1 after normalization and varying bias and thermal columns. Source files are read-only float32 FITS. An added `OBSTYPE` card enabled independent role assignment for editor tests. A second run of the prior CLI on those tagged sources reproduced all four hashes and all four memory failures. The table compares five tagged, warm paired measurements per path on the same Mac. Reported RSS includes the command, metadata and open files. These are synthetic inputs.
+
+| Mode | Nights | Before median / maximum bytes | After median / maximum bytes | Wall seconds before → after, medians |
+| --- | ---: | ---: | ---: | ---: |
+| Noise weighted | 1 | 32,456,704 / 34,668,544 | 32,423,936 / 32,423,936 | 0.04686 → 0.04802 |
+| Noise weighted | 10 | 156,516,352 / 156,516,352 | 23,265,280 / 30,244,864 | 0.37282 → 0.44676 |
+| Mean with Shift | 1 | 34,701,312 / 34,717,696 | 34,701,312 / 34,701,312 | 0.05285 → 0.05313 |
+| Mean with Shift | 10 | 152,551,424 / 152,567,808 | 19,464,192 / 27,803,648 | 0.45682 → 0.55789 |
+
+Both ten-night peak metrics are below their respective one-night readings because the single group fits its complete corrections in memory. Median wall time for ten groups rose 19.8% with weighting and 22.1% with alignment. This is a measurable cost of repeating input reads. No throughput advantage is claimed for this experiment.
+
+- Earlier and current CLI output, checkpoint and replay agree. Weighted one-night SHA-256 `d19f5037db98c07f384b7e970ff19c351c56ba2235e4a645b2ee3b4d907ccadd`, ten-night `4b381398cf5ac9e52a9a0c1a62ebdbcb3e0e9289c8277ee00ec420fabd1a7328`. Aligned mean one-night `f384d6d442fa81d235ffc68fe0922715f5cf228ac82671b86bb2b08bacd793f7`, ten-night `66828b74a7949292c9ca150fbb6821e325d25483cb15ea0aec210d41eeef37e1`.
+- A separate 517 × 509, three-night fixture moved the sampled region by one column per light. The right edge loses contributors and the final tile is short. Both CLIs and independent NumPy agreed within one float32 rounding step. SHA-256 `46b021eda0e5e47da99c61c57aea37b902189ad59d79769cd40542c0e390097b`. A wrong filter and a flat on the wrong night failed before publication. A terminated weighted job retained one complete tile. Recovery refused damage, then reused it intact and produced the exact reference.
+- Mac headless editor, 1170 × 800 and 760 × 590. Pause, Escape, retry during flat measurement, master preparation, sky survey and combination retained the selection, reference, detail position and prior frame. Slowest cancellation 13.40 ms. Highest phase p95 44.53 ms. Both weighted exports exact.
+- The previous range worker rejected all 50 files at the aggregate map limit. With the new range plan the same weighted and aligned masters and 878-byte registration CSV match native results. A changed master after the initial passes failed verification on reread. Retry succeeded. In the actual local editor Chrome 158.0.8127.108 cancelled weighting and alignment in 38.15 and 36.62 ms. WebKit 27.2 with touch emulation cancelled in 37.63 and 37.13 ms. All four retries took 1.82–1.83 s. Portrait cancellation and landscape retry retained settings. Each exported master reopened and the original digests were unchanged. Physical device and VoiceOver evidence remain separate.
+
+### Repeat locally
+
+Use empty output paths. The old CLI writes the fixture and baseline and then fails the four growth gates. The fixture includes the two original reference files and report. Run the new CLI after `make mac-test web-test`. Playwright uses Chrome and WebKit.
+
+```sh
+python3 tests/many_nights.py "$cli_eebd31dd" "$before" --fixture "$ten"
+python3 tests/many_nights.py "$cli" "$after" --baseline "$before" --prior "$cli_eebd31dd" --mac "$ten"
+node tests/many_nights.mjs "$ten" weighted
+node tests/many_nights.mjs "$ten" mean
+node tests/many_browser.cjs "$ten" chrome
+node tests/many_browser.cjs "$ten" webkit
+```
+
 ## Next action
 
-Record the current CLI output checksums and peak memory, including any baseline failures, before changing the implementation. Preserve the earlier [independent observing-night plan](independent-nights.md).
+Complete the [independent observing-night plan](independent-nights.md) on the frozen implementation. Profile large output in the inspector and CLI information command. Investigate the measured throughput cost while keeping the memory and precision limits unchanged.

@@ -122,6 +122,55 @@ priv fn reserve_corrections(mut plan:MasterTiles,n:u64,limit:u64) fails {Problem
     }
 }
 
+// Registering and weighting need corrected detector samples twice. In a
+// dated job, avoid holding a full set of correction planes for every date.
+// The current range belongs to one job and one group's measured flat.
+priv struct CorrectionWindow {
+    limit:u64=0
+    group:u64=0
+    start:u64=0
+    count:u64=0
+    value:Correction=Correction {}
+}
+
+// A single frequently used group can share a bounded set of full
+// detector maps. For multiple groups or a larger detector use a single
+// replaceable range. The first pass still checks every detector sample.
+priv fn prepare_maps(mut plan:MasterTiles,n:u64,cap:u64) -> CorrectionWindow fails {Problem} {
+    if !plan.building || !uses_masters(plan.roles) { return CorrectionWindow {} }
+    if plan.groups.len()<=1 {
+        let result=try reserve_corrections(mut plan,n,cap)
+        if result is .Ok(_) { return CorrectionWindow {} }
+        if result is .Err(err) && err!=.Size { fail err }
+    }
+    let largest=1u64
+    for group in plan.groups {
+        let masters=0u64
+        for i in group { if plan.roles.byte(i)!=76 { masters+=1 } }
+        largest=std.num.max(largest,masters)
+    }
+    CorrectionWindow {limit:std.num.min(tile_limit(largest),plan.sampling_limit)}
+}
+
+priv fn window_hit(window:CorrectionWindow,k:u64,at:u64,n:u64) -> bool {
+    n>0 && window.count==n && window.start==at && window.group==k
+}
+
+priv fn build_window(mut window:CorrectionWindow,mut plan:MasterTiles,move raw:Vec<Vec<f32>>,plane:u64,at:u64,n:u64,k:u64) fails {Problem} {
+    if plan.measuring || plan.building || n==0 || n>window.limit || at%plane+n>plane { fail .Mismatch }
+    for i in plan.groups[k] {
+        if plan.roles.byte(i)!=76 && raw[i].len()!=n { fail .Truncated }
+    }
+    let map=correction(mut plan,mut raw,plane,at,n,k)?
+    window=CorrectionWindow {limit:window.limit,group:k,start:at,count:n,value:move map}
+}
+
+priv fn apply_window(window:CorrectionWindow,plan:MasterTiles,i:u64,at:u64,n:u64,mut pixels:Vec<f32>,off:u64) fails {Problem} {
+    if !window_hit(window,plan.group_of[i],at,n) { fail .Mismatch }
+    let reads=if plan.reads.is_empty() { 1u64 } else { plan.reads[i] }
+    correct_light(mut pixels,off,n,window.value,reads)?
+}
+
 priv fn needs_piece(plan: MasterTiles, i: u64) -> bool {
     if plan.measuring { return plan.roles.byte(i) == 66 || plan.roles.byte(i) == 70 }
     !plan.building || plan.roles.byte(i) != 76
@@ -254,12 +303,13 @@ priv fn correct_light(mut data: Vec<f32>, start:u64, n:u64, map:Correction, read
     for value in data[start..start+n] { if !std.f32.is_finite(value) { fail .NonFinite } }
 }
 
-priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64, offset: u64, n: u64) -> Vec<Vec<f32>> fails { Problem } {
+priv fn correct_tile(mut plan: MasterTiles, move data: Vec<Vec<f32>>, plane: u64, offset: u64, n: u64, retain:bool=true) -> Vec<Vec<f32>> fails { Problem } {
     if plan.roles.is_empty() { return move data }
     for k in 0..plan.groups.len() {
         let map = correction(mut plan,mut data,plane,offset,n,k)?
         if plan.measuring { continue }
         if plan.building {
+            if !retain { continue }
             for x in map.subtract { plan.maps[k].subtract.push(x) }
             for x in map.pedestal { plan.maps[k].pedestal.push(x) }
             for x in map.flat { plan.maps[k].flat.push(x) }

@@ -12,6 +12,7 @@ priv struct RangeRequest {
     length:u64
     skip:u64=0
     used:u64=0
+    master:bool=false
     slot:u64=0
     sample:u64=0
     amount:u64=0
@@ -43,6 +44,9 @@ priv struct RangeStack {
     partial_start:u64=0
     csv:str=""
     plan:MasterTiles=MasterTiles {}
+    window:CorrectionWindow=CorrectionWindow {}
+    master_data:Vec<Vec<f32>>=[]
+    master_next:u64=0
     layouts:Vec<FitsLayout>=[]
     obs:Vec<Vec<str>>=[]
     sky:Vec<str>=[]
@@ -154,7 +158,13 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                     let (first,past)=table_indices(a,request.sample,request.amount)
                     rice_piece(s.tables[i][8*first..8*past],data,a,request.sample,request.amount)?
                 }
-                receive_samples(mut s,request,move piece)?
+                if request.master { s.master_data[i]=move piece }
+                else {
+                    if s.window.limit>0 && light_ranges(s) {
+                        apply_window(s.window,s.plan,i,request.sample,request.amount,mut piece,0)?
+                    }
+                    receive_samples(mut s,request,move piece)?
+                }
             }
         }
     }
@@ -178,7 +188,7 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
     if piece.len()!=r.total { fail .Truncated }
     let a=s.layouts[i]
     if s.phase is .Register {
-        apply_map(s.plan,i,0,mut piece)?
+        if s.window.limit==0 { apply_map(s.plan,i,0,mut piece)? }
         let f=survey_frame(a,move piece,s.align)?
         if s.mode=="weighted" {
             while !survey_step(mut s.survey,f,s.plan.lights.len()) {}
@@ -192,7 +202,7 @@ priv fn receive_samples(mut s:RangeStack,r:RangeRequest,move piece:Vec<f32>) fai
         return
     }
     if !s.models.is_empty() || !s.survey.levels.is_empty() {
-        apply_map(s.plan,i,r.start,mut piece)?
+        if s.window.limit==0 { apply_map(s.plan,i,r.start,mut piece)? }
         if r.rows>0 {
             let channel=sensor_plane(move piece,a,r.start,r.first,r.rows,s.offset)
             piece=registered_tile(move channel,a,r.first,s.offset,s.count,s.models[r.slot])
@@ -237,6 +247,16 @@ priv fn range_for(s:RangeStack,slot:u64) -> RangeRequest fails {Problem} {
     // weighted output tile, even when a whole light fits in the worker.
     let budget=if s.mode=="weighted" { 131072u64 } else { 1048576u64 }
     r.amount=std.num.min(budget,r.total-s.partial.len())
+    if s.window.limit>0 && light_ranges(s) {
+        let plane=a.w*a.h
+        r.amount=std.num.min(r.amount,std.num.min(s.window.limit,plane-r.sample%plane))
+    }
+    sample_request(s,move r)?
+}
+
+priv fn sample_request(s:RangeStack,move r:RangeRequest) -> RangeRequest fails {Problem} {
+    let i=r.index
+    let a=s.layouts[i]
     if a.rice==0 {
         r.at=a.at+r.sample*a.stride
         r.length=r.amount*a.stride
@@ -289,7 +309,7 @@ priv fn range_reduce(mut s:RangeStack) -> bool fails {Problem} {
         return s.offset==s.output.data.len()
     }
     let pieces=std.mem.replace(mut s.pieces,[])
-    let corrected=if s.models.is_empty() { correct_tile(mut s.plan,move pieces,plane,s.offset,s.count)? }
+    let corrected=if s.models.is_empty() { correct_tile(mut s.plan,move pieces,plane,s.offset,s.count,s.window.limit==0)? }
         else { move pieces }
     if s.plan.measuring || s.plan.building {
         finish_preparation(mut s.plan,s.count,detector_samples(s.layouts[0]))
@@ -328,6 +348,50 @@ priv fn range_query(s:RangeStack,mut out:[u8]) fails {Problem} {
     let _=put(std.bytes.of_str(message),mut out,n.to_u64())?
 }
 
+priv fn checked_request(s:RangeStack,move r:RangeRequest) -> RangeRequest fails {Problem} {
+    let limit=s.sizes[r.index]
+    if r.at+r.length>limit { fail .Truncated }
+    if !(s.phase is .Verify) {
+        // Verify whole blocks, then use just the requested slice.
+        let (first,last)=block_span(r.at,r.at+r.length,limit)
+        r.skip=r.at-first
+        r.used=r.length
+        r.at=first
+        r.length=last-first
+    }
+    if r.length>INPUT_SPAN { fail .Size }
+    move r
+}
+
+// Keep the light slot fixed while requesting detector masters. They use
+// exactly the same range verification and compression handling as lights.
+// A partial raw light survives these exchanges, already corrected.
+priv fn range_masters(mut s:RangeStack,light:RangeRequest) -> bool fails {Problem} {
+    let k=s.plan.group_of[light.index]
+    if window_hit(s.window,k,light.sample,light.amount) { return true }
+    if !s.requests.is_empty() { return false }
+    if s.master_data.is_empty() {
+        for _ in s.layouts { s.master_data.push([]) }
+    }
+    while s.master_next<s.plan.groups[k].len() {
+        let i=s.plan.groups[k][s.master_next]
+        if s.plan.roles.byte(i)==76 { s.master_next+=1; continue }
+        let raw=RangeRequest {index:i,at:0,length:0,slot:light.slot,
+            sample:light.sample,amount:light.amount,master:true}
+        let request=checked_request(s,sample_request(s,move raw)?)?
+        if s.expected+request.length>INPUT_SPAN { break }
+        s.expected+=request.length
+        s.requests.push(move request)
+        s.master_next+=1
+    }
+    if !s.requests.is_empty() { return false }
+    let plane=s.layouts[light.index].w*s.layouts[light.index].h
+    let raw=std.mem.replace(mut s.master_data,[])
+    build_window(mut s.window,mut s.plan,move raw,plane,light.sample,light.amount,k)?
+    s.master_next=0
+    true
+}
+
 priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8]) -> u32 fails {Problem} {
     if out.len()<HEADER { fail .Size }
     if s.sizes.is_empty() { range_begin(mut s,data,recipe,mode)? }
@@ -338,17 +402,10 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
         while s.next<range_slots(s) && s.requests.len()<512 {
             let r=range_for(s,s.next)?
             if r.length==0 { s.next+=1; continue }
+            let windowed=s.window.limit>0 && light_ranges(s)
+            if windowed && !range_masters(mut s,r)? { break }
             let limit=s.sizes[r.index]
-            if r.at+r.length>limit { fail .Truncated }
-            if !(s.phase is .Verify) {
-                // Verify whole blocks, then use just the requested slice.
-                let (first,last)=block_span(r.at,r.at+r.length,limit)
-                r.skip=r.at-first
-                r.used=r.length
-                r.at=first
-                r.length=last-first
-            }
-            if r.length>INPUT_SPAN { fail .Size }
+            r=checked_request(s,move r)?
             if s.expected+r.length>INPUT_SPAN { break }
             let split=r.amount<r.total
             if (s.phase is .Verify) && r.at+r.length<limit {
@@ -359,7 +416,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
             }
             s.expected+=r.length
             s.requests.push(r)
-            if split || (s.phase is .Register) || ((s.phase is .Headers) && s.prefix>92160) { break }
+            if windowed || split || (s.phase is .Register) || ((s.phase is .Headers) && s.prefix>92160) { break }
         }
         if !s.requests.is_empty() {
             range_query(s,mut out)?
@@ -374,7 +431,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                 if s.csv.is_empty() || !s.plan.roles.is_empty() {
                     s.output=tiled_output(s.layouts,aligned,s.mode,s.plan.roles,s.sky,!prepare)?
                     plan_tiles(mut s.plan,s.obs,s.layouts.len(),s.layouts[0].planes,prepare)?
-                    reserve_corrections(mut s.plan,detector_samples(s.layouts[0]),25165824)?
+                    s.window=prepare_maps(mut s.plan,detector_samples(s.layouts[0]),25165824)?
                 }
                 if prepare && s.plan.roles.is_empty() {
                     for i in 0..s.layouts.len() { s.plan.lights.push(i) }

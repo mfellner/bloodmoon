@@ -45,7 +45,8 @@ def build(source, root):
 def trial(binary, paths, name, size):
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
-        proc = subprocess.run([binary, *paths, name, '--headless-render', root/'view.png', '--frames', '2048', size], cwd=root,
+        extra = ['--many'] if len(paths)==50 else []
+        proc = subprocess.run([binary, *paths, name, '--headless-render', root/'view.png', '--frames', '2048', size, *extra], cwd=root,
                               stdout=subprocess.PIPE, text=True, timeout=300, check=True)
         timing = defaultdict(list)
         for line in proc.stdout.splitlines():
@@ -56,7 +57,7 @@ def trial(binary, paths, name, size):
                 continue
             label = label.split(' · ')[0].split(' light ')[0].split(' frame ')[0].split(' group ')[0]
             timing[label].append(int(ns)/1e6)
-        assert len(timing["Total"]) == 1 and len(timing["Reading"]) == 31
+        assert len(timing["Total"]) == 1 and len(timing["Reading"]) == len(paths)
         for label, values in timing.items():
             p95 = sorted(values)[math.ceil(len(values)*0.95)-1]
             print(name, label, len(values), 'p95', round(p95, 2), 'max', round(max(values), 2), 'ms')

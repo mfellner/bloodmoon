@@ -91,3 +91,7 @@ Each master group contributes its median input count above 64 and twice its MAD 
 ## Linear CLI output
 
 In a streamed FITS stack, `output.w` identifies the prepared layout. The total sample count is `w × h × planes`. The absolute cursor identifies detector rows, the survey channel, the checkpoint filename and its tagged record. A separate local offset identifies the beginning of each contribution to the current output tile. Only a complete tile advances the absolute cursor. Use the same big-endian float32 encoder and 2,880-byte FITS alignment for both output paths. The CLI hashes the header, tiles and final padding incrementally and verifies the staged file with bounded reads before publication. See [measurements and forced failures](stream-output.md).
+
+## Retained detector corrections
+
+A [regional correction](many-nights.md) identifies an exact calibration group, absolute detector start and count within one plane. Compute the flat mean over the entire plane before using a region. Validate all master pixels even if no registered output touches them. Correct with the light's own read count each time, never the first light's count. Reuse an existing region only when all three keys match in the same immutable plan. The 64 MiB native and 96 MiB range-worker limits cover the single group's cached corrections. One replaceable region holds at most 131,072 samples per correction plane. Input buffers, full-frame work and output are separate.

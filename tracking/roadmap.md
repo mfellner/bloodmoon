@@ -129,7 +129,8 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Tile Noise weighted, reuse completed tiles and keep the selected sky reference](weighted-nights.md) on a single calibrated night
 - [x] [Interrupt large detector reads, deep median and clipped groups and long weighted tiles](large-calibration.md) with byte-identical restart
 - [x] [Stream CLI tiled FITS output, verify staged bytes and guard replacement](stream-output.md)
-- [ ] Bound retained maps for large numbers of nights and measure interactive output memory
+- [x] [Bound retained corrections across ten nights](many-nights.md) for aligned and noise-weighted FITS
+- [ ] Measure interactive output and CLI inspection memory, and reduce the cost of rereading calibrated regions
 - [ ] Profile native and GPU paths and validate numerical agreement
 
 ## 0.9 · Compatibility

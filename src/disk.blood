@@ -87,6 +87,7 @@ priv struct DiskStack {
     reading_index:u64=0
     // Only the CLI linear FITS sink consumes the current tile immediately.
     streamed:bool=false
+    window:CorrectionWindow=CorrectionWindow {}
     plan: MasterTiles = MasterTiles {}
     obs: Vec<Vec<str>> = []
     cp: Checkpoint = Checkpoint {}
@@ -121,7 +122,7 @@ priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool)
     let start=d.plan.cursor
     let amount=std.num.min(d.plan.sampling_limit,std.num.min(size,plane-start%plane))
     if start==0 && d.plan.building && !d.plan.measuring {
-        reserve_corrections(mut d.plan,detector_samples(d.layouts[0]),0)?
+        d.window=prepare_maps(mut d.plan,detector_samples(d.layouts[0]),16777216)?
     }
     let raw:Vec<Vec<f32>>=[]
     for i in 0..paths.len() {
@@ -129,7 +130,7 @@ priv fn correction_step(mut d:DiskStack,paths:[str],size:u64,stopped:() -> bool)
         if needs_piece(d.plan,i) { raw.push(disk_read(paths[i],d.layouts[i],start,amount,stopped)?) }
         else { raw.push([]) }
     }
-    let _=correct_tile(mut d.plan,move raw,plane,start,amount)?
+    let _=correct_tile(mut d.plan,move raw,plane,start,amount,d.window.limit==0)?
     finish_preparation(mut d.plan,amount,detector_samples(d.layouts[0]))
 }
 
@@ -144,9 +145,10 @@ priv fn light_samples(mut d:DiskStack,paths:[str],i:u64,stopped:() -> bool,limit
     let start=d.reading.len()
     if start>=total || limit==0 { fail .Size }
     if start>0 && d.reading_index!=i { fail .Mismatch }
-    let count=std.num.min(limit,total-start)
+    let amount=if d.window.limit==0 { limit } else { std.num.min(limit,d.window.limit) }
+    let count=std.num.min(amount,total-start)
     let part=disk_read(paths[i],a,start,count,stopped)?
-    apply_map(d.plan,i,start,mut part)?
+    apply_detector(mut d,paths,i,start,mut part,stopped)?
     if stopped() { fail .Read }
     if count==total { return .Some(move part) }
     if start==0 {
@@ -281,7 +283,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
         let a = d.layouts[i]
         let piece=if !aligned || (k==0 && a.pattern.is_empty()) {
             let raw=disk_read(paths[i],a,start,amount,stopped)?
-            apply_map(d.plan,i,start,mut raw)?
+            apply_detector(mut d,paths,i,start,mut raw,stopped)?
             work+=amount
             move raw
         } else {
@@ -289,7 +291,7 @@ priv fn disk_turn(mut d:DiskStack, paths:[str], mode:str, budget:u64, stopped:()
             let (first,rows)=row_window(a,start,amount,t)
             let (at,length)=sensor_window(a,first,rows,start)
             let raw=disk_read(paths[i],a,at,length,stopped)?
-            apply_map(d.plan,i,at,mut raw)?
+            apply_detector(mut d,paths,i,at,mut raw,stopped)?
             work+=std.num.max(amount,length)
             let channel=sensor_plane(move raw,a,at,first,rows,start)
             registered_tile(move channel,a,first,start,amount,t)
