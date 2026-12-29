@@ -10,10 +10,10 @@ const file=async name=>new Blob([await readFile(join(root,name+'.fit'))])
 const files=await Promise.all([0,1,2,3].map(i=>file('light'+i)))
 const key=async f=>(await execute(wasm,{files:[f],symbol:'bm_run',
   a:0,b:0,header:8192,capacity:0,argument:'source-key'})).message
-async function stack(list,settings,ranges,reviewed=list){
+async function stack(list,settings,ranges,reviewed=list,a=4){
   const wanted=ranges?'verify='+(await Promise.all(reviewed.map(key))).join(''):''
   const result=await execute(wasm,{files:list,symbol:ranges?'bm_ranges':'bm_run',
-    a:4,b:93,ranges:ranges?16777216:0,header:8192,capacity:1048576,
+    a,b:93,ranges:ranges?16777216:0,header:8192,capacity:1048576,
     argument:settings+'\n'+wanted})
   return Buffer.from(result.bytes)
 }
@@ -27,6 +27,18 @@ for(const ranges of [false,true]){
     const data=await stack(list||files,mode+','+alignment,ranges)
     assert.deepEqual(data,await readFile(join(root,name+'.fit')),name)
   }
+  for(const [name,flag] of [['timed',timed],['ordinal','track:10:-5']]){
+    for(const ref of [false,true])for(const cal of [false,true]){
+      const list=cal?[await file('bias'),...files]:files
+      const method=flag+(ref?':35:70':'')+(cal?',BLLLL':'')
+      const expected=name+(ref?'-follow':'')+(cal?'-cal':'')+'.csv'
+      assert.deepEqual(await stack(list,method,ranges,list,8),await readFile(join(root,expected)),expected)
+    }
+  }
+  await assert.rejects(stack(files,'off',ranges,files,8))
+  const lost=files.with(2,await file('lost'))
+  await assert.rejects(stack(lost,follow,ranges,lost,8),/Light 3 .*target/)
+  if(ranges)await assert.rejects(stack(lost,follow,ranges,files,8),/changed after review/i)
   const corrected=await stack([files[0],await file('bias'),...files.slice(1)],'mean,'+timed+',LBLLL',ranges)
   assert.deepEqual(corrected,await readFile(join(root,'calibrated.fit')))
   for(const name of ['bad0','bad9','double-DATE-OBS','double-TIME-OBS','zero']){

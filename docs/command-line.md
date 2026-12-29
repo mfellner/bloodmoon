@@ -210,6 +210,19 @@ The saved list stores the unit, rate and optional first position. Original files
 
 For a compact target supply its approximate starting pixel after the shift. For example, `bloodmoon stack mean tracked.fit --track=12,9.66667,178,701 ah-demo-*.fits` predicts (178,701) in the first frame and refines the position in each image. The search uses the mono or green plane. The peak must be within 12 pixels of the prediction, above the local sky by six robust standard deviations and supported by neighboring pixels. Ambiguous, edge and empty regions can fail. The output follows the measured first centroid. Use a constant shift for diffuse targets. See the [exercise and measurements](../tracking/moving-target.md).
 
+### Motion report
+
+Use the same tracking option and light order as the stack. Standard output contains a CSV only after all the positions have been checked. Use a fresh destination if you redirect it. The shell can truncate a file before Blood Moon starts.
+
+```sh
+bloodmoon registration --track-utc=12,-6,35,70 t1.fit t2.fit t4.fit
+bloodmoon registration --track=2,-1 --roles=BLLL bias.fit a.fit b.fit c.fit
+```
+
+`light` counts included lights from 1. `step` starts at zero and increases in included-light intervals (`light`) or elapsed minutes (`utc_minute`). `dx_px` and `dy_px` map a point on the first light to its source position on that row. For example, an offset of 2,−1 samples two pixels to the right and one up. The stack moves those samples back to the first light's grid.
+
+With a first mark, `predicted_x_px` and `predicted_y_px` follow the entered rate. `measured_x_px` and `measured_y_px` show the measured position, including on the reference. Coordinates start at (0,0). A large difference calls for checking the image. This is a detector measurement, without an orbit fit or a guarantee of identity. With no mark, the four position columns are empty. `status` is `reference` for light one, then `constant` or `refined`. Calibration frames only contribute to corrections. On failure check the named light, the clock and the mark before retrying.
+
 ## Combine monochrome exposures
 
 Use `bloodmoon stack sho orion.fit sulfur.fit hydrogen.fit oxygen.fit` with prealigned lights that contain FITS FILTER labels. Choose `hoo` for two filters or `rgb` for ordinary red, green and blue lights. To assign filters explicitly use `bloodmoon stack sho:SHHO out.fit s.fit ha1.fit ha2.fit o.fit`. Supply one uppercase letter per light, in file order. The example averages both hydrogen frames into green. For HOO the oxygen average is used twice. Inputs require equal dimensions, linear intensity and compatible units. Calibrate each group first. For shifted, unregistered fields supply a star alignment option after the output path. Moving target alignment is unavailable for color composition. See [measurements and limitations](../tracking/narrowband.md).

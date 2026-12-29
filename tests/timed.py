@@ -1,5 +1,6 @@
 """UTC motion in detector pixels per minute. Synthetic inputs, no network."""
 import argparse
+import csv
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -74,6 +75,41 @@ def trial(cli,root):
     fits.writeto(bias,np.full_like(a,3.0))
     invoke('calibrate','LBLLL','mean','calibrated.fit',opt,paths[0],bias,*paths[1:])
     np.testing.assert_array_equal(fits.getdata(root/'calibrated.fit'),fits.getdata(direct)-3.0)
+    # A report must describe the offsets actually used by stacking.
+    def report(flag,files,roles=(),status=0):
+        p=subprocess.run([cli,'registration',flag,*roles,*files],cwd=root,capture_output=True,timeout=60)
+        assert p.returncode==status,(flag,p.returncode,p.stderr[:175])
+        if status:
+            assert p.stdout==b'',p.stdout[:80]
+            return p.stderr.decode()
+        return p.stdout
+    def verify(data,follow,timed):
+        rows=list(csv.DictReader(data.decode().splitlines()))
+        assert len(rows)==4
+        for i,row in enumerate(rows):
+            assert row['light']==str(i+1)
+            assert row['unit']==('utc_minute' if timed else 'light')
+            assert row['status']==('reference' if i==0 else 'refined' if follow else 'constant')
+            step=[0,20/60,1.5,2.5][i] if timed else i
+            assert abs(float(row['step'])-step)<1e-8
+            predicted=step*np.array([12,-6] if timed else [10,-5])
+            actual=np.array([0,4,18,30])[i]*np.array([1,-.5])
+            offset=lambda a,b:np.array([float(row[a]),float(row[b])])
+            np.testing.assert_allclose(offset('dx_px','dy_px'),actual if follow else predicted,rtol=0,atol=1.e-6)
+            for key,delta in [('predicted',predicted),('measured',actual)]:
+                x,y=key+'_x_px',key+'_y_px'
+                if follow:np.testing.assert_allclose(offset(x,y),[35,70]+delta,rtol=0,atol=1.e-6)
+                else:assert row[x]==row[y]==''
+    for title,flag in [('ordinal','--track=10,-5'),('timed',opt)]:
+        for refine in [False,True]:
+            settings=flag+(',35,70' if refine else '')
+            raw=report(settings,paths)
+            verify(raw,refine,title=='timed')
+            corrected=report(settings,[bias,*paths],['--roles=BLLLL'])
+            verify(corrected,refine,title=='timed')
+            (root/(title+('-follow' if refine else '')+'.csv')).write_bytes(raw)
+            (root/(title+('-follow' if refine else '')+'-cal.csv')).write_bytes(corrected)
+    print('All four motion modes reported predicted and measured offsets, raw and calibrated')
     # A completed checkpoint cannot be reused with changed units or input bytes.
     ck=root/'clock.bmresume'
     invoke('resume','mean',ck,'resume.fit',opt,*paths)
@@ -112,6 +148,8 @@ def trial(cli,root):
     fits.writeto(lost,np.zeros_like(a),fixture)
     invoke('stack','mean','bad.fit',opt+',35,70',*paths[:2],lost,paths[3],code=1)
     assert not (root/'bad.fit').exists()
+    assert 'Light 3' in report(opt+',35,70',paths[:2]+[lost,paths[3]],status=1)
+    assert 'Light 3' in report(opt,paths[:2]+[root/'bad0.fit',paths[3]],status=1)
     assert digest(ck)==fingerprint
     invoke('resume','mean',ck,'bad.fit',opt,*paths[:2],lost,paths[3],code=1)
     assert not (root/'bad.fit').exists() and digest(ck)==fingerprint

@@ -306,8 +306,12 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key == "report" {
         let name=if s.corrected_report { "Calibrated alignment.csv" } else { "Alignment.csv" }
         let state=if s.corrected_report { "calibrated" } else { "uncalibrated" }
+        if s.align=="track" {
+            name=if s.corrected_report { "Calibrated motion.csv" } else { "Motion.csv" }
+        }
         s.cmd(["binary",move name,"text/csv"])
-        s.status("Alignment report · $state lights, reference first")
+        s.status(if s.align=="track" { "Motion report · $state lights in list order" }
+            else { "Alignment report · $state lights, reference first" })
         return
     }
     if key == "catalog" {

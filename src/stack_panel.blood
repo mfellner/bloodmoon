@@ -212,9 +212,12 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         label(mut v,"legend",if field_alignment(s.align) { "Mint rings · check stars" } else { "Mint rings · matched stars" },11.0,MUTED,ui.FACE_MEDIUM)
                         label(mut v,"direction","Coral · enlarged position errors",11.0,MUTED,ui.FACE_MEDIUM)
                     }
+                }
+                if count > 1 && !(s.align is .Off) {
                     let masters=for row in s.review.rows { if row.included && row.role!="L" { break true } } else { false }
-                    command(mut v,"report",if masters { "Raw alignment report…" } else if s.align is .JointField { "Joint alignment report…" } else { "Alignment report…" },.Report,232.0)
-                    if masters { command(mut v,"corrected","Calibrated report…",.CalibratedReport,232.0) }
+                    let motion_title=if masters { "Raw motion report…" } else { "Motion report…" }
+                    command(mut v,"report",if moving(s.align) { motion_title } else if masters { "Raw alignment report…" } else if s.align is .JointField { "Joint alignment report…" } else { "Alignment report…" },.Report,232.0)
+                    if masters { command(mut v,"corrected",if moving(s.align) { "Calibrated motion…" } else { "Calibrated report…" },.CalibratedReport,232.0) }
                 }
                 rule(mut v,"line")
                 section(mut v,"combine","COMBINE PIXELS")

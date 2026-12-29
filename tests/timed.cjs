@@ -75,10 +75,26 @@ async function scenario(page,base,mobile){
     await id(before?'motion':'motionUnit').scrollIntoViewIfNeeded()
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     await page.screenshot({path:path.join(folder,'setup-'+width+'.png')})
+    if(!before){
+      await id('settingsHint').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}))
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+      await page.screenshot({path:path.join(folder,'report-'+width+'.png')})
+      if(mode==='pre-report')continue
+      const btn=id('alignmentReport')
+      await btn.scrollIntoViewIfNeeded()
+      assert.equal(await btn.textContent(),'Motion report · CSV')
+      assert.equal(await id('showResiduals').isVisible(),false)
+      assert.ok(await btn.evaluate(e=>{
+        const r=e.getBoundingClientRect()
+        return r.left>=0&&r.right<=innerWidth+1&&r.height>=30&&
+          document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===e
+      }),JSON.stringify({width,height}))
+    }
   }
-  if(before)return
+  if(before||mode==='pre-report')return
   await page.setViewportSize({width:layouts[0][0],height:layouts[0][1]})
   const mark=async(x,y)=>{
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const box=await id('preview').boundingBox()
     const pos={x:(x+0.5)*box.width/128,y:(y+0.5)*box.height/112}
     if(mobile)await id('preview').tap({position:pos})
@@ -108,6 +124,12 @@ async function scenario(page,base,mobile){
   })
   assert.ok(distance<0.5,'predicted center off by '+distance+' CSS px')
   assert.ok(Math.hypot(point[0]-65,point[1]-55)<1e-6,JSON.stringify(point))
+  await tap('workspace-2')
+  const csv=await fs.readFile(path.join(root,'timed-follow.csv'))
+  assert.ok(csv.equals(await download('alignmentReport')))
+  assert.equal(await id('frameName').textContent(),'light3.fit')
+  assert.equal(await id('motion').inputValue(),rate)
+  await tap('workspace-0')
   await press(page.locator('summary').filter({hasText:'Session'}))
   const session=await download('saveList')
   const manifest=path.join(folder,'session.bmoon')
@@ -145,6 +167,7 @@ async function scenario(page,base,mobile){
   await fill('motion','12,-6')
   assert.match(await id('stackError').textContent(),/bad0\.fit .*UTC/)
   assert.ok(await id('integrate').isDisabled())
+  assert.ok(await id('alignmentReport').isDisabled())
   await tap('inspectFailure')
   await ready()
   assert.equal(await id('frameName').textContent(),'bad0.fit')
@@ -171,7 +194,7 @@ withSite(async base=>{
     page.setDefaultTimeout(7500)
     try{
       await scenario(page,base,mobile)
-      console.log(mobile?'WebKit':'Chrome',before?'baseline':'motion, prediction, relink, export and reopen passed')
+      console.log(mobile?'WebKit':'Chrome',before||mode==='pre-report'?'baseline':'motion, report, prediction, relink, export and reopen passed')
     }catch(e){
       await page.screenshot({path:path.join(output,'failure.png')})
       console.error(await page.locator('#status').textContent({timeout:1500}).catch(()=>''))

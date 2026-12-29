@@ -202,7 +202,8 @@ priv fn finish_stack(mut s: Studio, move j: StackJob) needs { FilePublication, s
         if !report_current(s,j) { fail .ChangedInput }
         publish_sidecar(s,j.report.target,j.report.csv)?
         let state=if j.roles.is_empty() { "uncalibrated" } else { "calibrated" }
-        s.review.notice="Saved alignment report · $n $state lights, reference first"
+        s.review.notice=if moving(j.stream.alignment) { "Saved motion report · $n $state lights in list order" }
+            else { "Saved alignment report · $n $state lights, reference first" }
         return
     }
     let f = j.result.pop() ?? { fail .Empty }
@@ -426,12 +427,15 @@ priv fn progress_view(s: Studio, mut v: ui.View<Msg>) {
 
 priv fn alignment_dialog(mut s: Studio,corrected:bool=false) needs { std.sys.Fs, ui.desktop.Host } fails { Problem } {
     let n = included_count(s.review)
-    if n < 2 || s.review.reference >= s.review.rows.len() { fail .Empty }
+    if n < 2 || (!moving(s.align) && s.review.reference >= s.review.rows.len()) { fail .Empty }
     if (s.align is .JointField) && n<3 {
         s.review.notice="Include at least 3 lights for Joint stars."
         return
     }
-    let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some(if corrected { "Calibrated alignment.csv" } else { "Alignment.csv" }),allowed_extensions:["csv"]}) ?? { fail .Write }
+    let mode=reviewed_alignment(s)?
+    let name=if moving(mode) { if corrected { "Calibrated motion.csv" } else { "Motion.csv" } }
+        else if corrected { "Calibrated alignment.csv" } else { "Alignment.csv" }
+    let result = ui.desktop.save_file(ui.desktop.SaveFileOptions {default_name:.Some(name),allowed_extensions:["csv"]}) ?? { fail .Write }
     let .Some(path) = result else { return }
     begin_report(mut s,path,corrected)?
 }

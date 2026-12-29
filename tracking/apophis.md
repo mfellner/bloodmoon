@@ -108,3 +108,26 @@ python3 tests/apophis_positions.py "$work/raw" "$work" "$work/positions" --fetch
 **Development measurements.** The offline repeat matched the numeric receipt exactly. All 28 objects and 672 of 672 controls passed. At 0.57035 arcsec/pixel median, the geocenter differed by 41.81–43.59 arcsec from Siding Spring. In first-frame coordinates the target moved (−56.681, −61.687) pixels. Changing pointing and plate geometry contributed (+51.543, +64.252). Measured detector displacement was (−4.725, +2.277) over 937.963 s. These data do not establish the mount's commanded rate.
 
 Stellar RMS using headers alone ranged from 0.439 to 1.460 pixels, despite all headers reporting success. Leave-one-out RMS ranged from 0.108 to 0.262 pixels. The target matched the corrected ephemeris at 0.439 pixel RMS, maximum 0.693. Using only headers gave 0.429 pixel RMS for this target. Target FWHM was 5.39–6.44 pixels, amplitude SNR 14.35–19.04 and formal radial error 0.179–0.247 pixel. The nearest catalogue star was 46.36 pixels away or farther. The fitted uncertainty is conditional on the noise model and excludes orbit, timing and plate systematics. These are identification results. The actual registration gate remains open.
+
+### Check the offsets used for each light
+
+Local 109 on `0281081`. The CLI initially refused the motion option on `registration`. The web engine did too, and the Mac report rejected moving-target mode. The motion CSV now uses the stack's own registration reference and offsets. Keep the assigned unit and the actual sequence order. Require one row per included light, no row for the masters and empty position cells when the first mark is absent. Test the reference even if the user pins the last light.
+
+The synthetic [UTC tests](../tests/timed.py) above cover raw and corrected reports in all four modes. All eight CSVs matched the native CLI byte for byte in memory and through range reads in WebAssembly. A lost peak or invalid clock left no partial CSV on standard output. Mac memory-host checks cancelled both reports after light two, retried and checked changes of unit, rate and mark before publication. Chrome and touch WebKit exported the same file after marking the target. An initial browser test tried to export from Frames. A second test clicked before a resize settled. Select Setup and let layout finish before measuring the image.
+
+Matched renders at 1170 × 800 and 760 × 590 on Mac and Chrome, plus 390 × 844, 844 × 390, 320 × 568 and 568 × 320 on WebKit showed changes confined to Setup. All touch tests used emulation. Native renders were offscreen. The user-facing [guide](../docs/command-line.md#motion-report) describes the coordinate and sign conventions. Local `make mac-test web-test` passed 347 tests, checking, lint, packaging, relocation, CLI round trip, native renders, both WebAssembly builds and the worker. Packaged executable SHA-256 `7b5bfe25fcff5c5a5ca038644666cd25d3120f9666fcacd72c701f217e8d7a8a`.
+
+[Measured development baseline](apophis-motion-baseline.json) using the two rounded marks and the editor's five-place ordinal rate. The [driver](../tests/apophis_motion.py) checks steps and predicted positions independently, recovers the displacement from measured positions and keeps the errors from the actual applied offsets. Absolute errors over 1.5 pixels trigger identity review. The return status checks refined UTC in both subsets. Each alternative retains its own score and pass flag. A procedural comparison is not an overall acceptance claim.
+
+| kb88 method | Full RMS / p95 in px | Gap RMS / p95 in px |
+| --- | ---: | ---: |
+| Constant per light | 0.850555 / 1.136686 | 0.865611 / 1.380060 |
+| Refined per light | Lost at 9 | Lost at 9 |
+| Constant per minute | 0.849525 / 1.134003 | 0.845892 / 1.285947 |
+| Refined per minute | Lost at 9 | Lost at 9 |
+
+```sh
+python3 tests/apophis_motion.py "$bin" "$work/all" "$work/positions" "$work/motion"
+```
+
+The baseline exits nonzero. No method passed. The field failures, invalid embedded checksums and unmet distribution requirements remain open. Next protect native raw reports against same-size input changes, then test broad sources without changing ordinal stacking.

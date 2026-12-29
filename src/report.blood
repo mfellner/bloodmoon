@@ -10,13 +10,15 @@ priv struct AlignmentReport {
 }
 
 priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.Fs} fails {Problem} {
-    let first=s.review.reference
+    let mode=reviewed_alignment(s)?
+    let track=moving(mode)
+    let first=if track { 0u64 } else { s.review.reference }
     let n=included_count(s.review)
     if s.job.active || n<2 || first>=s.review.rows.len() { fail .Empty }
-    if (s.align is .JointField) && n<3 { fail .Arguments }
-    if !s.review.rows[first].included || s.review.rows[first].role!="L" { fail .Mismatch }
-    if (s.align is .Off) || moving(s.align) { fail .Arguments }
-    let j=StackJob {active:true,mode:"Alignment report",lights:n,stream:RunningMean {alignment:s.align}}
+    if (mode is .JointField) && n<3 { fail .Arguments }
+    if !track && (!s.review.rows[first].included || s.review.rows[first].role!="L") { fail .Mismatch }
+    if mode is .Off { fail .Arguments }
+    let j=StackJob {active:true,mode:"Alignment report",lights:n,stream:RunningMean {alignment:mode}}
     j.report.target=sidecar_target(s,path)?
     for k in 0..s.review.rows.len() {
         let i=if k==0 { first } else if k<=first { k-1 } else { k }
@@ -39,11 +41,13 @@ priv fn begin_report(mut s:Studio,path:str,corrected:bool=false) needs {std.sys.
 // Check the live review at publication. The worker intentionally sees only
 // the submitted rows, so it cannot detect a change of pin, method or role.
 priv fn report_current(s:Studio,j:StackJob) -> bool {
-    if alignment_key(j.stream.alignment)!=alignment_key(s.align) { return false }
+    let mode=reviewed_alignment(s) ?? { return false }
+    if alignment_key(j.stream.alignment)!=alignment_key(mode) { return false }
     let corrected=!j.roles.is_empty()
     if corrected && (s.review.masters!=j.masters || j.roles.len()!=j.order.len()) { return false }
-    let first=s.review.reference
-    if first>=s.review.rows.len() || !s.review.rows[first].included || s.review.rows[first].role!="L" { return false }
+    let track=moving(mode)
+    let first=if track { 0u64 } else { s.review.reference }
+    if first>=s.review.rows.len() || (!track && (!s.review.rows[first].included || s.review.rows[first].role!="L")) { return false }
     let n=0u64
     for k in 0..s.review.rows.len() {
         let i=if k==0 { first } else if k<=first { k-1 } else { k }
@@ -206,8 +210,13 @@ priv fn corrected_report_step(mut j:StackJob,stopped:() -> bool) -> bool needs {
     false
 }
 
+priv fn cli_report_method(name:str) -> Alignment fails {Problem} {
+    if name.starts_with("--track=") || name.starts_with("--track-utc=") { return alignment_option(name)? }
+    report_method(name)?
+}
+
 priv fn cli_corrected_report(a:[str]) needs {std.sys.Fs,std.sys.Stdio} fails {Problem} {
-    let mode=report_method(a[1])?
+    let mode=cli_report_method(a[1])?
     let roles=a[2][8..a[2].len()].clone()
     let j=StackJob {roles,stream:RunningMean {alignment:mode}}
     let start=3u64

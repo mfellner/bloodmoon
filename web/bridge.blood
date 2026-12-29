@@ -119,7 +119,9 @@ priv fn report_options(mut plan:MasterTiles,options:str) -> Alignment fails {Pro
         if parts.len()==3 { plan.methods=master_methods(parts[2]) ?? { fail .Arguments } }
         if master_warning(plan.roles,plan.methods).is_some() { fail .Arguments }
     }
-    report_method(parts[0])?
+    let mode=web_alignment(parts[0])?
+    if mode is .Off { fail .Arguments }
+    mode
 }
 
 priv fn inputs(data: [u8], options: str) -> Frame fails { Problem } {

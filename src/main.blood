@@ -20,6 +20,7 @@ bloodmoon session stack LIST.bmoon OUTPUT.fit [--checkpoint=PATH.bmresume] INPUT
 bloodmoon resume MODE CHECKPOINT.bmresume OUTPUT [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]|--track-utc=DX,DY[,X,Y]] FITS FITS...
 bloodmoon registration shift|subpixel|correlation|similarity|field|pairs|star-field|star-pairs REFERENCE LIGHT...
 bloodmoon registration joint-field|joint-pairs REFERENCE LIGHT LIGHT...    Link overlapping star fields
+bloodmoon registration --track=DX,DY[,X,Y]|--track-utc=DX,DY[,X,Y] LIGHT LIGHT...    Motion CSV in included order
 bloodmoon registration METHOD --roles=LLDF [--masters=median:median:median[:date|:night]] INPUT...    Calibrated lights, first light is the reference
     field and pairs need sky coordinates. star-field and star-pairs use the stars alone.
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]|--track-utc=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
@@ -280,7 +281,17 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
                 cli_field(a[2..n],a[1]=="pairs" || a[1]=="star-pairs",stars_only)?
                 return
             }
-            let method = report_method(a[1])?
+            let method = cli_report_method(a[1])?
+            if moving(method) {
+                let j=StackJob {lights:n-2,stream:RunningMean {alignment:method}}
+                for i in 2..n {
+                    let light=load(a[i])?
+                    prepare_light(mut light)?
+                    add_measurement(mut j,move light)?
+                }
+                std.sys.Stdio.write_out(j.report.csv) ?? { fail .Write }
+                return
+            }
             let ref = RegistrationReference {}
             for i in 2..n {
                 let f = load(a[i])?

@@ -439,6 +439,12 @@ priv fn retry_command(r:Review) -> Msg {
     match r.retry { .Stack=>.Integrate, .RawReport=>.Report, .CorrectedReport=>.CalibratedReport }
 }
 
+priv fn reviewed_alignment(s:Studio) -> Alignment fails {Problem} {
+    if !(s.align is .Track(_,_)) { return s.align }
+    let raw=track_settings(s.review.motion,s.review.anchor)
+    if s.review.timed { timed_motion(raw)? } else { motion(raw)? }
+}
+
 priv fn integrate_selection(mut s: Studio) fails { Problem } {
     s.review.scanning = false
     let n = included_count(s.review)
@@ -453,10 +459,7 @@ priv fn integrate_selection(mut s: Studio) fails { Problem } {
         return
     }
     s.review.confirm = false
-    let align = if s.align is .Track(_,_) {
-        let raw=track_settings(s.review.motion,s.review.anchor)
-        if s.review.timed { timed_motion(raw)? } else { motion(raw)? }
-    } else { s.align }
+    let align = reviewed_alignment(s)?
     let first = if moving(align) { 0u64 } else { s.review.reference }
     let job = StackJob {active:true, mode:stack_mode(s.mode),stream:RunningMean {alignment:align},lights:n}
     if field_alignment(align) && job.mode=="drizzle" {

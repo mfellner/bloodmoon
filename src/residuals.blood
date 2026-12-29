@@ -2,7 +2,50 @@ namespace bloodmoon
 
 priv const REGISTRATION_HEADER: str = "light,status,matched,rms_px,a,b,dx_px,dy_px,field_score"
 
+priv const MOTION_HEADER:str="light,status,unit,step,predicted_x_px,predicted_y_px,measured_x_px,measured_y_px,dx_px,dy_px"
+
+priv fn motion_pair(x:f64,y:f64) -> str {
+    "${std.text.fmt_f64_fixed(x,9)},${std.text.fmt_f64_fixed(y,9)}"
+}
+
+// The transform maps the first light's pixel into the current source.
+// Never present a constant shift as an observed target position.
+priv fn motion_row(mut r:RegistrationReference,move f:Frame,mode:Alignment,index:u64) -> str fails {Problem} {
+    let k=index-1
+    let shift=match try register_next(mut r,move f,mode,k) {
+        .Ok(t)=>t
+        .Err(.NoStars)=>{ fail .LostTarget(index) }
+        .Err(e)=>{ fail e }
+    }
+    let step=k.to_f64()
+    let unit="light"
+    let mark:Option<Point>=.None
+    let rate=Point {x:0.0,y:0.0}
+    if mode is .Timed(dx,dy,anchor) {
+        unit="utc_minute"
+        if k>0 { step=elapsed_minutes(r.track.origin,r.track.last) ?? { fail .ClockOrder(index) } }
+        mark=anchor
+        rate=Point {x:dx,y:dy}
+    } else if mode is .Follow(dx,dy,x,y) {
+        mark=.Some(Point {x,y})
+        rate=Point {x:dx,y:dy}
+        if k==0 {
+            let .Some(ref)=r.image else { fail .Arguments }
+            r.track.start=target_center(ref,x,y) ?? { fail .LostTarget(1) }
+        }
+    }
+    let status=if k==0 { "reference" } else if mark.is_some() { "refined" } else { "constant" }
+    let predicted=","
+    let measured=","
+    if mark is .Some(a) {
+        predicted=motion_pair(a.x+rate.x*step,a.y+rate.y*step)
+        measured=motion_pair(r.track.start.x+shift.dx,r.track.start.y+shift.dy)
+    }
+    "$index,$status,$unit,${std.text.fmt_f64_fixed(step,9)},$predicted,$measured,${motion_pair(shift.dx,shift.dy)}"
+}
+
 priv fn registration_header(mode:Alignment) -> str {
+    if moving(mode) { return MOTION_HEADER }
     if mode is .JointField { return JOINT_HEADER }
     if field_alignment(mode) { FIELD_HEADER } else { REGISTRATION_HEADER }
 }
@@ -49,6 +92,7 @@ priv fn registration_row(ref: Frame, f: Frame, mode: Alignment, index: u64) -> s
 }
 
 priv fn measured_row(mut r:RegistrationReference,move f:Frame,mode:Alignment,index:u64) -> str fails {Problem} {
+    if moving(mode) { return motion_row(mut r,move f,mode,index)? }
     if index==1 {
         r=registration_reference(move f,mode)?
         if r.image is .Some(ref) { return registration_row(ref,ref,mode,1)? }

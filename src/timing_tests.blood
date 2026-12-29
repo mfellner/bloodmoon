@@ -154,3 +154,51 @@ test "Fractional target displacement uses exposure midpoints, including the 2016
         assert motion_clock(f).is_none()
     }
 }
+
+test "Motion reports retain list order, reject stale rates and preserve the current image" {
+    provide { FilePublication,std.sys.MemFs,ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        let old=s.frame.data.clone()
+        save("/bias.fit",blank(128,112,1),false)?
+        save("/one.fit",target_sample("2024-02-29T23:59:37.125","5.75",35,70),false)?
+        save("/two.fit",target_sample("2024-03-01T00:01:07.75","4.5",53,61),false)?
+        save("/last.fit",target_sample("2024-03-01T00:02:09","2",65,55),false)?
+        add_exposures(mut s.review,["/bias.fit","/one.fit","/two.fit","/last.fit"])?
+        s.review.rows[0].role="B"
+        s.review.current=2
+        s.review.reference=3
+        s.review.timed=true
+        s.review.anchor="35,70"
+        s.review.motion="12,-6"
+        s.align=.Track(0.0,0.0)
+        for corrected in [false,true] {
+            let path=if corrected { "/after.csv" } else { "/before.csv" }
+            begin_report(mut s,path,corrected)?
+            assert s.job.paths[0]==if corrected { "/bias.fit" } else { "/one.fit" }
+            while s.job.active && s.job.report.next<2 { tick_stack(mut s) }
+            assert s.job.active && s.job.report.next==2
+            let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+            assert !s.job.active && !(std.sys.Fs.exists(path) ?? true) && s.frame.data==old
+            begin_report(mut s,path,corrected)?
+            while s.job.active { tick_stack(mut s) }
+            let csv=std.sys.Fs.read_text(path) ?? ""
+            assert csv.starts_with("light,status,unit,step,") && csv.contains("\n2,refined,utc_minute,1.500000000,53.")
+            assert csv.contains("\n3,refined,utc_minute,2.500000000,65.")
+            assert s.frame.data==old && s.review.reference==3 && s.review.current==2
+        }
+        assert (std.sys.Fs.read_text("/before.csv") ?? "1")==(std.sys.Fs.read_text("/after.csv") ?? "2")
+        for what in 0..3 {
+            begin_report(mut s,"/stale.csv")?
+            tick_stack(mut s)
+            if what==0 { s.review.timed=false }
+            else if what==1 { s.review.motion="12,-5" }
+            else { s.review.anchor="" }
+            while s.job.active { tick_stack(mut s) }
+            assert !(std.sys.Fs.exists("/stale.csv") ?? true)
+            s.review.timed=true
+            s.review.motion="12,-6"
+            s.review.anchor="35,70"
+        }
+        assert s.frame.data==old && s.review.reference==3 && s.review.current==2
+    }
+}

@@ -305,15 +305,17 @@ pub fn Editor.recap(mut s: Editor) {
     s.plot()
     s.residuals = false
     s.cmd(["html","residuals",""])
-    let check = s.align != "off" && run.lights >= 2 && !run.reference.is_empty() && message.is_empty()
+    let check = s.align != "off" && s.align != "track" && run.lights >= 2 && !run.reference.is_empty() && message.is_empty()
     let compare = check && index < amount && s.selected != run.reference && s.frames[index].role == "L" && s.frames[index].on && s.shown == s.selected
     s.flag("showResiduals","hidden",!compare)
     s.text("showResiduals",if s.align=="joint-field" { "Show pair residuals" } else { "Show residuals" })
     s.text("residualHint",if check && !compare { "Select another included light to see alignment errors." } else { "" })
-    s.flag("alignmentReport","hidden",s.align == "track" || s.align == "off")
+    s.flag("alignmentReport","hidden",s.align == "off")
     s.flag("alignmentReport","disabled",run.lights < 2 || !message.is_empty())
-    s.text("alignmentReport",if n>run.lights { "Raw alignment report · CSV" } else if s.align=="joint-field" { "Joint report · CSV" } else { "Alignment report · CSV" })
-    s.flag("calibratedReport","hidden",n==run.lights || s.align=="track" || s.align=="off")
+    let title=if n>run.lights { "Raw motion report · CSV" } else { "Motion report · CSV" }
+    s.text("alignmentReport",if s.align=="track" { title } else if n>run.lights { "Raw alignment report · CSV" } else if s.align=="joint-field" { "Joint report · CSV" } else { "Alignment report · CSV" })
+    s.flag("calibratedReport","hidden",n==run.lights || s.align=="off")
+    s.text("calibratedReport",if s.align=="track" { "Calibrated motion · CSV" } else { "Calibrated report · CSV" })
     s.flag("calibratedReport","disabled",run.lights<2 || !message.is_empty())
     s.flag("integrate","disabled",n < 2 || !message.is_empty())
     s.flag("prev","disabled",index == 0 || index >= amount)
@@ -491,6 +493,12 @@ pub fn Editor.checked(mut s: Editor, key: str, error: str, header: str) {
     else { s.status("Ready") }
 }
 
+priv fn Editor.alignment_spec(s:Editor) -> str {
+    if s.align!="track" { return s.align.clone() }
+    let delta=track_settings(s.motion,s.anchor).replace(",",":")
+    "${track_name(s.timed)}:$delta"
+}
+
 pub fn Editor.integrate(mut s: Editor) {
     let run = s.selection()
     let count = run.files.len()
@@ -515,11 +523,7 @@ pub fn Editor.integrate(mut s: Editor) {
         mode.push(":")
         for f in run.files { mode.push(channel_code(f.obs,f.band)) }
     }
-    let settings = "$mode,${s.align}"
-    if s.align == "track" {
-        let delta=track_settings(s.motion,s.anchor).replace(",",":")
-        settings="$mode,${track_name(s.timed)}:$delta"
-    }
+    let settings = "$mode,${s.alignment_spec()}"
     if count > run.lights {
         if s.masters.len() == 4 { s.summary_text.push(" · per ${s.masters[3]}") }
         settings.push(",")
@@ -646,7 +650,7 @@ pub fn Editor.stack_event(mut s: Editor, e: Vec<str>) -> bool {
         if run.lights<2 || !run.message.is_empty() { return true }
         if !s.task.is_empty() { s.cancel() }
         s.corrected_report=action=="calibratedReport"
-        let method=s.align.clone()
+        let method=s.alignment_spec()
         if s.corrected_report {
             if run.files.len()==run.lights { return true }
             method.push(",")
