@@ -399,3 +399,23 @@ for f in "$raw"/id7n*_flt.fits; do cmp "$f" "$second/${f##*/}" || exit 1; done
 python3 -B tests/sweeps.py geometry "$cli" "$siril" "$raw" "$receipt" "$geometry"
 python3 -B tests/sweeps.py paired "$cli" "$siril" "$raw" "$receipt" "$paired"
 ```
+
+Jobs 11963 and 12169 at `c43651e` acquired all [seven original FLTs](sweeps-sha256.json) twice. Each set totaled 116,375,040 bytes. The two sets were identical, including the independent F110W exposure. Receipt SHA-256 `67f8d098d6441ed991200ee0ce45e786cecbabcf80d926faf2406deb85ff3234`. The products have no embedded checksums. Compare the receipt before each run. Predicted overlap cannot establish measured corner coverage.
+
+### BM-087 · SWEEPS decision
+
+Jobs 12194, 12199 and 12249 on `834ed0e`. [Recorded geometry, five pairs and reference check](sweeps-results.json). The solved and stripped reports agreed exactly. All 15 edges were present with 4,525 ties, 412 tracks and 3,798 reference checks. Of 415 common controls, 414 had positive flux in every light. Each of the 20 corner comparisons had 105–149 independent stars. Every corner p95 fell by at least 11.71 px. The field covers the corner missing on the previous rotation.
+
+| Exposure relative to id7n08ydq | Stars | Linear RMS px, two controls | Joint RMS px | 95% interval px |
+|---|---:|---:|---:|---:|
+| id7n03qxq | 2,197 | 5.89785 / 5.90533 | 0.07985 | 0.07095–0.08910 |
+| id7n03qzq | 2,195 | 5.87333 / 5.88349 | 0.07323 | 0.06947–0.07743 |
+| id7n03r1q | 2,154 | 5.85649 / 5.85629 | 0.07556 | 0.07010–0.08205 |
+| id7n03r3q | 2,195 | 6.02776 / 6.03037 | 0.07493 | 0.06868–0.08214 |
+| id7n04rvq | 2,165 | 5.79960 / 5.79342 | 0.08351 | 0.07066–0.09842 |
+
+Five alternating pairs completed with one pixel digest per application. Blood Moon median 0.37 s (all five 0.37 s), 17.105 MB peak RSS (17.072–17.187) and 4,118,400 retained bytes. Siril 0.90 s (0.90–0.92), 73.925 MB (73.646–74.154) and 28,831,886 bytes. All 1,028,196 Blood Moon samples matched the reconstruction exactly, including all 3,787 single-support sites and 1,374 negative outputs.
+
+**The reference export failed.** In all five trials, converting the first Siril registered plane back to detector units gave p99.9 absolute error 0.000121206958 versus the fixed requirement below 0.0001. Maximum 0.001956761. For each trial 1,334 samples reached or exceeded the limit. The trials stopped before comparing aperture flux, widths and SNR.
+
+The same percentile is already present in the nearest representable normalized float32 plane. For each original sample `x` evaluated as float64, compute `abs(x - float64(float32(x / 65535)) * 65535)`. The 99.9th percentile is 0.000121206958 and the maximum is 0.001949430. Every actual error was at least this per-sample minimum. No binary32 export at that fixed scale can meet this absolute check on this input. Keep the failed threshold and both previous rotations unchanged. BM-087 remains open for a complete comparison on eligible independent data. Stop here.

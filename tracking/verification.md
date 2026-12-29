@@ -946,3 +946,7 @@ Job 12205 at `fbdef8be96dadbdc7486d3ef3d3a8a7930e6dad4`. `make mac-test web-test
 ### BM-081 · development stop
 
 Jobs 12057–12062, 12190, 12192. [Symmetric empirical template](tucanae.md#bm-081--template-result) at `ff849d5` passed the synthetic phase checks, then failed on three of four development pairs. No held-out retest or production change. Preserve both ties and the earlier regression. Move to the complete comparison workflows.
+
+### BM-087 · registered reference limit
+
+Jobs 11963, 12169, 12194, 12199 and 12249. The [SWEEPS geometry](joint-sequences.md#bm-087--sweeps-decision) passed on all five rotated exposures with and without coordinates. All five pairs completed. The reference export exceeded the original absolute tolerance even at the nearest representable scaled float32 value. No matched SNR, width or aperture result on that field. BM-087 stays open. Do not retry on these samples or alter the limit.

@@ -1,0 +1,329 @@
+{
+  "lock": "52545d1a3d6deecc922360944766acd9c53760f57375496a34c5f4401044cd9f",
+  "originals": "67f8d098d6441ed991200ee0ce45e786cecbabcf80d926faf2406deb85ff3234",
+  "geometry": {
+    "geometry": true,
+    "corners": true,
+    "common_stars": true
+  },
+  "comparisons": [
+    {
+      "id": "id7n03qxq",
+      "stars": 2197,
+      "rms": [
+        5.897849,
+        5.905327,
+        0.079853
+      ],
+      "ci": [
+        0.070952,
+        0.0891
+      ],
+      "center": 568,
+      "corners": [
+        [
+          129,
+          -12.526118
+        ],
+        [
+          131,
+          -13.871476
+        ],
+        [
+          116,
+          -13.728946
+        ],
+        [
+          128,
+          -12.003904
+        ]
+      ]
+    },
+    {
+      "id": "id7n03qzq",
+      "stars": 2195,
+      "rms": [
+        5.873333,
+        5.883491,
+        0.073229
+      ],
+      "ci": [
+        0.069468,
+        0.07743
+      ],
+      "center": 559,
+      "corners": [
+        [
+          128,
+          -11.715713
+        ],
+        [
+          149,
+          -13.50458
+        ],
+        [
+          115,
+          -13.428814
+        ],
+        [
+          122,
+          -12.61234
+        ]
+      ]
+    },
+    {
+      "id": "id7n03r1q",
+      "stars": 2154,
+      "rms": [
+        5.856492,
+        5.856289,
+        0.075561
+      ],
+      "ci": [
+        0.070103,
+        0.082049
+      ],
+      "center": 587,
+      "corners": [
+        [
+          125,
+          -11.776845
+        ],
+        [
+          127,
+          -13.45306
+        ],
+        [
+          110,
+          -13.334275
+        ],
+        [
+          119,
+          -12.433622
+        ]
+      ]
+    },
+    {
+      "id": "id7n03r3q",
+      "stars": 2195,
+      "rms": [
+        6.027758,
+        6.030368,
+        0.074929
+      ],
+      "ci": [
+        0.068677,
+        0.082136
+      ],
+      "center": 557,
+      "corners": [
+        [
+          146,
+          -12.40301
+        ],
+        [
+          135,
+          -13.731954
+        ],
+        [
+          113,
+          -14.365648
+        ],
+        [
+          124,
+          -12.566817
+        ]
+      ]
+    },
+    {
+      "id": "id7n04rvq",
+      "stars": 2165,
+      "rms": [
+        5.799603,
+        5.793415,
+        0.083506
+      ],
+      "ci": [
+        0.07066,
+        0.098417
+      ],
+      "center": 595,
+      "corners": [
+        [
+          118,
+          -12.593129
+        ],
+        [
+          126,
+          -13.153357
+        ],
+        [
+          105,
+          -13.275731
+        ],
+        [
+          120,
+          -11.779908
+        ]
+      ]
+    }
+  ],
+  "reference": "0cacbe28496ce480e27578cc399089eb59eab2010e01275cc66e61e0e5fbf092",
+  "pixels": 1028196,
+  "threshold": 0.0001,
+  "nearest_p999": 0.00012120695784688558,
+  "nearest_maximum": 0.0019494295120239258,
+  "nearest_over": 1334,
+  "trials": [
+    {
+      "trial": 1,
+      "costs": {
+        "blood": {
+          "success": true,
+          "seconds": 0.37,
+          "bytes": 17072128,
+          "retained_bytes": 4118400,
+          "pixels": "b3b14d4323c27399606cb682648099cbae23e85efa83ef7a3b94f8b03040096e",
+          "low": -1847.627685546875,
+          "high": 44280.5,
+          "zeros": 20
+        },
+        "siril": {
+          "success": true,
+          "seconds": 0.91,
+          "bytes": 73646080,
+          "retained_bytes": 28831886,
+          "pixels": "822bcc32948f889a2e1fefe0e988862b1d547f2522de65fce8ae989e24cb31fa",
+          "low": 0.0,
+          "high": 0.6754150986671448,
+          "zeros": 322
+        }
+      },
+      "first_sha256": "a8e67a2bddaae9642a41f1305f23b6926d15fba6849e4e64ab426c725593626f",
+      "p999": 0.00012120695784688558,
+      "maximum": 0.001956760883331299,
+      "over": 1334,
+      "exactly_nearest": 1025328
+    },
+    {
+      "trial": 2,
+      "costs": {
+        "siril": {
+          "success": true,
+          "seconds": 0.92,
+          "bytes": 74153984,
+          "retained_bytes": 28831886,
+          "pixels": "822bcc32948f889a2e1fefe0e988862b1d547f2522de65fce8ae989e24cb31fa",
+          "low": 0.0,
+          "high": 0.6754150986671448,
+          "zeros": 322
+        },
+        "blood": {
+          "success": true,
+          "seconds": 0.37,
+          "bytes": 17072128,
+          "retained_bytes": 4118400,
+          "pixels": "b3b14d4323c27399606cb682648099cbae23e85efa83ef7a3b94f8b03040096e",
+          "low": -1847.627685546875,
+          "high": 44280.5,
+          "zeros": 20
+        }
+      },
+      "first_sha256": "768551805ad1520425742f92cfd37ecefd5a659583924bc64bb009c55e1b818e",
+      "p999": 0.00012120695784688558,
+      "maximum": 0.001956760883331299,
+      "over": 1334,
+      "exactly_nearest": 1025328
+    },
+    {
+      "trial": 3,
+      "costs": {
+        "blood": {
+          "success": true,
+          "seconds": 0.37,
+          "bytes": 17186816,
+          "retained_bytes": 4118400,
+          "pixels": "b3b14d4323c27399606cb682648099cbae23e85efa83ef7a3b94f8b03040096e",
+          "low": -1847.627685546875,
+          "high": 44280.5,
+          "zeros": 20
+        },
+        "siril": {
+          "success": true,
+          "seconds": 0.9,
+          "bytes": 74039296,
+          "retained_bytes": 28831886,
+          "pixels": "822bcc32948f889a2e1fefe0e988862b1d547f2522de65fce8ae989e24cb31fa",
+          "low": 0.0,
+          "high": 0.6754150986671448,
+          "zeros": 322
+        }
+      },
+      "first_sha256": "3c9197f7e79506e0de7b902b615608e31da1c71c5b39a14995f2bbed87af89bb",
+      "p999": 0.00012120695784688558,
+      "maximum": 0.001956760883331299,
+      "over": 1334,
+      "exactly_nearest": 1025328
+    },
+    {
+      "trial": 4,
+      "costs": {
+        "siril": {
+          "success": true,
+          "seconds": 0.9,
+          "bytes": 73924608,
+          "retained_bytes": 28831886,
+          "pixels": "822bcc32948f889a2e1fefe0e988862b1d547f2522de65fce8ae989e24cb31fa",
+          "low": 0.0,
+          "high": 0.6754150986671448,
+          "zeros": 322
+        },
+        "blood": {
+          "success": true,
+          "seconds": 0.37,
+          "bytes": 17104896,
+          "retained_bytes": 4118400,
+          "pixels": "b3b14d4323c27399606cb682648099cbae23e85efa83ef7a3b94f8b03040096e",
+          "low": -1847.627685546875,
+          "high": 44280.5,
+          "zeros": 20
+        }
+      },
+      "first_sha256": "d9ebb2ed2a15d5fc1161dba28bad670c090eef2e6ed3ebf935aa7f12f5a5bd13",
+      "p999": 0.00012120695784688558,
+      "maximum": 0.001956760883331299,
+      "over": 1334,
+      "exactly_nearest": 1025328
+    },
+    {
+      "trial": 5,
+      "costs": {
+        "blood": {
+          "success": true,
+          "seconds": 0.37,
+          "bytes": 17154048,
+          "retained_bytes": 4118400,
+          "pixels": "b3b14d4323c27399606cb682648099cbae23e85efa83ef7a3b94f8b03040096e",
+          "low": -1847.627685546875,
+          "high": 44280.5,
+          "zeros": 20
+        },
+        "siril": {
+          "success": true,
+          "seconds": 0.9,
+          "bytes": 73711616,
+          "retained_bytes": 28831886,
+          "pixels": "822bcc32948f889a2e1fefe0e988862b1d547f2522de65fce8ae989e24cb31fa",
+          "low": 0.0,
+          "high": 0.6754150986671448,
+          "zeros": 322
+        }
+      },
+      "first_sha256": "95f1aaeffbe01f233742d1e3fce537eeb213d1ec2cdebe2a1300e0db5ba4e502",
+      "p999": 0.00012120695784688558,
+      "maximum": 0.001956760883331299,
+      "over": 1334,
+      "exactly_nearest": 1025328
+    }
+  ]
+}
