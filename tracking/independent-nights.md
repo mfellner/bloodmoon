@@ -95,3 +95,28 @@ python3 tests/sutherland_ui.py "$cli" "$raw" "$out" "$mac" --split "$split" --we
 node tests/night_browser.cjs sutherland "$raw" "$cli" "$out/master.fit" chrome desktop off "$out/review.json"
 node tests/night_browser.cjs sutherland "$raw" "$cli" "$out/master.fit" webkit phone off "$out/review.json"
 ```
+
+## Sutherland reserved lights · 29 December 2026
+
+Frozen tests `8787d627`, engine `f1f362a`. After the development freeze the 23 additional originals matched every archive MD5 value. All 187 original entries were preserved. The final [SHA-256 inventory](sutherland.json) covers 210 files and 5,034,407,040 bytes, SHA-256 `0e0cae9a5f4636e5ea2e392d034b83f19af037f8aa1d1c2f1da1e818bade9080`.
+
+- Six independent lights before midnight and seventeen after, plus 49 common masters. The 72 selected inputs total 313,882,560 bytes. Every one of 414,720,000 detector integers agreed with Astropy. All 5,760,000 output samples equalled the independent reduction exactly, preserving 1,448 negatives. Peak 327,670 ADU, 158 saturated detector samples. No pixels were trimmed.
+- Single-run CLI 7.569 s and 32,374,784 peak bytes. Both interruptions, changed order, changed settings, equal-size input modification, damaged checkpoint, output collision and calibration refusals passed. Resume 7.577 s, full replay 0.366 s and 23,044,835 restart bytes. Uninterrupted, resumed and replayed FITS SHA-256 `26ed359be6d2df0f681d3e400f25e192374ca384af5c36f68574a61d06821b80`.
+- Mac headless host selected 72 of 187 exactly. Compact and default mean retries took 8.432 and 8.966 s. Noise weighted took 10.178 and 10.122 s. The largest phase p95 was 63.12 ms on the single add-files event. Worst cancellation 30.93 ms. The reopened mean agreed with the CLI and the pinned weighted result matched the independent native CLI run at `9c5cfdffbc712ec9f89cc2adade363a89426c841f60a21029e4fa25a473a2b56`. Weighted comparisons here check cross-host reproducibility. Only the arithmetic mean has the independent per-pixel reference.
+- Browser selected 72 of the 112 eligible windows. Chrome desktop arrow-key p95 5.90 ms. Worst cancellation 36.41 ms in Chrome and 37.75 ms in phone-sized WebKit. Retry 12.400 and 10.889 s. Both fresh downloads and reopened files matched the native mean.
+
+## Sutherland complete night · 29 December 2026
+
+After scoring the reserved lights, the same engine combined all 46 target exposures and 49 calibration files. The 210-file review accepted the 12 lights on 11 March, the 34 on 12 March, 34 biases, ten 300 s darks and five zs flats. It excluded all 115 controls. The 95 inputs occupied 430,960,320 bytes.
+
+| Check | First combined result |
+| --- | --- |
+| Independent decoder | Exact on all 547,200,000 selected samples |
+| Independent detector-space mean | Zero changed pixels among 5,760,000. Preserved 1,456 negatives. Peak 327,670 ADU, 321 saturated detector samples. |
+| CLI | 9.878 s, peak 32,899,072 bytes. Both interruptions, corruption, input and calibration refusals passed. Resume 10.250 s, complete replay 0.482 s and 23,046,347 restart bytes. |
+| Native host | Mean retry 10.706 s at 760 × 590 and 11.217 s at 1170 × 800. Pinned weighted 13.564 and 13.500 s. Highest phase p95 65.86 ms. Worst cancellation 29.82 ms. |
+| Chrome desktop and WebKit phone emulation | 95 of 135 admitted windows. Forty controls excluded. Chrome keys p95 6.03 ms. Worst cancellation 37.59 and 38.89 ms. Retry 15.413 and 13.375 s. |
+
+Uninterrupted, resumed, replayed and reopened native and browser means shared SHA-256 `884b1029dda12160856fb3c3b92ab7f3800877fb5894a49a9c273560fb7a3326`. The pinned weighted Mac and CLI result was `9ee91e16467b3788f6600c3ff7c129e8123678649a715f6c91cc6cee92dabf73`. Original digests were checked again at completion. Local runs used shared development hardware. Timing is descriptive and includes normal concurrent activity.
+
+The result establishes cross-midnight acquisition, grouping, rejection, numerical and recovery behavior on this camera. It is an unaligned detector mean, so field registration, photometry, motion and color must pass their own independent tests. Physical interaction, spoken accessibility, remote deployment and signed installation are also open. Next survey the unreserved M83 headers for grid and noon-boundary exclusions before downloading their pixels.

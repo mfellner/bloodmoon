@@ -408,3 +408,7 @@ Base `eebd31dd`. [Protocol, paired data and hashes](many-nights.md). Prior code 
 ## Sutherland development freeze · 29 December 2026
 
 [Complete controls and frozen code](independent-nights.md#development-freeze--29-december-2026). Local `f1f362a` reproduced the original and intermediate results before accessing any reserved light. Native 72 of 187, eligible browser 72 of 112. Zero selection errors, exact mean and recovery. Next retrieve the 23 held-out lights by frozen archive identifier. Preserve the first validation and combined results independently.
+
+## Sutherland validation and complete night · 29 December 2026
+
+[First validation and combined results](independent-nights.md#sutherland-reserved-lights--29-december-2026). Unchanged `f1f362a` engine with `8787d627` evaluation code. All 23 reserved lights passed separately, then all 46 lights together with 49 common calibration exposures. Exact independent mean at every pixel, no selection errors, exact recovered and reopened output. All 210 files checked before and after the full native run. Browser tested all 135 within its published limit. Maximum observed cancel 38.89 ms across the two runs and three editor configurations. Physical devices, accessibility and astronomical registration remain separate. Use the [one-Mac setup](../docs/stable-setup.md) for clean packaging.

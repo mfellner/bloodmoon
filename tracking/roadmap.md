@@ -72,13 +72,14 @@ The local integration candidate is v0.4.13, Mac build 59. [v0.4.11](https://gith
 - [x] [Real CCD calibration and header checks](feder.md), TRIMSEC, detector border diagnostics and 32-file checkpoint replay
 - [x] Opt-in noon UTC grouping for mixed dates spanning midnight with portable sessions and per-group master checks
 - [x] [Decode 32-bit Rice camera sums, use the actual read count for bias and recover a 72-file development run](independent-nights.md)
-- [ ] 0.4.2 · Verify a full cross-midnight acquisition with other camera-specific headers
+- [x] 0.4.2 · [Verify the complete cross-midnight Sutherland acquisition and camera-specific headers](independent-nights.md#sutherland-complete-night--29-december-2026)
+- [ ] Check the second [M83 acquisition](independent-nights.md) for multi-filter compatibility, controls after noon UTC and missing dark exposures
 - [x] Opt-in restartable unaligned and translation-aligned FITS reductions on Mac and CLI
 - [x] [Check the original bytes at restart and before publication](release-plan.md#content-checked-restart). Reject a same-size, same-time substitution and quarantine mixed tiles.
 - [x] Resume prealigned FITS calibration with role, estimator and date settings verified
 - [x] Resume simultaneous FITS calibration and alignment across all alignment modes
 - [x] 0.4.3 · Pause or cancel in-memory registration and [row-by-row integration](m13.md#interruptible-drizzle), including weighted, drizzle and filter composites
-- [ ] Bound latency within a single large calibration group and noise estimation pass
+- [x] [Bound latency for a large detector, deep calibration groups and sky estimation](large-calibration.md) and [repeat on the complete Sutherland night](independent-nights.md#sutherland-complete-night--29-december-2026)
 
 ## 0.5 · Registration and integration
 
