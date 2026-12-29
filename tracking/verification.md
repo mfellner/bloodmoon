@@ -642,3 +642,7 @@ The [shared output path](../src/sky_geometry.blood) now retains a unique valid r
 ## BM-037 · validation lock
 
 [Independent M31 protocol and script hashes](m31.md). Use application `26740c0` and `f4dc86bf` CLI. No reserved images opened at the lock. The 75 file identifiers are present in the two public lists. Existing ten biases are shared and must match the earlier manifest. The failure test refused all 75 missing originals. The independent flip, signed CFA apertures, both green sites, RGB order and FWHM control passed. Next retrieve the exact reserved data, run inventory and geometry, then matched end-to-end trials. Keep BM-128 to BM-131 open.
+
+## BM-062 · independent narrowband selection
+
+[NGC 896](ngc896.md) has two complete mono calibration sets, determined from 113 public headers before retrieval. Use OIII for development. Keep H-alpha lights and flats closed until the code is fixed. SII readout mismatch remains a rejection test. Check the separate large-frame browser limitation. This advances preparation for BM-128 through BM-130 while the independent M31 night downloads. No changes to the count.
