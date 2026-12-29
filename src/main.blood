@@ -65,7 +65,8 @@ Operations run left to right
   --profile=srgb|p3 (assign an ICC profile to RGB PNG, JPEG or TIFF)
   @recipe.txt  (one operation per line, # comments)
   @image.bmedits  (selected history revision on matching original pixels)
-Input    Selected Canon .cr2 and Bayer .dng files open as unscaled mosaics.
+Input    Selected Canon .cr2, Sony .arw and Bayer .dng files open as linear mosaics.
+         Sony requires uncompressed 14-bit ILCE data. Use trimsec for the default crop.
          SER frame indices start at zero. FITS retains Bayer sites and available frame UTC.
          .fits.fz reads single Rice images with one row per tile, including supported dithered floats.
          Sinistro central 2x2 readouts open in detector ADU. Use batch to prepare linear FITS for stacking.

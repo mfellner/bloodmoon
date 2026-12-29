@@ -12,7 +12,7 @@ priv fn Editor.lock(mut s: Editor, on: bool) {
     s.flag("main","inert",on)
 }
 
-// Probe a large FITS before allocating a packed input. Small compressed
+// Probe large FITS and ARW before allocating a packed input. Compressed
 // exposures can cross the pixel cap too. Retry in one direction only.
 pub struct DetectorRetry {
     file:File=File {}
@@ -30,7 +30,7 @@ priv fn Editor.detector_job(mut s:Editor,key:str,f:File,recipe:str,route:str) ->
     if key=="export" && f.overview { return 19 }
     if key=="preview" && f.overview { return 17 }
     if key!="read" && key!="review" && key!="validate" { return 0 }
-    if route=="packed" || !fits_name(f.name) { return 0 }
+    if route=="packed" || (!fits_name(f.name) && std.text.lower(std.path.extension(f.name) ?? "")!="arw") { return 0 }
     if route.is_empty() && !f.overview {
         let probe=f.size>16777216
         s.fallback=DetectorRetry {file:f.clone(),stretch:recipe.clone(),probe}
@@ -67,7 +67,7 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
     } else { files.len()>32 || size>160*1024*1024 }
     if files.is_empty() || invalid || recipe.len() > 32768 {
         s.cmd(["stop",""])
-        s.finish(key,if detector!=0 { "Use a FITS file up to 256 MiB or open it on Mac." } else if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
+        s.finish(key,if detector!=0 { "Use a file up to 256 MiB or open it on Mac." } else if recipe.len() > 32768 { "Recipe exceeds 32 KiB." } else { "Select up to 32 files totaling under 160 MiB." },"")
         return
     }
     let argument = "$options\n${recipe.trim()}"
@@ -75,7 +75,7 @@ pub fn Editor.job(mut s: Editor, key: str, message: str, move files: Vec<File>, 
     else if detector==18 { argument="source-key" }
     else if detector!=0 {
         let method=if s.fallback.probe { "probe" } else if detector==17 { "view" } else { "inspect" }
-        let stretch=if key=="read" && s.stretch { "auto" } else { recipe.trim() }
+        let stretch=if key=="read" && s.stretch && fits_name(files[0].name) { "auto" } else { recipe.trim() }
         argument="$method\n$stretch"
         if key=="preview" { argument.push("\n") }
     }
@@ -421,7 +421,9 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key == "read" {
         s.incoming = meta.clone()
         s.screen = s.stretch && fits_name(s.opening.name)
-        if field(fields,4)=="mono" && field(fields,3).len()==64 {
+        let mosaic=field(fields,4)=="overview-bayer"
+        if (field(fields,4)=="mono" || mosaic) && field(fields,3).len()==64 {
+            s.opening.bayer=mosaic
             s.opening.overview=true
             s.opening.digest=field(fields,3)
             s.task="open"
@@ -502,7 +504,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         s.cmd(["html","hist",histogram(field(fields,1))])
         if !before { s.cmd(["html","stats",table(["Mean","Std. deviation"],meta.slice(3,5))]) }
         let planes = if meta[2] == 3.0 { "RGB" } else { "Mono" }
-        s.text("dimensions",if s.current.overview { "$w × $h · Overview" } else { "$w × $h  ·  $planes" })
+        s.text("dimensions",if s.current.overview && s.current.bayer { "$w × $h · Bayer overview" } else if s.current.overview { "$w × $h · Overview" } else { "$w × $h  ·  $planes" })
         s.flag("export","disabled",false)
         s.layout()
         if s.history.view == "original" { s.status("Original image") }

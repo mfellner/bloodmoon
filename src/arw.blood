@@ -1,0 +1,268 @@
+namespace bloodmoon
+
+// Uncompressed Sony ILCE ARW. The JPEG in the first directory is a
+// preview. The sensor is a 14-bit CFA stored in little-endian 16-bit words.
+priv fn arw_value(b:[u8],dir:u64,key:u64,kind:u64,n:u64=1) -> u64 fails {Problem} {
+    let (t,count,value)=camera_field(b,dir,key,8)?
+    if t!=kind || count!=n { fail .Format }
+    value
+}
+
+priv fn arw_next(b:[u8],dir:u64) -> u64 fails {Problem} {
+    let n=tiff_number(b,dir,true,true)?
+    if dir<8 || n==0 || n>4096 { fail .Format }
+    tiff_number(b,dir+2+12*n,false,true)?
+}
+
+priv fn arw_pair(b:[u8],p:u64) -> (u64,u64) fails {Problem} {
+    (tiff_number(b,p,false,true)?,tiff_number(b,p+4,false,true)?)
+}
+
+priv fn arw_absent(b:[u8],dir:u64,key:u64) fails {Problem} {
+    let (kind,_,_)=camera_field(b,dir,key,8)?
+    if kind!=0 { fail .Format }
+}
+
+priv fn arw_unsigned(b:[u8],dir:u64) fails {Problem} {
+    // Default fill order, no predictor, unsigned integer.
+    for key in [266u64,317,339] {
+        let (kind,n,v)=camera_field(b,dir,key,8)?
+        if kind!=0 && (kind!=3 || n!=1 || v!=1) { fail .Format }
+    }
+    // A second layout, SubIFD or transfer table could change the samples.
+    for key in [322u64,323,324,325,330,338,513,514,50712] {
+        arw_absent(b,dir,key)?
+    }
+}
+
+priv fn arw_preview(b:[u8],dir:u64) -> (u64,u64) fails {Problem} {
+    if arw_value(b,dir,254,4)?!=1 || arw_value(b,dir,259,3)?!=6 { fail .Format }
+    let start=arw_value(b,dir,513,4)?
+    let length=arw_value(b,dir,514,4)?
+    let end=start+length
+    if start<dir+6+12*tiff_number(b,dir,true,true)? || length<4 || end>b.len() { fail .Format }
+    if b[start]!=255 || b[start+1]!=216 || b[end-2]!=255 || b[end-1]!=217 { fail .Format }
+    (start,end)
+}
+
+// The capture fields precede the thumbnail directory and the two
+// image payloads. Validate this boundary before reading EXIF offsets.
+// Never interpret eight arbitrary JPEG bytes as an exposure duration.
+priv fn arw_metadata(b:[u8],primary:u64) -> (str,u64) fails {Problem} {
+    let end=primary+6+12*tiff_number(b,primary,true,true)?
+    let (kind,n,exif)=camera_field(b,primary,34665,8)?
+    let past=if kind==0 { b.len() } else { exif }
+    if past<end || past>b.len() { fail .Format }
+    let identity=b[0..past]
+    let (_,make_len,make_at)=camera_field(identity,primary,271,8)?
+    let (_,_,model_at)=camera_field(identity,primary,272,8)?
+    if make_at<end || make_at+make_len>model_at { fail .Format }
+    let model=camera_string(identity,primary,272,8)?
+    if camera_string(identity,primary,271,8)?!="SONY" || !model.starts_with("ILCE-") || model.len()<6 { fail .Format }
+    if kind==0 { return (model,0) }
+    if kind!=4 || n!=1 { fail .Format }
+    let data=exif+6+12*tiff_number(b,exif,true,true)?
+    let (r,_,duration)=camera_field(b,exif,33434)?
+    let (k,length,clock)=camera_field(b,exif,36867)?
+    if r!=0 && (duration<data || duration+8>b.len()) { fail .Format }
+    if k!=0 {
+        if clock<data || length!=20 || clock+length>b.len() { fail .Format }
+        if r!=0 && duration<clock+length && clock<duration+8 { fail .Format }
+        if b[clock+19]!=0 || camera_string(b,exif,36867)?.len()!=19 { fail .Format }
+    }
+    (move model,exif)
+}
+
+// Read only directories and metadata before allocating detector samples.
+// The caller may supply a prefix covering the directories for a range read.
+priv fn arw_layout(b:[u8],size:u64,limit:u64) -> (Frame,u64) fails {Problem} {
+    if b.len()<8 || b[0]!=73 || b[1]!=73 || tiff_number(b,2,true,true)?!=42 { fail .Format }
+    let primary=tiff_number(b,4,false,true)?
+    arw_absent(b,primary,50706)?
+    let raw=arw_value(b,primary,330,4)?
+    if raw<primary+6+12*tiff_number(b,primary,true,true)? { fail .Format }
+    let offset=arw_value(b,raw,273,4)?
+    if offset%2!=0 || offset<raw+6+12*tiff_number(b,raw,true,true)? { fail .Format }
+    if offset>b.len() || b.len()>size { fail .Format }
+    let head=b[0..offset]
+    let (begin,_)=arw_preview(head,primary)?
+    let raw_end=raw+6+12*tiff_number(head,raw,true,true)?
+    if raw_end>begin { fail .Format }
+    let thumb=arw_next(head,primary)?
+    if thumb!=0 {
+        if thumb<primary+6+12*tiff_number(head,primary,true,true)? { fail .Format }
+        let (_,hi)=arw_preview(head,thumb)?
+        if hi>raw { fail .Format }
+        arw_absent(head,thumb,330)?
+        if arw_next(head,thumb)?!=0 { fail .Format }
+    }
+    if arw_next(head,raw)?!=0 { fail .Format }
+    arw_unsigned(head,raw)?
+    let w=arw_value(head,raw,256,3)?
+    let h=arw_value(head,raw,257,3)?
+    if w<2 || h<2 || w>32768 || h>32768 || w*h>limit { fail .Size }
+    if arw_value(head,raw,254,4)?!=0 || arw_value(head,raw,258,3)?!=14 ||
+        arw_value(head,raw,259,3)?!=1 || arw_value(head,raw,262,3)?!=32803 ||
+        arw_value(head,raw,277,3)?!=1 || arw_value(head,raw,284,3)?!=1 ||
+        arw_value(head,raw,278,3)?!=h || arw_value(head,raw,279,4)?!=2*w*h ||
+        arw_value(head,raw,0x7000,3)?!=0 || offset+2*w*h!=size { fail .Format }
+    if arw_value(head,raw,0x828d,3,2)?!=0x00020002 || arw_value(head,raw,0x828e,1,4)?!=0x02010100 { fail .Format }
+    let white=arw_value(head,raw,0xc61d,3)?
+    let levels=arw_value(head,raw,0x7310,3,4)?
+    // In this layout all three eight-byte tables follow the sensor
+    // directory in order and end before the main preview. A JPEG payload
+    // may contain valid-looking levels and even in-bounds crop coordinates.
+    let origin=arw_value(head,raw,0xc61f,4,2)?
+    let extent=arw_value(head,raw,0xc620,4,2)?
+    if levels<raw_end || levels+8>origin || origin+8>extent || extent+8>begin { fail .Format }
+    let black=tiff_number(head,levels,true,true)?
+    if white!=16383 || black>=white { fail .Format }
+    for k in 1..4 { if tiff_number(head,levels+2*k,true,true)?!=black { fail .Format } }
+    let (x,y)=arw_pair(head,origin)?
+    let (cw,ch)=arw_pair(head,extent)?
+    if cw<2 || ch<2 || x+cw>w || y+ch>h { fail .Format }
+    let f=Frame {w,h,data:[],mosaic:true}
+    let meta_end=if thumb==0 { raw } else { thumb }
+    let (model,exif)=arw_metadata(head[0..meta_end],primary)?
+    f.cards=[sky_card("INSTRUME","'$model'"),sky_card("BAYERPAT","'RGGB'"),
+        sky_card("TRIMSEC","'[${x+1}:${x+cw},${y+1}:${y+ch}]'"),
+        sky_card("BLACKLEV","$black"),sky_card("WHITELEV","$white")]
+    let (kind,count,orientation)=camera_field(head,primary,274,8)?
+    if kind!=0 {
+        if kind!=3 || count!=1 || orientation==0 || orientation>8 { fail .Format }
+        f.cards.push(sky_card("BMORIENT","$orientation"))
+    }
+    if exif>0 { camera_exif(head[0..meta_end],exif,mut f)? }
+    (move f,offset)
+}
+
+priv fn arw_words(b:[u8]) -> Vec<f32> fails {Problem} {
+    if b.len()%2!=0 { fail .Format }
+    let pixels=Vec.with_capacity<f32>(b.len()/2)
+    for i in 0..b.len()/2 {
+        let v=std.bytes.load_u16_le(b,2*i)
+        if v>16383 { fail .Format }
+        pixels.push(v.to_f32())
+    }
+    move pixels
+}
+
+priv fn arw(b:[u8],limit:u64) -> Frame fails {Problem} {
+    let (f,offset)=arw_layout(b,b.len(),limit)?
+    f.data=arw_words(b[offset..b.len()])?
+    f
+}
+
+test "ARW restores the full signed processing grid from 14-bit words and rejects ambiguous packing" {
+    let b=std.bytes.Bytes.new()
+    b.push_str("II")
+    b.push_u16_le(42)
+    b.push_u32_le(8)
+    b.push_u16_le(8)
+    tag(mut b,254,4,1,1)
+    tag(mut b,259,3,1,6)
+    tag(mut b,271,2,5,112)
+    tag(mut b,272,2,9,118)
+    tag(mut b,330,4,1,198)
+    tag(mut b,513,4,1,444)
+    tag(mut b,514,4,1,8)
+    tag(mut b,34665,4,1,128)
+    b.push_u32_le(0)
+    b.push_u16_le(0)
+    b.push_str("SONY")
+    b.push_u16_le(0)
+    b.push_str("ILCE-7M3")
+    b.push_u16_le(0)
+    b.push_u16_le(3)
+    tag(mut b,33434,5,1,170)
+    tag(mut b,34855,3,1,400)
+    tag(mut b,36867,2,20,178)
+    b.push_u32_le(0)
+    b.push_u32_le(1)
+    b.push_u32_le(2)
+    b.push_str("2026:03:04 23:59:58")
+    b.push_bytes([0])
+    b.push_u16_le(18)
+    tag(mut b,254,4,1,0)
+    tag(mut b,256,3,1,6)
+    tag(mut b,257,3,1,4)
+    tag(mut b,258,3,1,14)
+    tag(mut b,259,3,1,1)
+    tag(mut b,262,3,1,32803)
+    tag(mut b,273,4,1,452)
+    tag(mut b,277,3,1,1)
+    tag(mut b,278,3,1,4)
+    tag(mut b,279,4,1,48)
+    tag(mut b,284,3,1,1)
+    tag(mut b,0x828d,3,2,0x00020002)
+    tag(mut b,0x828e,1,4,0x02010100)
+    tag(mut b,0x7000,3,1,0)
+    tag(mut b,0x7310,3,4,420)
+    tag(mut b,0xc61d,3,1,16383)
+    tag(mut b,0xc61f,4,2,428)
+    tag(mut b,0xc620,4,2,436)
+    b.push_u32_le(0)
+    for _ in 0..4 { b.push_u16_le(512) }
+    for x in [1u64,1,4,2] { b.push_u32_le(x.to_u32()) }
+    b.push_bytes([255,216,255,255,255,255,255,217])
+    for i in 0..24 { b.push_u16_le((i*712).to_u16()) }
+    let bytes=std.bytes.Bytes.into_vec(move b)
+    assert bytes.len()==500
+    let f=decode_frame(bytes,24)?
+    assert f.w==6 && f.h==4 && f.planes==1 && f.mosaic
+    for i in 0..24 { assert f.data[i]==(i*712).to_f32() }
+    assert wcs_ctype(f,"BAYERPAT")?=="RGGB"
+    assert wcs_ctype(f,"TRIMSEC")?=="[2:5,2:3]"
+    assert wcs_ctype(f,"INSTRUME")?=="ILCE-7M3"
+    assert wcs_num(f,"EXPTIME")?==0.5 && wcs_num(f,"ISOSPEED")?==400.0
+    assert wcs_ctype(f,"DATE-LOC")?=="2026:03:04 23:59:58"
+    assert wcs_card(f,"DATE-OBS").is_none()
+    assert importable("original.ArW")
+    assert (try decode_frame(bytes,23)) is .Err(.Size)
+    assert (try decode_frame(bytes[0..499],24)) is .Err(.Format)
+    // Ambiguous SubIFD, wrong model, zero denominator, non-raw directory,
+    // packed or multiple samples, preview offset, wrong Bayer phase, invalid
+    // levels, crop outside detector, declared last strip and high bits.
+    for i in [62u64,66,112,118,208,244,256,268,280,292,304,316,328,340,352,364,376,389,400,412,416,420,428,436,445,451,499] {
+        let altered=bytes.clone()
+        assert altered[i]!=255
+        altered[i]=255
+        assert (try decode_frame(altered,24)).is_err()
+    }
+    // A plausible crop must not be read from a JPEG payload. The same
+    // file cannot identify as DNG and as an uncompressed Sony strip.
+    let overlap=bytes.clone()
+    overlap[78]=180
+    overlap[90]=16
+    overlap[412]=182
+    overlap[436]=255
+    overlap[437]=216
+    for i in 0..8 { overlap[438+i]=bytes[436+i] }
+    assert (try decode_frame(overlap,24)) is .Err(.Format)
+    let mixed=bytes.clone()
+    mixed[94]=18
+    mixed[95]=198
+    mixed[96]=1
+    mixed[98]=4
+    mixed[102]=1
+    assert (try arw_layout(mixed,500,24)) is .Err(.Format)
+    let disguised=bytes.clone()
+    // Replacing the next-IFD pointer by a raw directory is ambiguous.
+    disguised[106]=198
+    assert (try decode_frame(disguised,24)) is .Err(.Format)
+    // An EXIF rational cannot be assembled from JPEG marker bytes.
+    let clock_alias=bytes.clone()
+    clock_alias[138]=188
+    clock_alias[139]=1
+    assert (try decode_frame(clock_alias,24)) is .Err(.Format)
+    let duration_alias=bytes.clone()
+    duration_alias[138]=178
+    assert (try decode_frame(duration_alias,24)) is .Err(.Format)
+    let copy=bytes.clone()
+    copy[174]=0
+    assert (try decode_frame(copy,24)) is .Err(.Format)
+    let dup=bytes.clone()
+    dup[200]=0
+    dup[201]=1
+    assert (try decode_frame(dup,24)) is .Err(.Format)
+}

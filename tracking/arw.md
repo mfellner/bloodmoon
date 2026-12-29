@@ -13,3 +13,37 @@ The following [selection](arw-inputs.json) records the source URLs and digests b
 ## Supplemental Sony sample access
 
 Jobs 10647, 10657, 10669, 10685 and 10793. The selected RAW PIXLS server timed out over HTTPS from this Mac. The public mirror refused a directory request. Retain all original selections unverified. For independent implementation work, use the photographer's [Mirrorless Comparison Sony A7 III gallery](https://mirrorlesscomparison.com/galleries/sony-a7iii-sample-shots/) which offers original files for download and testing. Do not redistribute these images or publish personal metadata. Jobs 10851 and 10854 inspected the public listing anonymously. There are ten 47 MB ARWs. Before any image download, select first filename `DSC02928.ARW` for development and last `DSC03041.ARW` for a separate detector read after code and comparison freeze. SHA-256 of their public listing identifiers, in that order, is `b2e9ed94ec35f90d49ee70693581b2a36c0ad034f007e373fc425d78e0787ba7` and `7852a1db0b02cd6099bd1cf3271fc3aa26f8d3c6bb0e7c0e4e9b15cf742dafec`. Those are identity checks only. Record file digests separately and repeat downloads for source consistency. Apply the same detector, clock, metadata, refusal and reopen tests. This pair does not establish support for other cameras.
+
+## Development evidence and refusal controls
+
+Jobs 10856 and 10862. Two independent 49,174,016-byte transfers of the locked development file agreed on SHA-256 `7c77645edf9fea1b84d803fbd428c02aaecfd55254a5be3fdf66d3088d77b1d3`. Job 10864. The previous client rejected conversion with no output. Job 10875 reproduced the refusal on a planted 6 × 4 mosaic. The first white-level corruption changed a byte that was already 255. Changing its high byte exercised the intended failure (10885, 10890).
+
+The first successful reader in job 10966 restored every word. Job 11060 still admitted a damaged preview marker. After validating both preview boundaries, job 11089 checked the native development binary `036324cbbb2f1abcb57ac926263b06dd763f5b4def4a30d749af1a198e2a3c52`. All 24,337,152 stored RGGB samples matched little-endian extraction and LibRaw 0.22.2 using rawpy 0.28.0. ExifTool 13.55 agreed on camera, local clock, exposure, orientation and ISO. Full 6048 × 4024, LibRaw visible 6024 × 4024 at 0,0, camera default crop 6000 × 4000 at 12,12. The reader keeps the full sensor and uses the camera crop for `TRIMSEC`. Black 512, white 16,383. Output SHA-256 `2d20222c78887fdeeca5e29eded9fd7803912677c9ae43d0be3cfc4797259cd1`. Fourteen invalid inputs failed. Collision, crop and reopen succeeded.
+
+Job 11081. The browser streamed the same detector, previewed at 2016 × 1342 and returned the same linear FITS even after reopen. Job 11107 failed when the FITS preview preference affected an ARW file. Job 11111 passed desktop Chromium and phone WebKit after restricting that preference to FITS. These are development results. No physical phone claim.
+
+**BM-126 crop correctness failure.** Job 11210 accepted in-bounds dimensions pointed into a JPEG payload. It could silently crop a different detector area. Job 11213 passed after requiring all three eight-byte tables in order between the sensor directory and the preview. Require the thumbnail before the sensor directory. Refuse an ambiguous DNG version tag in the ranged ARW path. The file test also substitutes plausible crop coordinates inside a preview and overlaps both crop tables. Repeat CLI, Mac and web tests against the corrected implementation before opening the reserved exposure.
+
+## Detector and host checks fixed before the second image
+
+Jobs 11346, 11349 and 11353–11386. The 16 invalid file cases passed after the crop fix. The first changed-strip check returned a plain object to a Blob constructor. Returning an actual Blob reached the last strip and detected the change. The Mac test originally assumed successive trim tools were additive, that a reopened FITS retained the internal RAW flag, and that saving did not add history. Correct checks use a full-width invalid margin, verify RGGB from BAYERPAT and compare all float bits and cards apart from the one mandatory source history entry. Verify both history entries and every edited sample separately. The compact and default saves then passed.
+
+**BM-126 exposure duration failure.** Job 11397. The EXIF rational could point inside the main preview and be interpreted as a plausible exposure. The corrected decoder requires the identity strings and EXIF values before the thumbnail or raw directory, outside the directory tables. The rational and local timestamp cannot overlap. Jobs 11401 and 11404 passed the planted case and 19 refusal cases, including pointers into the preview and overlap of two capture fields. Exact same output on the original. This is a layout check. There is no embedded signature authenticating the metadata.
+
+Jobs 11404, 11407 and 11408 fixed the following local binaries for both [detector](../tests/sony_detector.py) and host checks. Use this commit's comparison code without further adjustment before recording the second result.
+
+| Program | SHA-256 |
+| --- | --- |
+| Native CLI and Develop | `1538e5d9d111ecc8af9bf587e9f228b11295e5078cc7c83578dad7445a1904e4` |
+| [Mac host with scripted save replies](../tests/sony_ui.blood.in) | `8fe759fb2a16b18fe0197ed4ca69e8b5499f9305f12addcb09164eedbdd03c62` |
+| Blood Wasm | `437b718af312c7f41a72c304ea6df8c526452e3fcb10fc544323b70891e19564` |
+
+The [Mac check](../tests/sony_ui.py) matched 254,400 central preview pixels between original and reopened linear FITS. At 760 × 590 and 1170 × 800 it also checked trim, bad edit and open, undo, redo, canceled save, original and edited FITS, recovery and reopen. Offscreen with simulated panel replies. [Wasm](../tests/sony.mjs) matched native output through signed re-export and refused a changed final strip. Maximum observed Wasm memory after each call 82,509,824 bytes. [Editor](../tests/sony_editor.cjs) on Chrome 158.0.8127.108 desktop and WebKit 27.2 phone emulation matched the CLI. All tests read original files without changing them.
+
+```sh
+python3 -B tests/sony_detector.py "$cli" "$first" "$repeat" "$work" "$digest"
+python3 -B tests/sony_ui.py "$cli" "$first" "$work"
+node tests/sony.mjs "$first" "$digest" "$work/detector.fit" build/site/engine.wasm
+node tests/sony_editor.cjs "$first" "$work" chrome
+node tests/sony_editor.cjs "$first" "$work" webkit
+```

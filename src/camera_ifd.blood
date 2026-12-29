@@ -1,0 +1,54 @@
+namespace bloodmoon
+
+// Little-endian camera TIFF directories. Canon CR2 has an extended
+// 16-byte header. Sony's primary directory follows the eight-byte TIFF header.
+priv fn camera_field(b: [u8], dir: u64, key: u64, header: u64=16) -> (u64,u64,u64) fails { Problem } {
+    let count = tiff_number(b,dir,true,true)?
+    if dir < header || count > 4096 || dir+6+count*12 > b.len() { fail .Format }
+    let kind: u64 = 0
+    let n: u64 = 0
+    let value: u64 = 0
+    for i in 0..count {
+        let p = dir+2+12*i
+        if tiff_number(b,p,true,true)? != key { continue }
+        if kind != 0 { fail .Format }
+        kind = tiff_number(b,p+2,true,true)?
+        n = tiff_number(b,p+4,false,true)?
+        if kind == 0 || n == 0 { fail .Format }
+        value = tiff_number(b,p+8,kind==3 && n==1,true)?
+    }
+    (kind,n,value)
+}
+
+priv fn camera_scalar(b: [u8], dir: u64, key: u64, kind: u64, header: u64=16) -> u64 fails { Problem } {
+    let (t,n,value) = camera_field(b,dir,key,header)?
+    if t == 0 { return 0 }
+    if t != kind || n != 1 { fail .Format }
+    value
+}
+
+priv fn camera_string(b: [u8], dir: u64, key: u64, header: u64=16) -> str fails { Problem } {
+    let (t,n,start) = camera_field(b,dir,key,header)?
+    if t != 2 || n < 5 || n > 65 || start+n > b.len() { return "" }
+    let end = start
+    while end < start+n && b[end] != 0 {
+        if b[end] < 32 || b[end] > 126 || b[end] == 39 { return "" }
+        end+=1
+    }
+    (std.text.from_utf8_slice(b[start..end]) ?? "").trim().clone()
+}
+
+priv fn camera_exif(b: [u8], exif: u64, mut f: Frame) fails { Problem } {
+    let iso = camera_scalar(b,exif,34855,3)?
+    if iso > 0 { f.cards.push(sky_card("ISOSPEED","$iso")) }
+    let exposure = camera_scalar(b,exif,33434,5)?
+    if exposure > 0 {
+        let a = tiff_number(b,exposure,false,true)?
+        let d = tiff_number(b,exposure+4,false,true)?
+        if a == 0 || d == 0 { fail .Format }
+        f.cards.push(sky_card("EXPTIME","${a.to_f64()/d.to_f64()}"))
+    }
+    // A camera wall clock does not establish a UTC observing date.
+    let local = camera_string(b,exif,36867)?
+    if !local.is_empty() { f.cards.push(sky_card("DATE-LOC","'$local'")) }
+}

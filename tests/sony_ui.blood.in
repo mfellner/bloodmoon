@@ -1,0 +1,66 @@
+namespace bloodmoon
+
+// Production file IO and headless Mac drawing. Script only the save panel
+// replies. Never present an original as an output destination.
+priv fn sony_trial(path:str,compact:bool) needs {FilePublication,std.sys.Fs,ui.WindowHost,ui.desktop.Host,ui.desktop.MemoryDesktopCtrl} fails {Problem} {
+    let w=if compact {760.0f32} else {1170.0f32}
+    let h=if compact {590.0f32} else {800.0f32}
+    let sh=ui.Window.open(w,h,"Blood Moon",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    if !sh.is_open() { fail .Write }
+    let scene=ui.Scene.open<Msg>(1536,w,h)
+    let f=blank(3,2,1)
+    let m=stats(f.data)
+    let s=Studio {page:2,frame:move f,name:"test",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+    s.logo=upload_logo(mut sh)
+    s.prefs.stretch=true
+    open_path(mut s,path,false)?
+    if s.screen || s.frame.w!=6048 || s.frame.h!=4024 || !s.frame.mosaic || !source_path(s,path) { fail .Mismatch }
+    refresh(mut s,mut sh)
+    if s.tex.is_none() { fail .Mismatch }
+    let first=scene.step_host_with(s,mut sh,draw)
+    let _=sh.present(mut scene,first,scene.wants_frame())
+    set_tool(mut s,"trimsec",false)?
+    if s.at!=1 || s.frame.w!=6000 || s.frame.h!=4000 || !s.frame.mosaic { fail .Mismatch }
+    if !((try set_tool(mut s,"trimsec=6048,0,0,0",false)) is .Err(.Size)) { fail .Mismatch }
+    if (try open_path(mut s,"broken.arw",false)).is_ok() { fail .Mismatch }
+    if s.path!=path || s.at!=1 || s.steps!=["trimsec"] || s.frame.w!=6000 { fail .Mismatch }
+    action(mut s,.Undo)?
+    if s.at!=0 || s.frame.w!=6048 || s.frame.data!=s.original[0].data { fail .Mismatch }
+    action(mut s,.Redo)?
+    if s.at!=1 || s.frame.w!=6000 || s.frame.h!=4000 { fail .Mismatch }
+    s.output=Output {format:4,source:1,directory:"."}
+    ui.desktop.MemoryDesktopCtrl.push_save_reply(.None)
+    let before=s.status.clone()
+    action(mut s,.Save)?
+    if s.status!=before || s.at!=1 { fail .Mismatch }
+    ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("original.fits"))
+    action(mut s,.Save)?
+    s.output.source=2
+    ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("processed.fits"))
+    action(mut s,.Save)?
+    if s.frame.data!=load("processed.fits")?.data || s.original[0].data!=load("original.fits")?.data { fail .Mismatch }
+    open_path(mut s,"processed.fits",false)?
+    // Reopened FITS keeps CFA phase in BAYERPAT. The automatic camera
+    // demosaic flag is specific to unconverted RAW files.
+    if !s.screen || s.frame.w!=6000 || s.frame.h!=4000 || sensor_pattern(s.frame)?!="RGGB" { fail .Mismatch }
+    open_path(mut s,path,false)?
+    if s.at!=1 || s.steps!=["trimsec"] || s.frame.data!=load("processed.fits")?.data { fail .Mismatch }
+    refresh(mut s,mut sh)
+    if s.tex.is_none() { fail .Mismatch }
+    scene.invalidate()
+    let last=scene.step_host_with(s,mut sh,draw)
+    let _=sh.present(mut scene,last,scene.wants_frame())
+    sh.close()
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,ui.WindowHost,ui.desktop.Host.Memory} {
+        let a=std.os.args()
+        if !a.contains("--headless-render") { return 2 }
+        if (try sony_trial(a[0],a.contains("--compact"))) is .Err(e) {
+            std.sys.Stdio.eprintln(explain(e))
+            return 1
+        }
+        0
+    }
+}

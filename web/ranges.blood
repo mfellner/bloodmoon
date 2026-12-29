@@ -29,6 +29,8 @@ priv struct RangeStack {
     wanted:str=""
     streamed:bool=false
     single:u32=0
+    arw:bool=false
+    mosaic:bool=false
     probe:bool=false
     auto:bool=false
     tone:Option<Tune>=.None
@@ -118,7 +120,7 @@ priv fn range_begin(mut s:RangeStack,sizes:[u8],recipe:[u8],mode:u32) fails {Pro
     }
 }
 
-// Single-source work for large mono FITS. Preserve the content digest
+// Single-source review for large FITS and ARW. Preserve the content digest
 // and validate every block again as the detector strips are consumed.
 priv fn start_review(mut s:RangeStack,lines:Vec<str>) fails {Problem} {
     if lines.is_empty() || lines.len()>3 { fail .Arguments }
@@ -151,6 +153,7 @@ priv fn scan_rows(w:u64) -> u64 { std.num.max(1,1048576/w) }
 
 priv fn review_finish(mut s:RangeStack,mut out:[u8]) -> u32 fails {Problem} {
     let a=s.layouts[0]
+    let kind=if s.mosaic { "overview-bayer" } else { "mono" }
     let m=stats_result(s.scan.stats)
     let base=linear_tone(m)
     let auto=automatic(m)
@@ -160,7 +163,7 @@ priv fn review_finish(mut s:RangeStack,mut out:[u8]) -> u32 fails {Problem} {
         let obs=std.json.encode(review_observation(frame))
         let q=strip_quality(s.scan)
         let flat=strip_flat(mut s.scan)?
-        info.push(",${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(frame)}\n${s.digest}\nmono")
+        info.push(",${q[0]},${q[1]},${q[2]},${q[3]},${flat[0]},${flat[1]},${flat[2]}]\n$obs\n${acquisition_role(frame)}\n${s.digest}\n$kind")
     }
     let count=1u32
     if s.single!=15 {
@@ -168,7 +171,7 @@ priv fn review_finish(mut s:RangeStack,mut out:[u8]) -> u32 fails {Problem} {
         let small=review_overview(mut s.scan)?
         let image=raster(develop(small,mode))
         if s.single==17 {
-            info.push("]\n${distribution(image.pixels)}\n[]\n${s.digest}\nmono")
+            info.push("]\n${distribution(image.pixels)}\n[]\n${s.digest}\n$kind")
         }
         info.push("\n[${small.w},${small.h}]")
         count=put(image.pixels,mut out,HEADER)?
@@ -187,6 +190,14 @@ priv fn review_finish(mut s:RangeStack,mut out:[u8]) -> u32 fails {Problem} {
 
 priv fn table_indices(a:FitsLayout,start:u64,n:u64) -> (u64,u64) {
     (start/a.w,(start+n+a.w-1)/a.w)
+}
+
+// A single ARW strip uses the same byte-range scheduling as a plain
+// detector plane. Only the camera reader interprets its header and words.
+priv fn range_layout(data:[u8],size:u64,limit:u64,sony:bool) -> FitsLayout fails {Problem} {
+    if !sony { return fits_layout(data,limit)? }
+    let (f,at)=arw_layout(data,size,limit)?
+    FitsLayout {w:f.w,h:f.h,planes:1,at,bits:16,stride:2,scale:1.0,zero:0.0,cards:move f.cards}
 }
 
 // Keep the entire row directory only for compressed inputs. Validate
@@ -217,7 +228,13 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
             .Verify=>{ fail .Arguments }
             .Headers=>{
                 let limit=if s.streamed || s.single!=0 { 64000000u64 } else { 12000000u64 }
-                let a=fits_layout(data,limit) catch {
+                s.arw=s.single!=0 && data.len()>=2 && data[0]==73 && data[1]==73
+                if s.arw && data.len()<std.num.min(1048576,s.sizes[i]) {
+                    s.prefix=1048576
+                    s.next=i
+                    return
+                }
+                let a=range_layout(data,s.sizes[i],limit,s.arw) catch {
                     e=>{
                         if e==.Header && data.len()<s.sizes[i] && data.len()<8003520 {
                             // A long header may need another block. Reissue
@@ -230,7 +247,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
                     }
                 }
                 if a.w>32768 || a.h>32768 || (s.streamed && a.planes!=1) { fail .Size }
-                fits_extent(a,s.sizes[i])?
+                if !s.arw { fits_extent(a,s.sizes[i])? }
                 if s.single==0 {
                     detector_layout(mut s.trim,mut a,i,s.plan,s.align,s.mode,mut s.obs,mut s.sky,s.streamed)?
                 }
@@ -249,7 +266,7 @@ priv fn range_receive(mut s:RangeStack,bytes:[u8]) fails {Problem} {
             .Register | .Pixels=>{
                 let a=s.layouts[i]
                 let (sample,n)=stored_interval(s.trim.box,a.w,request.sample,request.amount)
-                let stored=if a.rice==0 {
+                let stored=if s.arw { arw_words(data)? } else if a.rice==0 {
                     fits_samples(data,0,a,n)?
                 } else {
                     let (first,past)=table_indices(a,sample,n)
@@ -640,7 +657,7 @@ priv fn range_step(mut s:RangeStack,data:[u8],recipe:[u8],mode:u32,quality:u32,m
                     }
                     if a.planes!=1 { fail .Size }
                     let f=Frame {w:a.w,h:a.h,data:[],cards:a.cards.clone()}
-                    if !sensor_pattern(f)?.is_empty() { fail .Bayer }
+                    s.mosaic=!sensor_pattern(f)?.is_empty()
                     if s.streamed { s.output=Frame {w:a.w,h:a.h,planes:1,data:[],cards:a.cards.clone()} }
                     else { s.scan=new_review_scan(a.w,a.h,2048,s.single!=15,s.single!=17)? }
                     s.phase=.Tables
@@ -730,6 +747,10 @@ fn bm_ranges(handle:u64,data:[u8],recipe:[u8],mode:u32,quality:u32,mut out:[u8])
             }
             let message=if !s.trim.margins.is_empty() && (err==.Size || err==.Header || err==.Arguments) {
                 "Check TRIMSEC and the four pixel margins on every selected frame."
+            } else if s.arw && err==.Format {
+                "Check the Sony RAW file. Use an uncompressed 14-bit ILCE mosaic."
+            } else if s.single!=0 && (err==.Size || err==.Bayer) {
+                "Open a single-plane image up to 64 MP and 256 MiB or use Mac."
             } else if mode>=14 && (err==.Size || err==.Bayer) {
                 "Use mono FITS up to 64 MP and 256 MiB per file. Use Mac for larger or mosaic images."
             } else { match err {
