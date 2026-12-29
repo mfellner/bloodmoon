@@ -20,6 +20,10 @@ The goal is to complete an observing session from camera files to a scientifical
 
 [Distortion fits](field-fit.md) · [Moving targets](moving-target.md) · [Narrowband](narrowband.md) · [Real CCD calibration](feder.md) · [Repeat the scientific comparisons](corpus-v1.md) · [Mac validation report](validation-0.3.md) · [User guide](../README.md) · [Technical limits](NOTES.md)
 
+## Native iOS research
+
+- [Feasibility, community framework snapshots and prototype handoff](ios.md)
+
 ## Web research
 
 - [Publishing experiments](web-publishing-research.md) and [current deployment instructions](../docs/web.md)
