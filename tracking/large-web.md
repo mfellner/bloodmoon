@@ -79,3 +79,14 @@ NIGHT_RENDER="$lab/desktop" node tests/night_browser.cjs detector "$raw" "$cli" 
 ### 61 MP phone emulation
 
 Job 10831, WebKit 27.2 at 390 × 844 and 844 × 390. Same [detector check](../tests/night_browser.cjs), executable, Wasm, source list, geometry and reference as the desktop trial, with `webkit phone`. Both roster passes (165.716 s, 171.585 s), match, undo, repeat, invalid flat, margin and mismatched shape recovery, 13,213-byte saved session, reversed CLI replay and fresh reopen passed. Both orientations showed 62 selected inputs and 9552 × 6388 output (10875). Cancellation took 40.09 ms during flat measurement and 39.15 ms while stacking. The successful retry took 92.262 s. Export SHA-256 `a220c14e3c7f1613d15d84c14c0e9b3baa8d49e173af8522f2b138cef7ca4957`. One local run. Physical devices and manual accessibility checks remain open.
+
+### 61 MP Mac handoff
+
+Jobs 10936 and 10983. [Metal replay](../tests/camera_ui.py) built from `4e3ac85` with application code `335eb3e`, harness SHA-256 `acdcf45ea2c05b4cf954d5ddd33c48c7d9d0730c7fbacf80b11133a11446ca29`. Restore the Chrome document against all 111 files in reverse order. Verify refusal of a bad flat, pause and cancel, retry and save. Both Mac sessions SHA-256 `f8bfba5f837f32854c9a1095340c5b93c7ef2bfa5cc6fe0c39744c0d7c03b4af`. Both reopened masters and a separate CLI replay with the locked binary exactly match the desktop and phone reference above. Original hashes unchanged.
+
+| Window | Full process s | Peak RSS bytes | Measuring flats cancel ms | Combining pixels cancel ms |
+| --- | ---: | ---: | ---: | ---: |
+| 760 × 590 | 99.950 | 910,311,424 | 16.75 | 25.49 |
+| 1170 × 800 | 103.549 | 923,697,152 | 18.29 | 26.81 |
+
+One observation each on shared hardware. Low-priority controls and compiler checks overlapped some of this work. The CLI replay overlapped an independent astrometric check. No head-to-head timing or physical input inference. Run `python3 -B tests/camera_ui.py "$cli" "$browser_session" "$raw" "$reference" "$fresh"`.

@@ -856,3 +856,7 @@ Jobs 10699, 10706, 10712, 10713, 10715, 10724, 10725, 10730, 10734–10738, 1074
 ### BM-052 and BM-120 · Phone replay and interactive baseline
 
 Jobs 10831 and 10875 reproduced the [full 61 MP reference on WebKit](large-web.md#61-mp-phone-emulation) after cancellation and retry. Jobs 10838, 10841, 10845, 10882, 10906 and 10913 recorded the [one-night and ten-night results](many-nights.md#interactive-baseline-results). Compact and default peak ratios failed for shift mean. One final render missed p95 for weighted compact. Preserve those results. Next check both full-size Metal sessions, then bound retained corrections and repeat all arms. No change to 111/131.
+
+### BM-052 and BM-120 · Local Metal and CLI on 61 MP
+
+Jobs 10936 and 10983 verified [both complete windows and independent CLI replay](large-web.md#61-mp-mac-handoff) before the projection change. Job 10958 kept eight bands for ten groups, expected one. Job 10960 corrected the eviction policy for more groups than slots. Job 10963 passed all eight native correction-window cases, including exact aligned samples, interrupted checkpoint replay and both one- and two-group controls. Retain the interactive measurements pending a complete repeat with `9484190`.
