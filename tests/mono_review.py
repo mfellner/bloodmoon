@@ -61,8 +61,11 @@ def prepare(cli, raw, receipt, out, field, split):
     else:
         lock = json.loads((field/'setup.json').read_text())
         assert lock['split'] == split and lock['cli'] == sha(cli)
+        assert lock['plan'] == sha(ngc896.PLAN)
         assert lock['sha256'] == before and lock['receipt'] == sha(receipt)
         assert lock['scripts'] == mono_night.script_hashes()
+        mono_night.require_audit(field)
+        mono_night.require_pairs(field)
         roster = all_files
     rows = [[p.name, sha(p), r[3], i < len(selected)] for i, (p, r) in
             enumerate(zip(roster, selected+controls, strict=True))]
@@ -75,7 +78,6 @@ def prepare(cli, raw, receipt, out, field, split):
                            stdout=f, check=True, timeout=90)
     else:
         run = field/'pairs/warm/blood'
-        mono_night.verify_master(run)
         shutil.copyfile(run/'average.fit', master)
         shutil.copyfile(field/'audit/registration.csv', report)
     uncalibrated = out/'raw.csv'

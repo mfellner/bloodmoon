@@ -151,6 +151,8 @@ def reduce(cli, siril, sources, result, engine, warm=False, aligned=True):
                        startup_to_reopen=sum(s['seconds'] for s in steps),
                        process_launches=len(steps), storage=common.footprint(work), **identity(master))
         assert list(map(sha, common.paths(group))) == before
+        if engine == 'siril':
+            summary['sequence'] = sha(result/'pp_light_.seq')
         if warm:
             if engine == 'siril':
                 summary['exact_inputs'] = check_conversion(work, group)
@@ -267,6 +269,7 @@ def verify_master(folder):
     actual = identity(folder/'average.fit')
     assert all(record[k] == value for k, value in actual.items())
     if folder.name == 'siril':
+        assert record['sequence'] == sha(folder/'pp_light_.seq')
         assert record['exact_inputs'] == 52*2400*2400 and record['intermediate']
         for filename, digest in record['intermediate'].items():
             assert Path(filename).name == filename and sha(folder/filename) == digest
@@ -307,6 +310,34 @@ def recovery(cli, siril, group, warm, root):
     print('Siril fresh retry verified', result['pixels'])
 
 
+def audit_state(lab):
+    files = ('setup.json', 'audit/registration.csv', 'audit/integrity.json',
+             'audit/blood/result.json', 'audit/siril/result.json')
+    return {name: sha(lab/name) for name in files}
+
+
+def require_audit(lab):
+    receipt = json.loads((lab/'audit/complete.json').read_text())
+    assert receipt == audit_state(lab), 'Incomplete or changed detector audit'
+    for engine in ('blood', 'siril'):
+        verify_master(lab/'audit'/engine)
+
+
+def require_pairs(lab):
+    pairs = json.loads((lab/'pairs/paired.json').read_text())
+    for engine in ('blood', 'siril'):
+        row = pairs[engine]
+        assert len(row['trials']) == 5 and row['distinct_pixels'] == 1
+        stats = [row['warm'], *row['trials']]
+        for label, recorded in zip(('warm', '1', '2', '3', '4', '5'), stats, strict=True):
+            result = lab/'pairs'/label/engine
+            assert recorded == json.loads((result/'result.json').read_text())
+            assert recorded['pixels'] == stats[0]['pixels']
+            if engine == 'siril':
+                assert recorded['sequence'] == sha(result/'pp_light_.seq')
+        assert verify_master(lab/'pairs/warm'/engine) == row['warm']
+
+
 def main():
     if not __debug__:
         raise RuntimeError('Assertions required')
@@ -327,12 +358,10 @@ def main():
         write(setup, lock)
     assert json.loads(setup.read_text()) == lock
     warm = a.out/'pairs/warm'
+    if a.stage != 'audit':
+        require_audit(a.out)
     if a.stage in ('quality', 'recovery'):
-        pairs = json.loads((a.out/'pairs/paired.json').read_text())
-        for engine in ('blood', 'siril'):
-            verify_master(a.out/'audit'/engine)
-            assert verify_master(warm/engine) == pairs[engine]['warm']
-            assert len(pairs[engine]['trials']) == 5
+        require_pairs(a.out)
     try:
         if a.stage == 'audit':
             audit(a.cli, a.siril, group, controls, a.out/'audit')
@@ -346,6 +375,10 @@ def main():
     finally:
         assert before == list(map(sha, all_files))
         print('Original hashes verified', len(before), flush=True)
+    if a.stage == 'audit':
+        assert lock['scripts'] == script_hashes()
+        assert lock['cli'] == sha(a.cli) and lock['siril'] == sha(a.siril)
+        write(a.out/'audit/complete.json', audit_state(a.out))
 
 
 if __name__ == '__main__':

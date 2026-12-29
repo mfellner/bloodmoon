@@ -736,3 +736,7 @@ Jobs 10075–10080 on `ac9e979` added the [rotated-field receipt and geometry ch
 ### BM-031 · Inventory control
 
 [Two simultaneous HAT-P-32 cameras](holomon.md#bm-031--hat-p-32b-candidate-inventory) identified. Jobs 10100 and 10103 reproduced the old WASP-11 inventory hash and rejected unsafe inputs. No registration evidence from headers alone. Next record the complete role and duration inventories, freeze the field measurements and keep the original coverage tests.
+
+### BM-062 and BM-130 · Reject incomplete benchmarks
+
+[Failure and fix](ngc896.md#bm-062-and-bm-130--require-the-completed-audit). Job 10126 demonstrated acceptance of an interrupted setup in a synthetic control. Jobs 10130 and 10133 rejected that case, changed reports, changed selections and changed pixels. No real measurement discarded or counted. Use a fresh lab from the integrated candidate after the uninterrupted DSLR pairs.
