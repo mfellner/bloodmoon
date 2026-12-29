@@ -2,16 +2,24 @@ namespace bloodmoon
 
 // SER v3. Header fields are little-endian. The sample byte-order flag uses
 // the convention of common capture tools (zero for little-endian).
-@derive(Copy)
+@derive(Copy, Eq)
 pub struct Sequence {
     w: u64, h: u64, count: u64, depth: u64, color: u32, big: bool
     planes: u64, stride: u64
+    source: InputStamp, timed: bool
 }
 
 pub fn sequence(path: str) -> Sequence needs { std.sys.Fs } fails { Problem } {
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
+    ser_layout(fd)?
+}
+
+priv fn ser_layout(fd:std.os.Fd) -> Sequence needs {std.sys.Fs} fails {Problem} {
+    let stat=std.sys.Fs.stat_fd(fd) ?? { fail .Read }
+    if stat.kind!=.File { fail .Read }
     let bytes = std.sys.Fs.read_exact_at(fd,0,178) ?? { fail .Truncated }
+    if (std.text.from_utf8_slice(bytes[0..14]) ?? "")!="LUCAM-RECORDER" { fail .Format }
     let color = std.bytes.load_u32_le(bytes,18)
     let order = std.bytes.load_u32_le(bytes,22)
     let w = std.bytes.load_u32_le(bytes,26).to_u64()
@@ -26,15 +34,73 @@ pub fn sequence(path: str) -> Sequence needs { std.sys.Fs } fails { Problem } {
     }
     if w == 0 || h == 0 || w*h > 67000000 { fail .Size }
     let stride = w*h*planes*((depth+7)/8)
-    Sequence { w, h, count, depth, color, big: order == 1, planes, stride }
+    // A clip has either no trailer or one eight-byte UTC tick count
+    // per frame. Check the last frame even for an extraction at index 0.
+    let end=178+stride*count
+    if stat.len<end || (stat.len>end && stat.len<end+8*count) { fail .Truncated }
+    if stat.len>end+8*count { fail .Unsupported }
+    Sequence { w,h,count,depth,color,big:order==1,planes,stride,source:input_stamp(stat),timed:stat.len>end }
+}
+
+priv fn ser_digits(value:u64,width:u64) -> str {
+    let out="$value"
+    let prefix=std.text.repeat("0",width-out.len())
+    "$prefix$out"
+}
+
+priv fn ser_days(years:u64) -> u64 {
+    years*365+years/4-years/100+years/400
+}
+
+// SER ticks count 100 ns from 0001-01-01. Use integers through the
+// seventh fractional digit, including for dates after midnight.
+priv fn ser_date(ticks:u64) -> str fails {Problem} {
+    let days=ticks/864000000000
+    if days>=ser_days(9999) { fail .Header }
+    let lo=0u64
+    let hi=9999u64
+    while lo+1<hi {
+        let mid=(lo+hi)/2
+        if ser_days(mid)<=days { lo=mid } else { hi=mid }
+    }
+    let year=lo+1
+    let month=1u64
+    let day=days-ser_days(lo)+1
+    while day>month_days(year,month) {
+        day-=month_days(year,month)
+        month+=1
+    }
+    let seconds=ticks/10000000%86400
+    let date="${ser_digits(year,4)}-${ser_digits(month,2)}-${ser_digits(day,2)}"
+    let clock="${ser_digits(seconds/3600,2)}:${ser_digits(seconds/60%60,2)}:${ser_digits(seconds%60,2)}"
+    "${date}T$clock.${ser_digits(ticks%10000000,7)}"
 }
 
 pub fn read_ser(path: str, seq: Sequence, index: u64) -> Frame needs { std.sys.Fs } fails { Problem } {
     if index >= seq.count { fail .Size }
     let fd = std.sys.Fs.open(path,.Read) ?? { fail .Read }
     defer { let _ = try std.sys.Fs.close(move fd) }
+    if ser_layout(fd)?!=seq { fail .ChangedInput }
     let data = std.sys.Fs.read_exact_at(fd,178+index*seq.stride,seq.stride) ?? { fail .Truncated }
     let f = blank(seq.w,seq.h,seq.planes)
+    // Keep an unregistered average on the original sensor sites. The
+    // same FITS cards trigger demosaicing before a geometric resample.
+    let pattern=match seq.color {
+        8 => "RGGB", 9 => "GRBG", 10 => "GBRG", 11 => "BGGR", _ => ""
+    }
+    if pattern.is_empty() { f.cards.push(sky_card("ROWORDER","'TOP-DOWN'")) }
+    else { tag_sensor(mut f,pattern) }
+    if seq.timed {
+        let at=178+seq.count*seq.stride+index*8
+        let tick=std.sys.Fs.read_exact_at(fd,at,8) ?? { fail .Truncated }
+        let ticks=std.bytes.load_u64_le(tick,0)
+        if ticks>0 {
+            let time=ser_date(ticks)?
+            f.cards.push(sky_card("DATE-OBS","'$time'"))
+            f.cards.push(sky_card("TIMESYS","'UTC'"))
+        }
+    }
+    if input_stamp(std.sys.Fs.stat_fd(fd) ?? { fail .Read })!=seq.source { fail .ChangedInput }
     let n = seq.w*seq.h
     for i in 0..n {
         for c in 0..seq.planes {
@@ -59,5 +125,60 @@ test "SER selects second frame, reorders BGR and respects byte order" {
         let f = read_ser("/capture.ser",seq,1)?
         assert f.data[0] == 43001.0 && f.data[1] == 2048.0 && f.data[2] == 255.0
         assert (try read_ser("/capture.ser",seq,2)) is .Err(.Size)
+    }
+}
+
+priv fn test_ser_clip(color:u32) -> Vec<u8> {
+    let b=std.bytes.Bytes.new()
+    b.push_str("LUCAM-RECORDER")
+    for field in [0u32,color,0,3,2,16,2] { b.push_u32_le(field) }
+    while b.len()<162 { b.push_byte(0) }
+    b.push_u64_le(639109439961234000)
+    b.push_u64_le(0)
+    for i in 0..12 { b.push_u16_le((i*1024+15).to_u16()) }
+    b.push_u64_le(639109439961234000)
+    b.push_u64_le(639109440112345001)
+    std.bytes.Bytes.into_vec(move b)
+}
+
+test "SER preserves stored Bayer phase and UTC across midnight without guessing exposure" {
+    provide {std.sys.MemFs} {
+        let patterns:Vec<str>=["RGGB","GRBG","GBRG","BGGR"]
+        for i in 0..4 {
+            std.sys.Fs.write("/test.ser",test_ser_clip((8+i).to_u32()))?
+            let seq=sequence("/test.ser")?
+            let a=read_ser("/test.ser",seq,0)?
+            let b=read_ser("/test.ser",seq,1)?
+            assert sensor_pattern(a)?==patterns[i] && sensor_pattern(b)?==patterns[i]
+            assert a.data[0]==15.0 && b.data[5]==11279.0
+            assert wcs_ctype(b,"ROWORDER")?=="TOP-DOWN"
+            assert wcs_ctype(a,"DATE-OBS")?=="2026-04-04T23:59:56.1234000"
+            assert wcs_ctype(b,"DATE-OBS")?=="2026-04-05T00:00:11.2345001"
+            assert wcs_ctype(b,"TIMESYS")?=="UTC" && motion_clock(b).is_none()
+            assert observation(a)[8]==observation(b)[8] && observation(a)[8]=="2026-04-04"
+            let raw=fits_limited(encode_fits(b)?,100)?
+            assert sensor_pattern(raw)?==patterns[i] && raw.data==b.data
+        }
+    }
+}
+
+test "SER refuses another header or a partial last frame before extracting the first" {
+    provide {std.sys.MemFs} {
+        let bytes=test_ser_clip(8)
+        std.sys.Fs.write("/good.ser",bytes)?
+        let seq=sequence("/good.ser")?
+        let changed=test_ser_clip(11)
+        std.sys.Fs.write("/good.ser",changed)?
+        assert (try read_ser("/good.ser",seq,0)) is .Err(.ChangedInput)
+        for size in [0u64,177,178,190,201,203,217] {
+            std.sys.Fs.write("/bad.ser",bytes.slice(0,size))?
+            assert (try sequence("/bad.ser")) is .Err(.Truncated)
+        }
+        changed[0]=0
+        std.sys.Fs.write("/bad.ser",changed)?
+        assert (try sequence("/bad.ser")) is .Err(.Format)
+        bytes.push(0)
+        std.sys.Fs.write("/bad.ser",bytes)?
+        assert (try sequence("/bad.ser")) is .Err(.Unsupported)
     }
 }

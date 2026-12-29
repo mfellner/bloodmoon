@@ -254,7 +254,15 @@ bloodmoon rgb combined.fits red.fits green.fits blue.fits
 bloodmoon process combined.fits preview.png auto scnr
 ```
 
-The SER range is a zero-based starting index and a frame count. The example uses frames 0 through 49. The `rgb` command takes three matching monochrome images. A plain open reads frame zero. Stacking holds the selected frames in memory.
+The `rgb` command takes three matching monochrome images.
+
+### SER captures
+
+The Mac and CLI read monochrome, uncompressed Bayer, RGB and BGR SER files. A plain open reads frame zero. The `--ser` example above starts at zero and takes 50 frames, through index 49. A mean with no alignment can stream one source at a time. Other combinations can retain all selected frames in memory.
+
+Use `frame` with a FITS output to preserve the stored samples. Use `process frame.fits color.fits debayer=auto` on an extracted Bayer frame to make a separate color file. An unaligned mean retains the mosaic. Alignment converts Bayer data to RGB before resampling. Blood Moon keeps zero-valued measurements in a mean. See the [Siril comparison](../tracking/ser.md#controlled-comparison).
+
+A complete optional UTC trailer supplies `DATE-OBS` per frame to 100 ns precision. A zero timestamp stays unknown. The capture supplies no exposure duration, so timestamps alone cannot enable `--track-utc`. Check the original file if the signature, declared frames or optional trailer are incomplete. Keep the original unchanged and choose a separate destination.
 
 ## Alignment report
 

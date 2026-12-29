@@ -66,6 +66,7 @@ Operations run left to right
   @recipe.txt  (one operation per line, # comments)
   @image.bmedits  (selected history revision on matching original pixels)
 Input    Selected Canon .cr2 and Bayer .dng files open as unscaled mosaics.
+         SER frame indices start at zero. FITS retains Bayer sites and available frame UTC.
          .fits.fz reads single Rice images with one row per tile, including supported dithered floats.
          Sinistro central 2x2 readouts open in detector ADU. Use batch to prepare linear FITS for stacking.
          For summed reads use calibrate. Include bias if light and dark read counts differ.

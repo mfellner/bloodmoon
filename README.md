@@ -237,7 +237,7 @@ For a large night, use the [headless FITS workflow](docs/command-line.md#save-a-
 
 For a headless run, [verify and replay the session](docs/command-line.md#replay-a-saved-observing-session) with `bloodmoon session verify Night.bmoon incoming/*.fit` and `bloodmoon session stack Night.bmoon result.fit incoming/*.fit`. Supply every original once. A browser that reports whole seconds can relink only when the file match is unique and the full digest agrees.
 
-1. Press **⌘2** and choose **Add frames…**. Select matching shots of the same target or a SER capture. If you already opened a file, **Use open file** adds its original exposures.
+1. Press **⌘2** and choose **Add frames…**. Select matching shots of the same target or a [SER capture](docs/command-line.md#ser-captures). If you already opened a file, **Use open file** adds its original exposures.
 2. Click a filename to preview it. Use **↑** and **↓** to browse, **Space** to exclude or include a shot and **Set reference** or **⌘R** to pin a sharp guide frame for alignment. For an excluded light the button reads **Include & set reference**. Pinning it includes it again. **Remove** takes the selected frame out of the list and keeps the file on disk.
 3. Choose **Translation** for small shifts, **Rotation + scale** for a rotating star field or **No alignment** for registered frames. Start with **Mean** to reduce noise. Click **Stack** with the included light count. Calibration files are separate.
 

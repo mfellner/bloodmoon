@@ -780,3 +780,7 @@ Job 10266 on `db4df7e` found two entry points because the Blood package reads `*
 ### BM-126 · Expand script coverage
 
 Over `0948014`. [Siril evidence and limitations](release-plan.md#bm-126--siril-recipe-interchange). Jobs 10313–10322 established the command behavior. Job 10328 had a fixture syntax error. Job 10330 reproduced both unsupported cases. Job 10332 exposed a duplicate Open in the test history. Job 10335 passed the corrected four tests. Job 10341 rejected stale generated revision text as intended, 10342 rebuilt and passed the editor test. Jobs 10339, 10351 and 10355 passed signed arrays, explicit refusals, both browsers and exact exports. Broader RAW and sequence interoperability remain open. No change to 110/131.
+
+### BM-126 · Preserve the mosaic and validate the entire declared SER extent
+
+[Failure, fix and format controls](ser.md#native-failure-and-correction). Jobs 10365 and 10378 reproduced phase loss, a damaged signature, an incomplete final frame or a changed header. Job 10380 had a compiler error handling UTF-8. Jobs 10382, 10386 and 10397 verified the fix on `d6228a1` with the reader changes, before a help-text update. Identical sample arrays for 126 independent frames. Siril 1.4.6 rejected the conversion of a standalone SER (10391). Its stack command worked (10394) with [one difference per clip at a measured zero](ser.md#controlled-comparison). Jobs 10404 and 10413 verified both external objects. Compare every frame after the M31 run. Broader RAW remains open. Count stays 110/131.

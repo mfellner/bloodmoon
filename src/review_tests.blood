@@ -1922,3 +1922,25 @@ test "trimmed detector sessions preserve the original grid through native and st
         assert !reversed.review.trim_section && reversed.review.margins.is_empty()
     }
 }
+
+test "SER review carries one stored phase through selection and rejects mixed patterns" {
+    provide {FilePublication,std.sys.MemFs,ui.desktop.Host.Memory} {
+        let s=review_fixture()
+        let original=s.frame.data.clone()
+        std.sys.Fs.write("/first.ser",test_ser_clip(8))?
+        std.sys.Fs.write("/second.ser",test_ser_clip(9))?
+        add_exposures(mut s.review,["/first.ser","/second.ser"])?
+        assert s.review.rows.len()==4
+        review_action(mut s,.Align(.Off))
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.data==original && !s.review.notice.is_empty()
+        review_action(mut s,.Include(2))
+        review_action(mut s,.Include(3))
+        action(mut s,.Integrate)?
+        while s.job.active { tick_stack(mut s) }
+        assert s.frame.planes==1 && sensor_pattern(s.frame)?=="RGGB"
+        assert s.frame.data==[3087.0,4111.0,5135.0,6159.0,7183.0,8207.0]
+        assert wcs_card(s.frame,"DATE-OBS").is_none()
+    }
+}
