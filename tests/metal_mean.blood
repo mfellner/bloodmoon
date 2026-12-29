@@ -1,0 +1,157 @@
+namespace bloodmoon
+
+// Isolated scientific comparison. The app has no dependency on this service.
+priv extern service MetalMean {
+    fn device() -> Option<Native> = "MTLCreateSystemDefaultDevice"
+    fn supported(device:Native) -> bool = "MPSSupportsMTLDevice"
+    @objc_class("NSAutoreleasePool") fn pool() -> Native
+    @objc("drain") fn drain(obj:Native)
+    @objc("hasUnifiedMemory") fn shared(device:Native) -> bool
+    @objc("newCommandQueue") fn queue(device:Native) -> Option<Native>
+    @objc("newBufferWithBytes:length:options:") fn source(device:Native,@ptr data:[f32],bytes:u64,options:u64) -> Option<Native>
+    @objc("newBufferWithLength:options:") fn destination(device:Native,bytes:u64,options:u64) -> Option<Native>
+    @objc("commandBuffer") fn commands(queue:Native) -> Option<Native>
+    @objc_class("MPSMatrix") fn matrix() -> Native
+    @objc_class("MPSMatrixDescriptor") fn descriptor() -> Native
+    @objc_class("MPSMatrixMultiplication") fn product() -> Native
+    @objc("alloc") fn allocate(cls:Native) -> Option<Native>
+    @objc("matrixDescriptorWithRows:columns:rowBytes:dataType:")
+    fn shape(cls:Native,rows:u64,cols:u64,pitch:u64,dtype:u32) -> Option<Native>
+    @objc("initWithBuffer:descriptor:")
+    fn wrap(obj:Native,buffer:Native,descriptor:Native) -> Option<Native>
+    @objc("initWithDevice:transposeLeft:transposeRight:resultRows:resultColumns:interiorColumns:alpha:beta:")
+    fn kernel(obj:Native,device:Native,tl:bool,tr:bool,m:u64,n:u64,k:u64,alpha:f64,beta:f64) -> Option<Native>
+    @objc("encodeToCommandBuffer:leftMatrix:rightMatrix:resultMatrix:")
+    fn encode(kernel:Native,cmd:Native,left:Native,right:Native,result:Native)
+    @objc("commit") fn commit(cmd:Native)
+    @objc("waitUntilCompleted") fn wait(cmd:Native)
+    @objc("status") fn status(cmd:Native) -> u64
+    @objc("GPUStartTime") fn start(cmd:Native) -> f64
+    @objc("GPUEndTime") fn end(cmd:Native) -> f64
+    @objc("contents") fn contents(buffer:Native) -> Option<Native>
+    @objc_class("NSData") fn data() -> Native
+    @objc("dataWithBytesNoCopy:length:freeWhenDone:")
+    fn borrow(cls:Native,ptr:Native,bytes:u64,free:bool) -> Option<Native>
+    @objc("getBytes:length:") fn read(data:Native,@ptr mut dest:[f32],bytes:u64)
+}
+
+priv fn profile_cpu(f:Frame) -> Frame fails { Problem } {
+    let tile=WeightedTile {}
+    for k in 0..f.h {
+        let start=k*f.w
+        accumulate_tile(mut tile,f.data[start..start+f.w],true,0.0,1.0)
+    }
+    let out=blank(f.w,1,1)
+    finish_weighted(tile,mut out,0)?
+    out
+}
+
+priv fn profile_supported(f:Frame) -> bool {
+    if f.h<2 || f.h>128 || (f.h & (f.h-1))!=0 || f.w%4!=0 || f.data.len()>DETECTOR_BATCH { return false }
+    let limit=16777216.0f32/f.h.to_f32()
+    for x in f.data {
+        if !std.f32.is_finite(x) || std.f32.abs(x)>limit || x!=std.f32.round(x) { return false }
+    }
+    true
+}
+
+// Storage mode 0 is shared. 0x10000020 is MPSDataTypeFloat32. Each
+// matrix has a contiguous stride and borrows an already sized MTLBuffer.
+priv fn profile_matrix(buffer:Native,rows:u64,cols:u64) -> Option<Native> needs { MetalMean } {
+    let shape=MetalMean.shape(MetalMean.descriptor(),rows,cols,4*cols,0x10000020) ?? { return .None }
+    let object=MetalMean.allocate(MetalMean.matrix()) ?? { return .None }
+    MetalMean.wrap(object,buffer,shape)
+}
+
+priv struct ProjectionSample {
+    output:Frame
+    device_ns:u64
+}
+
+priv fn profile_device(f:Frame,device:Native,queue:Native) -> Option<ProjectionSample> needs { AppKit,MetalMean } {
+    if f.h<2 || f.h>128 || f.w%4!=0 || f.data.len()>DETECTOR_BATCH { return .None }
+    let pool=AppKit.create(MetalMean.pool())
+    defer { MetalMean.drain(pool) }
+    let cmd=MetalMean.commands(queue) ?? { return .None }
+    let weights=Vec.filled<f32>(f.h,1.0)
+    let a=MetalMean.source(device,weights,4*weights.len(),0) ?? { return .None }
+    defer { AppKit.release(a) }
+    let b=MetalMean.source(device,f.data,4*f.data.len(),0) ?? { return .None }
+    defer { AppKit.release(b) }
+    let c=MetalMean.destination(device,4*f.w,0) ?? { return .None }
+    defer { AppKit.release(c) }
+    let left=profile_matrix(a,1,f.h) ?? { return .None }
+    defer { AppKit.release(left) }
+    let right=profile_matrix(b,f.h,f.w) ?? { return .None }
+    defer { AppKit.release(right) }
+    let result=profile_matrix(c,1,f.w) ?? { return .None }
+    defer { AppKit.release(result) }
+    let object=MetalMean.allocate(MetalMean.product()) ?? { return .None }
+    let kernel=MetalMean.kernel(object,device,false,false,1,f.w,f.h,1.0/f.h.to_f64(),0.0) ?? { return .None }
+    defer { AppKit.release(kernel) }
+    MetalMean.encode(kernel,cmd,left,right,result)
+    MetalMean.commit(cmd)
+    MetalMean.wait(cmd)
+    if MetalMean.status(cmd)!=4 { return .None }
+    let time=MetalMean.end(cmd)-MetalMean.start(cmd)
+    if !std.f64.is_finite(time) || time<=0.0 { return .None }
+    let ptr=MetalMean.contents(c) ?? { return .None }
+    let data=MetalMean.borrow(MetalMean.data(),ptr,4*f.w,false) ?? { return .None }
+    let out=blank(f.w,1,1)
+    MetalMean.read(data,mut out.data,4*f.w)
+    for y in out.data {
+        if !std.f32.is_finite(y) { return .None }
+    }
+    .Some(ProjectionSample {output:move out,device_ns:(time*1000000000.0).to_u64()})
+}
+
+@derive(Copy)
+priv struct MeanContext { device:Native,queue:Native }
+
+priv fn profile_tiles(args:[str],context:Option<MeanContext>) needs { AppKit,MetalMean,FilePublication,std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
+    let mode=args[0]
+    for k in 0..(args.len()-1)/2 {
+        let f=load(args[1+2*k])?
+        if f.planes!=1 || f.w==0 || f.h<2 || f.data.len()!=f.w*f.h { fail .Size }
+        let start=std.time.Timer.start()
+        let selected:Option<ProjectionSample> = .None
+        if context is .Some(ctx) && (mode=="diagnostic" || profile_supported(f)) {
+            selected=profile_device(f,ctx.device,ctx.queue)
+        }
+        let sample=selected ?? { ProjectionSample {output:profile_cpu(f)?,device_ns:0} }
+        let host=start.elapsed_ns()
+        print_line("${f.w},${f.h},$host,${sample.device_ns}")?
+        publish_output(args[2+2*k],encode_fits(sample.output)?,false)?
+    }
+}
+
+priv fn profile_driver(args:[str]) needs { AppKit,MetalMean,FilePublication,std.sys.Fs,std.sys.Clock,std.sys.Stdio } fails { Problem } {
+    if args.len()<3 || args.len()%2!=1 { fail .Arguments }
+    let mode=args[0]
+    if mode!="native" && mode!="guarded" && mode!="diagnostic" && mode!="disabled" { fail .Arguments }
+    let paths=Set.new<str>()
+    for k in 0..(args.len()-1)/2 {
+        let output=args[2+2*k]
+        if (std.sys.Fs.exists(output) ?? { fail .Read }) || !paths.insert(output.clone()) { fail .Exists }
+    }
+    if mode=="native" || mode=="disabled" { return profile_tiles(args,.None)? }
+    // A real reduction reuses the device and queue across tiles. Only
+    // individual command buffers and their borrowed views are transient.
+    let pool=AppKit.create(MetalMean.pool())
+    defer { MetalMean.drain(pool) }
+    let device=MetalMean.device() ?? { return profile_tiles(args,.None)? }
+    defer { AppKit.release(device) }
+    if !MetalMean.shared(device) || !MetalMean.supported(device) { return profile_tiles(args,.None)? }
+    let queue=MetalMean.queue(device) ?? { return profile_tiles(args,.None)? }
+    defer { AppKit.release(queue) }
+    profile_tiles(args,.Some(MeanContext {device,queue}))?
+}
+
+pub fn main() -> u8 {
+    provide { AppKit, MetalMean, FilePublication, std.sys.Host } {
+        let start=std.time.Timer.start()
+        if (try profile_driver(std.os.args())) is .Err(_) { return 1 }
+        if (try print_line("total,${start.elapsed_ns()}")) is .Err(_) { return 1 }
+        0
+    }
+}

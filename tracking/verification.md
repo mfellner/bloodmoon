@@ -752,3 +752,7 @@ Jobs 10144 and 10150. [Both HAT-P-32 exposure sets](holomon.md#bm-031--both-prel
 ### BM-121 · Hardware measurement plan
 
 [Profile the native mean and Metal](acceleration.md#scope-and-predeclared-test) with the existing error budget. The UI package simulator cannot provide this evidence. Keep the probe separate, build it with the pinned Blood toolchain and require actual GPU timing. Run the measurements outside the continuing M31 comparison.
+
+### BM-121 · Measured unsafe cancellation
+
+[GPU control ledger](acceleration.md#hardware-control-and-independent-calculation). Jobs 10190 and 10196 reproduced 403 out-of-limit samples with unguarded float32. Jobs 10197 and 10200 matched all 18,983 signed, exact-bound, saturation and fallback controls with the guard. No shipping change. Next run the fixed five pairs on the first eight Atik 4000 lights outside other timed work. BM-121 stays open.
