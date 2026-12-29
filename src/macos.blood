@@ -199,6 +199,29 @@ priv fn settings_panel(target: Native, action: Native, p: Preferences) -> Integr
     Integration { target, window: win, clear }
 }
 
+priv fn fill_file_menu(file:Native,target:Native,command:Native) needs {AppKit,std.mem.Arena} {
+    menu_command(file,target,command,"Open…","o",2,0)
+    menu_command(file,target,command,"Stack Frames…","",4,1)
+    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),2)
+    menu_command(file,target,command,"Load Recipe…","",5,3)
+    menu_command(file,target,command,"Save Recipe…","",6,4)
+    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),5)
+    menu_command(file,target,command,"Export…","s",3,6)
+    menu_command(file,target,command,"Batch Export…","",7,7)
+    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),8)
+    let extract=AppKit.create(AppKit.menu())
+    let entry=AppKit.create(AppKit.menu_item())
+    AppKit.title(entry,ns("Extract FITS Image"))
+    AppKit.title(extract,ns("Extract FITS Image"))
+    AppKit.insert(file,entry,9)
+    AppKit.set_menu(entry,extract)
+    menu_command(extract,target,command,"Science (SCI)…","",31,0)
+    menu_command(extract,target,command,"Bad Pixel Mask (BPM)…","",32,1)
+    menu_command(extract,target,command,"Uncertainty (ERR)…","",33,2)
+    AppKit.release(extract)
+    AppKit.release(entry)
+}
+
 priv fn setup_menus(p: Preferences) -> Option<Integration> needs { AppKit, std.mem.Arena } {
     let app = AppKit.app(AppKit.application())
     // The offscreen Metal host has no menu bar.
@@ -223,14 +246,7 @@ priv fn setup_menus(p: Preferences) -> Option<Integration> needs { AppKit, std.m
     AppKit.title(file,ns("File"))
     AppKit.insert(bar,root,1)
     AppKit.set_menu(root,file)
-    menu_command(file,target,command,"Open…","o",2,0)
-    menu_command(file,target,command,"Stack Frames…","",4,1)
-    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),2)
-    menu_command(file,target,command,"Load Recipe…","",5,3)
-    menu_command(file,target,command,"Save Recipe…","",6,4)
-    AppKit.insert(file,AppKit.separator(AppKit.menu_item()),5)
-    menu_command(file,target,command,"Export…","s",3,6)
-    menu_command(file,target,command,"Batch Export…","",7,7)
+    fill_file_menu(file,target,command)
     AppKit.release(file)
     AppKit.release(root)
     menu_command(view,target,command,"Library","1",21,0)
@@ -272,7 +288,8 @@ priv fn native_event(n: Integration, mut s: Studio) -> bool needs { AppKit, std.
     let msg: Msg = match code {
         2 => .Open, 3 => .Export, 4 => .Stack, 5 => .LoadPreset, 6 => .SavePreset, 7 => .Batch,
         21 => .Page(0), 22 => .Page(1), 23 => .Page(2), 24 | 25 | 26 => menu_zoom(s.page,code),
-        27 => .Sidebar, 28 => .Inspector, 29 => .Night
+        27 => .Sidebar, 28 => .Inspector, 29 => .Night,
+        31 => .Extract(0), 32 => .Extract(1), 33 => .Extract(2)
         _ => { return false }
     }
     if code != 29 && s.night { s.night = false

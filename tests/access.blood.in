@@ -15,6 +15,8 @@ priv extern service Probe {
     @objc("isAccessibilitySelected") fn selected(el:Native) -> bool
     @objc("accessibilityPerformPress") fn press(el:Native) -> bool
     @objc("accessibilityChildren") fn items(el:Native) -> Option<Native>
+    @objc("title") fn menu_label(item:Native) -> Native
+    @objc("performActionForItemAtIndex:") fn choose(menu:Native,index:u64)
     @objc("boolValue") fn checked(el:Native) -> bool
     @c_symbol("bloodmoon_ax_test") fn callback() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>,u32,u64)->()>
 }
@@ -143,9 +145,36 @@ priv fn bridge(width:f32,height:f32) -> u8 needs {AppKit,Probe,std.mem.Arena} {
     0
 }
 
+priv fn file_commands() -> u8 needs {AppKit,Probe,std.mem.Arena,std.sys.Fs} {
+    let file=AppKit.create(AppKit.menu())
+    let command=AppKit.sel_register(std.ffi.cstr_static("bloodMoonCommand:"))
+    let target=command_target(command)
+    if target.raw==0 { return 50 }
+    defer { AppKit.release(file); AppKit.release(target) }
+    fill_file_menu(file,target,command)
+    if AppKit.count(file)!=10 { return 51 }
+    let item=AppKit.item(file,9)
+    if !AppKit.equal(Probe.menu_label(item),ns("Extract FITS Image")) { return 52 }
+    let sub=AppKit.submenu(item)
+    if AppKit.count(sub)!=3 { return 53 }
+    let names=["Science (SCI)…","Bad Pixel Mask (BPM)…","Uncertainty (ERR)…"]
+    let n=Integration {target,window:target,clear:target}
+    let s=review_fixture()
+    for i in 0..names.len() {
+        if !AppKit.equal(Probe.menu_label(AppKit.item(sub,i)),ns(names[i])) { return 54 }
+        Probe.choose(sub,i)
+        if !native_event(n,mut s) || native_event(n,mut s) { return 55 }
+        let .Extract(k)=std.mem.replace(mut s.pending,.None) else { return 56 }
+        if k!=i { return 57 }
+    }
+    0
+}
+
 pub fn main() -> u8 {
     provide { AppKit,Probe,std.mem.Arena,std.sys.Host } {
         let _=AppKit.app(AppKit.application())
+        let menu=file_commands()
+        if menu!=0 { return menu }
         let rc=bridge(760.0,590.0)
         if rc!=0 { return rc }
         bridge(1170.0,800.0)

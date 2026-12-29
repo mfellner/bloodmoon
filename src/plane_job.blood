@@ -1,0 +1,133 @@
+namespace bloodmoon
+
+// A separate source and an exclusive output. The current edit and the
+// observer's Stack selections never enter the worker.
+priv struct PlaneJob {
+    path:str=""
+    dest:str=""
+    stamp:Option<InputStamp>=.None
+    code:str=""
+    check:str=""
+    stage:Sidecar=Sidecar {}
+    native:bool=false
+}
+
+priv fn plane_notice(mut s:Studio,text:str) {
+    if s.page==1 { s.review.notice=text.clone() }
+    else { s.status=text.clone() }
+}
+
+priv fn plane_problem(e:Problem) -> str {
+    match e {
+        .Unsupported | .Header | .Truncated | .Mismatch => "Choose a complete SCI, CAT, BPM, ERR observation."
+        .ChangedInput => "Source changed. Choose the observation again."
+        .Format | .Arguments => "Choose a new FITS filename."
+        .Size => "Check the observation size. Limit 256 MiB and 67 MP."
+        _ => explain(e)
+    }
+}
+
+priv fn begin_plane(mut s:Studio,path:str,dest:str,code:str,stamp:InputStamp) needs {std.sys.Fs} fails {Problem} {
+    let _=plane_index(code)?
+    if !fits_name(dest) { fail .Format }
+    if path==dest || source_path(s,dest) || sidecar_stamp(dest)?.is_some() { fail .Exists }
+    let job=PlaneJob {path:path.clone(),dest:dest.clone(),code:code.clone(),stamp:.Some(stamp)}
+    s.job=StackJob {active:true,mode:"plane",plane:move job}
+}
+
+priv fn plane_dialog(mut s:Studio,index:u64) needs {std.sys.Fs,ui.desktop.Host} fails {Problem} {
+    let code=match index { 0=>"SCI", 1=>"BPM", 2=>"ERR", _=>{ fail .Arguments } }
+    let files=ui.desktop.open_files(ui.desktop.OpenFileOptions {title:.Some("Choose a FITS observation for $code")}) ?? { fail .Read }
+    let .Some(paths)=files else { return }
+    if paths.is_empty() { return }
+    let path=paths[0]
+    let stat=input_stat(path) ?? { fail .Read }
+    if stat.len>268435456 { fail .Size }
+    let save=ui.desktop.save_file(ui.desktop.SaveFileOptions {title:.Some("Save $code only · choose a new file"),
+        default_name:.Some("${stem(path)}-$code.fits"),allowed_extensions:["fits","fit","fts"]}) ?? { fail .Write }
+    let .Some(dest)=save else { return }
+    begin_plane(mut s,path,dest,code,input_stamp(stat))?
+}
+
+priv fn plane_current(p:PlaneJob) needs {std.sys.Fs} fails {Problem} {
+    let stat=input_stat(p.path) ?? { fail .ChangedInput }
+    if p.stamp!=.Some(input_stamp(stat)) { fail .ChangedInput }
+}
+
+priv fn write_plane(fd:std.os.Fd,f:Frame,stopped:() -> bool) -> str needs {std.sys.Fs} fails {Problem} {
+    let hash=std.hash.Blake3.new()
+    let prefix=std.bytes.Bytes.with_capacity(2880)
+    fits_prefix(mut prefix,f)
+    write_part(fd,mut hash,prefix.view_of())?
+    let i=0u64
+    while i<f.data.len() {
+        if stopped() { fail .Read }
+        let end=std.num.min(i+131072,f.data.len())
+        let buf=std.bytes.Bytes.with_capacity(4*(end-i))
+        put_fits_samples(mut buf,f.data[i..end])?
+        write_part(fd,mut hash,buf.view_of())?
+        i=end
+    }
+    let padding=(2880-4*i%2880)%2880
+    if padding!=0 { write_part(fd,mut hash,Vec.filled<u8>(padding,0))? }
+    std.enc.hex_32(hash.finish())
+}
+
+priv fn discard_plane(p:PlaneJob) needs {std.sys.Fs} fails {Problem} {
+    if p.stage.path.is_empty() { return }
+    let st=sidecar_stamp(p.stage.path)?
+    if st.is_none() { return }
+    if st!=p.stage.prior { fail .Exists }
+    std.sys.Fs.remove(p.stage.path) ?? { fail .Write }
+}
+
+// Close and verify on the worker. Publication is deferred until the
+// event loop accepts the reply, including after a long pause.
+priv fn stage_plane(mut p:PlaneJob,f:Frame,stopped:() -> bool) needs {std.sys.Fs} fails {Problem} {
+    let (temp,fd)=open_stage(p.dest,384)?
+    p.native=std.sys.Fs.native_fd(fd).is_some()
+    let written=try write_plane(fd,f,stopped)
+    let stamp=try std.sys.Fs.stat_fd(fd)
+    let closed=try std.sys.Fs.close(move fd)
+    let .Ok(st)=stamp else { fail .Write }
+    p.stage=Sidecar {path:move temp,prior:.Some(st)}
+    let result=try {
+        let digest=written?
+        if closed is .Err(_) { fail .Write }
+        if stopped() { fail .Read }
+        verify_stage(p.stage.path,st,digest)?
+    }
+    if result is .Err(e) { discard_plane(p)?; fail e }
+}
+
+priv fn plane_advance(mut j:StackJob,stopped:() -> bool) -> bool needs {std.sys.Fs} fails {Problem} {
+    plane_current(j.plane)?
+    if j.frames.is_empty() {
+        let (f,status)=plane_file(j.plane.path,plane_index(j.plane.code)?,stopped)?
+        j.plane.check=move status
+        j.frames.push(move f)
+        return false
+    }
+    let f=j.frames.pop() ?? { fail .Read }
+    stage_plane(mut j.plane,f,stopped)?
+    true
+}
+
+priv fn publish_plane(p:PlaneJob) needs {FilePublication,std.sys.Fs} fails {Problem} {
+    plane_current(p)?
+    if p.stage.prior.is_none() || sidecar_stamp(p.stage.path)?!=p.stage.prior { fail .Exists }
+    publish_stage(p.dest,p.stage.path,p.native,384)?
+}
+
+priv fn finish_plane(mut s:Studio,p:PlaneJob) needs {FilePublication,std.sys.Fs} {
+    if (try publish_plane(p)) is .Err(e) {
+        let result=try discard_plane(p)
+        if result is .Err(.Write) { plane_notice(mut s,"Check the output folder for a temporary file.") }
+        else { plane_notice(mut s,plane_problem(e)) }
+        return
+    }
+    let note=if p.check=="PASS" { "input checksum verified" } else if p.check=="FAILED" {
+        "input checksum failed. Verify the original."
+    } else { "input checksum missing. Verify the original." }
+    plane_notice(mut s,"Saved ${p.code} only · $note")
+}

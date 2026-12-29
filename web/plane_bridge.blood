@@ -1,0 +1,24 @@
+namespace bloodmoon
+
+// Analyze a separate observation, without decoding it into the editor.
+// Recheck the whole source before preparing the selected FITS download.
+priv fn observation_web(data:[u8],lines:Vec<str>,mode:u32,mut out:[u8]) -> u32 fails {Problem} {
+    if data.len()<4 || std.bytes.load_u32_le(data,0).to_u64()!=data.len()-4 { fail .Arguments }
+    if data.len()>160*1024*1024 { fail .Size }
+    let bytes=data[4..data.len()]
+    let obs=observation_layout(bytes,16777216)?
+    let digest=std.enc.hex_32(std.hash.blake3(bytes))
+    if mode==11 {
+        let w=obs.planes[0].w
+        let h=obs.planes[0].h
+        let parts:Vec<str>=[digest,"$w","$h"]
+        for header in obs.headers { parts.push(plane_check(bytes,header)) }
+        let _=put(std.bytes.of_str(std.json.encode(parts)),mut out,0)?
+        return 1
+    }
+    if lines.len()!=2 || digest!=lines[1] { fail .ChangedInput }
+    let index=plane_index(lines[0])?
+    let (frame,status)=extract_plane(bytes,obs,index,{ => false })?
+    let _=put(std.bytes.of_str(status),mut out,0)?
+    put(encode_fits(frame)?,mut out,HEADER)?
+}

@@ -3,8 +3,8 @@ set -eu
 rm -rf build/site build/web/src
 mkdir -p build/web/src build/site
 cp web/package.blood web/package.lock build/web/
-cp web/bridge.blood web/ranges.blood build/web/src/
-for unit in frame rice process operations tone color alignment passband guides sequence detail delivery measure ser quality observing calibration integration sky sip sky_geometry detector field_fit joint field_graph field_system camera camera_projection joint_fit joint_run asterisms pattern_seed masks running catalog tiles drops residuals correlation defect radial reject plate sky_index blind_search blind_consensus blind_fit blind_solution blind_recipe flatcheck psf dng cr2 lossless session master_tiles chart bands; do
+cp web/bridge.blood web/ranges.blood web/plane_bridge.blood build/web/src/
+for unit in frame rice observation process operations tone color alignment passband guides sequence detail delivery measure ser quality observing calibration integration sky sip sky_geometry detector field_fit joint field_graph field_system camera camera_projection joint_fit joint_run asterisms pattern_seed masks running catalog tiles drops residuals correlation defect radial reject plate sky_index blind_search blind_consensus blind_fit blind_solution blind_recipe flatcheck psf dng cr2 lossless session master_tiles chart bands; do
     cp "src/$unit.blood" build/web/src/
 done
 (

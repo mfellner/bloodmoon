@@ -1,0 +1,93 @@
+namespace astro_editor
+
+pub struct PlaneChoice {
+    pending:File=File {}
+    file:File=File {}
+    index:u64=0
+    size:u64=0
+    states:Vec<str>=[]
+}
+
+priv fn plane_code(index:u64) -> str {
+    match index { 0=>"SCI", 1=>"BPM", _=>"ERR" }
+}
+
+pub fn Editor.check_observation(mut s:Editor,move f:File) {
+    s.planes.pending=f.clone()
+    s.job("planeCheck","Checking the observation…",[move f],11,"")
+}
+
+pub fn Editor.release_pending(mut s:Editor) {
+    let pick=std.mem.replace(mut s.planes.pending,File {})
+    if !pick.id.is_empty() { s.cmd(["release",pick.id.clone()]) }
+}
+
+pub fn Editor.select_plane(mut s:Editor,value:str) {
+    let index=match value { "SCI"=>0u64, "BPM"=>1u64, "ERR"=>2u64, _=>{ return } }
+    s.planes.index=index
+    if s.planes.file.id.is_empty() { return }
+    let check=s.planes.states[index]
+    let note=if check=="FAILED" { "Input checksum failed. Verify the original before using these values." }
+        else if check=="PASS" { "Input checksum verified." } else { "No complete input checksum. Verify the original separately." }
+    s.text("planeCheck",note)
+    s.cmd(["prop","planeCheck","className",if check=="FAILED" { "error" } else { "" }])
+    s.text("planeSave","Save $value as FITS")
+}
+
+pub fn Editor.forget_observation(mut s:Editor) {
+    let pick=std.mem.replace(mut s.planes.file,File {})
+    if !pick.id.is_empty() { s.cmd(["release",pick.id.clone()]) }
+    s.planes.states=[]
+    s.planes.size=0
+    s.flag("planeOptions","hidden",true)
+    s.text("planeName","")
+    s.text("planeCheck","")
+    s.cmd(["focus","planePick"])
+}
+
+pub fn Editor.accept_observation(mut s:Editor,summary:str) {
+    let parts=std.json.decode<Vec<str>>(summary) ?? []
+    if parts.len()!=6 || parts[0].len()!=64 || s.planes.pending.id.is_empty() {
+        s.release_pending()
+        s.status("Cannot verify this observation. Choose another file.",true)
+        return
+    }
+    let w=std.num.parse_u64(parts[1]) ?? 0
+    let h=std.num.parse_u64(parts[2]) ?? 0
+    if w==0 || h==0 || w>100000 || h>100000 || w*h>16777216 {
+        s.release_pending()
+        s.status("This observation is too large to extract here.",true)
+        return
+    }
+    if !s.planes.file.id.is_empty() { s.cmd(["release",s.planes.file.id.clone()]) }
+    s.planes.file=std.mem.replace(mut s.planes.pending,File {})
+    s.planes.file.digest=parts[0].clone()
+    s.planes.size=w*h
+    s.planes.states=parts.slice(3,6)
+    s.text("planeName","${s.planes.file.name} · $w × $h")
+    s.flag("planeOptions","hidden",false)
+    s.select_plane(plane_code(s.planes.index))
+    s.status("Choose one image to save. Your edit stays open.")
+    s.cmd(["focus","planeChoice"])
+}
+
+pub fn Editor.save_plane(mut s:Editor) {
+    if s.busy || s.planes.file.id.is_empty() { return }
+    let f=s.planes.file.clone()
+    let digest=f.digest.clone()
+    let code=plane_code(s.planes.index)
+    s.job("planeSave","Extracting $code…",[move f],12,digest,code,s.planes.size)
+}
+
+pub fn Editor.deliver_plane(mut s:Editor,check:str) {
+    if s.planes.states.len()!=3 || s.planes.states[s.planes.index]!=check {
+        s.status("Observation changed. Choose the file again.",true)
+        return
+    }
+    let name=stem(s.planes.file.name)
+    let code=plane_code(s.planes.index)
+    s.cmd(["binary","$name-$code.fits","application/fits"])
+    let note=if check=="PASS" { "verified" } else if check=="FAILED" { "failed" } else { "missing" }
+    s.status("$code download · input checksum $note",check=="FAILED")
+    s.cmd(["focus","planeSave"])
+}

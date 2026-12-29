@@ -31,6 +31,7 @@ priv fn work_slice(mut packet:StackWork,stop:std.sync.Atomic<bool>) needs {FileP
             .Ok(true)=>{ packet.done=true; break }
             .Ok(false)=>{}
         }
+        if packet.job.mode=="plane" { break }
         if packet.job.mode=="blind" && previous!=packet.job.blind.phase { break }
         // Expose transitions into and between the slow registration steps.
         if packet.job.tiled && (models!=packet.job.disk.models.len() ||
@@ -51,7 +52,7 @@ priv fn stack_worker(input:std.sync.Channel<StackWork>,output:std.sync.Channel<S
 
 priv fn stack_request(mut s:Studio) -> StackWork {
     let packet=StackWork {job:std.mem.replace(mut s.job,StackJob {})}
-    if packet.job.mode=="blind" { return move packet }
+    if packet.job.mode=="blind" || packet.job.mode=="plane" { return move packet }
     for row in s.review.rows {
         packet.rows.push(Exposure {path:row.path.clone(),index:row.index})
     }
@@ -68,7 +69,8 @@ priv fn send_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<StackWor
         s.job=move notice
     } else {
         s.job=StackJob {}
-        if notice.mode=="blind" { s.status="Worker unavailable. Try Identify sky again." }
+        if notice.mode=="plane" { plane_notice(mut s,"Worker unavailable. Try Extract FITS Image again.") }
+        else if notice.mode=="blind" { s.status="Worker unavailable. Try Identify sky again." }
         else { s.review.notice="Worker unavailable · try stacking again." }
     }
 }
@@ -84,7 +86,13 @@ priv fn background_stack(mut s:Studio,mut waiting:bool,input:std.sync.Channel<St
         else if s.job.paused { return false }
         let .Ok(packet)=output.try_recv() else { return false }
         waiting=false
-        if !current { return false }
+        if !current {
+            if (try discard_plane(packet.job.plane)) is .Err(_) {
+                plane_notice(mut s,"Check the output folder for a temporary file.")
+                return true
+            }
+            return false
+        }
         if packet.error is .Some(e) {
             stack_failure(mut s,packet.job,e)
         } else if packet.done {

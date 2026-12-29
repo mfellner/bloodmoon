@@ -77,7 +77,11 @@ label input:not([type=range],[type=checkbox]),label select{display:block;width:1
 #steps span,#rows button:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;display:block;text-align:left;font-size:12px}
 #steps button,#rows button{padding:5px 8px}
 #steps{margin-bottom:20px}
-#skyTools summary{min-height:44px}
+#skyTools summary,#observationTools summary{min-height:44px}
+#observationTools p{margin:6px 0 12px;overflow-wrap:anywhere}
+#observationTools :is(button,select){display:flex;width:100%;min-height:44px;white-space:normal;margin-block:6px}
+#observationTools #planeChoice{display:block;appearance:none;height:44px;min-width:0;font-size:16px;padding:0 27px 0 9px;white-space:nowrap;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:6px 6px;background-position:right 15px center,right 9px center;background-repeat:no-repeat}
+#observationTools .error{color:#ffb5a5}
 #skyTools button{display:flex;width:100%;min-height:44px;white-space:normal}
 #skyTools p{margin:6px 0 16px}
 #skyTools #solution{color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.55}

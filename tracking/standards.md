@@ -66,3 +66,33 @@ node tests/float_rice.cjs generated
 ```
 
 Next implement explicit plane selection and report checksum status. Preserve existing file and document state on refusal. Verify the selected SCI, BPM and ERR separately against these originals before using them to calibrate a catalogue. Keep validation unopened.
+
+### Local 104 · Explicit extraction
+
+The observer can inspect individual image extensions without replacing an open photo or changing a recipe. Use the [CLI steps](../docs/command-line.md#extract-one-image-from-an-observation), **File → Extract FITS Image** on Mac or **Measure → Extract a FITS image** in the browser. The independent [original image audit](../tests/standard_images.py) reads the compressed tables and the reconstructed data separately. It checks all four development observations. The general converter must still refuse them.
+
+| Required evidence | Local result |
+| --- | --- |
+| SCI, BPM and ERR from the original observations | Each of 12 float32 files had 16,777,216 exact samples against Astropy, including negative values and integer bit flags. Science WCS, date, exposure, object, filter and saturation matched. |
+| Integrity | All four SCI extensions failed both embedded checks. All four BPM and all four ERR extensions lacked complete checks. Reports, warnings and saved cards agreed with Astropy. **The archive integrity gate still fails.** |
+| No unintended output | No replacement with an existing name or `--force`. Late arrivals and changed sources refused. Interrupted writes, non-finite samples, cancelled completed files and a changed staging entry covered. |
+| Desktop interaction | The AppKit menu probe dispatched all three commands. Both window sizes exercised the separate worker offscreen. With RU149 B 77949077, the 760 / 1170 point runs measured paint p95 2.70 / 3.75 ms and maximum 42.59 / 39.73 ms. Keyboard cancel took 2.13 / 3.12 ms. Worker replies drained in 0.92 / 0.98 ms after cancel. Temporary files were gone. Retry, SHA-256 agreement with CLI, reopen and undo/redo of the separate edit passed. |
+| Browser interaction | Local Chrome 1440 × 900 and 760 × 590. Playwright WebKit emulation 390 × 844, 844 × 390, 320 × 568 and 568 × 320. Synthetic files and the same RU149 B original. Three downloads matched CLI for each. No cancelled download or external request. The canvas remained identical. A 23 px WebKit selector failed the original check. All four controls now measure at least 44 px per side and can scroll fully into view. |
+
+Reproduce from a fresh output directory with the [development downloads](standards-development.json) in `originals`, an installed Astropy, Playwright, a built local site and the chosen CLI in `$bin`. The image audit is expected to exit with the eight recorded issues after completing all comparisons. Inspect its output. Any earlier abort or different failure requires investigation.
+
+```sh
+python3 tests/planes.py "$bin" --keep generated
+obs=originals/cpt1m013-fa01-20241213-0241-s91.fits.fz
+for key in SCI BPM ERR
+do
+  "$bin" plane "$obs" "$key" "generated/real-$key.fit"
+done
+node tests/planes.cjs generated renders originals
+python3 tests/planes_ui.py "$bin" native --source "$obs"
+python3 tests/planes_ui.py "$bin" synthetic
+sh tests/access.sh
+python3 tests/standard_images.py "$bin" originals
+```
+
+These are local tests. The AppKit probe dispatches real menu actions without showing system file dialogs. No spoken VoiceOver, physical phone, deployment or photometric pass follows from this result. The next step is a separate read-only catalogue workflow using SCI, BPM and ERR together. Preserve integrity warnings, report limiting noise, prove comparison-star independence and keep the original radius-8 history. Freeze the estimator and tests before retrieving any validation exposures.

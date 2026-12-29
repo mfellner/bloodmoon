@@ -7,7 +7,7 @@ pub enum Msg {
     None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
     Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, CalibratedReport, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
-    Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, FitSip, FieldColor, History(bool), Recovery(bool),
+    Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, Extract(u64), FitSip, FieldColor, History(bool), Recovery(bool),
     Page(u64), SettingsPage(f32), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
     Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof
 }
@@ -215,7 +215,8 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
     }
     if s.job.active {
         if msg is .StopStack {
-            if s.job.mode=="blind" { s.status="Cancelled · sky coordinates unchanged" }
+            if s.job.mode=="plane" { plane_notice(mut s,"Cancelled · no image saved") }
+            else if s.job.mode=="blind" { s.status="Cancelled · sky coordinates unchanged" }
             else { s.review.notice = "Cancelled · current image unchanged" }
             s.job = StackJob {}
         }
@@ -452,6 +453,7 @@ priv fn open_path(mut s: Studio, path: str, demo: bool) needs { std.sys.Fs } fai
 // Keep CLI diagnostics in explain(). In the editor, put the next action
 // inside the visible status line, including on the compact window.
 priv fn editor_problem(s: Studio, msg: Msg, e: Problem) -> str {
+    if msg is .Extract(_) { return plane_problem(e) }
     if !s.failed_name.is_empty() {
         let name = shorten(s.failed_name,22)
         return match e {
@@ -509,6 +511,7 @@ priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.
         .Integrate => integrate_selection(mut s)?
         .Report => alignment_dialog(mut s)?
         .CalibratedReport => alignment_dialog(mut s,true)?
+        .Extract(k) => plane_dialog(mut s,k)?
         .Blind => {
             if s.before { s.status="Select Edited to identify the sky."; return }
             if s.steps.len()>=64 { s.status="Remove a step before identifying the sky."; return }
@@ -873,11 +876,17 @@ pub fn gui(paths: [str], panel: str, headless: bool) -> u8 needs { FilePublicati
                 interrupt.store(true,.Release)
                 cancel.store(true,.Release)
                 std.sync.Channel.close(work)
-                std.sync.Channel.close(results)
                 std.sync.Channel.close(input)
                 std.sync.Channel.close(output)
                 std.tasks.Task.join_ok(move reader)
                 std.tasks.Task.join_ok(move worker)
+                // A finished extraction may be paused in the reply slot.
+                if results.try_recv() is .Ok(packet) {
+                    if (try discard_plane(packet.job.plane)) is .Err(_) {
+                        std.sys.Stdio.eprintln("Extraction stopped. Check the output folder for a temporary file.")
+                    }
+                }
+                std.sync.Channel.close(results)
             }
             std.sync.Channel.release(move work)
             std.sync.Channel.release(move results)

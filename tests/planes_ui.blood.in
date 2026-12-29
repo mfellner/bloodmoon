@@ -1,0 +1,137 @@
+namespace bloodmoon
+
+// Offscreen Mac host. Only the runner's private copies may change.
+priv fn start_extract(mut s:Studio,path:str,code:str) needs {std.sys.Fs} fails {Problem} {
+    let source=input_stat(path) ?? { fail .Read }
+    begin_plane(mut s,path,"$code.fit",code,input_stamp(source))?
+}
+
+priv fn trial(image:str,work:std.sync.Channel<StackWork>,results:std.sync.Channel<StackWork>,
+    cancel:std.sync.Atomic<bool>,width:f32,height:f32)
+    needs {FilePublication,std.tasks.Tasks,ui.WindowHost,std.sys.Clock,std.sys.Stdio,std.sys.Fs} fails {Problem} {
+    let sh=ui.Window.open(width,height,"Extract FITS Image",.Dark,.Standard {min_w_pt:760.0,min_h_pt:590.0})
+    let scene=ui.Scene.open<Msg>(1536,width,height)
+    let f=load(image)?
+    let m=stats(f.data)
+    let s=Studio {frame:f.clone(),path:image.clone(),name:"Orion",measurements:m,tex:ui.ImageId.none(),base:initial(m),tune:initial(m)}
+    s.logo=upload_logo(mut sh)
+    s.page=2
+    s.tab=2
+    s.original_tune=s.base
+    s.zoom=2.0
+    s.pan_x=0.25
+    s.pan_y=0.625
+    s.tune.exposure=1.5
+    remember(mut s,"Exposure")
+    s.screen=true
+    refresh(mut s,mut sh)
+    let waiting=false
+    let stage=0u64
+    let last=0u64
+    let sent=0u64
+    let temp=""
+    let total=std.time.Timer.start()
+    start_extract(mut s,"original.fz","SCI")?
+    print_line("Start,${total.elapsed_ns()}")?
+    while total.elapsed_ns()<45000000000 {
+        let start=std.time.Timer.start()
+        let key=""
+        if stage==0 && waiting && progress(s.job).starts_with("Preparing SCI") {
+            scene.input_with(mut s,.Key {key:.Char {ch:'p'}},draw,change)
+            if !s.job.paused { fail .Mismatch }
+            stage=1
+            key="Pause"
+        } else if stage==1 && waiting {
+            if !s.job.paused { fail .Mismatch }
+            if results.try_recv() is .Ok(packet) {
+                temp=packet.job.plane.stage.path.clone()
+                if !packet.done || !(std.sys.Fs.exists(temp) ?? false) { fail .Mismatch }
+                if results.try_send(move packet) is .Err(_) { fail .Read }
+                if std.sys.Fs.exists("SCI.fit") ?? true { fail .Exists }
+                sent=total.elapsed_ns()
+                scene.input_with(mut s,.Key {key:.Escape},draw,change)
+                if s.job.active || !s.status.contains("Cancel") { fail .Mismatch }
+                start_extract(mut s,"changed.fz","SCI")?
+                stage=2
+                key="Cancel"
+            }
+        } else if stage==3 && waiting && progress(s.job).starts_with("Preparing SCI") {
+            std.sys.Fs.remove("changed.fz") ?? { fail .Write }
+            stage=4
+        }
+        let paint=background_stack(mut s,mut waiting,work,results,cancel)
+        if stage==2 && !waiting {
+            print_line("Quiescent,${total.elapsed_ns()-sent}")?
+            if std.sys.Fs.exists(temp) ?? true { fail .Write }
+            stage=3
+        }
+        if paint || !key.is_empty() || total.elapsed_ns()-last>16000000 {
+            if s.dirty { refresh(mut s,mut sh) }
+            scene.invalidate()
+            let kind=scene.step_host_with(s,mut sh,draw)
+            if !(kind is .Idle) { let _=sh.present(mut scene,kind,scene.wants_frame()) }
+            last=total.elapsed_ns()
+            let label=if key.is_empty() { "Paint" } else { key.clone() }
+            print_line("$label,${start.elapsed_ns()}")?
+        }
+        if s.zoom!=2.0 || s.pan_x!=0.25 || s.pan_y!=0.625 || !s.screen || s.tune.exposure!=1.5 { fail .Mismatch }
+        if s.at!=1 || !s.steps.is_empty() || s.history.len()!=2 { fail .Mismatch }
+        if !s.job.active {
+            if s.frame.data!=f.data || s.frame.cards!=f.cards { fail .Mismatch }
+            if stage==4 && s.status.contains("changed") {
+                if std.sys.Fs.exists("SCI.fit") ?? true { fail .Exists }
+                stage=5
+                start_extract(mut s,"original.fz","SCI")?
+            } else if stage==5 && s.status.starts_with("Saved SCI") {
+                print_line(s.status)?
+                stage=6
+                start_extract(mut s,"original.fz","BPM")?
+            } else if stage==6 && s.status.starts_with("Saved BPM") {
+                print_line(s.status)?
+                stage=7
+                start_extract(mut s,"original.fz","ERR")?
+            } else if stage==7 && s.status.starts_with("Saved ERR") {
+                print_line(s.status)?
+                print_line("Total,${total.elapsed_ns()}")?
+                for name in ["SCI","BPM","ERR"] {
+                    if keyword(load("$name.fit")?,"BMPLANE","")!=name { fail .Mismatch }
+                }
+                restore(mut s,0)?
+                if s.tune.exposure!=s.base.exposure { fail .Mismatch }
+                restore(mut s,1)?
+                if s.tune.exposure!=1.5 || s.frame.data!=f.data { fail .Mismatch }
+                sh.close()
+                return
+            } else {
+                std.sys.Stdio.eprintln("stage $stage · ${s.status}")
+                fail .Mismatch
+            }
+        }
+        if (try std.tasks.sleep(std.time.Duration {ns:4000000})) is .Err(_) { fail .Read }
+    }
+    fail .Mismatch
+}
+
+pub fn main() -> u8 {
+    provide {FilePublication,std.sys.Host,ui.WindowHost,std.tasks.PoolTasks} {
+        let args=std.os.args()
+        let compact=args.contains("--compact")
+        let work=std.sync.Channel.new<StackWork>(1)
+        let results=std.sync.Channel.new<StackWork>(1)
+        let cancel=std.sync.Atomic.new(false)
+        let code=0u8
+        scope {
+            let worker=fork { stack_worker(work,results,cancel) }
+            let result=try trial(args[0],work,results,cancel,if compact {760.0} else {1170.0},if compact {590.0} else {800.0})
+            cancel.store(true,.Release)
+            std.sync.Channel.close(work)
+            std.tasks.Task.join_ok(move worker)
+            if results.try_recv() is .Ok(packet) { let _=try discard_plane(packet.job.plane) }
+            std.sync.Channel.close(results)
+            if result is .Err(e) { std.sys.Stdio.eprintln(explain(e)); code=1 }
+        }
+        std.sync.Channel.release(move work)
+        std.sync.Channel.release(move results)
+        code
+    }
+}

@@ -29,6 +29,8 @@ Open [the local homepage](http://127.0.0.1:8759/), [editor](http://127.0.0.1:875
 
 Allow up to 12 million pixels per frame, 32,768 pixels per side and under 160 MiB per file. Mixed formats, color composition and drizzle take up to 32 files, 24 million pixels and 160 MiB combined. Drizzle needs additional space for the larger result. Decoding, registration, previews and export all need memory beyond the encoded file size.
 
+For an observatory product with [SCI, CAT, BPM and ERR](command-line.md#extract-one-image-from-an-observation), use **Measure → Extract a FITS image**. Choose a separate local observation, read the checksum message, select one image, then choose **Save**. **Clear observation** releases the browser’s reference to that file. Cancelling leaves the open edit and last accepted file intact. This separate download path handles up to 16,777,216 pixels per image in one observation under 160 MiB. To edit a 4096 × 4096 result, use the Mac app or CLI.
+
 ## Large FITS stacks
 
 1. Choose **Stack → Add frames** and select up to 512 FITS files, including supported Rice compressed FITS. Check the suggested roles, dimensions and exposure lengths. Exclude mismatches. To filter the checked lights by exposure time, select a light and use the button labeled with its duration in **Quality**. **Undo match** restores the prior selection. Pin a reference if you want to keep it for later.

@@ -23,6 +23,7 @@ bloodmoon registration joint-field|joint-pairs REFERENCE LIGHT LIGHT...    Link 
 bloodmoon registration METHOD --roles=LLDF [--masters=median:median:median[:date|:night]] INPUT...    Calibrated lights, first light is the reference
     field and pairs need sky coordinates. star-field and star-pairs use the stars alone.
 bloodmoon calibrate ROLES MODE OUTPUT [--masters=median:mad:mean[:date|:night]] [--checkpoint=PATH.bmresume] [--align|--subpixel|--correlation|--similarity|--field|--star-field|--joint-field|--track=DX,DY[,X,Y]] INPUT...    L light, B bias, D dark, F flat
+bloodmoon plane OBSERVATION.fits.fz SCI|BPM|ERR OUTPUT.fit    Extract one image to a new file
 bloodmoon photometry IMAGE X Y RADIUS
 bloodmoon sky IMAGE X Y
 bloodmoon identify IMAGE STARS.csv OUTPUT.fit
@@ -364,6 +365,15 @@ priv fn cli(a: Vec<str>) needs { FilePublication, std.sys.Fs, std.sys.Stdio } fa
                 let frames = read_many(a[start..n])?
                 save(a[3],calibrated(move frames,a[1],align,a[2],methods)?,replace)?
             }
+        }
+        "plane" => {
+            if n!=4 || force || !fits_name(a[3]) { fail .Arguments }
+            let index=plane_index(a[2])?
+            if std.sys.Fs.exists(a[3]) ?? { fail .Write } { fail .Exists }
+            let (f,check)=plane_file(a[1],index,{ => false })?
+            save(a[3],f,false)?
+            let note=if check=="PASS" { "" } else { " · warning, verify the original" }
+            print_line("${a[2]} only · input checksum $check$note")?
         }
         "frame" => {
             if n != 4 { fail .Arguments }

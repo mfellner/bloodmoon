@@ -39,6 +39,21 @@ bloodmoon info linear.fits
 
 `.fz` is an input extension only. `process` writes a new uncompressed float32 primary image. A batch pattern of `{name}.fits` removes both filename suffixes. Use a separate output directory. Stack and Calibrate can read supported compressed and ordinary FITS together. Confirm the same detector crop, binning, gain and filters. For a night across UTC midnight, see the [NGC 1365 procedure](../tracking/lco-night.md). The web limit is 12 MP per expanded frame. See [codec limits](../tracking/NOTES.md#compressed-fits).
 
+### Extract one image from an observation
+
+An observatory file can contain a science image, a source catalogue, a mask and a map of uncertainties. With the [supported four-extension layout](../tracking/NOTES.md#explicit-observation-extraction), choose the image to save. Keep the untouched observation and use a new output name each time.
+
+```sh
+bloodmoon plane observation.fits.fz SCI field.fits
+bloodmoon plane observation.fits.fz BPM mask.fits
+bloodmoon plane observation.fits.fz ERR uncertainty.fits
+bloodmoon header field.fits
+```
+
+`SCI` saves the recorded science values. `BPM` saves the numerical mask codes without applying them. `ERR` saves the supplied uncertainties. Consult the data provider for units and mask definitions. Each output is a single uncompressed float32 primary image. This operation does not apply the mask, propagate uncertainties, extract the `CAT` table or run the current edit. `--force` is refused. The Mac app and CLI accept at most 256 MiB and 67,000,000 pixels per image in this path.
+
+Check `BMPLANE` and `BMCKSUM` in the output. `PASS` means both embedded checks on the selected input extension passed. `MISSING` means one or both checks were absent with no detected mismatch. `FAILED` means an embedded check failed. The last two states allow diagnostic extraction with a warning. Verify the archive bytes independently before using the values. A successful command confirms that the image was saved. It makes no claim about the rest of the observation or the accuracy of the instrument.
+
 ### Orion examples
 
 Run the Orion examples from the source directory in order. The first `process` command creates `orion.fits` for the later commands. The `gui` lines open the editor. If you already have your own FITS image, use its path instead.

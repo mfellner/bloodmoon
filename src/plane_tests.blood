@@ -1,0 +1,106 @@
+namespace bloodmoon
+
+test "File extraction preserves the edit through dialog cancellation bad input and retry" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s=review_fixture()
+        s.page=2
+        s.zoom=2.5
+        s.pan_x=0.25
+        s.tune.exposure=1.5
+        let image=s.frame.data.clone()
+        save("/light.fits.fz.fit",s.frame,false)?
+        std.sys.Fs.rename("/light.fits.fz.fit","/light.fits.fz")?
+        let source=std.sys.Fs.read("/light.fits.fz")?
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.None)
+        perform(mut s,.Extract(0))
+        assert !s.job.active && ui.desktop.MemoryDesktopCtrl.save_calls().is_empty()
+        ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/light.fits.fz"]))
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.None)
+        perform(mut s,.Extract(1))
+        assert !s.job.active && (ui.desktop.MemoryDesktopCtrl.save_calls()[0].default_name ?? "")=="light-BPM.fits"
+        for dest in ["/original.fits","/light.fits.fz","/wrong.png"] {
+            ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/light.fits.fz"]))
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some(dest.clone()))
+            perform(mut s,.Extract(2))
+            assert !s.job.active && !s.status.is_empty()
+        }
+        for page in [2u64,1u64] {
+            s.page=page
+            ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/light.fits.fz"]))
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/extract.fit"))
+            let _=change(mut s,.Extract(0),ui.Cmds.new<Msg>())
+            assert s.pending is .Extract(0)
+            let msg=std.mem.replace(mut s.pending,.None)
+            perform(mut s,msg)
+            assert s.job.active && progress(s.job).contains("SCI")
+            let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+            tick_stack(mut s)
+            assert s.job.paused && s.job.active
+            let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+            assert !s.job.active
+            assert if page==1 { s.review.notice.contains("Cancel") } else { s.status.contains("Cancel") }
+            ui.desktop.MemoryDesktopCtrl.push_open_reply(.Some(["/light.fits.fz"]))
+            ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/extract.fit"))
+            perform(mut s,.Extract(2))
+            tick_stack(mut s)
+            assert !s.job.active && !(std.sys.Fs.exists("/extract.fit")?)
+            assert if page==1 { s.review.notice.contains("observation") } else { s.status.contains("observation") }
+            assert s.frame.data==image && s.zoom==2.5 && s.pan_x==0.25 && s.tune.exposure==1.5
+        }
+        assert std.sys.Fs.read("/light.fits.fz")?==source
+    }
+}
+
+test "A completed observation stage never replaces a changed source or late arrival" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        s.page=2
+        for trial in 0..5 {
+            std.sys.Fs.write("/source.fz",[1,2,3])?
+            let stamp=input_stamp(std.sys.Fs.stat("/source.fz")?)
+            let p=PlaneJob {path:"/source.fz",dest:"/output.fit",stamp:.Some(stamp),code:"SCI",check:"FAILED"}
+            stage_plane(mut p,s.frame,{ => false })?
+            let temp=p.stage.path.clone()
+            if trial==0 {
+                discard_plane(p)?
+            } else if trial==1 {
+                std.sys.Fs.write("/source.fz",[1])?
+                finish_plane(mut s,p)
+                assert s.status.contains("changed")
+            } else if trial==2 {
+                std.sys.Fs.write("/output.fit",[7])?
+                finish_plane(mut s,p)
+                assert s.status.contains("exists")
+                assert std.sys.Fs.read("/output.fit")?==[7]
+                std.sys.Fs.remove("/output.fit")?
+            } else if trial==3 {
+                std.sys.Fs.remove(temp)?
+                std.sys.Fs.write(temp,[8,9])?
+                finish_plane(mut s,p)
+                assert std.sys.Fs.read(temp)?==[8,9]
+                std.sys.Fs.remove(temp)?
+            } else {
+                finish_plane(mut s,p)
+                assert load("/output.fit")?.data==s.frame.data && s.status.contains("checksum failed")
+                assert std.sys.Fs.read("/output.fit")?==encode_fits(s.frame)?
+            }
+            assert !(std.sys.Fs.exists(temp)?)
+            if trial!=4 { assert !(std.sys.Fs.exists("/output.fit")?) }
+        }
+    }
+}
+
+test "An interrupted write cleans its private FITS stage before the worker replies" {
+    provide { FilePublication, std.sys.MemFs } {
+        let s=review_fixture()
+        let p=PlaneJob {dest:"/output.fit"}
+        let count=std.sys.Fs.list("/")?.len()
+        assert (try stage_plane(mut p,s.frame,{ => true })) is .Err(.Read)
+        assert !p.stage.path.is_empty() && !(std.sys.Fs.exists(p.stage.path)?)
+        assert std.sys.Fs.list("/")?.len()==count
+        s.frame.data[0]=std.f32.INFINITY
+        assert (try stage_plane(mut p,s.frame,{ => false })) is .Err(.NonFinite)
+        assert std.sys.Fs.list("/")?.len()==count
+        assert !(std.sys.Fs.exists("/output.fit")?)
+    }
+}

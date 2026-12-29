@@ -558,6 +558,27 @@ priv fn app_page() -> web.Document {
                         }
                         v.button { v => v.id("hideMarks"); v.bool_attr("hidden",true); v.text("Clear labels") }
                     }
+                    v.el("details") { v =>
+                        v.id("observationTools")
+                        v.el("summary") { v => v.text("Extract a FITS image") }
+                        v.p { v => v.id("planeHint"); v.text("Choose a separate observation with SCI, CAT, BPM and ERR extensions. Your edit stays open.") }
+                        v.el("input") { v => v.id("planeFile"); v.type_attr("file"); v.attr("accept",".fits,.fit,.fts,.fz"); v.bool_attr("hidden",true) }
+                        v.button { v => v.id("planePick"); v.attr("aria-describedby","planeHint"); v.text("Choose observation…") }
+                        v.div { v =>
+                            v.id("planeOptions"); v.bool_attr("hidden",true)
+                            v.p { v => v.id("planeName") }
+                            v.el("label") { v => v.attr("for","planeChoice"); v.text("Image to save") }
+                            v.el("select") { v =>
+                                v.id("planeChoice")
+                                v.el("option") { v => v.attr("value","SCI"); v.text("Science · SCI") }
+                                v.el("option") { v => v.attr("value","BPM"); v.text("Bad pixel mask · BPM") }
+                                v.el("option") { v => v.attr("value","ERR"); v.text("Uncertainty · ERR") }
+                            }
+                            v.p { v => v.id("planeCheck"); v.attr("role","status") }
+                            v.button { v => v.id("planeSave"); v.attr("aria-describedby","planeName planeCheck"); v.text("Save SCI as FITS") }
+                            v.button { v => v.id("planeForget"); v.text("Clear observation") }
+                        }
+                    }
                     v.el("h2") { v =>
                         v.text("Statistics · before Light")
                     }
@@ -854,6 +875,7 @@ priv fn docs_page() -> web.Document {
         v.p { v => v.text("Measure reads RA and Dec from TAN and TAN-SIP images (orders 2–5) with CD or PC and CDELT. Legacy TAN with CDELT and a consistent CROTA2 angle is also supported. Crops, flips and quarter turns keep these coordinates in processed FITS exports. Catalog measurements use the same distortion correction. In Process, choose Fit sky coordinates and enter X,Y,RA,Dec for at least three non-collinear catalog stars, separated by commas. Use zero-based pixels and ICRS degrees. Apply after cropping or rotating. Export a FITS master to keep the solution. Reference star color takes X,Y,radius and known red/green and blue/green flux ratios. For linear RGB with a TAN solution, use Measure → Calibrate color from CSV. Use the header ra,dec,red_green,blue_green with 3–32 isolated stars and expected linear flux ratios in your filters. Separate stars by more than four aperture radii. At least three stars and a majority must agree within 10% in both channels. Check an independent star before stretching.") }
         v.p { v => v.text("For an unknown wide field, open Measure → Identify field & catalog photometry → Identify sky from index. Choose a local .bmsky file built with bloodmoon sky-index stars.csv wide.bmsky. Use id,ra,dec,mag with unique positive integer IDs, ICRS degrees and magnitudes. The catalog stays on your device. Check the center and residuals against a separate star near the edge. This experimental fit can disagree with archive coordinates. Undo removes it. Save a FITS master to keep the coordinates.") }
         v.p { v => v.text("For a small field, use Identify field from CSV with 5–24 bright stars in the same CSV format, brightest first. The solver matches sky positions to detected stars in either orientation and adds a reversible Process step. Check a star you left out before relying on the solution. Save a FITS master to retain the coordinates. To fit quadratic distortion, use Fit distortion from CSV with header x,y,ra,dec and 16–64 matched stars. Supply zero-based pixel centers and ICRS degrees. Cover the whole image, starting near the center. Rows 4, 8, 12 and so on are held out. Distribute them over the field too. The check RMS compares their predicted positions before and after the correction in pixels. The fit requires at least a 15% improvement and rejects any miss above two pixels. It only updates coordinates.") }
+        v.p { v => v.text("To save one image from a Rice FITS observation with SCI, CAT, BPM and ERR, open Measure → Extract a FITS image. Choose a file, check its integrity message, then save the science values, bad pixel mask or uncertainties. Keep the original with its catalogue and the other images. Verify any checksum warning against the archive before measuring stars. This tool downloads one image without changing your edit. It accepts up to 16,777,216 pixels per image. Use Mac or Terminal to edit results over 12 megapixels.") }
         v.p { v => v.text("Catalog photometry measures up to 128 known positions on a solved image. Load a CSV headed id,ra,dec,known_mag with at least one comparison magnitude and ? for unknowns. Keep every sky ring inside the image. The downloaded CSV reports the median zero point and RMS residual of the supplied standards. The first 24 labels appear on the preview only.") }
         v.el("h2") { v =>
             v.id("stack")

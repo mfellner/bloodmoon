@@ -1,0 +1,155 @@
+namespace bloodmoon
+
+// Read one requested plane from an explicit four-extension observation.
+// The ordinary image reader continues to reject trailing extensions.
+// Unrequested mask, errors and table remain in the original file.
+priv struct PlaneHeader {
+    at:u64
+    end:u64
+    first:u64
+    name:str
+    sum:Option<str>
+    datasum:Option<str>
+}
+
+priv fn plane_header(bytes:[u8],start:u64,name:str) -> PlaneHeader fails {Problem} {
+    let fields=Map.new<str,str>()
+    let p=start
+    let primary=name=="PRIMARY"
+    let catalog=name=="CAT"
+    while true {
+        if p+80>bytes.len() { fail .Truncated }
+        if p-start>262144 { fail .Size }
+        for i in p..p+80 { if bytes[i]<32 || bytes[i]>126 { fail .Header } }
+        let line=std.text.from_utf8_slice(bytes[p..p+80]) ?? { fail .Header }
+        let key=line[0..8].clone().trim()
+        if p==start && key!=(if primary { "SIMPLE" } else { "XTENSION" }) { fail .Header }
+        p+=80
+        if key=="END" {
+            if line.trim()!="END" { fail .Header }
+            break
+        }
+        if key.is_empty() || key=="COMMENT" || key=="HISTORY" { continue }
+        if key=="BMPLANE" || key=="BMCKSUM" || key=="EXTVER" || key=="THEAP" && catalog { fail .Unsupported }
+        if (key.starts_with("NAXIS") && key!="NAXIS" && key!="NAXIS1" && key!="NAXIS2") ||
+            (key.starts_with("ZNAXIS") && key!="ZNAXIS" && key!="ZNAXIS1" && key!="ZNAXIS2") ||
+            (key.starts_with("ZTILE") && key!="ZTILE1" && key!="ZTILE2") { fail .Unsupported }
+        if key=="SIMPLE" || key=="XTENSION" || key=="BITPIX" || key.starts_with("NAXIS") ||
+            key=="GCOUNT" || key=="PCOUNT" || key=="EXTNAME" || key=="ZIMAGE" ||
+            key=="DATASUM" || key=="CHECKSUM" || key=="TFIELDS" || (catalog && key.starts_with("TFORM")) {
+            if fields.contains(key) || line[8..10].clone()!="= " { fail .Header }
+            let v=line[10..80].clone().split("/")[0].clone().trim()
+            if v.contains("'") && (!v.starts_with("'") || !v.ends_with("'") || v.len()<2) { fail .Header }
+            if (key=="SIMPLE" || key=="ZIMAGE") && v!="T" { fail .Unsupported }
+            if (key=="XTENSION" || key=="EXTNAME") && !v.starts_with("'") { fail .Header }
+            fields.insert(move key,v.replace("'","").trim())
+        }
+    }
+    let at=(p+2879)/2880*2880
+    if at>bytes.len() { fail .Truncated }
+    if (fields.lookup("BITPIX") ?? "")!="8" { fail .Unsupported }
+    if primary {
+        if (fields.lookup("SIMPLE") ?? "")!="T" || (fields.lookup("NAXIS") ?? "")!="0" ||
+            fields.contains("NAXIS1") || fields.contains("NAXIS2") || fields.contains("XTENSION") ||
+            fields.contains("ZIMAGE") || fields.contains("EXTNAME") { fail .Unsupported }
+        return PlaneHeader {at,end:at,first:start,name:name.clone(),sum:.None,datasum:.None}
+    }
+    if (fields.lookup("XTENSION") ?? "")!="BINTABLE" || (fields.lookup("EXTNAME") ?? "")!=name ||
+        (fields.lookup("NAXIS") ?? "")!="2" || (fields.lookup("GCOUNT") ?? "")!="1" ||
+        fields.contains("SIMPLE") { fail .Unsupported }
+    let w=axis(fields.lookup("NAXIS1") ?? "")?
+    let h=axis(fields.lookup("NAXIS2") ?? "")?
+    let heap=axis(fields.lookup("PCOUNT") ?? "")?
+    if w==0 || w>1048576 || h>10000000 || heap>2147483647 { fail .Size }
+    if catalog {
+        if fields.contains("ZIMAGE") || heap!=0 { fail .Unsupported }
+        let n=axis(fields.lookup("TFIELDS") ?? "")?
+        if n==0 || n>999 || w!=8*n { fail .Unsupported }
+        for i in 1..=n {
+            let code=fields.lookup("TFORM$i") ?? { fail .Header }
+            if code!="D" && code!="K" && code!="1D" && code!="1K" { fail .Unsupported }
+        }
+    } else if (fields.lookup("ZIMAGE") ?? "")!="T" { fail .Unsupported }
+    let end=at+(w*h+heap+2879)/2880*2880
+    if end>bytes.len() { fail .Truncated }
+    PlaneHeader {at,end,first:start,name:name.clone(),sum:fields.lookup("CHECKSUM"),datasum:fields.lookup("DATASUM")}
+}
+
+priv struct Observation {
+    planes:Vec<FitsLayout>=[]
+    headers:Vec<PlaneHeader>=[]
+}
+
+priv fn observation_layout(bytes:[u8],limit:u64) -> Observation fails {Problem} {
+    if !empty_image_primary(bytes) { fail .Unsupported }
+    let primary=plane_header(bytes,0,"PRIMARY")?
+    let cursor=primary.at
+    let result=Observation {}
+    for key in ["SCI","CAT","BPM","ERR"] {
+        let header=plane_header(bytes,cursor,key)?
+        cursor=header.end
+        if key=="CAT" { continue }
+        let a=if key=="SCI" { fits_layout(bytes,limit)? } else { rice_layout(bytes,header.first,limit,[])? }
+        if a.at!=header.at || a.rice==0 || a.planes!=1 || a.scale!=1.0 || a.zero!=0.0 { fail .Unsupported }
+        if key=="BPM" {
+            if a.bits!=8 { fail .Unsupported }
+        } else if a.bits!= -32 { fail .Unsupported }
+        if !result.planes.is_empty() && (result.planes[0].w!=a.w || result.planes[0].h!=a.h) { fail .Mismatch }
+        fits_extent(a,header.end)?
+        let _=rice_span(bytes[a.at..a.at+a.row_bytes*a.h],a,0)?
+        result.planes.push(move a)
+        result.headers.push(move header)
+    }
+    if cursor!=bytes.len() { fail .Unsupported }
+    move result
+}
+
+// The length is bounded by the observation reader and padded to whole
+// FITS records. Fold each 32-bit carry back into the low word.
+priv fn fits_sum(bytes:[u8],initial:u64) -> u64 {
+    let value=initial
+    for i in 0..bytes.len()/4 { value+=std.bytes.load_u32_be(bytes,4*i).to_u64() }
+    // Even the largest supported file has at most 2^26 words.
+    // Two end-around additions are sufficient to fold a u64.
+    let low=(value & 4294967295)+(value >> 32)
+    (low & 4294967295)+(low >> 32)
+}
+
+priv fn plane_check(bytes:[u8],h:PlaneHeader) -> str {
+    if h.sum.is_none() && h.datasum.is_none() { return "MISSING" }
+    let total=fits_sum(bytes[h.at..h.end],0)
+    if h.datasum is .Some(expected) {
+        if (std.num.parse_u64(expected) ?? 4294967296)!=total { return "FAILED" }
+    }
+    if h.sum is .Some(check) {
+        if check.len()!=16 || fits_sum(bytes[h.first..h.at],total)!=4294967295 { return "FAILED" }
+    }
+    if h.sum.is_none() || h.datasum.is_none() { "MISSING" } else { "PASS" }
+}
+
+priv fn plane_index(label:str) -> u64 fails {Problem} {
+    match label { "SCI"=>0, "BPM"=>1, "ERR"=>2, _=>{ fail .Arguments } }
+}
+
+priv fn extract_plane(bytes:[u8],obs:Observation,index:u64,stopped:() -> bool) -> (Frame,str) fails {Problem} {
+    if index>=obs.planes.len() { fail .Arguments }
+    let a=obs.planes[index]
+    let h=obs.headers[index]
+    let heap=a.at+a.h*a.row_bytes
+    let status=plane_check(bytes,h)
+    let data=rice_rows(bytes[a.at..heap],bytes[heap..heap+a.rice],a,0,a.w*a.h,stopped)?
+    let cards=a.cards.clone()
+    cards.push(sky_card("BMPLANE","'${h.name}'"))
+    cards.push(sky_card("BMCKSUM","'$status'"))
+    (Frame {w:a.w,h:a.h,planes:1,data:move data,cards:move cards},move status)
+}
+
+priv fn plane_file(path:str,index:u64,stopped:() -> bool) -> (Frame,str) needs {std.sys.Fs} fails {Problem} {
+    let stat=input_stat(path) ?? { fail .Read }
+    if stat.len>268435456 { fail .Size }
+    let bytes=std.sys.Fs.read(path) ?? { fail .Read }
+    if stopped() { fail .Read }
+    if (input_stat(path) ?? { fail .Read })!=stat || bytes.len()!=stat.len { fail .ChangedInput }
+    let obs=observation_layout(bytes,67000000)?
+    extract_plane(bytes,obs,index,stopped)?
+}

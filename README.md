@@ -125,7 +125,9 @@ With a solved FITS image open, **Measure → Catalog photometry** on the web or 
 
 Choose **Open** or **Add frames** for a supported `.fits.fz`. Blood Moon reads one Rice image with a full row per tile. Supported types include 8-, 16- and 32-bit integers and [selected quantized float32 images](tracking/NOTES.md#compressed-fits). Quantization during acquisition or compression already discarded some precision. Keep the original file. The editor stops if a 32-bit detector count would lose integer precision. **Preview stretch** helps reveal the field. To preserve the sensor values, save the input as float32 FITS. Choose a new name ending in `.fits`. The output is uncompressed.
 
-Use the Mac app or CLI for images above the web limit of 12 megapixels. The [NGC 1365 night](tracking/lco-night.md) includes H-alpha lights and calibrations from opposite sides of UTC midnight. Inspect each detector border before trimming. Never apply the example crop blindly to a different camera.
+For an observation with **SCI, CAT, BPM and ERR** extensions, choose **File → Extract FITS Image** on Mac or **Measure → Extract a FITS image** on the web. Choose science values, a bad pixel mask or uncertainties. Each save makes a separate [float32 FITS image](docs/command-line.md#extract-one-image-from-an-observation). Your current edit stays open. Keep the original with its catalogue and matching images. If you see a checksum warning, verify the original against an independent archive receipt before measuring stars.
+
+Use the Mac app or CLI to **edit** images above the web limit of 12 megapixels. The [NGC 1365 night](tracking/lco-night.md) includes H-alpha lights and calibrations from opposite sides of UTC midnight. Inspect each detector border before trimming. Never apply the example crop blindly to a different camera.
 
 Use the same [detector window](tracking/detector-window.md) for all lights, bias, darks and flats. If calibration reports a mismatch, check binning and repeat the same crop and orientation from the originals. A shift of two columns can keep the Bayer pattern unchanged while moving every hot pixel.
 

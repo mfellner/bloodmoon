@@ -88,6 +88,13 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         let f = File { id:e[i].clone(),name:e[i+1].clone(),size:std.num.parse_u64(e[i+2]) ?? 0,modified:e[i+3].clone() }
         i += 4
         if rejected { s.cmd(["release",f.id.clone()]); continue }
+        if e[1]=="planeFile" {
+            if s.reviewing || many || !s.planes.pending.id.is_empty() {
+                s.cmd(["release",f.id.clone()])
+                s.status("Choose one observation in Measure.",true)
+            } else { s.check_observation(move f) }
+            continue
+        }
         if e[1]=="blindFile" {
             if s.reviewing || s.history.view=="original" || s.current.id.is_empty() || many {
                 s.status("Choose one sky index in the Edited view.",true)
@@ -133,7 +140,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
             }
         } else { s.offer(f,sample) }
     }
-    if (many || e[1] == "folder") && !rejected && e[1]!="blindFile" {
+    if (many || e[1] == "folder") && !rejected && e[1]!="blindFile" && e[1]!="planeFile" {
         if !first.is_empty() { s.selected = first.clone() }
         s.review()
         if skipped > 0 { s.status("Skipped $skipped unsupported, duplicate or excess files. Limit 512.") }

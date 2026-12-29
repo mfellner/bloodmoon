@@ -536,3 +536,7 @@ The integrated `make mac-test web-test` run passed 332 cases, checking and lint.
 ### Original blind reservation
 
 The [frozen reservation](sky-index.md#original-reservation--frozen-run) failed with 16 accurate of 24, two inaccurate acceptances, two refusals and four fields with no eligible exposure. Four camera edges failed separation. Preserve denominators, investigate on independent data, and keep the status experimental.
+
+### Local 104 · Extracting a FITS image
+
+[Development observations, failure tests and reproduction](standards.md#local-104--explicit-extraction). On the integrated working tree based on `75df268b` the CLI SHA-256 was `c2123cb670d10ed9395c728a0970fa70a0663def1be6665809b7d02f41938f54`. `make mac-test web-test`, integer and dithered Rice tests, five-image Wasm comparison, stack/restart, three AppKit probes, touch layouts, worker extraction, original and generated Mac runs passed. The two matched Measure renders against an uncompressed reference differed only in filename text at both window sizes (2× captures, bounding boxes 116,1038–161,1059 and 116,1458–161,1479). The added mid-write cleanup test brought the focused rerun to 335 passing cases with zero lint findings. Web tests and all six layouts passed again after clearer download wording and hit testing the visible control edges. The original science checksum audit reported exactly the same eight failed checks as before. No deployment.

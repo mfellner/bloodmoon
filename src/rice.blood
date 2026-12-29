@@ -168,7 +168,7 @@ priv fn rice_layout(bytes: [u8], start: u64, limit: u64, move primary: Vec<str>)
     let optional: Vec<str> = ["BSCALE","BZERO","THEAP","ZPCOUNT","ZGCOUNT","ZSIMPLE","ZTENSION",
         "ZTILE1","ZTILE2","ZNAME1","ZVAL1","ZNAME2","ZVAL2"]
     while true {
-        if at+80 > bytes.len() || at > 8000000 { fail .Header }
+        if at+80 > bytes.len() || at-start > 8000000 { fail .Header }
         for k in at..at+80 { if bytes[k] < 32 || bytes[k] > 126 { fail .Header } }
         let line = std.text.from_utf8_slice(bytes[at..at+80]) ?? { fail .Header }
         let key = line[0..8].clone().trim()

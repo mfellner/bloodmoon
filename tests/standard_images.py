@@ -40,7 +40,9 @@ def images(raw,entry,issues):
             assert h.header['ZCMPTYPE']=='RICE_1'
             start=loc['hdrLoc']
             stop=loc['datLoc']+loc['datSpan']
-            yield key,empty.getvalue()+b[start:stop]
+            status='FAILED' if any(r[:2]==(entry['id'],key) for r in issues) else (
+                'PASS' if all(k in h.header for k in ('CHECKSUM','DATASUM')) else 'MISSING')
+            yield key,empty.getvalue()+b[start:stop],status
     assert sha(raw)==entry['sha256']
 
 
@@ -53,7 +55,7 @@ def compare(cli,root,raw,row,record,slices,issues):
         h=f['SCI'].header
         assert h['FILTER']==row['FILTER'] and h['EXPTIME']==row['EXPTIME']
         assert h['WCSERR']==0 and (h['CTYPE1'],h['CTYPE2'])==('RA---TAN','DEC--TAN')
-        for key,b in images(raw,record,issues):
+        for key,b,status in images(raw,record,issues):
             data=f[key].data
             assert data.shape==(4096,4096) and np.isfinite(data).all()
             if key=='BPM':assert data.dtype==np.uint8
@@ -75,7 +77,11 @@ def compare(cli,root,raw,row,record,slices,issues):
                     np.testing.assert_array_equal(data,out[0].data)
                     oh=out[0].header
                     assert oh['BITPIX']==-32 and oh['NAXIS']==2
-                    if not slices:assert oh['BMPLANE']==key
+                    if not slices:
+                        assert oh['BMPLANE']==key and oh['BMCKSUM']==status
+                        assert status.encode() in test.stdout
+                        if status=='FAILED':assert b'warning' in test.stdout.lower()
+                    assert 'CHECKSUM' not in oh and 'DATASUM' not in oh
                     if key=='SCI':
                         for k in ('EXPTIME','OBJECT','FILTER','SATURATE','DATE-OBS','CTYPE1','CTYPE2',
                                   'CD1_1','CD1_2','CD2_1','CD2_2','CRPIX1','CRPIX2','CRVAL1','CRVAL2'):
