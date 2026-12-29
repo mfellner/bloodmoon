@@ -1,0 +1,84 @@
+namespace bloodmoon
+
+// Estimate an elliptical Gaussian on a tilted sky after the independent
+// peak, ambiguity and moment checks. A poor profile must never rescue a
+// rejected peak. A shape mismatch can still use the window measurement.
+//
+// Model terms: centre relative to the integer seed, normalized amplitude,
+// three entries of the symmetric precision matrix, sky and two slopes.
+priv fn local_shape(q:Vec<f64>) -> bool {
+    for z in q { if !std.f64.is_finite(z) { return false } }
+    let trace=q[3]+q[5]
+    let diff=q[3]-q[5]
+    let split=std.f64.sqrt(diff*diff+4.0*q[4]*q[4])
+    // Restrict both standard deviations to [0.6, 5] pixels with at
+    // most a 2:1 axis ratio, also when the major axis is diagonal.
+    q[2]>0.0 && split<=0.6*trace && trace-split>=0.08 && trace+split<=2.0/0.36 && q[0]*q[0]+q[1]*q[1]<=4.0
+}
+
+priv fn profile_normal(p:MotionPatch,q:Vec<f64>,scale:f64,limit:f64) -> (Vec<f64>,f64) {
+    let a=Vec.filled<f64>(90,0.0)
+    let d=Vec.filled<f64>(10,1.0)
+    let error=0.0
+    for j in 0..23 {
+        let v=j.to_f64()-11.0
+        let y=v-q[1]
+        for i in 0..23 {
+            let u=i.to_f64()-11.0
+            let x=u-q[0]
+            let gx=q[3]*x+q[4]*y
+            let gy=q[4]*x+q[5]*y
+            let g=std.f64.exp(-0.5*(x*gx+y*gy))
+            let h=q[2]*g
+            d[0]=h*gx
+            d[1]=h*gy
+            d[2]=g
+            d[3]=-0.5*x*x*h
+            d[4]=-x*y*h
+            d[5]=-0.5*y*y*h
+            d[7]=u
+            d[8]=v
+            d[9]=p.data[23*j+i]/scale-(h+q[6]+q[7]*u+q[8]*v)
+            // Bound the influence of a hot pixel on one wing.
+            let weight=limit/std.num.max(limit,std.f64.abs(d[9]))
+            error+=weight*d[9]*d[9]
+            for k in 0..9 {
+                let w=d[k]*weight
+                for m in k..10 { a[10*k+m]+=w*d[m] }
+            }
+        }
+    }
+    for k in 0..9 {
+        for m in 0..k { a[10*k+m]=a[10*m+k] }
+    }
+    (move a,error)
+}
+
+priv fn profile_center(p:MotionPatch,seed:Point,width:f64,scale:f64) -> Option<Point> {
+    if scale<=0.0 || !std.f64.is_finite(scale) { return .None }
+    let inv=1.0/(width*width)
+    let q:Vec<f64>=[seed.x,seed.y,1.0,inv,0.0,inv,0.0,0.0,0.0]
+    let noise=p.noise/scale
+    let limit=std.num.max(0.01,2.0*noise)
+    // Broad tilted profiles can need more than 32 robust updates at
+    // this tolerance. Bound the work on a fixed 23 by 23 patch.
+    for k in 0..64 {
+        if !local_shape(q) { return .None }
+        let (a,error)=profile_normal(p,q,scale,if k==0 { std.num.max(0.2,limit) } else { limit })
+        if !psf_step(mut a,9) { return .None }
+        let update=0.0
+        for i in 0..9 {
+            let change=a[10*i+9]
+            q[i]+=change
+            update+=change*change
+        }
+        let dx=q[0]-seed.x
+        let dy=q[1]-seed.y
+        if dx*dx+dy*dy>0.25 { return .None }
+        if k>0 && update<1.0e-16 {
+            if !local_shape(q) || std.f64.sqrt(error/520.0)>std.num.max(0.04,1.6*noise) { return .None }
+            return .Some(Point {x:q[0],y:q[1]})
+        }
+    }
+    .None
+}

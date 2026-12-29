@@ -35,6 +35,6 @@ With the same aperture (178, 701, radius 6), the first exposure has flux 2200.75
 
 ## Public acquisition
 
-The [Apophis field plan](apophis.md) reserves three additional cameras for testing a gap in a real acquisition. The four-frame exercise remains a regression check.
+The [Apophis field plan](apophis.md) reserves three additional cameras for testing a gap in a real acquisition. For irregular UTC sequences the [profile fit](apophis.md#compact-elliptical-sources--local-116) can refine an accepted window by up to half a pixel. Start a fresh checkpoint for an older marked UTC run. The per-light example above is unchanged. The four-frame exercise remains a regression check.
 
 The [matched development comparison](apophis.md#matched-development-results--local-115) covers the 28-light and 18-light means, a detected scaling issue, measurement uncertainty and the limits of assisted Siril tracking.

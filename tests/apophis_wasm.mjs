@@ -6,7 +6,8 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {execute} from '../browser-host/task.mjs'
 
-const [directory,split='development']=process.argv.slice(2)
+const [directory,split='development',freshAudit,freshReceipts]=process.argv.slice(2)
+assert.equal(Boolean(freshAudit),Boolean(freshReceipts))
 assert.ok(directory && ['development','validation'].includes(split))
 const fingerprint=bytes=>createHash('sha256').update(bytes).digest('hex')
 const prefix='tracking/apophis-'+split
@@ -14,8 +15,20 @@ const plan=await readFile('tracking/apophis-plan.json')
 assert.equal(fingerprint(plan),'b0138bed068ae6824a6210814af4e187661b74884d397b7f9a4b165d2f50fc41')
 const rows=Object.values(JSON.parse(plan)).filter(g=>g.split===split).flatMap(g=>g.frames)
 assert.equal(rows.length,split==='development'?28:45)
-const log=JSON.parse(await readFile(prefix+'-audit.json'))
-const receipts=await readFile(prefix+'.json')
+// A new held-out split has no committed receipts on its frozen checkout.
+// A supplied audit may only stand in for a missing one or match its images.
+const log=JSON.parse(await readFile(freshAudit||prefix+'-audit.json'))
+const receipts=await readFile(freshReceipts||prefix+'.json')
+if(freshAudit){
+  const archived=async p=>readFile(p).catch(err=>{
+    if(err.code==='ENOENT')return null
+    throw err
+  })
+  const knownAudit=await archived(prefix+'-audit.json')
+  const knownReceipts=await archived(prefix+'.json')
+  if(knownAudit)assert.deepEqual(log.images,JSON.parse(knownAudit).images)
+  if(knownReceipts)assert.deepEqual(receipts,knownReceipts)
+}
 assert.equal(fingerprint(receipts),log.receipts)
 const ids=JSON.parse(receipts)
 assert.deepEqual(ids.map(r=>r.id),rows.map(r=>r.id))

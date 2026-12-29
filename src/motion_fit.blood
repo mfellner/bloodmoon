@@ -159,7 +159,7 @@ priv fn target_moments(p:MotionPatch,x:f64,y:f64,s:f64) -> TargetMoments {
 
 // Restrict refinement to compact sources. Compare second moments using
 // both axes, including diagonal trails and close unresolved pairs.
-priv fn target_window(p:MotionPatch) -> Point fails {Problem} {
+priv fn target_window(p:MotionPatch) -> (Point,f64,f64) fails {Problem} {
     let support=0u64
     for j in 10..=12 {
         for i in 10..=12 { if p.data[j*23+i]>2.0*p.noise { support+=1 } }
@@ -184,7 +184,7 @@ priv fn target_window(p:MotionPatch) -> Point fails {Problem} {
             let trace=m.xx+m.yy
             let diff=m.xx-m.yy
             if trace<=0.0 || diff*diff+4.0*m.xy*m.xy>0.09*trace*trace { fail .NoStars }
-            return Point {x,y}
+            return (Point {x,y},width,m.total/m.norm)
         }
         // A matched Gaussian halves a small center error per step.
         x+=1.5*dx
@@ -202,7 +202,12 @@ priv fn timed_center(f:Frame,x:f64,y:f64) -> Point fails {Problem} {
     let (a,b)=motion_seed(motion_patch(f,cx,cy,false)?,x-cx.to_f64(),y-cy.to_f64())?
     let px=cx-13+a
     let py=cy-13+b
-    let offset=target_window(motion_patch(f,px,py,true)?)?
+    let patch=motion_patch(f,px,py,true)?
+    let (measured,width,scale)=target_window(patch)?
+    let u=px.to_f64()+measured.x-x
+    let v=py.to_f64()+measured.y-y
+    if u*u+v*v>144.0 { fail .NoStars }
+    let offset=profile_center(patch,measured,width,scale) ?? measured
     let point=Point {x:px.to_f64()+offset.x,y:py.to_f64()+offset.y}
     let dx=point.x-x
     let dy=point.y-y

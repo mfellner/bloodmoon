@@ -7,7 +7,7 @@ import {openAsBlob} from 'node:fs'
 import {join} from 'node:path'
 import {execute} from '../browser-host/task.mjs'
 
-const [directory,planes,motion]=process.argv.slice(2)
+const [directory,planes,motion,elliptic]=process.argv.slice(2)
 const wasm=await WebAssembly.compile(await readFile('build/site/engine.wasm'))
 const hash=data=>createHash('sha256').update(data).digest('hex')
 const open=name=>openAsBlob(join(directory,name+'.fit'))
@@ -73,5 +73,18 @@ if(planes||motion){
       assert.equal(hash(bytes),record.csv,name+' '+key)
       console.log(name,key,files.length,'rows identical')
     }
+  }
+}
+
+if(elliptic){
+  for(const key of ['elliptic','wings']){
+    const files=await Promise.all(Array.from({length:64},(_,i)=>
+      openAsBlob(join(elliptic,key+String(i).padStart(2,'0')+'.fit'))))
+    for(const report of [true,false]){
+      const bytes=await task(files,true,method,report)
+      const reference=await readFile(join(elliptic,key+(report?'.csv':'-mean.fit')))
+      assert.equal(hash(bytes),hash(reference),key+(report?' CSV':' mean'))
+    }
+    console.log(key,'64 positions and mean matched in the range engine')
   }
 }

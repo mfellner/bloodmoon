@@ -25,6 +25,8 @@ Use the [release criteria](release-plan.md) to decide when to ship. Each change 
 
 [Builds 43–59](verification.md#local-development-phase) cover native controls, responsive reading, recoverable observing lists across all three hosts, atomic image export, detector identity, calibration matching, replay and plate geometry. These build numbers also identify development trials. Local test versions are independent of release tags. Subsequent [local checks](verification.md) cover [solved field registration](omega-centauri.md), cancellable Mac registration and reports, guarded checkpoint publication and [large FITS stacks on the web](web-ux.md#large-fits-stacks). Finish safe full-night selection, test altered files and extend field registration to joint fits and unsolved inputs. Physical input, spoken feedback and distribution checks remain open.
 
+Local checks also include [three editor passes](editor-controls.md), [cross-midnight nights](independent-nights.md), [joint registration](joint-sequences.md), [blind solving](sky-index.md), [independent standards](standards.md) and [moving-target development](apophis.md#repeated-comparison-and-validation-lock). Keep their failure cases open. The field checks require additional targets and camera groups before release.
+
 ## Local development · build 43
 
 [Zoom in Develop](0.2-workspace.md#zoom-in-develop) keeps the detector position under the pointer. The AppKit smoke test covers attachment, coalescing and cancellation. Physical trackpad delivery and VoiceOver remain open.

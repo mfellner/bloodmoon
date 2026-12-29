@@ -272,3 +272,70 @@ The independently shifted averages had FWHM 6.005 and 5.995, aperture flux 4738 
 Both preconditioned means were pixel-identical for each case. Preparation took 0.855 and 0.522 s and introduced at most 0.00390625 input unit of rounding. On this representation Siril mean was faster at 0.177 and 0.145 s versus 0.496 and 0.332 s. The corresponding tracked medians were 1.530 and 1.038 s for assisted Siril, 1.250 and 0.821 s for Blood Moon. Assisted Siril RMS changed to 0.137 and 0.142 pixel. Blood Moon stayed at 0.155 and 0.175. The signed, tracked Siril results contained no negatives. The two scaled controls retained negative values after unit restoration. Sampling differences remain. All compared tracked apertures passed 1% relative flux and 2% width checks. The independent ephemeris and centroid uncertainties, one object and checksum limitations still apply.
 
 Blood Moon used less engine memory and disk and completed the assisted comparison's tracking task faster. Siril located this object closer to the independent reference in both representations. Both methods have lower errors than the 0.5-pixel ceiling on the development camera. This is not a validation or GUI result. Next reduce the residual bias using manufactured asymmetric profiles and maintain all negative controls. Preserve the existing development record and freeze the downstream procedure before retrieving other cameras.
+
+
+### Compact elliptical sources · local 116
+
+**Failure and change.** The previous estimator missed the prescribed 0.15-pixel displacement bound on simulated Moffat wings. It also missed both kb88 development goals and the 0.05-pixel axis bias goal. On a noiseless rotated source on an inclined sky its squared error was 1.8954 × 10⁻⁶ against a 10⁻⁸ limit. Only after the existing peak, isolation, significance, moment and search-radius checks pass, [refine the center](NOTES.md#moving-target-times) by at most half a pixel. Fit an elliptical Gaussian with a tilted baseline and robust residual weighting. Keep the accepted measurement when confidence is inadequate. A 32-step trial gave 0.0965 and 0.1185 px, missing the gap goal. A separate diagnostic found three windows needed 33–38 updates. The final cap is 64 with the same tolerance. Constant and per-light paths are unchanged. Existing marked UTC checkpoints refuse safely and require a new destination.
+
+The [synthetic test](../tests/elliptic_motion.py) adds two series of 64 exposures, varying orientation, sky slope, signal level and shape with a time gap and positive outliers on alternate frames. Major-axis Gaussian-equivalent σ runs from 1.7 to 2.95 pixels. Minor-to-major ratio is 0.72 to 0.93. Every metric below is in pixels. Both marks are excluded from displacement RMS. Centroid results include every light. The bias column gives the magnitude of the mean centroid error.
+
+| Profile | Method | Centroid RMS | Max | Bias | Displacement RMS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Gaussian | Window | 0.078399 | 0.201155 | 0.008009 | 0.104105 |
+| Gaussian | Refined | 0.063447 | 0.189610 | 0.008032 | 0.065181 |
+| Moffat β 3.5 | Window | 0.081756 | 0.185475 | 0.005290 | 0.200013 |
+| Moffat β 3.5 | Refined | 0.060232 | 0.142926 | 0.005458 | 0.107727 |
+| Both | Required | ≤0.09 | ≤0.24 | ≤0.025 | ≤0.15 |
+
+The earlier narrow test worsened slightly, from 0.05276 to 0.05380 px displacement RMS, within its gate. The broad test reached 0.15056. All 35 negative cases still refused. Native CSVs and means for both new series matched range Wasm. On **kb88 development** the two marked UTC runs achieved 0.045989 and 0.048616 displacement RMS against ≤0.10 and ≤0.11. The respective p95 errors were 0.074474 and 0.077523. Mean errors (−0.01925, −0.02569) and (−0.01534, −0.02894) stayed inside ±0.05. Constant drift still failed and per-light refinement still refused light nine. The independent Python estimator uses error weights and masks, a different loss, fitting procedure and patch, but both estimators use elliptical Gaussians and **the same photons**. Agreement does not establish absolute astrometry or orbit accuracy.
+
+All 12,472,536 samples matched independent resampling exactly. Full and gapped masters retained 1,283 and 1,386 negatives. Their SHA-256 values were `4890ccf7c360928c7c58fdea2ff30bc4211eec2e71bd2423c9a8b548ff083b95` and `cae6cc8f8819d08dd336ea368308ed83ea9b3c64a4f92969e768a9bda36eb27c`. Four offscreen Mac exercises and four local Chrome / touch WebKit exercises repeated report, cancellation, retry, save and reopen with identical outputs. Worst Mac paint p95 4.184 ms, cancellation 14.043 ms and worker stop 19.049 ms. Browser cancellation 36.56–39.74 ms. The integrated suites passed 354 tests, zero lint, packaging, relocation, renders, both WebAssembly builds and worker checks. All 84 original Wasm planes and embedded check states matched the earlier native audit. Its integrity failures stand.
+
+```sh
+python3 tests/motion_profiles.py "$bin" --keep "$work/profiles" --prior "$previous"
+python3 tests/elliptic_motion.py "$bin" --keep "$work/elliptic" --development "$work/precise"
+node tests/motion_profiles.mjs "$work/profiles" "$work/all" "$work/precise" "$work/elliptic"
+```
+
+Use a prior CLI from `3b95dfd` and new scratch directories. Regenerate the development report, means and UI checks with the candidate CLI before comparing engines.
+
+### Repeated comparison and validation lock
+
+[Development results](apophis-profile-comparison.json), SHA-256 `d842640a3239e423de055596837b4fa6d28e7e4c1cce3da27f170a34c8d6864c`. Same hardware, methods and Siril version as [local 115](#matched-development-results--local-115). Packaged CLI SHA-256 `2ed18d79fa5d5915e9fb50317e390c7fed0ca375d00b29494227f5af75a71783`. All 80 reductions completed and repeated their pixels. Below are signed science inputs with five trials each. Report median and range, median engine peak RSS and retained logical storage in decimal MB.
+
+| Lights | Method | Time, s | Peak RSS, MB | Generated MB | RMS / p95, px | FWHM, px | Flux | Sky span | Sky SNR |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 28 | Blood Moon mean | 0.490 (0.486–0.505) | 19.0 | 24.9 | — | 6.153 | 4668 | 2.552 | 48.24 |
+| 28 | Siril mean | 0.175 (0.173–0.185) | 753.2 | 25.0 | — | Scale unresolved | — | — | — |
+| 28 | Blood Moon UTC | 1.241 (1.209–1.260) | 38.4 | 24.9 | 0.046 / 0.074 | 5.998 | 4754 | 2.229 | 55.15 |
+| 28 | Assisted Siril | 1.510 (1.408–1.697) | 1411.4 | 724.1 | 0.097 / 0.175 | 6.002 | 4741 | 2.237 | 54.67 |
+| 18 | Blood Moon mean | 0.333 (0.331–0.335) | 19.0 | 24.9 | — | 6.306 | 4735 | 2.469 | 42.79 |
+| 18 | Siril mean | 0.144 (0.139–0.147) | 502.9 | 25.0 | — | Scale unresolved | — | — | — |
+| 18 | Blood Moon UTC | 0.823 (0.821–0.837) | 39.4 | 24.9 | 0.049 / 0.078 | 5.985 | 4872 | 2.092 | 48.54 |
+| 18 | Assisted Siril | 1.049 (1.018–1.095) | 1160.6 | 474.4 | 0.109 / 0.201 | 5.992 | 4862 | 2.087 | 49.55 |
+
+Tracked intervals for sky SNR overlap in each camera subset. Preconditioned input preparation took 0.832 and 0.521 s. Both unregistered means then matched the reference. Siril finished the means in 0.173 and 0.148 s versus 0.497 and 0.332 s for Blood Moon. Assisted tracking took 1.496 and 1.045 s with 0.137 and 0.142 pixel RMS versus 1.264 and 0.826 s with 0.046 and 0.049 pixel RMS for Blood Moon. All eight tracking configurations met the 1% flux and 2% width bounds. The unresolved signed-mean scale, negative clipping in signed Siril tracking and differences from the order-one sampler remain. The development result favors this estimator for displacement on these lights. It does not settle another night, an independent object or the full GUI workflow.
+
+**Lock before download.** Build this revision in a new checkout and repeat the integrated suites and development controls. Record the exact executable before retrieving any of the 45 validation images. Use it throughout. Keep the [reference rules](#independent-positions-before-opening-the-other-cameras), [matched reductions](#matching-siril--development-protocol), inputs and order unchanged. Require all six camera/subset combinations. Include failures, skips and reference gaps in the denominator. A failed embedded check stays an integrity failure even with matching archive and plane hashes. Check all 135 planes with the independent decoder and Wasm. Run the independent positions twice, including offline replay. Run all four motion methods, use the same two marks, test ≤0.5 pixel displacement RMS separately on 13 full and eight gap non-endpoint positions per camera. Keep the 1% flux, 2% width, signed range, repeatability and one-rounding-step criteria. Repeat each timed arm five times on signed and preconditioned inputs. Exercise report, cancellation, retry, save and reopen on Mac and each browser for every completed master. No retuning on these cameras. A subsequent fix needs new unseen evidence.
+
+```sh
+python3 tests/apophis.py "$work/raw" "$work/validation" --split validation --fetch
+receipts="$work/validation/receipts.json"
+planes="$work/planes"
+positions="$work/positions-val"
+motion="$work/motion-val"
+means="$work/means-val"
+python3 tests/apophis_images.py "$bin" "$work/raw" "$receipts" "$planes" --split validation
+node tests/apophis_wasm.mjs "$work/raw" validation "$planes/audit.json" "$receipts"
+python3 tests/apophis_positions.py "$work/raw" "$work" "$positions" --split validation --receipts "$receipts" --fetch
+python3 tests/apophis_positions.py "$work/raw" "$work" "$work/replay" --split validation --receipts "$receipts"
+cmp "$positions/positions.json" "$work/replay/positions.json"
+python3 tests/apophis_motion.py "$bin" "$planes" "$positions" "$motion" --split validation
+node tests/motion_profiles.mjs "$work/profiles" "$planes" "$motion" "$work/elliptic"
+python3 tests/apophis_means.py "$bin" "$planes" "$motion" "$means" --split validation
+python3 tests/apophis_mac.py "$bin" "$planes" "$motion" "$means" "$work/mac-val" --split validation
+python3 tests/apophis_bench.py "$bin" "$siril" "$planes" "$positions" "$motion" "$means" "$work/bench-val" --repeat 5 --split validation
+```
+
+Run each step separately. Investigate any nonzero status and retain the record. Use [the browser driver](../tests/apophis_browser.cjs) with `"$planes" "$motion" "$means" "$case" "$engine" "$work/screens-val"` for each completed case. Use `kb82-full`, `kb82-gap` and the same suffixes for kb27 and kb24 with `chrome` and `webkit`. Missing masters count as failures.
