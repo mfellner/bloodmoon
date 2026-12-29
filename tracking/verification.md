@@ -910,3 +910,7 @@ Jobs 11304, 11586–11598, 11602, 11607 and 11612 at `06759b1`. [Full and gapped
 ### BM-062 and BM-128 through BM-130 · Helix lock
 
 Jobs 11893, 11897, 11902 and 11903. [One SII night](helix.md), 95 public records, 51 eligible, four detector or filter controls. Lock SHA-256 `a9f7f62bf1a2be625f14f017f48dcd8178e5ca0c6aa2f2d8c101b6c5b35c07f1`, CLI `335eb3e`, Siril 1.4.6 and 28 scripts. All 400 synthetic samples and eight refusal checks passed. No image access before this lock. Next verify all 55 original files, audit both arms, then run paired, quality and recovery separately. Keep both NGC 896 failures and the large-camera results. Fixed count remains 114/131, 17 open.
+
+### BM-062 · held-out mono comparison and replay
+
+Jobs 11905, 12208, 12216, 12231, 12234, 12241, 12242, 12245, 12254 and 12264–12267. [Helix results](helix.md#held-out-sii-result) at `335eb3e`. All embedded checks, 293,760,000 detector samples, 89 independent positions and 36 matched stars. SNR interval narrowly includes one, with a lower point estimate. Median peak RSS 106.562 versus 721.191 MB. Slower by 1.894 s including reopen. Interrupted and retried results matched. [Both web engines and both Mac sizes](helix.md#editor-replay) at `fbdef8b` reconstructed the same registered master. Preserve the timestamp precision difference, the NGC 896 failures and [the separate large-camera result](large-web.md). No tuning or replacement inputs.
