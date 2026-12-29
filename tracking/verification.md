@@ -756,3 +756,7 @@ Jobs 10144 and 10150. [Both HAT-P-32 exposure sets](holomon.md#bm-031--both-prel
 ### BM-121 · Measured unsafe cancellation
 
 [GPU control ledger](acceleration.md#hardware-control-and-independent-calculation). Jobs 10190 and 10196 reproduced 403 out-of-limit samples with unguarded float32. Jobs 10197 and 10200 matched all 18,983 signed, exact-bound, saturation and fallback controls with the guard. No shipping change. Next run the fixed five pairs on the first eight Atik 4000 lights outside other timed work. BM-121 stays open.
+
+### BM-102 and BM-130 · Preserve interrupted motion evidence
+
+Job 10211 hit a fixture setup error, 10212 reached the timing callback after a planted interruption, 10214 and 10216 rejected interrupted and changed evidence. See [the motion receipt protocol](2024-on.md#bm-102-and-bm-130--require-the-complete-motion-audit). Actual full and gapped Cerro Tololo trials remain pending behind the frozen M31 comparison. The Teide split is still sealed.

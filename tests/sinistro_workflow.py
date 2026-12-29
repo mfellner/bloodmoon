@@ -179,23 +179,70 @@ def paired(cli, siril, group, frames, pos, folder, tracked=True):
     return report
 
 
+def protocol(a):
+    return dict(cli=sha(a.cli), siril=sha(a.siril), scripts=script_hashes(),
+                positions=sha(a.positions/'positions.json'), metrics=sha(a.positions/'metrics.json'),
+                lights=sha(a.lights), calibrations=sha(a.calibrations), split=a.split)
+
+
+def audit_state(root, count):
+    # A recorded refusal completes an attempt. A missing report never does.
+    files = ['protocol.json', 'assembly/images.json']
+    for case in subsets(count):
+        report = f'{case}/reports/motion.json'
+        files.append(report)
+        for engine in ('blood', 'siril'):
+            files.append(f'{case}/unaligned-{engine}/result.json')
+        motion = json.loads((root/report).read_bytes())
+        for method, result in motion['methods'].items():
+            if 'csv' in result:
+                assert method in ('ordinal_constant', 'ordinal_refined', 'utc_constant', 'utc_refined')
+                path = f'{case}/reports/track-{method}.csv'
+                assert sha(root/path) == result['csv']
+                files.append(path)
+    return {f: sha(root/f) for f in files}
+
+
+def require_audit(root, count):
+    receipt = json.loads((root/'complete.json').read_bytes())
+    assert receipt == audit_state(root, count), 'Changed motion or calibration record'
+
+
+def verify_pairs(a, group, folder):
+    motion = json.loads((folder/'reports/motion.json').read_bytes())
+    cases = ['unaligned'] if 'blocked' in motion else ['unaligned', 'tracked']
+    expected = lock(a.cli, a.siril, group, folder, a.positions)
+    for name in cases:
+        dest = folder/name
+        assert expected == json.loads((dest/'lock.json').read_bytes())
+        option = None if name == 'unaligned' else motion['methods']['utc_refined']['option']
+        summary = json.loads((dest/'paired.json').read_bytes())
+        for engine in ('blood', 'siril'):
+            runs = [json.loads((dest/key/engine/'result.json').read_bytes())
+                    for key in ('warm','1','2','3','4','5')]
+            assert all(row['option'] == option for row in runs)
+            assert outcome(runs) == summary[engine]
+            if runs[0]['produced']:
+                assert sha(dest/'warm'/engine/'average.fit') == runs[0]['sha256']
+
+
 def execute(a):
     rows, refs, receipt = inventory(a.raw, a.split, a.lights, a.calibrations)
     original = sources(a.raw, rows, refs)
     pos = check_positions(a.positions, rows, a.split, [a.lights, a.calibrations])
+    fixed = protocol(a)
     if a.action == 'audit':
         a.root.mkdir()
-        write(a.root/'protocol.json', dict(cli=sha(a.cli), siril=sha(a.siril), scripts=script_hashes(),
-                                           positions=sha(a.positions/'positions.json')))
+        write(a.root/'protocol.json', fixed)
         audit(a.cli, a.siril, original, pos, a.root)
     else:
-        protocol = json.loads((a.root/'protocol.json').read_bytes())
-        assert (protocol['cli'], protocol['siril']) == (sha(a.cli), sha(a.siril))
-        assert protocol['positions'] == sha(a.positions/'positions.json')
-        assert protocol['scripts'] == script_hashes()
+        assert json.loads((a.root/'protocol.json').read_bytes()) == fixed
+        require_audit(a.root, len(rows))
         all_inputs = reopen(a.cli, original, a.root/'assembly')
         for case, frames, group in selections(all_inputs, pos):
             folder = a.root/case
+            if a.action in ('quality', 'recovery'):
+                verify_pairs(a, group, folder)
             if a.action == 'paired':
                 for tracking in (False, True):
                     paired(a.cli, a.siril, group, frames, a.positions, folder, tracking)
@@ -207,6 +254,9 @@ def execute(a):
                 interrupt_case(a.cli, a.siril, group, folder)
         reopen(a.cli, original, a.root/'assembly')
     verify(a.raw, rows+refs, receipt)
+    assert protocol(a) == fixed
+    if a.action == 'audit':
+        write(a.root/'complete.json', audit_state(a.root, len(rows)))
 
 
 if __name__ == '__main__':
