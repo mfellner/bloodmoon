@@ -926,3 +926,7 @@ Jobs 11937–11961. [SWEEPS plan](joint-sequences.md#bm-087--sweeps-coverage-loc
 ### BM-100 · Reserved input limit
 
 Job 12041 at `6a3670b` reproduced all 40 file digests from the freeze and independently compared all 20 excluded headers with the [public mirror](sky-index.md#bm-100--frozen-eligibility-check). Every permitted sector 15 camera 1 cadence still has `DQUALITY=2048`. The 23/24 requirement exceeds the 20 eligible fields. No exclusions changed, no flagged fit, no tuning. Leave BM-100 open pending a change to the underlying archive. Continue the matched comparisons and the predeclared detail check.
+
+### BM-081 · development stop
+
+Jobs 12057–12062, 12190, 12192. [Symmetric empirical template](tucanae.md#bm-081--template-result) at `ff849d5` passed the synthetic phase checks, then failed on three of four development pairs. No held-out retest or production change. Preserve both ties and the earlier regression. Move to the complete comparison workflows.
