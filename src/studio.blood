@@ -9,7 +9,8 @@ pub enum Msg {
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, Extract(u64), ObserveCatalog, FitSip, FieldColor, History(bool), Recovery(bool),
     Page(u64), SettingsPage(f32), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
-    Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof
+    Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof,
+    Palette, PaletteClose, PaletteField(str), PaletteMove(i64), PaletteRun(u64)
 }
 
 pub struct Studio {
@@ -85,6 +86,9 @@ pub struct Studio {
     mode: u64 = 0
     status: str = "Ready"
     failed_name: str = ""
+    palette: bool = false
+    palette_query: str = ""
+    palette_hot: u64 = 0
 }
 
 priv fn initial(s: Stats) -> Tune {
@@ -418,6 +422,32 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             remember(mut s,"Auto tone") }
         .Reset => { s.tune = s.base
             remember(mut s,"Reset tone") }
+        .Palette => { s.palette = !s.palette
+            s.palette_query = ""
+            s.palette_hot = 0
+            s.dirty = true
+            if s.palette { cmds.focus(ui.key("root").child("palette").child("query")) } }
+        .PaletteClose => { s.palette = false
+            s.dirty = true }
+        .PaletteField(text) => { s.palette_query = text.clone()
+            s.palette_hot = 0
+            s.dirty = true }
+        .PaletteMove(delta) => {
+            let count = palette_rows(s.palette_query).len()
+            if count > 0 {
+                let hot = s.palette_hot.to_i64()+delta
+                let next = if hot < 0 { count.to_i64()-1 } else if hot >= count.to_i64() { 0 } else { hot }
+                s.palette_hot = next.to_u64()
+            }
+            s.dirty = true
+        }
+        .PaletteRun(i) => {
+            s.palette = false
+            s.palette_query = ""
+            s.palette_hot = 0
+            s.dirty = true
+            return change(mut s,palette_msg(i),cmds)
+        }
         _ => s.pending = move msg
     }
     move cmds

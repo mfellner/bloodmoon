@@ -1,0 +1,203 @@
+namespace astro_editor
+
+struct Action {
+    id: str
+    label: str
+    keys: str
+}
+
+struct KeyItem {
+    group: str
+    keys: str
+    label: str
+}
+
+fn actions() -> Vec<Action> {
+    [
+        Action { id: "open", label: "Open image…", keys: "⌘O" },
+        Action { id: "export", label: "Export…", keys: "⌘S" },
+        Action { id: "tab-light", label: "Light adjustments", keys: "" },
+        Action { id: "tab-process", label: "Process tools", keys: "" },
+        Action { id: "tab-measure", label: "Measure star", keys: "" },
+        Action { id: "before", label: "Original image", keys: "B" },
+        Action { id: "screen", label: "Preview stretch", keys: "" },
+        Action { id: "auto", label: "Auto tone", keys: "" },
+        Action { id: "reset", label: "Reset tone", keys: "" },
+        Action { id: "undo", label: "Undo", keys: "⌘Z" },
+        Action { id: "redo", label: "Redo", keys: "⇧⌘Z" },
+        Action { id: "fit", label: "Fit image", keys: "" },
+        Action { id: "actual", label: "1:1 pixels", keys: "" },
+        Action { id: "plus", label: "Zoom in", keys: "" },
+        Action { id: "minus", label: "Zoom out", keys: "" },
+        Action { id: "mirror", label: "Flip horizontal", keys: "" },
+        Action { id: "flip", label: "Flip vertical", keys: "" },
+        Action { id: "saveEdits", label: "Save edit history", keys: "" },
+        Action { id: "recoverEdits", label: "Recover last edit", keys: "" },
+        Action { id: "focus-photo", label: "Toggle focus photo", keys: "⌘\\" },
+        Action { id: "shortcutsOpen", label: "Keyboard shortcuts", keys: "?" },
+        Action { id: "designOpen", label: "Design system", keys: "" },
+        Action { id: "sample", label: "Load Orion sample", keys: "" }
+    ]
+}
+
+fn shortcuts() -> Vec<KeyItem> {
+    [
+        KeyItem { group: "General", keys: "⌘K", label: "Open actions" },
+        KeyItem { group: "General", keys: "?", label: "Keyboard shortcuts" },
+        KeyItem { group: "General", keys: "⌘\\", label: "Toggle focus photo" },
+        KeyItem { group: "General", keys: "Esc", label: "Close menu or dialog" },
+        KeyItem { group: "Files", keys: "⌘O", label: "Open image" },
+        KeyItem { group: "Files", keys: "⌘S", label: "Export image" },
+        KeyItem { group: "Edit", keys: "⌘Z", label: "Undo" },
+        KeyItem { group: "Edit", keys: "⇧⌘Z", label: "Redo" },
+        KeyItem { group: "View", keys: "B", label: "Original image" },
+        KeyItem { group: "View", keys: "Tab", label: "Move between controls" },
+        KeyItem { group: "View", keys: "Enter", label: "Activate the focused control" },
+        KeyItem { group: "View", keys: "Space", label: "Toggle the focused button" }
+    ]
+}
+
+fn matches(query: str, label: str, keys: str) -> bool {
+    if query.is_empty() { return true }
+    let q = std.text.lower(query)
+    std.text.lower(label).contains(q) || std.text.lower(keys).contains(q)
+}
+
+fn palette_count(s: Editor) -> u64 {
+    let query = s.palette_query.trim()
+    let list = actions()
+    let count = 0u64
+    for a in list { if matches(query,a.label,a.keys) { count += 1 } }
+    count
+}
+
+fn palette_target(s: Editor, hot: u64) -> str {
+    let query = s.palette_query.trim()
+    let list = actions()
+    let seen = 0u64
+    for a in list {
+        if matches(query,a.label,a.keys) {
+            if seen == hot { return a.id.clone() }
+            seen += 1
+        }
+    }
+    ""
+}
+
+pub fn Editor.render_palette(mut s: Editor) {
+    let query = s.palette_query.trim()
+    let list = actions()
+    let out = ""
+    let seen = 0u64
+    for a in list {
+        if matches(query,a.label,a.keys) {
+            let selected = seen == s.palette_hot
+            let key = if a.keys.is_empty() { "" } else { "<kbd>${a.keys}</kbd>" }
+            out.push("<button type=\"button\" class=\"palette-row\" role=\"option\" aria-selected=\"$selected\" id=\"palette-go-${a.id}\"><span>${a.label}</span>$key</button>")
+            seen += 1
+        }
+    }
+    if seen == 0 { out.push("<div class=\"palette-empty\">No actions match</div>") }
+    s.cmd(["html","paletteList",move out])
+}
+
+pub fn Editor.open_palette(mut s: Editor) {
+    s.palette = true
+    s.palette_query = ""
+    s.palette_hot = 0
+    s.cmd(["close","helpLinks"])
+    s.value("paletteInput","")
+    s.render_palette()
+    s.flag("palette","hidden",false)
+    s.cmd(["focus","paletteInput"])
+}
+
+pub fn Editor.close_palette(mut s: Editor) {
+    s.palette = false
+    s.flag("palette","hidden",true)
+    s.cmd(["focus","help"])
+}
+
+pub fn Editor.move_palette(mut s: Editor, delta: i64) {
+    let count = palette_count(s)
+    if count == 0 { s.palette_hot = 0; s.render_palette(); return }
+    let hot = s.palette_hot.to_i64()+delta
+    let next = if hot < 0 { count.to_i64()-1 } else if hot >= count.to_i64() { 0 } else { hot }
+    s.palette_hot = next.to_u64()
+    s.render_palette()
+}
+
+pub fn Editor.run_palette(mut s: Editor) {
+    let target = palette_target(s,s.palette_hot)
+    if target.is_empty() { return }
+    s.close_palette()
+    if target == "focus-photo" { s.toggle_focus() }
+    else { s.cmd(["click",target]) }
+}
+
+pub fn Editor.toggle_focus(mut s: Editor) {
+    s.focus = !s.focus
+    s.cmd(["attr","main","data-focus",if s.focus { "true" } else { "false" }])
+    s.toast(if s.focus { "Focus photo on · ⌘\\ to restore" } else { "Tools restored" })
+}
+
+pub fn Editor.render_shortcuts(mut s: Editor) {
+    let query = s.shortcuts_query.trim()
+    let list = shortcuts()
+    let out = ""
+    let group = ""
+    let open = false
+    let seen = 0u64
+    for k in list {
+        if matches(query,k.label,k.keys) || matches(query,k.group,"") {
+            if !open || group != k.group {
+                if open { out.push("</div>") }
+                out.push("<div class=\"sc-group\"><h3>${k.group}</h3>")
+                group = k.group.clone()
+                open = true
+            }
+            out.push("<div class=\"sc-row\"><span>${k.label}</span><kbd>${k.keys}</kbd></div>")
+            seen += 1
+        }
+    }
+    if open { out.push("</div>") }
+    if seen == 0 { out.push("<div class=\"palette-empty\">No shortcuts match</div>") }
+    s.cmd(["html","shortcutRows",move out])
+}
+
+pub fn Editor.open_shortcuts(mut s: Editor) {
+    s.shortcuts_open = true
+    s.shortcuts_query = ""
+    s.value("shortcutsSearch","")
+    s.render_shortcuts()
+    s.cmd(["close","helpLinks"])
+    s.cmd(["show","shortcuts"])
+    s.cmd(["focus","shortcutsSearch"])
+}
+
+pub fn Editor.close_shortcuts(mut s: Editor) {
+    s.shortcuts_open = false
+    s.cmd(["close","shortcuts"])
+    s.cmd(["focus","help"])
+}
+
+pub fn Editor.open_design(mut s: Editor) {
+    s.design_open = true
+    s.cmd(["close","helpLinks"])
+    s.flag("main","hidden",true)
+    s.flag("siteFooter","hidden",true)
+    s.flag("design","hidden",false)
+    s.cmd(["focus","designClose"])
+}
+
+pub fn Editor.close_design(mut s: Editor) {
+    s.design_open = false
+    s.flag("design","hidden",true)
+    s.flag("siteFooter","hidden",false)
+    s.flag("main","hidden",false)
+    s.cmd(["focus","help"])
+}
+
+pub fn Editor.toast(mut s: Editor, message: str) {
+    s.cmd(["notify","toast",message.clone(),"4000"])
+}

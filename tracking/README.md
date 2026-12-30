@@ -14,6 +14,7 @@ The goal is to complete an observing session from camera files to a scientifical
 | [0.4.2 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.2) | Build 32, reversible matching and split UTC clocks | [Evidence and next actions](verification.md) · [Holomon](holomon.md) |
 | [0.4.3–0.4.11](stable-1.0.md#prior-preview--0411-build-41) | Builds 33–41 | [Release history](https://github.com/mfellner/bloodmoon/releases) |
 | [0.4.12](stable-1.0.md#untagged-deployment--0412-build-42) | Build 42 on main and Pages | No release tag |
+| [0.4.14 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.14) | Mac build 63, shared UI tokens, discoverability and feedback | [Release evidence](verification.md#published-0414-build-63) |
 | [0.4.13 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) | Mac build 62, CLI and web with resumable frame checks | [Release evidence](verification.md#published-0413-build-62) · [Mixed-night limit](independent-nights.md#build-62-release-repeat) |
 | [Web](web.md) | [Browser editor](https://bloodmoonastro.com/app/) and [guide](https://bloodmoonastro.com/docs/) | Published on GitHub Pages |
 | [0.4.1–1.0](roadmap.md) | Frame selection through validated Siril replacement | In progress. See [measurements and remaining checks](release-plan.md). |

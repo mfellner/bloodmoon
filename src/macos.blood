@@ -259,8 +259,9 @@ priv fn setup_menus(p: Preferences) -> Option<Integration> needs { AppKit, std.m
     AppKit.insert(view,AppKit.separator(AppKit.menu_item()),7)
     menu_command(view,target,command,"Toggle History","",27,8)
     menu_command(view,target,command,"Toggle Inspector","i",28,9)
-    menu_command(view,target,command,"Night View","",29,10)
-    AppKit.insert(view,AppKit.separator(AppKit.menu_item()),11)
+    menu_command(view,target,command,"Actions…","k",30,10)
+    menu_command(view,target,command,"Night View","",29,11)
+    AppKit.insert(view,AppKit.separator(AppKit.menu_item()),12)
     .Some(native)
 }
 
@@ -289,6 +290,7 @@ priv fn native_event(n: Integration, mut s: Studio) -> bool needs { AppKit, std.
         2 => .Open, 3 => .Export, 4 => .Stack, 5 => .LoadPreset, 6 => .SavePreset, 7 => .Batch,
         21 => .Page(0), 22 => .Page(1), 23 => .Page(2), 24 | 25 | 26 => menu_zoom(s.page,code),
         27 => .Sidebar, 28 => .Inspector, 29 => .Night,
+        30 => .Palette,
         31 => .Extract(0), 32 => .Extract(1), 33 => .Extract(2)
         _ => { return false }
     }

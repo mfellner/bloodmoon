@@ -21,6 +21,7 @@ pub fn Editor.save_edits(mut s: Editor, local: bool = false) {
     }
     s.cmd(["download","${stem(s.current.name)}.bmedits",move text,"application/json"])
     s.status("History downloaded · keep the input image")
+    s.toast("History saved to Downloads")
 }
 
 pub fn Editor.apply_edits(mut s: Editor) {

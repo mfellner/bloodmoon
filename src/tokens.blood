@@ -1,0 +1,52 @@
+namespace bloodmoon
+
+// Shared visual tokens for the Mac editor. Keep these values in sync with
+// site/tokens.css. tests/tokens.py checks the shared palette.
+pub const INK: u32 = 0xf3f3f5
+pub const MUTED: u32 = 0x9ea0aa
+pub const SECONDARY: u32 = 0xc3c5ce
+pub const PANEL: u32 = 0x1c1d21
+pub const WELL: u32 = 0x0e0f12
+pub const EDGE: u32 = 0x303136
+pub const CORAL: u32 = 0xff796b
+pub const CORAL_HOVER: u32 = 0xffa093
+pub const CORAL_PRESS: u32 = 0xf48678
+pub const HOVER: u32 = 0x41434b
+pub const PRESSED: u32 = 0x383a43
+pub const CARD: u32 = 0x25262b
+pub const WARNING: u32 = 0xffb5a5
+pub const DANGER: u32 = 0xff707b
+pub const SUCCESS: u32 = 0x75ddbe
+pub const DISABLED: u32 = 0x737681
+pub const DISABLED_ICON: u32 = 0x696b73
+pub const TRACK: u32 = 0x747682
+pub const TRACK_FILL: u32 = 0xaaadb9
+pub const HIST_R: u32 = 0xff707b
+pub const HIST_G: u32 = 0x52e0bd
+pub const HIST_B: u32 = 0x84a8ff
+
+// AppKit owns the top 30 points of the window. Keep the transparent title
+// region separate from the 48-point command row.
+pub const TITLEBAR_HEIGHT: f32 = 30.0
+pub const TOOLBAR_HEIGHT: f32 = TITLEBAR_HEIGHT+48.0
+pub const COMMAND_ROW_H: f32 = 48.0
+pub const ROW_H: f32 = 32.0
+pub const ROW_COMPACT_H: f32 = 28.0
+pub const CONTROL_H: f32 = 32.0
+pub const CONTROL_SMALL_H: f32 = 28.0
+pub const TOUCH_H: f32 = 44.0
+pub const INSPECTOR_W: f32 = 318.0
+pub const HISTORY_W: f32 = 178.0
+
+pub const RADIUS_SM: f32 = 4.0
+pub const RADIUS_MD: f32 = 6.0
+pub const RADIUS_LG: f32 = 8.0
+
+pub const TEXT_SMALL: f32 = 11.0
+pub const TEXT_BODY: f32 = 12.0
+pub const TEXT_LABEL: f32 = 13.0
+pub const TEXT_TITLE: f32 = 16.0
+
+pub const MOTION_HOVER_MS: u32 = 100
+pub const MOTION_CLOSE_MS: u32 = 160
+pub const TOAST_MS: u32 = 4000

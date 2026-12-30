@@ -91,7 +91,7 @@ function perform([op,id,x,y,...p], bytes, event) {
     case 'bool': el[x] = y === 'true'; break
     case 'style': el.style.setProperty(x,y); break
     case 'show': if (!el.open) el.showModal(); break
-    case 'close': el.close(); break
+    case 'close': if (el.close) el.close(); else if (el.hidePopover) el.hidePopover(); break
     case 'focus': el.focus(); break
     case 'reveal': el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'}); break
     case 'blur': el.blur(); break
@@ -122,6 +122,12 @@ function perform([op,id,x,y,...p], bytes, event) {
     case 'download': download(new Blob([x ?? bytes], {type:y}), id); break
     case 'binary': download(new Blob([bytes], {type:x}), id); break
     case 'store': try {localStorage.setItem(id,x)} catch {send('storageError',id)} break
+    case 'notify': {
+      el.textContent = x; el.hidden = false
+      clearTimeout(el._hide)
+      el._hide = setTimeout(()=>{ el.hidden = true }, +(y || 4000))
+      break
+    }
     case 'get': {
       let value
       try { value = localStorage.getItem(id) } catch {}

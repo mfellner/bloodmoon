@@ -1,71 +1,5 @@
 namespace bloodmoon
 
-priv const INK: u32 = 0xf3f3f5
-priv const MUTED: u32 = 0x9ea0aa
-priv const PANEL: u32 = 0x1c1d21
-priv const WELL: u32 = 0x0e0f12
-priv const EDGE: u32 = 0x303136
-priv const CORAL: u32 = 0xff796b
-// AppKit owns pointer events in the transparent title bar, including its
-// draggable area. Reserve that entire strip above the app toolbar in points.
-priv const TITLEBAR_HEIGHT: f32 = 30.0
-priv const TOOLBAR_HEIGHT: f32 = TITLEBAR_HEIGHT+48.0
-
-priv fn rgb(x: u32) -> ui.Color {
-    ui.Color.srgb((x/65536).to_u8(),((x/256)%256).to_u8(),(x%256).to_u8(),1.0)
-}
-
-priv fn fill(mut v: ui.View<Msg>, color: u32, x: f32, y: f32) -> ui.StyleId {
-    v.style(ui.Style { bg: .Some(rgb(color)), pad: ui.Insets.xy(x,y) })
-}
-
-priv fn label(mut v: ui.View<Msg>, key: str, text: str, size: f32, color: u32, face: u8) {
-    v.text(key,text,v.style(ui.Style { color: .Some(rgb(color)), font: ui.Font { size_pt: size, face, explicit_face: true } }))
-}
-
-priv fn button(mut v: ui.View<Msg>, key: str, text: str, msg: Msg, active: bool) {
-    let st = v.style(ui.Style {
-        radius: 6.0, pad: ui.Insets.xy(8.0,5.0)
-        font: ui.Font { face: ui.FACE_SEMIBOLD, size_pt: 12.0 }
-        color: .Some(rgb(if active { WELL } else { INK }))
-        bg: .Some(rgb(if active { CORAL } else { EDGE }))
-        hover_bg: .Some(rgb(if active { 0xffa093 } else { 0x43454b }))
-        pressed_bg: .Some(rgb(0xcb6154))
-    })
-    v.row(key,ui.Box { w: .Hug, h: .Fixed(27.0), align: .Center, justify: .Center, style: st }) { v =>
-        v.on_click(msg.clone())
-        label(mut v,"label",text,12.0,if active { WELL } else { INK },ui.FACE_SEMIBOLD)
-    }
-}
-
-priv fn rule(mut v: ui.View<Msg>, key: str) {
-    v.rect(key,ui.Box { h: .Fixed(1.0), style: fill(mut v,EDGE,0.0,0.0) })
-}
-
-
-priv fn field(mut v: ui.View<Msg>, key: str, text: str, k: u64) {
-    let st = v.style(ui.Style { bg: .Some(rgb(WELL)), color: .Some(rgb(INK)), radius: 5.0, pad: ui.Insets.xy(7.0,4.0), font: ui.Font { size_pt: 12.0, face: ui.FACE_MONO } })
-    v.field(key,key,text,ui.FieldSpec { h: .Fixed(29.0), style: st },{ move next => .Field(k,move next) })
-}
-
-// The text belongs to the interactive button. Its custom drawing is decorative.
-// Blood only exposes describe_switch and describe_radio on actual buttons.
-priv fn hit_target(mut v: ui.View<Msg>, title: str, msg: Msg) {
-    let st = v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), font: ui.Font.sized(0.0,0), pad: ui.Insets.zero() })
-    v.button_box("input",title,.Fill,.Fill,st,msg.clone())
-}
-
-// The pinned AppKit adapter maps Role.RadioButton to AXGroup. Use a
-// selectable button so AXPress, the full title and the selected value
-// reach native clients together. See tests/access.sh.
-priv fn describe_choice(mut v: ui.View<Msg>, selected: bool) {
-    v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE },"")
-}
-
-priv fn section(mut v: ui.View<Msg>, key: str, text: str) {
-    label(mut v,key,text,12.0,MUTED,ui.FACE_SEMIBOLD)
-}
-
 priv fn histogram(s: Studio, mut v: ui.View<Msg>) {
     let curves = s.tab == 3
     let low = clamp((s.tune.black-s.base.black)/(s.base.white-s.base.black))
@@ -81,7 +15,7 @@ priv fn histogram(s: Studio, mut v: ui.View<Msg>) {
             }
             let peak: u64 = 1
             for n in s.hist { if n > peak { peak = n } }
-            let colors = [0xff707bu32,0x52e0bd,0x84a8ff]
+            let colors = [HIST_R,HIST_G,HIST_B]
             for c in 0..3 {
                 let prev = plot
                 for i in 0..64 {
@@ -180,8 +114,8 @@ priv fn slider(s: Studio, mut v: ui.View<Msg>, k: u64) {
             v.canvas_static("rail",ui.Size { w: 278.0, h: 24.0 }) { mut c =>
                 let start = ui.canvas.Pt.new(6.0,12.0)
                 let knob = ui.canvas.Pt.new(6.0+266.0*amount,12.0)
-                c.line(start,ui.canvas.Pt.new(272.0,12.0),ui.canvas.StrokeStyle { width: 2.5, ink: rgb(0x747682), caps: ui.CAP_ROUND })
-                c.line(start,knob,ui.canvas.StrokeStyle { width: 2.5, ink: rgb(0xaaadb9), caps: ui.CAP_ROUND })
+                c.line(start,ui.canvas.Pt.new(272.0,12.0),ui.canvas.StrokeStyle { width: 2.5, ink: rgb(TRACK), caps: ui.CAP_ROUND })
+                c.line(start,knob,ui.canvas.StrokeStyle { width: 2.5, ink: rgb(TRACK_FILL), caps: ui.CAP_ROUND })
                 c.ring(knob,3.0,0.0,6.283185,1.0,ui.canvas.StrokeStyle { width: 6.0, ink: rgb(INK) })
             }
             v.decorative()
@@ -225,7 +159,7 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
     reading(mut v,"Source",if c == 1 { "Green" } else { "Mono" })
     for op in s.steps {
         if affects_flux(op) {
-            label(mut v,"fluxWarning","${tool_title(op)} can change flux.",12.0,CORAL,ui.FACE_MEDIUM)
+            label(mut v,"fluxWarning","${tool_title(op)} can change flux.",12.0,WARNING,ui.FACE_MEDIUM)
             label(mut v,"fluxHelp","Use the linear master for photometry.",12.0,MUTED,ui.FACE_MEDIUM)
             break
         }
@@ -285,7 +219,7 @@ priv fn inspect(s: Studio, mut v: ui.View<Msg>) {
                 reading(mut v,"Dec · °",std.text.fmt_f64_fixed(sky.y,6))
             }
         } else {
-            label(mut v,"error","Check the image edge and source signal.",12.0,0xff9199,ui.FACE_MEDIUM)
+            label(mut v,"error","Check the image edge and source signal.",12.0,DANGER,ui.FACE_MEDIUM)
         }
     }
 }
@@ -299,7 +233,7 @@ priv fn shorten(name: str, max: u64) -> str {
 }
 
 priv fn choices(mut v: ui.View<Msg>, key: str, names: [str], k: u64, index: u64, start: u64) {
-    v.row(key,ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+    v.row(key,ui.Box { h:.Fixed(36.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
         for i in 0..names.len() {
             segment(mut v,names[i],names[i],.Option(k,start+i),index == start+i)
         }
@@ -347,7 +281,7 @@ priv fn delivery(s: Studio, mut v: ui.View<Msg>) {
     rule(mut v,"sizeLine")
     section(mut v,"frame","Crop · x, y, width, height (optional)")
     field(mut v,"Crop",o.crop,2)
-    v.row("scale",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+    v.row("scale",ui.Box { h:.Fixed(36.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
         segment(mut v,"full","Full size",.Option(3,1),o.bin == 1)
         segment(mut v,"half","50%",.Option(3,2),o.bin == 2)
         segment(mut v,"quarter","25%",.Option(3,4),o.bin == 4)
@@ -373,7 +307,7 @@ priv fn delivery_intent(s: Studio, mut v: ui.View<Msg>) {
     let meta = if o.format != 4 { "" } else if o.metadata { " · headers" } else { " · no headers" }
     v.col("intent",ui.Box { gap:3.0,pad:ui.Insets.xy(20.0,8.0) }) { v =>
         label(mut v,"source","${note.title} · ${export_format(o)}",14.0,INK,ui.FACE_SEMIBOLD)
-        label(mut v,"steps",note.steps,13.0,0xc3c5ce,ui.FACE_REGULAR)
+        label(mut v,"steps",note.steps,13.0,SECONDARY,ui.FACE_REGULAR)
         label(mut v,"range",note.range,13.0,INK,ui.FACE_MEDIUM)
         label(mut v,"options","$size$crop · ${channels[o.channel]}$meta",12.0,MUTED,ui.FACE_REGULAR)
     }
@@ -401,7 +335,7 @@ priv fn library(s: Studio, mut v: ui.View<Msg>, width: f32, height: f32) {
                 v.row_ix(i,ui.Box { align: .Center, justify: .SpaceBetween, h: .Fixed(28.0), style: v.style(ui.Style { hover_bg: .Some(rgb(EDGE)), radius: 5.0 }) }) { v =>
                     v.on_click(.Recent(i))
                     label(mut v,"name",shorten(std.path.file_name(s.recent[i]) ?? "Image",33),13.0,INK,ui.FACE_MEDIUM)
-                    label(mut v,"arrow","›",16.0,CORAL,ui.FACE_SEMIBOLD)
+                    label(mut v,"arrow","›",16.0,MUTED,ui.FACE_SEMIBOLD)
                 }
             }
         }
@@ -420,7 +354,7 @@ priv fn library(s: Studio, mut v: ui.View<Msg>, width: f32, height: f32) {
 }
 
 priv fn side(s: Studio, mut v: ui.View<Msg>) {
-    v.scroll("history",ui.Box { w: .Fixed(178.0), h: .Fill, gap: 9.0, style: fill(mut v,PANEL,14.0,17.0) }) { v =>
+    v.scroll("history",ui.Box { w: .Fixed(HISTORY_W), h: .Fill, gap: 9.0, style: fill(mut v,PANEL,14.0,17.0) }) { v =>
         section(mut v,"title","HISTORY")
         button(mut v,"saveEdits","Save history…",.History(true),false)
         button(mut v,"loadEdits","Restore history…",.History(false),false)
@@ -428,10 +362,10 @@ priv fn side(s: Studio, mut v: ui.View<Msg>) {
         button(mut v,"autosave",if s.recovery { "Stop & erase" } else { "Auto-save edits" },.Recovery(false),s.recovery)
         for j in 0..s.history.len() {
             let i = s.history.len()-1-j
-            v.row_ix(i,ui.Box { gap: 8.0, align: .Center, h: .Fixed(22.0), style: v.style(ui.Style { hover_bg: .Some(rgb(EDGE)), radius: 4.0 }) }) { v =>
+            v.row_ix(i,ui.Box { gap: 8.0, align: .Center, h: .Fixed(24.0), style: v.style(ui.Style { bg: .Some(rgb(if i == s.at { EDGE } else { PANEL })), hover_bg: .Some(rgb(EDGE)), radius: 4.0 }) }) { v =>
                 v.on_click(.Visit(i))
                 label(mut v,"index","$i",10.0,MUTED,ui.FACE_MONO)
-                label(mut v,"text",shorten(s.history[i].title,17),12.0,if i == s.at { CORAL } else if i > s.at { MUTED } else { INK },ui.FACE_MEDIUM)
+                label(mut v,"text",shorten(s.history[i].title,17),12.0,if i > s.at { MUTED } else { INK },ui.FACE_MEDIUM)
             }
         }
     }
@@ -439,7 +373,7 @@ priv fn side(s: Studio, mut v: ui.View<Msg>) {
 
 priv fn inspector(s: Studio, mut v: ui.View<Msg>) {
     if s.page == 2 && s.tab == 4 {
-        v.col("exportPanel",ui.Box { w: .Fixed(318.0), h: .Fill, style: fill(mut v,PANEL,0.0,0.0) }) { v =>
+        v.col("exportPanel",ui.Box { w: .Fixed(INSPECTOR_W), h: .Fill, style: fill(mut v,PANEL,0.0,0.0) }) { v =>
             v.scroll("options",ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets.xy(20.0,14.0) }) { v =>
                 delivery(s,mut v)
             }
@@ -452,8 +386,8 @@ priv fn inspector(s: Studio, mut v: ui.View<Msg>) {
         }
         return
     }
-    v.col("inspector",ui.Box { w: .Fixed(318.0), h: .Fill, gap: 10.0, style: fill(mut v,PANEL,20.0,16.0) }) { v =>
-        v.row("tabs",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+    v.col("inspector",ui.Box { w: .Fixed(INSPECTOR_W), h: .Fill, gap: 10.0, style: fill(mut v,PANEL,20.0,16.0) }) { v =>
+        v.row("tabs",ui.Box { h:.Fixed(36.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
             segment(mut v,"adjust","Light",.Tab(0),s.tab == 0,54.0)
             segment(mut v,"curve","Curves",.Tab(3),s.tab == 3,62.0)
             segment(mut v,"process","Process",.Tab(1),s.tab == 1,72.0)
@@ -520,7 +454,7 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
             if !s.recent.is_empty() && w > 480.0 { icon_button(mut v,"film","Toggle recent images","film",.Film,film) }
             v.col("subject",ui.Box { w: .Fill, gap: 3.0 }) { v =>
                 label(mut v,"name",shorten(s.name,if w < 520.0 { 20 } else { 29 }),13.0,INK,ui.FACE_SEMIBOLD)
-                label(mut v,"state",display_label(s,w < 540.0),12.0,if s.before || s.screen || s.proof { 0xffaba1 } else { MUTED },ui.FACE_MEDIUM)
+                label(mut v,"state",display_label(s,w < 540.0),12.0,if s.before || s.screen || s.proof { WARNING } else { MUTED },ui.FACE_MEDIUM)
             }
             if w > 620.0 {
                 label(mut v,"pixels","${s.frame.w} × ${s.frame.h}  ${if s.frame.planes == 3 { "RGB" } else { "Mono" }}",12.0,MUTED,ui.FACE_MONO)
@@ -538,7 +472,7 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
                     v.col("file$i",ui.Box { w: .Fixed(83.0), align: .Center, gap: 4.0, pad: ui.Insets.xy(3.0,4.0), style: v.style(ui.Style { radius: 5.0, bg: .Some(rgb(if active { EDGE } else { PANEL })), hover_bg: .Some(rgb(EDGE)) }) }) { v =>
                         v.on_click(.Recent(i))
                         if i < s.thumbs.len() { v.image("thumb",ui.Size { w: 38.0, h: 38.0 },s.thumbs[i]) }
-                        label(mut v,"name",shorten(std.path.file_name(s.recent[i]) ?? "Image",10),10.0,if active { CORAL } else { INK },ui.FACE_MEDIUM)
+                        label(mut v,"name",shorten(std.path.file_name(s.recent[i]) ?? "Image",10),10.0,INK,ui.FACE_MEDIUM)
                     }
                 }
             }
@@ -546,13 +480,51 @@ priv fn stage(s: Studio, mut v: ui.View<Msg>, w: f32, h: f32) {
     }
 }
 
+priv fn draw_palette(s: Studio, mut v: ui.View<Msg>) {
+    let rows = palette_rows(s.palette_query)
+    let list = palette_items()
+    v.col("root",ui.Box { h: .Fill, style: fill(mut v,WELL,0.0,0.0) }) { v =>
+        v.key(.Escape,ui.Mods {},.PaletteClose)
+        v.key(.Char { ch: 'k' },ui.Mods { cmd: true },.PaletteClose)
+        v.key(.Up,ui.Mods {},.PaletteMove(-1))
+        v.key(.Down,ui.Mods {},.PaletteMove(1))
+        v.key(.Enter,ui.Mods {},.PaletteRun(s.palette_hot))
+        v.col("palette",ui.Box { h: .Fill, align: .Center, justify: .Center, pad: ui.Insets.xy(24.0,24.0) }) { v =>
+            v.col("card",ui.Box {
+                w: .Fixed(480.0), h: .Fixed(420.0), gap: 8.0, pad: ui.Insets.xy(12.0,12.0)
+                style: v.style(ui.Style { bg: .Some(rgb(PANEL)), radius: RADIUS_LG, border_w: 1.0, border: .Some(rgb(EDGE)) })
+            }) { v =>
+                label(mut v,"title","Actions",TEXT_TITLE,INK,ui.FACE_SEMIBOLD)
+                let st = v.style(ui.Style { bg: .Some(rgb(WELL)), color: .Some(rgb(INK)), radius: RADIUS_SM, pad: ui.Insets.xy(8.0,5.0), font: ui.Font { size_pt: TEXT_BODY, face: ui.FACE_MONO } })
+                v.field("query","query",s.palette_query,ui.FieldSpec { h: .Fixed(CONTROL_H), style: st },{ move next => .PaletteField(move next) })
+                v.scroll("list",ui.Box { h: .Fill, gap: 2.0 }) { v =>
+                    for pos in 0..rows.len() {
+                        let item = list[rows[pos]]
+                        let hot = pos == s.palette_hot
+                        let rowst = v.style(ui.Style { radius: RADIUS_SM, bg: .Some(rgb(if hot { EDGE } else { PANEL })), hover_bg: .Some(rgb(EDGE)), pad: ui.Insets.xy(10.0,6.0) })
+                        v.row("row${rows[pos]}",ui.Box { h: .Fixed(ROW_H), align: .Center, gap: 8.0, style: rowst }) { v =>
+                            v.on_click(.PaletteRun(pos))
+                            label(mut v,"name",item.label,TEXT_BODY,INK,ui.FACE_MEDIUM)
+                            v.space()
+                            if !item.keys.is_empty() { label(mut v,"keys",item.keys,TEXT_SMALL,MUTED,ui.FACE_MONO) }
+                        }
+                    }
+                }
+                if rows.is_empty() { label(mut v,"empty","No actions match",TEXT_BODY,MUTED,ui.FACE_REGULAR) }
+                label(mut v,"hint","↑↓ move · Enter run · Esc close",TEXT_SMALL,MUTED,ui.FACE_REGULAR)
+            }
+        }
+    }
+}
+
 pub fn draw(s: Studio, mut v: ui.View<Msg>) {
     if s.job.active { progress_view(s,mut v); return }
+    if s.palette { draw_palette(s,mut v); return }
     let vw = v.width()
     let vh = v.height()
     let compact = vw < 900.0
     let sidebar = s.sidebar && (vw >= 910.0 || !s.inspector)
-    let w = vw-(if sidebar { 178.0f32 } else { 0.0f32 })-(if s.inspector { 318.0f32 } else { 0.0f32 })
+    let w = vw-(if sidebar { HISTORY_W } else { 0.0f32 })-(if s.inspector { INSPECTOR_W } else { 0.0f32 })
     let ready = s.page == 2 && !s.receipt.is_empty()
     let h = vh-TOOLBAR_HEIGHT-33.0-(if ready { 46.0f32 } else { 0.0f32 })
     if s.night {
@@ -568,6 +540,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
     v.col("root",ui.Box { h: .Fill, style: fill(mut v,WELL,0.0,0.0) }) { v =>
         v.key(.Char { ch: 'o' },ui.Mods { cmd: true },.Open)
         v.key(.Char { ch: 's' },ui.Mods { cmd: true },.Export)
+        v.key(.Char { ch: 'k' },ui.Mods { cmd: true },.Palette)
         if s.page == 1 {
             if s.review.pane==2 && s.review.choosing_alignment { v.key(.Escape,ui.Mods {},.Review(.ChooseAlignment)) }
             else if s.review.pane==2 && s.review.choosing { v.key(.Escape,ui.Mods {},.Review(.ChooseMethod)) }
@@ -616,7 +589,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
                 label(mut v,"brand","Blood Moon",if compact { 16.0 } else { 19.0 },INK,ui.FACE_USER)
                 command(mut v,"open",if s.page == 1 { "Add frames…" } else { "Open…" },.Open,if s.page == 1 { 104.0 } else { 78.0 })
             }
-            v.row("spaces",ui.Box { w: .Fixed(if compact { 218.0 } else { 238.0 }), h: .Fixed(34.0), align: .Center, gap: 2.0, style: well(mut v) }) { v =>
+            v.row("spaces",ui.Box { w: .Fixed(if compact { 218.0 } else { 238.0 }), h: .Fixed(36.0), align: .Center, gap: 2.0, style: well(mut v) }) { v =>
                 segment(mut v,"library","Library",.Page(0),s.page == 0)
                 segment(mut v,"stack","Stack",.Page(1),s.page == 1)
                 segment(mut v,"develop","Develop",.Page(2),s.page == 2)
@@ -637,7 +610,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
         rule(mut v,"topline")
         if ready {
             v.row("result",ui.Box {h:.Fixed(46.0),align:.Center,gap:9.0,style:fill(mut v,PANEL,16.0,0.0)}) { v =>
-                label(mut v,"ready","Master ready",14.0,CORAL,ui.FACE_SEMIBOLD)
+                label(mut v,"ready","Master ready",14.0,SUCCESS,ui.FACE_SEMIBOLD)
                 label(mut v,"detail",shorten(s.receipt,if compact { 16 } else { 34 }),12.0,MUTED,ui.FACE_MEDIUM)
                 v.space()
                 command(mut v,"review","Review frames",.Page(1),116.0)
@@ -661,7 +634,7 @@ pub fn draw(s: Studio, mut v: ui.View<Msg>) {
             let limit: u64 = if compact && !mode.is_empty() { 60 } else { 78 }
             label(mut v,"status",shorten(message,limit),12.0,INK,ui.FACE_MEDIUM)
             v.describe_live_polite()
-            if !mode.is_empty() { label(mut v,"mode",mode,11.0,CORAL,ui.FACE_SEMIBOLD) }
+            if !mode.is_empty() { label(mut v,"mode",mode,11.0,MUTED,ui.FACE_SEMIBOLD) }
             v.space()
             if !compact && s.page == 2 {
                 label(mut v,"mean","Mean  ${std.text.fmt_f64_fixed(s.measurements.mean,4)}     σ  ${std.text.fmt_f64_fixed(s.measurements.sigma,4)}",11.0,MUTED,ui.FACE_MONO)

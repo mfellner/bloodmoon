@@ -55,7 +55,7 @@ priv fn stack_alignment(a:Alignment) -> str {
 
 priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
     v.col("settings",ui.Box { w: .Fixed(264.0), h: .Fill, style: fill(mut v,PANEL,16.0,12.0) }) { v =>
-        v.row("workspaces",ui.Box { h:.Fixed(34.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
+        v.row("workspaces",ui.Box { h:.Fixed(36.0), align:.Center, gap:2.0, style:well(mut v) }) { v =>
             let names: Vec<str> = ["Frames","Quality","Setup"]
             for i in 0..3 {
                 segment(mut v,"pane$i",names[i],.Review(.Pane(i)),s.review.pane == i)
@@ -96,7 +96,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                     }
                     if row.role == "F" && row.flat.len() == 3 {
                         label(mut v,"flat",flat_label(row.flat[0],row.flat[1]),11.0,INK,ui.FACE_MEDIUM)
-                        label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                        label(mut v,"bad","${row.flat[2].to_u64()} nonpositive samples",11.0,if row.flat[2] > 0.0 { WARNING } else { MUTED },ui.FACE_MEDIUM)
                     } else { label(mut v,"metrics",quality_label(row.metrics),11.0,MUTED,ui.FACE_MEDIUM) }
                     observation_summary(mut v,row.obs,s.review.masters)
                 }
@@ -130,7 +130,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                         }
                     }
                     if s.review.masters[i] == "mad" {
-                        label(mut v,"clip$i",if total < 3 { "MAD needs at least 3 frames." } else { "Average within 3 robust σ." },11.0,if total < 3 { CORAL } else { MUTED },ui.FACE_MEDIUM)
+                        label(mut v,"clip$i",if total < 3 { "MAD needs at least 3 frames." } else { "Average within 3 robust σ." },11.0,if total < 3 { WARNING } else { MUTED },ui.FACE_MEDIUM)
                     }
                     rule(mut v,"masterRule$i")
                 }
@@ -243,7 +243,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
                 label(mut v,"guide",if count == 2 && (s.mode == 2 || s.mode == 3 || s.mode == 6) { "Need 3 lights to reject outliers." } else { hints[s.mode] },12.0,MUTED,ui.FACE_MEDIUM)
                 if !s.review.checkpoint.is_empty() {
                     let name = std.path.file_name(s.review.checkpoint) ?? ""
-                    label(mut v,"checkpointName",shorten(name,27),11.0,CORAL,ui.FACE_MONO)
+                    label(mut v,"checkpointName",shorten(name,27),11.0,MUTED,ui.FACE_MONO)
                     command(mut v,"detach","Disconnect checkpoint",.CheckpointFile(0),232.0)
                 } else if checkpoint_eligible(s) {
                     section(mut v,"checkpoint","RESTARTABLE STACK")
@@ -278,7 +278,7 @@ priv fn stack_options(s: Studio, mut v: ui.View<Msg>, count: u64) {
         v.rect("footer",ui.Box {h:.Fixed(2.0)})
         v.row("run",ui.Box { h: .Fixed(48.0), align: .Center, gap: 6.0 }) { v =>
             if count < 2 { label(mut v,"need","Include at least 2 lights",13.0,MUTED,ui.FACE_MEDIUM) }
-            else if count == 2 && s.mode == 6 { label(mut v,"rejection","Include 3 lights for rejection",12.0,CORAL,ui.FACE_MEDIUM) }
+            else if count == 2 && s.mode == 6 { label(mut v,"rejection","Include 3 lights for rejection",12.0,WARNING,ui.FACE_MEDIUM) }
             else if s.review.confirm {
                 command(mut v,"replace","Replace & stack",.Integrate,142.0,true)
                 command(mut v,"cancel","Cancel",.Review(.Cancel),76.0)
@@ -316,7 +316,7 @@ priv fn review_control(mut v: ui.View<Msg>, key: str, text: str, title: str, wid
         v.button_box("input",title,.Fill,.Fill,st,if enabled { .Review(event) } else { .None })
         if !enabled { v.describe(ui.DISABLED,"") }
         v.row("art",ui.Box { h:.Fill,align:.Center,justify:.Center }) { v =>
-            label(mut v,"label",text,13.0,if enabled { INK } else { 0x777983 },ui.FACE_MEDIUM)
+            label(mut v,"label",text,13.0,if enabled { INK } else { DISABLED },ui.FACE_MEDIUM)
         }
         v.decorative()
     }
@@ -365,7 +365,7 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                 let row = r.rows[i]
                 let st = v.style(ui.Style {
                     radius: 5.0, hover_bg: .Some(rgb(EDGE))
-                    bg: .Some(rgb(if i == r.current { 0x443031 } else { PANEL }))
+                    bg: .Some(rgb(if i == r.current { EDGE } else { PANEL }))
                 })
                 v.row("$i",ui.Box { h: .Fixed(32.0), align: .Center, style: st }) { v =>
                     v.stack("include",ui.Box { w: .Fixed(31.0), h: .Fill }) { v =>
@@ -378,11 +378,11 @@ priv fn exposure_list(r: Review, mut v: ui.View<Msg>, count: u64, h: f32, tracki
                         hit_target(mut v,"Preview frame ${frame_description(r,i,pins)}",.Review(.Select(i)))
                         describe_choice(mut v,i==r.current)
                         v.row("art",ui.Box { h:.Fill, align:.Center, gap:5.0 }) { v =>
-                            if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,CORAL,ui.FACE_MONO) }
+                            if composing && row.role == "L" { label(mut v,"band",channel_code(row.obs,row.band),12.0,MUTED,ui.FACE_MONO) }
                             label(mut v,"name",exposure_label(row,if composing { 17 } else { 20 }),12.0,if row.included { INK } else { MUTED },ui.FACE_MEDIUM)
                             v.space()
-                            if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,CORAL,ui.FACE_SEMIBOLD) }
-                            else if pins && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,CORAL,ui.FACE_SEMIBOLD) }
+                            if row.role != "L" { label(mut v,"role",role_title(row.role),10.0,MUTED,ui.FACE_SEMIBOLD) }
+                            else if pins && i == r.reference && row.included { label(mut v,"ref","REF  ",10.0,INK,ui.FACE_SEMIBOLD) }
                         }
                         v.decorative()
                     }

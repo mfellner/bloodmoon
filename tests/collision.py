@@ -1,6 +1,7 @@
 """Exercise exclusive output publication from four real CLI processes."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -46,7 +47,7 @@ def main(cli):
             assert not list(root.glob('.*blood-tmp*'))
         # All files in this block are disposable generated fixtures.
         alias = root/'alias.fit'
-        alias.hardlink_to(root/'source.fit')
+        os.link(root/'source.fit', alias)
         for path in [alias, root/'link.fit']:
             if path != alias:
                 path.symlink_to('source.fit')

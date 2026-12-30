@@ -128,6 +128,7 @@ pub fn Editor.output(mut s: Editor, e: Vec<str>) {
             let output = s.name.clone()
             s.cmd(["download",output.clone(),"# Blood Moon web\n$recipe\n","text/plain"])
             s.status("Download started · $output")
+            s.toast("Download started · $output")
             return
         }
         let file = s.current.clone()

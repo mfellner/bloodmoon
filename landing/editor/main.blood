@@ -114,6 +114,13 @@ pub struct Editor {
     busy: bool = false
     viewport: Viewport = Viewport {}
     request: u64 = 0
+    palette: bool = false
+    palette_query: str = ""
+    palette_hot: u64 = 0
+    shortcuts_open: bool = false
+    shortcuts_query: str = ""
+    design_open: bool = false
+    focus: bool = false
 }
 
 pub fn Editor.cmd(mut s: Editor, move args: Vec<str>) { s.commands.push(move args) }
@@ -134,6 +141,58 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     let id = field(e,1)
     let val = field(e,2)
     let escape = kind == "key" && val == "Escape"
+    let lower = std.text.lower(val)
+    if kind == "key" && field(e,3) == "true" && lower == "k" {
+        s.cmd(["prevent",""])
+        if s.palette { s.close_palette() } else { s.open_palette() }
+        return
+    }
+    if s.palette && kind == "key" {
+        if val == "Escape" { s.cmd(["prevent",""]); s.close_palette(); return }
+        if val == "ArrowDown" { s.cmd(["prevent",""]); s.move_palette(1); return }
+        if val == "ArrowUp" { s.cmd(["prevent",""]); s.move_palette(-1); return }
+        if val == "Enter" { s.cmd(["prevent",""]); s.run_palette(); return }
+    }
+    if kind == "click" && id == "paletteOpen" { s.open_palette(); return }
+    if kind == "click" && id == "paletteClose" { s.close_palette(); return }
+    if kind == "click" && id.starts_with("palette-go-") {
+        let target = id[11..id.len()].clone()
+        s.close_palette()
+        if target == "focus-photo" { s.toggle_focus() } else { s.cmd(["click",target]) }
+        return
+    }
+    if kind == "input" && id == "paletteInput" {
+        s.palette_query = val.clone()
+        s.palette_hot = 0
+        s.render_palette()
+        return
+    }
+    if kind == "click" && id == "shortcutsOpen" { s.open_shortcuts(); return }
+    if kind == "click" && id == "close-shortcuts" { s.close_shortcuts(); return }
+    if kind == "dismiss" && id == "shortcuts" { s.close_shortcuts(); return }
+    if s.shortcuts_open && kind == "key" && val == "Escape" {
+        s.cmd(["prevent",""])
+        s.close_shortcuts()
+        return
+    }
+    if kind == "input" && id == "shortcutsSearch" {
+        s.shortcuts_query = val.clone()
+        s.render_shortcuts()
+        return
+    }
+    if kind == "click" && id == "designOpen" { s.open_design(); return }
+    if kind == "click" && id == "designClose" { s.close_design(); return }
+    if s.design_open && kind == "key" && val == "Escape" { s.close_design(); return }
+    if kind == "key" && field(e,3) == "true" && lower == "\\" {
+        s.cmd(["prevent",""])
+        s.toggle_focus()
+        return
+    }
+    if kind == "key" && val == "?" && field(e,5) != "true" {
+        s.cmd(["prevent",""])
+        s.open_shortcuts()
+        return
+    }
     if s.zoom_open && (escape || (kind == "click" && id != "minus" && id != "plus" && id != "actual" && id != "fit") || (kind == "resize" && id == "main")) {
         s.zoom_open = false
         s.cmd(["attr","zoomMenu","aria-expanded","false"])

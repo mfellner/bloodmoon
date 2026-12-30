@@ -2,7 +2,7 @@
 
 [Stable work queue](stable-1.0.md) · [Acceptance criteria and measurements](release-plan.md) · [Editor scenarios](web-ux.md) · [Current limitations](NOTES.md)
 
-[v0.4.13](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.13) is the latest verified source preview, Mac build 62. Build 42 reached main and Pages without a release tag. See [publication and test evidence](verification.md#published-0413-build-62) and the [frozen register](v1-acceptance.md). At publication, 116 of 131 requirements had passed and all four final validation gates remained open. The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
+[v0.4.14](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.14) is the latest verified source preview, Mac build 63. Build 42 reached main and Pages without a release tag. See [publication and test evidence](verification.md#published-0414-build-63) and the [frozen register](v1-acceptance.md). At publication, 116 of 131 requirements had passed and all four final validation gates remained open. The numbered milestones below describe acceptance targets. A published preview can include parts of several milestones. Unchecked items still require implementation or validation.
 
 ## 0.4 · Sessions and quality
 

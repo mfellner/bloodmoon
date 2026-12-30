@@ -46,10 +46,12 @@ priv fn app_page() -> web.Document {
                 v.bool_attr("disabled",true)
                 icon(mut v,"folder")
                 v.attr("title","Open an image")
+                v.attr("data-tip","Open an image · ⌘O")
                 v.text("Open…")
             }
             v.button { v =>
                 v.id("choose")
+                v.attr("data-tip","Add exposures to the stack")
                 v.bool_attr("hidden",true)
                 icon(mut v,"folder")
                 v.text("Add frames…")
@@ -60,12 +62,14 @@ priv fn app_page() -> web.Document {
                 v.attr("aria-label","Workspace")
                 v.button { v =>
                     v.id("develop")
+                    v.attr("data-tip","Develop one exposure")
                     v.bool_attr("disabled",true)
                     v.attr("aria-pressed","true")
                     v.text("Develop")
                 }
                 v.button { v =>
                     v.id("stack")
+                    v.attr("data-tip","Stack and review exposures")
                     v.bool_attr("disabled",true)
                     v.attr("aria-pressed","false")
                     v.text("Stack")
@@ -75,6 +79,7 @@ priv fn app_page() -> web.Document {
         }
         v.button { v =>
             v.id("help")
+            v.attr("data-tip","Help, shortcuts and actions")
             v.attr("popovertarget","helpLinks")
             v.text("Help")
         }
@@ -82,8 +87,25 @@ priv fn app_page() -> web.Document {
             v.id("helpLinks")
             v.attr("popover","auto")
             v.attr("aria-label","Help")
-            v.el("a") { v =>
+            v.el("button") { v =>
+                v.id("shortcutsOpen")
                 v.bool_attr("autofocus",true)
+                v.attr("type","button")
+                v.text("Keyboard shortcuts")
+                v.el("kbd") { v => v.text("?") }
+            }
+            v.el("button") { v =>
+                v.id("paletteOpen")
+                v.attr("type","button")
+                v.text("Actions")
+                v.el("kbd") { v => v.text("⌘K") }
+            }
+            v.el("button") { v =>
+                v.id("designOpen")
+                v.attr("type","button")
+                v.text("Design system")
+            }
+            v.el("a") { v =>
                 v.attr("href","/docs/")
                 v.attr("target","_blank")
                 v.attr("rel","noopener")
@@ -130,6 +152,7 @@ priv fn app_page() -> web.Document {
                     v.id("undo")
                     v.attr("aria-label","Undo")
                     v.attr("title","Undo (⌘/Ctrl Z)")
+                    v.attr("data-tip","Undo · ⌘Z")
                     v.bool_attr("disabled",true)
                     icon(mut v,"undo")
                 }
@@ -137,6 +160,7 @@ priv fn app_page() -> web.Document {
                     v.id("redo")
                     v.attr("aria-label","Redo")
                     v.attr("title","Redo (⌘/Ctrl Shift Z)")
+                    v.attr("data-tip","Redo · ⇧⌘Z")
                     v.bool_attr("disabled",true)
                     icon(mut v,"redo")
                 }
@@ -147,6 +171,7 @@ priv fn app_page() -> web.Document {
                     v.id("before")
                     v.attr("aria-pressed","false")
                     v.attr("title","Show the original image or return to the previous view (B)")
+                    v.attr("data-tip","Original image · B")
                     v.text("Original")
                 }
                 v.el("button") { v =>
@@ -154,12 +179,14 @@ priv fn app_page() -> web.Document {
                     v.attr("aria-pressed","false")
                     v.attr("aria-label","Preview stretch")
                     v.attr("title","Reveals faint detail for viewing. Your edits stay unchanged.")
+                    v.attr("data-tip","Preview stretch · edits unchanged")
                     v.span { v => v.class("fullLabel"); v.text("Preview stretch") }
                     v.span { v => v.class("shortLabel"); v.text("Stretch") }
                 }
                 v.div { v => v.class("spacer") }
                 v.button { v =>
                     v.id("zoomMenu")
+                    v.attr("data-tip","Zoom and fit")
                     v.attr("aria-expanded","false")
                     v.attr("aria-controls","zoomTools")
                     v.span { v => v.text("Zoom ›") }
@@ -172,22 +199,26 @@ priv fn app_page() -> web.Document {
                     v.button { v =>
                         v.id("fit")
                         v.attr("title","Fit image")
+                        v.attr("data-tip","Fit image")
                         v.text("Fit")
                     }
                     v.button { v =>
                         v.id("minus")
                         v.attr("aria-label","Zoom out")
+                        v.attr("data-tip","Zoom out")
                         v.text("−")
                     }
                     v.span { v => v.id("zoomValue") }
                     v.button { v =>
                         v.id("plus")
                         v.attr("aria-label","Zoom in")
+                        v.attr("data-tip","Zoom in")
                         v.text("+")
                     }
                     v.button { v =>
                         v.id("actual")
                         v.attr("title","One image pixel per CSS pixel")
+                        v.attr("data-tip","1:1 · one image pixel per CSS pixel")
                         v.text("1:1")
                     }
                     v.button { v => v.id("zoomDone"); v.text("Done") }
@@ -285,18 +316,21 @@ priv fn app_page() -> web.Document {
                 v.el("button") { v =>
                     v.attr("aria-pressed","true")
                     v.id("tab-light")
+                    v.attr("data-tip","Light · tone and color")
                     icon(mut v,"sliders")
                     v.text("Light")
                 }
                 v.el("button") { v =>
                     v.attr("aria-pressed","false")
                     v.id("tab-process")
+                    v.attr("data-tip","Process · transform and tools")
                     icon(mut v,"layers")
                     v.text("Process")
                 }
                 v.el("button") { v =>
                     v.attr("aria-pressed","false")
                     v.id("tab-measure")
+                    v.attr("data-tip","Measure · aperture photometry")
                     icon(mut v,"target")
                     v.text("Measure")
                 }
@@ -334,10 +368,12 @@ priv fn app_page() -> web.Document {
                         }
                         v.el("button") { v =>
                             v.id("auto")
+                            v.attr("data-tip","Fit tone to the image")
                             v.text("Auto tone")
                         }
                         v.el("button") { v =>
                             v.id("reset")
+                            v.attr("data-tip","Restore initial tone")
                             v.text("Reset tone")
                         }
                     }
@@ -379,10 +415,12 @@ priv fn app_page() -> web.Document {
                         v.class("pair")
                         v.el("button") { v =>
                             v.id("mirror")
+                            v.attr("data-tip","Mirror left to right")
                             v.text("Flip horizontal")
                         }
                         v.el("button") { v =>
                             v.id("flip")
+                            v.attr("data-tip","Mirror top to bottom")
                             v.text("Flip vertical")
                         }
                     }
@@ -645,6 +683,7 @@ priv fn app_page() -> web.Document {
         review_panel(mut v)
     }
     v.el("footer") { v =>
+        v.id("siteFooter")
         v.button { v => v.id("sheet"); v.attr("title","Change workspace height"); v.text("Expand photo") }
         v.el("span") { v =>
             v.class("live")
@@ -667,6 +706,156 @@ priv fn app_page() -> web.Document {
             v.text("Local processing · No uploads")
         }
         release_link(mut v)
+    }
+    v.el("section") { v =>
+        v.id("design")
+        v.bool_attr("hidden",true)
+        v.attr("aria-label","Design system")
+        v.el("div") { v =>
+            v.class("ds-head")
+            v.el("div") { v =>
+                v.el("h1") { v => v.text("Design system") }
+                v.el("p") { v => v.text("Shared tokens and controls used by the web and Mac editors.") }
+            }
+            v.el("button") { v =>
+                v.id("designClose")
+                v.attr("type","button")
+                v.text("Back to editor")
+            }
+        }
+        v.el("div") { v =>
+            v.class("ds-grid")
+            v.el("section") { v =>
+                v.class("ds-card")
+                v.el("h2") { v => v.text("Color") }
+                v.el("div") { v =>
+                    v.class("ds-row")
+                    for swatch in ["--sky","--panel","--card","--line","--ink","--soft","--coral","--warning","--success","--danger"] {
+                        let ink = if swatch == "--ink" || swatch == "--soft" || swatch == "--warning" || swatch == "--success" { "var(--sky)" } else { "var(--ink)" }
+                        v.el("div") { v =>
+                            v.class("ds-swatch")
+                            v.attr("style","background:var($swatch);min-width:64px;flex:1;color:$ink")
+                            v.text(swatch)
+                        }
+                    }
+                }
+            }
+            v.el("section") { v =>
+                v.class("ds-card")
+                v.el("h2") { v => v.text("Actions") }
+                v.el("div") { v =>
+                    v.class("ds-row")
+                    v.el("button") { v => v.class("primary"); v.attr("type","button"); v.text("Primary") }
+                    v.el("button") { v => v.attr("type","button"); v.text("Secondary") }
+                    v.el("button") { v => v.attr("type","button"); v.bool_attr("disabled",true); v.text("Disabled") }
+                    v.el("button") { v => v.attr("type","button"); v.attr("aria-pressed","true"); v.text("Selected") }
+                }
+            }
+            v.el("section") { v =>
+                v.class("ds-card")
+                v.el("h2") { v => v.text("Segments") }
+                v.el("div") { v =>
+                    v.class("segments")
+                    v.el("button") { v => v.attr("type","button"); v.attr("aria-pressed","true"); v.text("Light") }
+                    v.el("button") { v => v.attr("type","button"); v.attr("aria-pressed","false"); v.text("Process") }
+                    v.el("button") { v => v.attr("type","button"); v.attr("aria-pressed","false"); v.text("Measure") }
+                }
+            }
+            v.el("section") { v =>
+                v.class("ds-card")
+                v.el("h2") { v => v.text("Type and fields") }
+                v.el("div") { v =>
+                    v.class("ds-stack")
+                    v.el("strong") { v => v.text("Section label · 13 px") }
+                    v.el("span") { v => v.text("Body copy uses 12–13 px with a 4.5:1 contrast floor.") }
+                    v.el("input") { v => v.attr("type","text"); v.attr("value","0.00 EV"); v.attr("aria-label","Exposure") }
+                    v.el("input") { v => v.attr("type","range"); v.attr("min","0"); v.attr("max","100"); v.attr("value","58"); v.attr("aria-label","Example slider") }
+                }
+            }
+            v.el("section") { v =>
+                v.class("ds-card")
+                v.el("h2") { v => v.text("Empty state") }
+                v.el("div") { v =>
+                    v.class("ds-empty")
+                    v.el("strong") { v => v.text("No frames selected") }
+                    v.text("Choose Add frames… to review two or more exposures of the same target.")
+                }
+            }
+            v.el("section") { v =>
+                v.class("ds-card")
+                v.el("h2") { v => v.text("Feedback") }
+                v.el("div") { v =>
+                    v.class("ds-stack")
+                    v.el("div") { v => v.attr("style","padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--panel)"); v.text("Saved recipe to Downloads.") }
+                    v.el("div") { v => v.attr("style","padding:8px 12px;border:1px solid var(--danger);border-radius:var(--r-md);color:var(--danger);background:var(--panel)"); v.text("Check the image edge and source signal.") }
+                }
+            }
+        }
+    }
+    v.el("div") { v =>
+        v.id("palette")
+        v.bool_attr("hidden",true)
+        v.attr("role","dialog")
+        v.attr("aria-modal","false")
+        v.attr("aria-label","Actions")
+        v.el("div") { v =>
+            v.class("palette-head")
+            v.el("input") { v =>
+                v.id("paletteInput")
+                v.attr("type","search")
+                v.attr("data-live","")
+                v.attr("placeholder","Search actions…")
+                v.attr("aria-label","Search actions")
+                v.attr("autocomplete","off")
+                v.attr("spellcheck","false")
+            }
+            v.el("button") { v =>
+                v.id("paletteClose")
+                v.attr("type","button")
+                v.class("close")
+                v.attr("aria-label","Close actions")
+                v.text("×")
+            }
+        }
+        v.el("div") { v =>
+            v.id("paletteList")
+            v.attr("role","listbox")
+            v.attr("aria-label","Available actions")
+        }
+    }
+    v.el("dialog") { v =>
+        v.id("shortcuts")
+        v.aria_label("Keyboard shortcuts")
+        v.el("div") { v =>
+            v.class("shortcuts-head")
+            v.el("h2") { v => v.text("Keyboard shortcuts") }
+            v.el("button") { v =>
+                v.id("close-shortcuts")
+                v.attr("type","button")
+                v.class("close")
+                v.attr("aria-label","Close shortcuts")
+                v.text("×")
+            }
+        }
+        v.el("input") { v =>
+            v.id("shortcutsSearch")
+            v.attr("type","search")
+            v.attr("data-live","")
+            v.attr("placeholder","Search shortcuts…")
+            v.attr("aria-label","Search shortcuts")
+            v.attr("autocomplete","off")
+            v.attr("spellcheck","false")
+        }
+        v.el("div") { v =>
+            v.id("shortcutRows")
+            v.attr("aria-live","polite")
+        }
+    }
+    v.el("div") { v =>
+        v.id("toast")
+        v.attr("role","status")
+        v.attr("aria-live","polite")
+        v.bool_attr("hidden",true)
     }
     v.el("dialog") { v =>
         v.id("confirm")
@@ -786,6 +975,7 @@ priv fn app_page() -> web.Document {
     h.view_transitions = false
     h.theme_color = "#13151b"
     h.favicon_png("/moon.png","160x160")
+    h.stylesheet("/tokens.css")
     h.stylesheet("/style.css")
     h.viewport = "width=device-width, initial-scale=1, viewport-fit=cover"
     h.module_script("/host/dom.mjs")
@@ -858,6 +1048,9 @@ priv fn docs_page() -> web.Document {
                 }
                 v.text(" or B shows the input. Press again to restore your previous display. Open Zoom on a narrow screen. Fit shows the full field. The multiplier reports the scale relative to Fit. 1:1 keeps one image pixel per CSS pixel as you rotate. The same point stays centered when the edges allow it. Use ⌘/Ctrl Z to undo and Shift with the same keys to redo, or expand Edit history below the inspector. On a portrait phone, drag the handle under the image or use Expand photo, Expand tools and Restore layout in the footer to change the workspace height.")
             }
+        }
+        v.el("p") { v =>
+            v.text("Use Help for the Guide, Mac app, keyboard shortcuts, Actions and the design-system reference. Press ? for the searchable shortcut sheet and ⌘/Ctrl K for Actions, which runs any listed command by name. On the web, ⌘/Ctrl \\ toggles focus mode and hides the inspector so the photo gets the whole workspace; press it again to restore the tools. Tooltips show shortcuts after a short delay. The Mac editor uses the same Actions palette from its View menu or ⌘K.")
         }
         v.el("h2") { v =>
             v.text("Process and measure")
@@ -1060,6 +1253,7 @@ priv fn docs_page() -> web.Document {
     h.view_transitions = false
     h.theme_color = "#13151b"
     h.favicon_png("/moon.png","160x160")
+    h.stylesheet("/tokens.css")
     h.stylesheet("/style.css")
     h.stylesheet("/guide.css")
     web.Document.from_view(move h,v)

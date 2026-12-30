@@ -1,0 +1,100 @@
+namespace bloodmoon
+
+struct PaletteItem {
+    id: str
+    label: str
+    keys: str
+}
+
+fn palette_items() -> Vec<PaletteItem> {
+    [
+        PaletteItem { id: "open", label: "Open image…", keys: "⌘O" },
+        PaletteItem { id: "export", label: "Export…", keys: "⌘S" },
+        PaletteItem { id: "develop", label: "Develop", keys: "" },
+        PaletteItem { id: "stack", label: "Stack and review", keys: "" },
+        PaletteItem { id: "library", label: "Library", keys: "" },
+        PaletteItem { id: "undo", label: "Undo", keys: "⌘Z" },
+        PaletteItem { id: "redo", label: "Redo", keys: "⇧⌘Z" },
+        PaletteItem { id: "before", label: "Original image", keys: "B" },
+        PaletteItem { id: "screen", label: "Preview stretch", keys: "" },
+        PaletteItem { id: "proof", label: "Proof export", keys: "" },
+        PaletteItem { id: "night", label: "Night view", keys: "" },
+        PaletteItem { id: "full", label: "Full screen", keys: "⇧⌘F" },
+        PaletteItem { id: "sidebar", label: "History sidebar", keys: "" },
+        PaletteItem { id: "inspector", label: "Inspector", keys: "" },
+        PaletteItem { id: "auto", label: "Auto tone", keys: "" },
+        PaletteItem { id: "reset", label: "Reset tone", keys: "" },
+        PaletteItem { id: "tab0", label: "Light tab", keys: "" },
+        PaletteItem { id: "tab1", label: "Process tab", keys: "" },
+        PaletteItem { id: "tab2", label: "Measure tab", keys: "" },
+        PaletteItem { id: "tab3", label: "Curves tab", keys: "" },
+        PaletteItem { id: "actual", label: "Fit image · 1:1", keys: "⌘0" },
+        PaletteItem { id: "zoomin", label: "Zoom in", keys: "" },
+        PaletteItem { id: "zoomout", label: "Zoom out", keys: "" },
+        PaletteItem { id: "savepreset", label: "Save recipe", keys: "" },
+        PaletteItem { id: "loadpreset", label: "Load recipe", keys: "" },
+        PaletteItem { id: "history", label: "Save edit history", keys: "" },
+        PaletteItem { id: "recovery", label: "Recover last edit", keys: "" },
+        PaletteItem { id: "film", label: "Filmstrip", keys: "" },
+        PaletteItem { id: "split", label: "Split view", keys: "" }
+    ]
+}
+
+fn palette_match(query: str, label: str, keys: str) -> bool {
+    if query.is_empty() { return true }
+    let q = std.text.lower(query)
+    std.text.lower(label).contains(q) || std.text.lower(keys).contains(q)
+}
+
+fn palette_rows(query: str) -> Vec<u64> {
+    let list = palette_items()
+    let q = query.trim()
+    let rows: Vec<u64> = []
+    for i in 0..list.len() {
+        let item = list[i]
+        if palette_match(q,item.label,item.keys) { rows.push(i) }
+    }
+    rows
+}
+
+fn palette_msg(i: u64) -> Msg {
+    match i {
+        0 => .Open
+        1 => .Export
+        2 => .Page(2)
+        3 => .Page(1)
+        4 => .Page(0)
+        5 => .Undo
+        6 => .Redo
+        7 => .Compare
+        8 => .Screen
+        9 => .Proof
+        10 => .Night
+        11 => .Full
+        12 => .Sidebar
+        13 => .Inspector
+        14 => .Auto
+        15 => .Reset
+        16 => .Tab(0)
+        17 => .Tab(1)
+        18 => .Tab(2)
+        19 => .Tab(3)
+        20 => .Actual(1.0)
+        21 => .Zoom(1.25)
+        22 => .Zoom(0.8)
+        23 => .SavePreset
+        24 => .LoadPreset
+        25 => .History(true)
+        26 => .Recovery(true)
+        27 => .Film
+        _ => .Split
+    }
+}
+
+test "palette filters actions and maps runs" {
+    assert palette_rows("").len() == 29
+    assert palette_rows("zoom").len() == 2
+    assert palette_rows("zzzz").is_empty()
+    let msg = palette_msg(0)
+    assert msg is .Open
+}

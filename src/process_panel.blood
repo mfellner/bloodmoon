@@ -1,32 +1,5 @@
 namespace bloodmoon
 
-// One consistent hit area for a checkbox or radio choice, including the label.
-priv fn choice_row(mut v: ui.View<Msg>, key: str, name: str, msg: Msg, on: bool, radio: bool, height:f32=27.0) {
-    let st = v.style(ui.Style { radius: 5.0, hover_bg: .Some(rgb(EDGE)) })
-    v.stack(key,ui.Box { h: .Fixed(height), style: st }) { v =>
-        hit_target(mut v,name,msg)
-        if radio { describe_choice(mut v,on) } else { v.describe_switch(on) }
-        v.row("art",ui.Box { h: .Fill, align: .Center, gap: 8.0 }) { v =>
-            tick(mut v,on,radio)
-            label(mut v,"name",name,12.0,if on { INK } else { MUTED },ui.FACE_MEDIUM)
-        }
-        v.decorative()
-    }
-}
-
-priv fn tick(mut v: ui.View<Msg>, checked: bool, radio: bool) {
-    let st = v.style(ui.Style {
-        radius: if radio { 8.0 } else { 4.0 }, border_w: if checked { 0.0 } else { 1.0 }
-        border: .Some(rgb(MUTED)), bg: .Some(rgb(if checked { CORAL } else { WELL }))
-    })
-    v.row("mark",ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), align: .Center, justify: .Center, style: st }) { v =>
-        if checked {
-            if radio { v.rect("dot",ui.Box { w: .Fixed(7.0), h: .Fixed(7.0), style: v.style(ui.Style { radius: 4.0, bg: .Some(rgb(WELL)) }) }) }
-            else { label(mut v,"tick","✓",12.0,WELL,ui.FACE_SEMIBOLD) }
-        }
-    }
-}
-
 priv fn tool_active(s: Studio, key: str) -> bool {
     let i = tool_index(s,key)
     i < s.steps.len() && !s.steps[i].starts_with("#~ ")
@@ -37,7 +10,7 @@ priv fn orientation(s: Studio, mut v: ui.View<Msg>) {
     let token = if i < s.steps.len() { s.steps[i].clone() } else { "" }
     let current: u64 = match token { "rotate" | "rotate=90" => 90, "rotate=180" => 180, "rotate=270" => 270, _ => 0 }
     section(mut v,"transform","Transform")
-    v.row("angles",ui.Box { h:.Fixed(34.0), align:.Center,gap:2.0,style:well(mut v) }) { v =>
+    v.row("angles",ui.Box { h:.Fixed(36.0), align:.Center,gap:2.0,style:well(mut v) }) { v =>
         for angle in [0u64,90,180,270] {
             segment(mut v,"$angle","$angle°",.Rotate(angle),angle == current)
         }
@@ -79,7 +52,7 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
                         label(mut v,"title",title,13.0,INK,ui.FACE_MEDIUM)
                         if file {
                             v.space()
-                            label(mut v,"pick",choice,12.0,0xc3c5ce,ui.FACE_MEDIUM)
+                            label(mut v,"pick",choice,12.0,MUTED,ui.FACE_MEDIUM)
                         }
                     }
                     v.decorative()
@@ -166,7 +139,7 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
                 let op = s.steps[i].clone()
                 let enabled = !op.starts_with("#~ ")
                 let editing = i == s.editing
-                let st = v.style(ui.Style { bg: .Some(rgb(if editing { EDGE } else { 0x25262b })), radius: 6.0, pad: ui.Insets.xy(8.0,5.0) })
+                let st = v.style(ui.Style { bg: .Some(rgb(if editing { EDGE } else { CARD })), radius: RADIUS_MD, pad: ui.Insets.xy(8.0,5.0) })
                 v.col("$i",ui.Box { gap: 6.0, style: st }) { v =>
                     v.row("row",ui.Box { align: .Center, gap: 6.0 }) { v =>
                         v.stack("enable",ui.Box { w: .Fixed(28.0), h: .Fixed(30.0) }) { v =>

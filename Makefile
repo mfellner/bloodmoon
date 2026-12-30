@@ -27,6 +27,7 @@ test:
 	blood test
 	blood check
 	blood lint
+	python3 tests/tokens.py
 
 install: app
 	mkdir -p "$(HOME)/Applications" "$(HOME)/.local/bin"
