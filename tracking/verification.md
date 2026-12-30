@@ -2,7 +2,7 @@
 
 Read with the [roadmap](roadmap.md), [acceptance rows](release-plan.md), [web scenarios](web-ux.md), [release procedure](../docs/releasing.md) and [distribution setup](../docs/stable-setup.md). Preview numbers identify artifacts. Milestone numbers identify acceptance tests. Append evidence without erasing failures.
 
-[Latest published preview · 0.4.13 build 62](#published-0413-build-62) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
+[Latest published preview · 0.4.15 build 64](#published-0415-build-64) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
 
 ## Decision criteria
 

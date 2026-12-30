@@ -36,7 +36,7 @@ def digest(path):
 
 def build(probe, revision):
     assert not probe.exists() and not probe.is_symlink()
-    assert '0.0.25' in subprocess.check_output(['blood', '--version'], text=True)
+    assert '0.0.27' in subprocess.check_output(['blood', '--version'], text=True)
     with tempfile.TemporaryDirectory(dir=probe.parent) as tmp:
         folder = Path(tmp)
         if revision:

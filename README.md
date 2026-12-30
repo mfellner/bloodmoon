@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.14 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.14) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.15 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -44,7 +44,7 @@ The web app needs JavaScript and WebAssembly. Mixed formats and other methods ta
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-[Blood Moon 0.4.14](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.14) (build 63) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0414-build-63). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+[Blood Moon 0.4.15](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) (build 64) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0415-build-64). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -52,23 +52,23 @@ If you don't already have Apple's command line tools, open **Terminal**, run `xc
 
 ### 2. Install Blood
 
-Blood is the language the app is written in. Skip this step if you already have [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25). Otherwise, run the [official installer](https://github.com/anomalyco/blood/blob/v0.0.25/tools/install/install.sh) for the version Blood Moon uses.
+Blood is the language the app is written in. Skip this step if you already have [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27). Otherwise, run the [official installer](https://github.com/anomalyco/blood/blob/v0.0.27/tools/install/install.sh) for the version Blood Moon uses.
 
 ```sh
 installer=$(mktemp)
-curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.25/tools/install/install.sh -o "$installer" &&
-  sh "$installer" --version 0.0.25
+curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.27/tools/install/install.sh -o "$installer" &&
+  sh "$installer" --version 0.0.27
 ```
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.14 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.14.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.15 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.15.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.14" &&
+cd "$HOME/Downloads/bloodmoon-0.4.15" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -80,7 +80,7 @@ The first build downloads dependencies, creates the app and opens **Library**. C
 <summary>Updating, troubleshooting and removing the app</summary>
 
 - **To update**, save your work, quit Blood Moon and repeat step 3 with the [newest release](https://github.com/mfellner/bloodmoon/releases) and its matching folder name. If you use Git, pull the changes in your checkout and run the same fetch and install commands there.
-- **If Terminal can't find Blood**, run the `export PATH` line again and check `blood --version`. It should report `0.0.25`.
+- **If Terminal can't find Blood**, run the `export PATH` line again and check `blood --version`. It should report `0.0.27`.
 - **If a dependency is missing**, run `blood pkg fetch` from the directory containing `package.blood`, then retry `make install`.
 - **To uninstall**, quit the app and move `~/Applications/Blood Moon.app` and its shortcut `~/.local/bin/bloodmoon` to the Trash. To remove preferences and recent paths too, delete `~/Library/Preferences/at.mfellner.bloodmoon.settings` and its optional `.recovery` file. Your images and saved recipes are separate.
 

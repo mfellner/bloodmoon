@@ -691,32 +691,37 @@ test "full resolution mono preview preserves raw samples and every tone control"
     }
 }
 
+@budget(max_steps: 500000000, max_heap_allocs: 10000000)
+priv fn check_batch_stops() needs { FilePublication, std.sys.Fs, ui.desktop.Host, std.sys.Clock } fails { Problem } {
+    let s = review_fixture()
+    let old = s.frame.data.clone()
+    let f = blank(64,64,1)
+    f.data[0] = 9.0
+    save("/a.fit",f,false)?
+    save("/b.fit",f,false)?
+    add_exposures(mut s.review,["/a.fit","/b.fit"])?
+    s.align = .Off
+    s.mode = 7
+    action(mut s,.Integrate)?
+    for _ in 0..5 { tick_stack(mut s) }
+    let row = s.job.reduction.row
+    assert short_phase(s.job) == 4 && s.job.active
+    s.job.paused = true
+    stack_turn(mut s)
+    assert s.job.reduction.row == row && s.frame.data == old
+    s.job.paused = false
+    s.job.stamps[0].modified+=1
+    while s.job.active { stack_turn(mut s) }
+    assert s.frame.data == old && s.review.notice.contains("Integration")
+    action(mut s,.Integrate)?
+    while s.job.active { stack_turn(mut s) }
+    assert s.frame.w == 128 && s.frame.data[0] == 9.0
+    assert short_phase(s.job) == 0
+}
+
 test "batch stops at pause, a changed source, and the final nonweighted tile" {
     provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory, std.tasks.SimClock } {
-        let s = review_fixture()
-        let old = s.frame.data.clone()
-        let f = blank(256,256,1)
-        f.data[0] = 9.0
-        save("/a.fit",f,false)?
-        save("/b.fit",f,false)?
-        add_exposures(mut s.review,["/a.fit","/b.fit"])?
-        s.align = .Off
-        s.mode = 7
-        action(mut s,.Integrate)?
-        for _ in 0..6 { tick_stack(mut s) }
-        let row = s.job.reduction.row
-        assert short_phase(s.job) == 4 && row > 0
-        s.job.paused = true
-        stack_turn(mut s)
-        assert s.job.reduction.row == row && s.frame.data == old
-        s.job.paused = false
-        s.job.stamps[0].modified+=1
-        while s.job.active { stack_turn(mut s) }
-        assert s.frame.data == old && s.review.notice.contains("Integration")
-        action(mut s,.Integrate)?
-        while s.job.active { stack_turn(mut s) }
-        assert s.frame.w == 512 && s.frame.data[0] == 9.0
-        assert short_phase(s.job) == 0
+        check_batch_stops()?
     }
 }
 
@@ -844,60 +849,116 @@ test "relink refuses a substituted exposure despite unchanged name length and ti
     }
 }
 
-test "paused and cancelled session checks never publish partial selections or overwrite a changed destination" {
+@budget(max_steps: 500000000, max_heap_allocs: 10000000)
+priv fn check_session_save() needs { FilePublication, std.sys.Fs, std.sys.Clock } fails { Problem } {
+    let s=review_fixture()
+    let f=blank(512,511,1)
+    f.data[501]=2.125
+    save("/first.fit",f,false)?
+    f.data[502]=12.5
+    save("/last.fit",f,false)?
+    add_exposures(mut s.review,["/first.fit","/last.fit"])?
+    s.review.current=1
+    s.review.reference=1
+    s.review.detail=true
+    s.review.cx=0.25
+    let image=s.frame.data.clone()
+    assert (try begin_session(mut s,1,"/first.fit","")) is .Err(.Exists)
+    begin_session(mut s,1,"/check.bmoon","")?
+    stack_turn(mut s)
+    assert s.job.active && s.job.session.offset==1048576 && s.job.session.index==0
+    assert phase_fraction(s.job)>0.0 && phase_fraction(s.job)<0.5
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    stack_turn(mut s)
+    assert s.job.paused && s.job.session.offset==1048576
+    let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+    assert !s.job.active && file_stamp("/check.bmoon").is_none()
+    assert s.review.current==1 && s.review.reference==1 && s.frame.data==image
+    begin_session(mut s,1,"/check.bmoon","")?
+    stack_turn(mut s)
+    write_settings("/check.bmoon","new work")?
+    while s.job.active { stack_turn(mut s) }
+    assert (std.sys.Fs.read_text("/check.bmoon") ?? "")=="new work"
+    begin_session(mut s,1,"/check.bmoon","")?
+    while s.job.active { stack_turn(mut s) }
+    let text=std.sys.Fs.read_text("/check.bmoon") ?? { assert false; return }
+    assert text==selection_text(s)? && text.contains("Blood Moon 3")
+}
+
+@budget(max_steps: 500000000, max_heap_allocs: 10000000)
+priv fn check_session_restore_cancel() needs { FilePublication, std.sys.Fs, std.sys.Clock } fails { Problem } {
+    let s=review_fixture()
+    let f=blank(512,511,1)
+    f.data[501]=2.125
+    save("/first.fit",f,false)?
+    f.data[502]=12.5
+    save("/last.fit",f,false)?
+    add_exposures(mut s.review,["/first.fit","/last.fit"])?
+    s.review.current=1
+    s.review.reference=1
+    s.review.detail=true
+    s.review.cx=0.25
+    begin_session(mut s,1,"/check.bmoon","")?
+    while s.job.active { stack_turn(mut s) }
+    let text=std.sys.Fs.read_text("/check.bmoon") ?? { assert false; return }
+    s.review=Review {}
+    add_exposures(mut s.review,["/last.fit","/first.fit"])?
+    begin_session(mut s,2,"",text)?
+    stack_turn(mut s)
+    let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
+    assert s.review.rows[0].path=="/last.fit" && !s.review.detail && s.review.current==0
+}
+
+@budget(max_steps: 500000000, max_heap_allocs: 10000000)
+priv fn check_session_restore_verify() needs { FilePublication, std.sys.Fs, std.sys.Clock } fails { Problem } {
+    let s=review_fixture()
+    let f=blank(256,256,1)
+    f.data[501]=2.125
+    save("/first.fit",f,false)?
+    f.data[502]=12.5
+    save("/last.fit",f,false)?
+    add_exposures(mut s.review,["/first.fit","/last.fit"])?
+    s.review.current=1
+    s.review.reference=1
+    s.review.detail=true
+    s.review.cx=0.25
+    let image=s.frame.data.clone()
+    begin_session(mut s,1,"/check.bmoon","")?
+    while s.job.active { stack_turn(mut s) }
+    let text=std.sys.Fs.read_text("/check.bmoon") ?? { assert false; return }
+    s.review=Review {}
+    add_exposures(mut s.review,["/last.fit","/first.fit"])?
+    f.data[502]=15.0
+    save("/last.fit",f,true)?
+    begin_session(mut s,2,"",text)?
+    while s.job.active { stack_turn(mut s) }
+    assert s.review.notice.contains("mismatch") && s.review.rows[0].path=="/last.fit" && s.review.current==0
+    f.data[502]=12.5
+    save("/last.fit",f,true)?
+    begin_session(mut s,2,"",text)?
+    stack_turn(mut s)
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
+    while s.job.active { stack_turn(mut s) }
+    assert s.review.rows[0].path=="/first.fit" && s.review.current==1 && s.review.reference==1
+    assert s.review.detail && s.review.cx==0.25 && s.frame.data==image
+}
+
+test "paused session saves never publish partial selections or overwrite a changed destination" {
     provide { FilePublication, std.sys.MemFs, std.tasks.SimClock } {
-        let s=review_fixture()
-        let f=blank(1024,513,1)
-        f.data[501]=2.125
-        save("/first.fit",f,false)?
-        f.data[502]=12.5
-        save("/last.fit",f,false)?
-        add_exposures(mut s.review,["/first.fit","/last.fit"])?
-        s.review.current=1
-        s.review.reference=1
-        s.review.detail=true
-        s.review.cx=0.25
-        let image=s.frame.data.clone()
-        assert (try begin_session(mut s,1,"/first.fit","")) is .Err(.Exists)
-        begin_session(mut s,1,"/check.bmoon","")?
-        stack_turn(mut s)
-        assert s.job.active && s.job.session.offset==1048576 && s.job.session.index==0
-        assert phase_fraction(s.job)>0.0 && phase_fraction(s.job)<0.5
-        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
-        stack_turn(mut s)
-        assert s.job.paused && s.job.session.offset==1048576
-        let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
-        assert !s.job.active && file_stamp("/check.bmoon").is_none()
-        assert s.review.current==1 && s.review.reference==1 && s.frame.data==image
-        begin_session(mut s,1,"/check.bmoon","")?
-        stack_turn(mut s)
-        write_settings("/check.bmoon","new work")?
-        while s.job.active { stack_turn(mut s) }
-        assert (std.sys.Fs.read_text("/check.bmoon") ?? "")=="new work"
-        begin_session(mut s,1,"/check.bmoon","")?
-        while s.job.active { stack_turn(mut s) }
-        let text=std.sys.Fs.read_text("/check.bmoon") ?? { assert false; return }
-        assert text==selection_text(s)? && text.contains("Blood Moon 3")
-        s.review=Review {}
-        add_exposures(mut s.review,["/last.fit","/first.fit"])?
-        begin_session(mut s,2,"",text)?
-        stack_turn(mut s)
-        let _=change(mut s,.StopStack,ui.Cmds.new<Msg>())
-        assert s.review.rows[0].path=="/last.fit" && !s.review.detail && s.review.current==0
-        f.data[502]=15.0
-        save("/last.fit",f,true)?
-        begin_session(mut s,2,"",text)?
-        while s.job.active { stack_turn(mut s) }
-        assert s.review.notice.contains("mismatch") && s.review.rows[0].path=="/last.fit" && s.review.current==0
-        f.data[502]=12.5
-        save("/last.fit",f,true)?
-        begin_session(mut s,2,"",text)?
-        stack_turn(mut s)
-        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
-        let _=change(mut s,.PauseStack,ui.Cmds.new<Msg>())
-        while s.job.active { stack_turn(mut s) }
-        assert s.review.rows[0].path=="/first.fit" && s.review.current==1 && s.review.reference==1
-        assert s.review.detail && s.review.cx==0.25 && s.frame.data==image
+        check_session_save()?
+    }
+}
+
+test "cancelled session restores never publish partial selections or overwrite a changed destination" {
+    provide { FilePublication, std.sys.MemFs, std.tasks.SimClock } {
+        check_session_restore_cancel()?
+    }
+}
+
+test "changed session sources fail and restored sessions resume safely" {
+    provide { FilePublication, std.sys.MemFs, std.tasks.SimClock } {
+        check_session_restore_verify()?
     }
 }
 

@@ -65,7 +65,8 @@ priv fn slider(s: Studio, mut v: ui.View<Msg>, k: u64) {
     let title = control(k)
     let x = if k == 13 { s.radius.to_f32() } else if k == 14 { s.output.quality.to_f32() } else { value(s.tune,k) }
     let digits = std.text.fmt_f32_fixed(x,if k == 1 || k == 2 { 4 } else if k > 12 { 0 } else { 3 })
-    v.col(title,ui.Box { gap: 0.0 }) { v =>
+    let heading = title.clone()
+    v.col(heading,ui.Box { gap: 0.0 }) { v =>
         v.row("value",ui.Box { h: .Fixed(28.0), justify: .SpaceBetween, align: .Center }) { v =>
             label(mut v,"title",if k == 0 { "Exposure (EV)" } else if k == 13 { "Radius (px)" } else { title },13.0,INK,ui.FACE_MEDIUM)
             if k < 13 {

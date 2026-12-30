@@ -4,7 +4,7 @@
 
 ## Build and preview
 
-Install [Blood 0.0.25](../README.md#2-install-blood), Git, Make, Node.js 22 or later with npm, Python 3 and LLD. On macOS, `brew install lld` supplies `wasm-ld`. Run these commands from the repository root.
+Install [Blood 0.0.27](../README.md#2-install-blood), Git, Make, Node.js 22 or later with npm, Python 3 and LLD. On macOS, `brew install lld` supplies `wasm-ld`. Run these commands from the repository root.
 
 ```sh
 make web-test

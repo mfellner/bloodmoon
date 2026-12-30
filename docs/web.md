@@ -4,7 +4,7 @@
 
 ## Build and preview
 
-Install Blood 0.0.25 using the [Mac instructions](../README.md#2-install-blood) or the pinned Linux archive in the workflow. Install Git, Node.js 22 or later, Make, Python 3 for the local server and LLD with `wasm-ld` on PATH. On macOS, Homebrew supplies the linker with `brew install lld`.
+Install Blood 0.0.27 using the [Mac instructions](../README.md#2-install-blood) or the pinned Linux archive in the workflow. Install Git, Node.js 22 or later, Make, Python 3 for the local server and LLD with `wasm-ld` on PATH. On macOS, Homebrew supplies the linker with `brew install lld`.
 
 ```sh
 make web-test
@@ -61,7 +61,7 @@ Use `.bmoon` for stack choices and `.bmedits` for undo history. These files cont
 
 The homepage and editor footers and the guide credits show the version and the first eight characters of the Git commit. Follow that link to the full revision. During build, `landing/build.sh` checks the CLI and bundle versions and generates Blood constants from the checkout. A ZIP without Git metadata shows `source` in place of a hash. Test from a clean Git checkout for a traceable deployment. The cache key is independent of the displayed version.
 
-The [0.4.14 release](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.14) points to this checkpoint and Mac build 63. Pages follows `main`. A later update to this guide can change the site's commit link while keeping the same version. Use the displayed commit when reporting browser problems and the tag when reproducing the [published release](../tracking/verification.md#published-0414-build-63).
+The [0.4.15 release](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) points to this checkpoint and Mac build 64. Pages follows `main`. A later update to this guide can change the site's commit link while keeping the same version. Use the displayed commit when reporting browser problems and the tag when reproducing the [published release](../tracking/verification.md#published-0415-build-64).
 
 ## Deployment
 

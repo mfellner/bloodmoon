@@ -26,7 +26,7 @@ def digest(path):
 def build(probe):
     assert not probe.exists() and not probe.is_symlink()
     assert platform.system() == 'Darwin' and platform.machine() == 'arm64'
-    assert '0.0.25' in subprocess.check_output(['blood', '--version'], text=True)
+    assert '0.0.27' in subprocess.check_output(['blood', '--version'], text=True)
     package = (PROJECT/'package.blood').read_text()
     lock = PROJECT/'package.lock'
     source = TESTS/'metal_mean.blood.in'

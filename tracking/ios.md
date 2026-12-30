@@ -15,7 +15,7 @@ The investigation used the working tree at `605ea61f5be83986d1cc18d8232c391247d2
 
 ## Reproduce the engine check
 
-Run from the repository root with Xcode selected. Read [AGENTS.md](../AGENTS.md) and the [pinned Blood skill](https://github.com/anomalyco/blood/blob/v0.0.25/skills/blood/SKILL.md) before editing Blood. The documented local skill path was absent on this Mac. Check the source list against web/build.sh if it has changed. Only the staged copy uses the web package manifest.
+Run from the repository root with Xcode selected. Read [AGENTS.md](../AGENTS.md) and the [pinned Blood skill](https://github.com/anomalyco/blood/blob/v0.0.27/skills/blood/SKILL.md) before editing Blood. The documented local skill path was absent on this Mac. Check the source list against web/build.sh if it has changed. Only the staged copy uses the web package manifest.
 
 ```sh
 (
