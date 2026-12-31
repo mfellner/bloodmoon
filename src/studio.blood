@@ -4,9 +4,9 @@ namespace bloodmoon
 pub enum Chooser { Closed, Compare, View }
 
 pub enum Msg {
-    None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, Compare, Channel(u64),
+    None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, ResetGroup(u64), ExportMeasure, Compare, Channel(u64),
     Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, CalibratedReport, AddSource, Quit, Pick(f32,f32),
-    Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64),
+    Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64), Picker(bool),
     Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, Extract(u64), ObserveCatalog, FitSip, FieldColor, History(bool), Recovery(bool),
     Page(u64), SettingsPage(f32), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
     Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof,
@@ -89,6 +89,8 @@ pub struct Studio {
     palette: bool = false
     palette_query: str = ""
     palette_hot: u64 = 0
+    picker: bool = false
+    picker_query: str = ""
 }
 
 priv fn initial(s: Stats) -> Tune {
@@ -212,9 +214,32 @@ priv fn adjust_value(mut s: Studio, k: u64, x: f32, end: bool) {
     if end { remember(mut s,control(k)) }
 }
 
+priv fn reset_group(mut s: Studio, group: u64) {
+    let b = s.base
+    match group {
+        1 => { s.tune.low = b.low
+            s.tune.center = b.center
+            s.tune.high = b.high
+            remember(mut s,"Reset point curve") }
+        2 => { s.tune.strength = b.strength
+            s.tune.shape = b.shape
+            s.tune.symmetry = b.symmetry
+            remember(mut s,"Reset stretch") }
+        3 => { s.tune.saturation = b.saturation
+            s.tune.warmth = b.warmth
+            remember(mut s,"Reset color") }
+        _ => {}
+    }
+}
+
 priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     if s.pinch.is_some() && !(msg is .None) {
         s.pinch = .None
+        s.dirty = true
+    }
+    if s.picker && (msg is .Apply(_)) {
+        s.picker = false
+        s.picker_query = ""
         s.dirty = true
     }
     if s.job.active {
@@ -347,6 +372,8 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             1 => s.output.name = text.clone()
             2 => { s.output.crop = text.clone()
                 if s.proof { s.dirty = true } }
+            7 => { s.picker_query = text.clone()
+                s.dirty = true }
             _ => s.command = text.clone()
         }
         .Option(k,i) => {
@@ -422,6 +449,10 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
             remember(mut s,"Auto tone") }
         .Reset => { s.tune = s.base
             remember(mut s,"Reset tone") }
+        .ResetGroup(group) => reset_group(mut s,group)
+        .Picker(open) => { s.picker = open
+            s.picker_query = ""
+            s.dirty = true }
         .Palette => { s.palette = !s.palette
             s.palette_query = ""
             s.palette_hot = 0
@@ -527,6 +558,17 @@ priv fn action(mut s: Studio, msg: Msg) needs { FilePublication, std.sys.Fs, ui.
         .Visit(i) => restore(mut s,i)?
         .SaveMaster => if !s.receipt.is_empty() { export_one(mut s,true)? }
         .Save => export_one(mut s)?
+        .ExportMeasure => {
+            let .Some(p) = s.target else { s.status = "Pick a star before exporting."; return }
+            let c: u64 = if s.frame.planes == 3 { 1 } else { 0 }
+            let m = measure(s.frame,c,p.x.to_u64(),p.y.to_u64(),s.radius)?
+            let report = "x,y,peak,centroid_x,centroid_y,sky,flux,sky_sigma,fwhm_px,magnitude\n${p.x},${p.y},${std.text.fmt_f32_fixed(p.peak,4)},${std.text.fmt_f64_fixed(m.x,3)},${std.text.fmt_f64_fixed(m.y,3)},${std.text.fmt_f64_fixed(m.sky,6)},${std.text.fmt_f64_fixed(m.flux,6)},${std.text.fmt_f64_sci(m.sky_sigma,6)},${std.text.fmt_f64_fixed(m.fwhm,3)},${std.text.fmt_f64_fixed(m.magnitude,4)}\n"
+            let result = ui.desktop.save_file(ui.desktop.SaveFileOptions { default_name:.Some("Measurement.csv"),allowed_extensions:["csv"] }) ?? { fail .Write }
+            let .Some(path) = result else { return }
+            if source_path(s,path) { fail .Exists }
+            write_settings(path,report)?
+            s.status = "Measurement CSV saved"
+        }
         .Batch => export_batch(mut s)?
         .Demo => {
             let path = s.demo.clone()

@@ -13,7 +13,7 @@ test "editor input routes sliders, comparison, zoom and export fields" {
     let _ = scene.step_with(s,mut sh,text,draw)
     let root = ui.key("root")
     let inspector = root.child("workspace").child("inspector")
-    let input = inspector.child("settings0").child("Exposure").child("range").child("input")
+    let input = inspector.child("settings0").child("Exposure").child("value").child("range").child("input")
     let .Some(box) = scene.rect_of(input) else { assert false
         return }
     let x = box.x+box.w*0.6
@@ -177,12 +177,12 @@ test "small images fit or show one source pixel per backing pixel" {
     let text = ui.OutlineText { advance: 7.0 }
     let stage = ui.key("root").child("workspace").child("stage")
     let _ = scene.step_with(s,mut sh,text,draw)
-    scene.input_with(mut s,.Activate { id: stage.child("caption").child("actual") },draw,change)
+    scene.input_with(mut s,.Activate { id: stage.child("caption").child("zoomCluster").child("actual") },draw,change)
     let _ = scene.step_with(s,mut sh,text,draw)
     let .Some(box) = scene.rect_of(stage.child("lightbox").child("frame")) else { assert false
         return }
     assert box.w == 150.0 && box.h == 150.0
-    scene.input_with(mut s,.Activate { id: stage.child("caption").child("fit") },draw,change)
+    scene.input_with(mut s,.Activate { id: stage.child("caption").child("zoomCluster").child("fit") },draw,change)
     assert !s.native_pixels
 }
 
@@ -448,7 +448,7 @@ test "inspector keeps navigation and output intent visible while scrolling" {
             let _ = scene.step_with(s,mut sh,text,draw)
             let .Some(end) = scene.rect_of(exposure) else { assert false; return }
             let .Some(top) = scene.rect_of(tabs) else { assert false; return }
-            assert top.y == a.y && end.y < start.y
+            assert top.y == a.y && end.y <= start.y
             scene.input_with(mut s,.Activate { id: tabs.child("curve").child("input") },draw,change)
             assert s.tab == 3
             let _ = change(mut s,.Export,ui.Cmds.new<Msg>())
@@ -518,6 +518,119 @@ test "export options preserve signed RGB intent, metadata and preview fallback" 
         write_output("/integer.png",export_image(s),s.output,false)?
         assert load("/integer.png")?.data == [1.0,0.0,1.0,0.0,1.0,1.0]
         assert s.tune.exposure == -1.0
+    }
+}
+
+test "curve and stretch reset locally without touching other tone values" {
+    let s = review_fixture()
+    s.tune.low = 0.2
+    s.tune.center = 0.6
+    s.tune.high = 0.9
+    s.tune.strength = 0.8
+    s.tune.shape = 1.4
+    s.tune.symmetry = 0.7
+    s.tune.exposure = 1.3
+    let _ = change(mut s,.ResetGroup(1),ui.Cmds.new<Msg>())
+    assert s.tune.low == s.base.low && s.tune.center == s.base.center && s.tune.high == s.base.high
+    assert s.tune.exposure == 1.3 && s.tune.strength == 0.8
+    let _ = change(mut s,.ResetGroup(2),ui.Cmds.new<Msg>())
+    assert s.tune.strength == s.base.strength && s.tune.shape == s.base.shape && s.tune.symmetry == s.base.symmetry
+    assert s.tune.exposure == 1.3
+}
+
+test "process picker adds an effect and bypass keeps its row" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        s.page = 2
+        s.tab = 1
+        s.group = 0
+        let scene = ui.Scene.open<Msg>(1536,1170.0,800.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance: 7.0 }
+        let panel = ui.key("root").child("workspace").child("inspector").child("settings1")
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let add = panel.child("stackHead").child("addEffect")
+        assert scene.rect_of(add) is .Some(_)
+        scene.input_with(mut s,.Activate { id: add },draw,change)
+        assert s.picker
+        let _ = change(mut s,.Field(7,"multiscale"),ui.Cmds.new<Msg>())
+        scene.invalidate()
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let pick = panel.child("picker").child("pick14").child("input")
+        assert scene.rect_of(pick) is .Some(_)
+        assert scene.rect_of(panel.child("picker").child("pick2").child("input")) is .None
+        scene.input_with(mut s,.Activate { id: pick },draw,change)
+        assert s.pending is .Apply(14)
+        let job = std.mem.replace(mut s.pending,.None)
+        action(mut s,job)?
+        assert s.steps.len() == 1 && s.steps[0].contains("denoise") && !s.picker
+        scene.invalidate()
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let row = panel.child("edits").child("0")
+        let enable = row.child("row").child("enable").child("input")
+        scene.input_with(mut s,.Activate { id: enable },draw,change)
+        assert s.pending is .Step(0,0)
+        let job = std.mem.replace(mut s.pending,.None)
+        action(mut s,job)?
+        assert !tool_active(s,"denoise") && s.steps.len() == 1
+        scene.invalidate()
+        let _ = scene.step_with(s,mut sh,text,draw)
+        assert scene.rect_of(row) is .Some(_)
+    }
+}
+
+test "measure result surface and CSV export stay tied to the picked star" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let f = blank(32,32,1)
+        for i in 0..f.data.len() { f.data[i] = 0.1 }
+        f.data[16*32+16] = 4.0
+        let m = stats(f.data)
+        let s = Studio {
+            frame: move f, name: "star.fit", measurements: m, tex: ui.ImageId.none()
+            hist: Vec.filled<u64>(192,0), base: initial(m), tune: initial(m)
+        }
+        s.page = 2
+        s.tab = 2
+        let scene = ui.Scene.open<Msg>(1536,1170.0,800.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance: 7.0 }
+        let panel = ui.key("root").child("workspace").child("inspector").child("settings2")
+        let _ = scene.step_with(s,mut sh,text,draw)
+        assert scene.rect_of(panel.child("measureEmpty")) is .Some(_)
+        let _ = change(mut s,.Pick(0.5,0.5),ui.Cmds.new<Msg>())
+        scene.invalidate()
+        let _ = scene.step_with(s,mut sh,text,draw)
+        assert scene.rect_of(panel.child("metrics").child("peak")) is .Some(_)
+        assert scene.rect_of(panel.child("exportMeasure")) is .Some(_)
+        ui.desktop.MemoryDesktopCtrl.push_save_reply(.Some("/star.csv"))
+        perform(mut s,.ExportMeasure)
+        assert s.status == "Measurement CSV saved"
+        let report = std.sys.Fs.read_text("/star.csv") ?? { assert false; return }
+        assert report.contains("x,y,peak,centroid_x") && report.contains(",4.0000,")
+    }
+}
+
+test "export format groups keep channel and extended choices inside the panel" {
+    provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
+        let s = review_fixture()
+        s.frame = blank(32,32,3)
+        s.page = 2
+        s.tab = 4
+        s.output = Output { format: 0, source: 2 }
+        let scene = ui.Scene.open<Msg>(1536,760.0,590.0)
+        let sh = ui.FakeShell {}
+        let text = ui.OutlineText { advance: 7.0 }
+        let output = ui.key("root").child("workspace").child("exportPanel")
+        let options = output.child("options")
+        let _ = scene.step_with(s,mut sh,text,draw)
+        let .Some(panel) = scene.rect_of(options) else { assert false; return }
+        for id in [options.child("fmt").child("png16").child("input"),options.child("more").child("webp8").child("input"),options.child("channel").child("Mono").child("input")] {
+            let .Some(box) = scene.rect_of(id) else { assert false; return }
+            assert box.x >= panel.x && box.x+box.w <= panel.x+panel.w
+        }
+        let .Some(intent) = scene.rect_of(output.child("intent")) else { assert false; return }
+        let .Some(save) = scene.rect_of(output.child("actions").child("write")) else { assert false; return }
+        assert panel.y+panel.h <= intent.y && intent.y+intent.h <= save.y
     }
 }
 

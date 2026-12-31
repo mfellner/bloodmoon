@@ -61,7 +61,7 @@ Use `.bmoon` for stack choices and `.bmedits` for undo history. These files cont
 
 The homepage and editor footers and the guide credits show the version and the first eight characters of the Git commit. Follow that link to the full revision. During build, `landing/build.sh` checks the CLI and bundle versions and generates Blood constants from the checkout. A ZIP without Git metadata shows `source` in place of a hash. Test from a clean Git checkout for a traceable deployment. The cache key is independent of the displayed version.
 
-The [0.4.15 release](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) points to this checkpoint and Mac build 64. Pages follows `main`. A later update to this guide can change the site's commit link while keeping the same version. Use the displayed commit when reporting browser problems and the tag when reproducing the [published release](../tracking/verification.md#published-0415-build-64).
+The [0.4.16 release](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.16) points to this checkpoint and Mac build 65. Pages follows `main`. A later update to this guide can change the site's commit link while keeping the same version. Use the displayed commit when reporting browser problems and the tag when reproducing the [published release](../tracking/verification.md#published-0416-build-65).
 
 ## Deployment
 

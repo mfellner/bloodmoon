@@ -2,7 +2,7 @@
 
 Read with the [roadmap](roadmap.md), [acceptance rows](release-plan.md), [web scenarios](web-ux.md), [release procedure](../docs/releasing.md) and [distribution setup](../docs/stable-setup.md). Preview numbers identify artifacts. Milestone numbers identify acceptance tests. Append evidence without erasing failures.
 
-[Latest published preview · 0.4.15 build 64](#published-0415-build-64) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
+[Latest published preview · 0.4.16 build 65](#published-0416-build-65) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
 
 ## Decision criteria
 
@@ -1010,3 +1010,11 @@ Jobs 12453, 12459 and 12465 before the clean build. All 401 Blood tests, type ch
 - Both [Apple silicon](https://github.com/mfellner/bloodmoon/actions/runs/52718177261) and [Pages](https://github.com/mfellner/bloodmoon/actions/runs/52718177143) passed for the release commit. All 21 production files matched Pages artifact `9d8f2637adbc0b62f8bff95dccece559d2b6aad3064bbeb25299c58585991736`. Published modules passed their own tests. Home, editor and guide show `v0.4.15 · a4b15034` with the full commit link.
 - Every file in both [ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.15.zip) and [tar.gz](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.15.tar.gz) matched all 671 tracked files. Observed SHA-256 `882ad43e3f5c6d414a537c5de39fc1a23a35041f2ef047cf46a55cf91caa076b` and `55f6d17a64d2366d5bfd730d7b95cf3cb8a1ee4c58294f112f07a394278c0f97` respectively. Building from the ZIP passed the dependency fetch, all 404 Blood tests, type checking, zero lint findings, the shared token guardrail and the web build.
 - No change to 116/131 or any validation gate. This release is a Blood 0.0.27 toolchain upgrade; the mixed-night timeout and other limits recorded for 0.4.13–0.4.14 remain open.
+
+### Published 0.4.16 build 65
+
+Candidate prepared 31 December 2026. Publication details and remote verification are recorded after delivery.
+
+- Local `make test` passed 408 Blood tests, type checking, zero lint findings and the shared token guardrail. Offscreen renders of Light, Curves, Process, Measure, Export and Stack passed at 1170 × 800 and 760 × 590. The new control pass adds local reset tests, Process picker and bypass tests, Measure result/CSV tests and export layout bounds.
+- The control audit and implementation plan is [plans/design-audit-implementation.md](../plans/design-audit-implementation.md); the user guide and design system describe the new controls.
+- No change to 116/131 or any validation gate. Web editor controls were not changed in this pass. Manual About, dialogs, VoiceOver and physical pointer checks remain open.

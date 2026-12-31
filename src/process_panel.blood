@@ -21,6 +21,35 @@ priv fn orientation(s: Studio, mut v: ui.View<Msg>) {
     }
 }
 
+priv fn step_summary(op: str) -> str {
+    let key = step_key(op)
+    if key == "rotate" {
+        let raw = raw_step(op)
+        if raw == "rotate" || raw == "rotate=90" { return "90°" }
+        if raw == "rotate=180" { return "180°" }
+        if raw == "rotate=270" { return "270°" }
+        return ""
+    }
+    if key == "mirror" || key == "flip" || key == "plate" { return "" }
+    let parts = raw_step(op).split("=")
+    if parts.len() < 2 { return "" }
+    let value = parts[1].clone()
+    if key == "bias" || key == "dark" || key == "flat" {
+        return shorten(std.path.file_name(value) ?? value,12)
+    }
+    shorten(value,16)
+}
+
+priv fn group_tools(group: u64) -> Vec<u64> {
+    match group {
+        1 => [14u64,2,3,11,12].to_vec()
+        2 => [4u64,6,5].to_vec()
+        3 => [8u64,9,10,20,22,7,21].to_vec()
+        5 => [15u64,16,17,18,19].to_vec()
+        _ => { let none: Vec<u64> = []; none }
+    }
+}
+
 priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools: [u64]) {
     let open = s.group == group
     let st = control_style(mut v,ui.Color.clear(),ui.Color.clear(),false,true)
@@ -31,6 +60,8 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
             v.row("art",ui.Box { h:.Fill, align:.Center, gap:10.0, pad:ui.Insets.xy(6.0,0.0) }) { v =>
                 label(mut v,"chevron",if open { "⌄" } else { "›" },16.0,MUTED,ui.FACE_SEMIBOLD)
                 label(mut v,"title",name,13.0,INK,ui.FACE_SEMIBOLD)
+                v.space()
+                label(mut v,"count",if group == 4 { "custom" } else if tools.len() == 1 { "1 tool" } else { "${tools.len()} tools" },11.0,MUTED,ui.FACE_MEDIUM)
             }
             v.decorative()
         }
@@ -127,19 +158,74 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     }
 }
 
+priv fn group_name(group: u64) -> str {
+    match group {
+        1 => "Detail & noise"
+        2 => "Sky & color"
+        3 => "Calibration & optics"
+        5 => "Stars & masks"
+        _ => "Advanced"
+    }
+}
+
+priv fn tool_matches(query: str, i: u64) -> bool {
+    let q = std.text.lower(query.trim())
+    if q.is_empty() { return true }
+    let key = tool_name(i)
+    std.text.lower(tool_title(key)).contains(q) || std.text.lower(key).contains(q)
+}
+
+priv fn tool_picker(s: Studio, mut v: ui.View<Msg>) {
+    let st = card_style(mut v,8.0)
+    v.col("picker",ui.Box { gap: 5.0, style: st }) { v =>
+        field(mut v,"Search effects",s.picker_query,7)
+        let found: Vec<u64> = []
+        for i in 0..23 { if i != 0 && i != 1 && i != 13 && tool_matches(s.picker_query,i) { found.push(i) } }
+        if found.is_empty() {
+            label(mut v,"noMatch","No effects match.",12.0,MUTED,ui.FACE_MEDIUM)
+        } else {
+            for group in [1u64,2,3,5] {
+                let any = group_tools(group)
+                let shown: Vec<u64> = []
+                for i in any { if tool_matches(s.picker_query,i) { shown.push(i) } }
+                if !shown.is_empty() {
+                    section(mut v,"pickGroup$group",group_name(group))
+                    for i in shown {
+                        let title = tool_title(tool_name(i))
+                        let rst = control_style(mut v,ui.Color.clear(),ui.Color.clear(),false,true)
+                        v.stack("pick$i",ui.Box { h:.Fixed(30.0) }) { v =>
+                            v.button_box("input","Add $title",.Fill,.Fill,rst,.Apply(i))
+                            v.row("art",ui.Box { h:.Fill, align:.Center, pad:ui.Insets.xy(8.0,0.0) }) { v =>
+                                label(mut v,"title",title,12.0,INK,ui.FACE_MEDIUM)
+                                v.space()
+                                label(mut v,"add","Add",11.0,MUTED,ui.FACE_SEMIBOLD)
+                            }
+                            v.decorative()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 priv fn tools(s: Studio, mut v: ui.View<Msg>) {
     orientation(s,mut v)
     rule(mut v,"tline")
-    section(mut v,"list","Adjustments · ${s.steps.len()}")
+    v.row("stackHead",ui.Box { align: .Center, justify: .SpaceBetween }) { v =>
+        section(mut v,"list","Adjustments · ${s.steps.len()}")
+        command(mut v,"addEffect",if s.picker { "Close" } else { "Add effect…" },.Picker(!s.picker),98.0)
+    }
+    if s.picker { tool_picker(s,mut v) }
     if s.steps.is_empty() {
-        label(mut v,"empty","Choose a tool below to start editing.",12.0,MUTED,ui.FACE_MEDIUM)
+        label(mut v,"empty","No effects yet. Add one to build the recipe.",12.0,MUTED,ui.FACE_MEDIUM)
     } else {
         v.col("edits",ui.Box { gap: 5.0 }) { v =>
             for i in 0..s.steps.len() {
                 let op = s.steps[i].clone()
                 let enabled = !op.starts_with("#~ ")
                 let editing = i == s.editing
-                let st = v.style(ui.Style { bg: .Some(rgb(if editing { EDGE } else { CARD })), radius: RADIUS_MD, pad: ui.Insets.xy(8.0,5.0) })
+                let st = v.style(ui.Style { bg: .Some(rgb(if editing { EDGE } else if enabled { CARD } else { WELL })), radius: RADIUS_MD, pad: ui.Insets.xy(8.0,5.0) })
                 v.col("$i",ui.Box { gap: 6.0, style: st }) { v =>
                     v.row("row",ui.Box { align: .Center, gap: 6.0 }) { v =>
                         v.stack("enable",ui.Box { w: .Fixed(28.0), h: .Fixed(30.0) }) { v =>
@@ -150,10 +236,7 @@ priv fn tools(s: Studio, mut v: ui.View<Msg>) {
                         }
                         v.stack("edit",ui.Box { h:.Fixed(30.0) }) { v =>
                             let title = tool_title(op)
-                            let detail = match raw_step(op) {
-                                "rotate" | "rotate=90" => "90°", "rotate=180" => "180°", "rotate=270" => "270°"
-                                _ => if step_key(op)=="plate" { "" } else if op.contains("=") { shorten(std.path.file_name(op.split("=")[1]) ?? "",10) } else { "" }
-                            }
+                            let detail = step_summary(op)
                             let st = control_style(mut v,ui.Color.clear(),ui.Color.clear(),false,true)
                             v.button_box("input","Edit $title $detail",.Fill,.Fill,st,.Step(i,4))
                             v.describe(if editing { ui.EXPANDED } else { 0 },if editing { "Expanded" } else { "Collapsed" })

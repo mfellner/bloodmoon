@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.15 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.16 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.16) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -28,7 +28,7 @@ Tap a detail at **Fit** to zoom toward it. Drag to pan. On a narrow screen, open
 
 On a portrait phone, drag the divider below the image or tap **Expand photo**, **Expand tools** and **Restore layout** in the footer to cycle through sizes. Open **Help** for the guide and Mac installation instructions.
 
-To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Use the magnifier and arrows to center the star without changing your zoom. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them.
+To inspect a star, choose **Measure** and tap the image or enter pixel coordinates. Use the magnifier and arrows to center the star without changing your zoom. Keep the dashed sky ring inside the frame. The readings use processed samples before Light adjustments. Changing a Process step clears them. On Mac, the result cards summarise peak, flux, FWHM and SNR, and **Export measurement CSV…** saves the current star.
 
 For a sequence, choose **Stack → Add frames**. Preview each exposure, exclude poor shots and pin an alignment reference. When a frame row has focus, use the arrows to browse and Space to switch between Include and Exclude. The caption shows the file, inclusion, reference and preview stretch. **Lock stretch** keeps brightness comparable. **Frames → Session & folder import → Clear list** removes the rows and leaves the files on disk. Stack checks the dimensions and channels before enabling integration. **Develop** returns to the current image without losing the list. [Review and combine frames](https://bloodmoonastro.com/docs/#stack).
 
@@ -44,7 +44,7 @@ The web app needs JavaScript and WebAssembly. Mixed formats and other methods ta
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-[Blood Moon 0.4.15](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) (build 64) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0415-build-64). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+[Blood Moon 0.4.16](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.16) (build 65) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0416-build-65). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -62,13 +62,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.27/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.15 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.15.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.16 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.16.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.15" &&
+cd "$HOME/Downloads/bloodmoon-0.4.16" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
@@ -99,7 +99,7 @@ In **Develop**, point at a star and scroll to zoom around it. The Mac preview al
 
 **Does your FITS image look almost black?** Try **Preview stretch** to see faint stars without changing the saved data. When you want that look in the finished image, choose **Screen** as the export source. Use **Light → Auto tone** to start an editable stretch.
 
-In **Develop → Process**, select a rotation angle or flip an axis. Expand a tool group to try an adjustment. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
+In **Develop → Process**, select a rotation angle or flip an axis. **Add effect…** opens a searchable picker; expand a tool group to try an adjustment directly. Uncheck an adjustment to compare its effect, or click its name to edit, reorder or remove it. Choosing a different angle updates the same rotation.
 
 For an unknown wide field, try **Measure → Identify sky from index…**. On the web, expand **Identify field & catalog photometry** first. Choose a [local star index](docs/command-line.md#identify-an-unknown-wide-field). Review the center coordinates and check stars, then confirm the result against a separate catalog position. Save a FITS master to keep the coordinates. Undo removes the solution. This is experimental and [one TESS detector disagrees with its archive coordinates](tracking/sky-index.md).
 

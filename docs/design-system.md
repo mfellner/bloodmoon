@@ -56,13 +56,21 @@ Hover feedback is 100 ms; overlays close in 160 ms. Tooltips wait 500 ms and cap
 
 ## States
 
-- **Selection:** neutral surface, short accent mark, ink label; not a coral fill.
+- **Selection:** neutral raised surface, short neutral mark, ink label; not a coral fill.
 - **Primary action:** solid coral with dark ink, one per view.
 - **Warnings:** tinted text and border role, never the primary accent.
 - **Empty states:** title, one sentence and the next action. Web palette and shortcut sheet say “No actions match” and “No shortcuts match”.
 - **Feedback:** web toasts use a polite live region and clear after four seconds; Mac keeps its status line and accessible descriptions.
 
 ## Implementation status
+
+Shipped in 0.4.16:
+
+- Native sliders use one label/track/value row with aligned numeric fields, visible field edges, a gradient Warmth track and local reset actions for Point curve and stretch.
+- Process shows a persistent adjustment stack, live step summaries, tool counts and a searchable **Add effect…** picker; bypassed rows stay visible and dimmed.
+- Measure has a clear empty state, Peak/Flux/FWHM/SNR result cards and **Export measurement CSV…** for the current star.
+- Export groups common and extended formats, keeps channel segments inside the panel and gives the intent summary a card treatment.
+- The zoom controls sit in one compact cluster; selection marks use the neutral role.
 
 Shipped in 0.4.14:
 

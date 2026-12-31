@@ -165,3 +165,9 @@ With all [43 Whirlpool entries](bayer.md#iso-conflicts-and-the-complete-field), 
 ## Implementation pass · 0.4.14 build 63
 
 The Bleed UI study led to one shared token and kit layer, a web and Mac accent/selection pass, command palettes, a searchable shortcut sheet, tooltips, focus-photo mode, toast feedback and a design-system showcase. `docs/design-system.md` records the rules; `plans/bleed-ui-research.md` records what shipped and what remains open. Local checks: 402 Blood tests, zero lint findings, token guardrails, `make mac-test web-test`, desktop and phone browser checks at 1280 × 800 and 390 × 844, and offscreen Mac renders at 1170 × 800 and 760 × 590. Physical-device and VoiceOver checks remain separate.
+
+## Control audit pass · 0.4.16 build 65
+
+The Mobbin and live Pixelmator Pro comparison became [eight implementation workstreams](../plans/design-audit-implementation.md). The Mac app now uses one-row slider controls with aligned editable value fields, neutral selection marks, a Warmth gradient, local Curves resets, a persistent Process stack with live summaries and a searchable **Add effect…** picker, Measure result cards with CSV export, grouped export formats and a compact zoom cluster.
+
+Local checks: 408 Blood tests, type checking, zero lint findings and the shared token guardrail. `tests/render_editor.sh` rendered Light, Curves, Process, Measure, Export and Stack at 1170 × 800 and 760 × 590; the Light and Export inspectors were inspected for clipping and alignment. Web editor controls were not changed by this pass; its existing browser suites still run in the release gate. Manual About, dialogs, VoiceOver and physical pointer checks remain open.

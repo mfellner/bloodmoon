@@ -40,6 +40,24 @@ priv fn well(mut v: ui.View<Msg>) -> ui.StyleId {
     v.style(ui.Style { radius: RADIUS_MD, bg: .Some(rgb(WELL)), pad: ui.Insets.xy(2.0,2.0) })
 }
 
+// Editable numeric readout: a quiet field with a visible edge, not a pill.
+priv fn numeric_style(mut v: ui.View<Msg>) -> ui.StyleId {
+    v.style(ui.Style {
+        radius: 5.0, bg: .Some(rgb(WELL)), color: .Some(rgb(INK)), pad: ui.Insets.zero()
+        text_align: .Some(.Center), text_trim: .Cap
+        font: ui.Font.sized(0.0,0)
+        hover_bg: .Some(rgb(WELL)), pressed_bg: .Some(rgb(PRESSED))
+        border_w: 1.0, border: .Some(rgb(EDGE)), pressed_border: .Some(rgb(INK))
+    })
+}
+
+priv fn card_style(mut v: ui.View<Msg>, pad: f32 = 10.0) -> ui.StyleId {
+    v.style(ui.Style {
+        radius: RADIUS_LG, bg: .Some(rgb(PANEL)), border_w: 1.0, border: .Some(rgb(EDGE))
+        pad: ui.Insets.xy(pad,pad)
+    })
+}
+
 // The selected state uses a neutral raised surface and a short mark, never
 // a coral fill. Coral is reserved for the consequential primary action.
 priv fn segment(mut v: ui.View<Msg>, key: str, title: str, msg: Msg, selected: bool, width: f32 = 0.0) {
@@ -54,7 +72,7 @@ priv fn segment(mut v: ui.View<Msg>, key: str, title: str, msg: Msg, selected: b
         if selected {
             v.col("mark",ui.Box { h:.Fill, align:.Center, pad: ui.Insets.xy(0.0,2.0) }) { v =>
                 v.space()
-                v.rect("line",ui.Box {w:.Fixed(16.0),h:.Fixed(2.0),style:fill(mut v,CORAL,0.0,0.0)})
+                v.rect("line",ui.Box {w:.Fixed(16.0),h:.Fixed(2.0),style:fill(mut v,SECONDARY,0.0,0.0)})
             }
             v.decorative()
         }
@@ -67,7 +85,7 @@ priv fn toggle(mut v: ui.View<Msg>, key: str, title: str, msg: Msg, on: bool, wi
         v.button_box("input",title,.Fill,.Fill,st,msg.clone())
         v.describe_switch(on)
         v.row("art",ui.Box { h:.Fill, align: .Center, justify: .Center, gap:4.0 }) { v =>
-            if on { label(mut v,"check","✓",TEXT_LABEL,CORAL,ui.FACE_SEMIBOLD) }
+            if on { label(mut v,"check","✓",TEXT_LABEL,SECONDARY,ui.FACE_SEMIBOLD) }
             label(mut v,"label",title,TEXT_LABEL,INK,ui.FACE_MEDIUM)
         }
         v.decorative()
@@ -147,7 +165,7 @@ priv fn choice_row(mut v: ui.View<Msg>, key: str, name: str, msg: Msg, on: bool,
 priv fn tick(mut v: ui.View<Msg>, checked: bool, radio: bool) {
     let st = v.style(ui.Style {
         radius: if radio { 8.0 } else { RADIUS_SM }, border_w: if checked { 0.0 } else { 1.0 }
-        border: .Some(rgb(MUTED)), bg: .Some(rgb(if checked { CORAL } else { WELL }))
+        border: .Some(rgb(MUTED)), bg: .Some(rgb(if checked { SECONDARY } else { WELL }))
     })
     v.row("mark",ui.Box { w: .Fixed(16.0), h: .Fixed(16.0), align: .Center, justify: .Center, style: st }) { v =>
         if checked {
