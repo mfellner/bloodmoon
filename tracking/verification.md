@@ -2,7 +2,7 @@
 
 Read with the [roadmap](roadmap.md), [acceptance rows](release-plan.md), [web scenarios](web-ux.md), [release procedure](../docs/releasing.md) and [distribution setup](../docs/stable-setup.md). Preview numbers identify artifacts. Milestone numbers identify acceptance tests. Append evidence without erasing failures.
 
-[Latest published preview · 0.4.16 build 65](#published-0416-build-65) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
+[Latest published preview · 0.4.17 build 66](#published-0417-build-66) · [Frozen acceptance register](v1-acceptance.md) · [Full-night repeat](independent-nights.md#build-62-release-repeat) · [Siril comparisons](siril-v1.md)
 
 ## Decision criteria
 
@@ -1021,3 +1021,14 @@ Jobs 12453, 12459 and 12465 before the clean build. All 401 Blood tests, type ch
 - Both [ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.16.zip) and [tar.gz](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.16.tar.gz) contained all 672 tracked files. Observed SHA-256 `915fe590fa7289be6265b1722af892be2b4eea416fd64db6e5532003e29eb57c` and `6714e1b35c899d8896e629d2495f584b725d9de4ecc31da5d775ff950db4aa82` respectively. Building from the ZIP passed the dependency fetch, all 408 Blood tests, type checking, zero lint findings and the shared token guardrail.
 - The control audit and implementation plan is [plans/design-audit-implementation.md](../plans/design-audit-implementation.md); the user guide and design system describe the new controls. Offscreen renders of Light, Curves, Process, Measure, Export and Stack passed at 1170 × 800 and 760 × 590.
 - No change to 116/131 or any validation gate. Web editor controls were not changed in this pass.
+
+### Published 0.4.17 build 66
+
+[Public source prerelease](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.17) published 31 December 2026 at 12:39:46 UTC. [Main commit](https://github.com/mfellner/bloodmoon/commit/2cd6a153ed8c4ef47880345226dc02df4ff9999d) `2cd6a153ed8c4ef47880345226dc02df4ff9999d`, annotated tag object `146fe7be97e429ebe18aadce863fae24fbbf9cc0`. The release notes, tag and prerelease status agree through the public API and GitHub CLI. No binary upload.
+
+- Local `make test` passed 411 Blood tests, type checking, zero lint findings and the shared token guardrail. `make mac-test web-test` passed the relocated bundle, CLI round trip, overwrite rejection, both headless workspace renders, web worker, editor and large-file suites.
+- Installed 0.4.17 build 66 after preserving 0.4.16. Verified the CLI link, bundle signature and metadata, `--version`, and fresh Develop and Stack launches through `tests/launch-installed.sh` at 0.40 s each. Installed executable SHA-256 `0221f1517b8dfe8f80b10318595e5ba0388b67c5e5c5cb0abed9d232bb62b677`. Manual About, dialogs, VoiceOver and physical pointer checks remain open.
+- [Publish Blood Moon](https://github.com/mfellner/bloodmoon/actions/runs/52965740880) and [Apple silicon](https://github.com/mfellner/bloodmoon/actions/runs/52965740866) both passed for the release commit. Home, editor and guide show `v0.4.17 · 2cd6a153` with the full commit link; the Apple silicon job passed in 4m5s after queueing.
+- Both [ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.17.zip) and [tar.gz](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.17.tar.gz) contained all 677 tracked files. Observed SHA-256 `c205673b294cdc791a84aaed833b4e028aa7a4688920cd5e007d2e3cdf71b1c4` and `465374212d0619ac4ed6ef8b87abee3ee5d51dde49892cc9eb9d775123caf0cc` respectively. Building from the ZIP passed the dependency fetch, all 411 Blood tests, type checking, zero lint findings and the shared token guardrail.
+- The control feedback catalog and work units are in [plans/feedback-0.4.17.md](../plans/feedback-0.4.17.md); the guide, web guide and design tracker describe the structured options, icon actions, compact History and four-frame Orion stack sample. Chrome desktop and 390 × 844 layouts were inspected with no horizontal overflow; offscreen Mac Process renders at 1170 × 800 and 760 × 590 showed no clipping.
+- No change to 116/131 or any validation gate. Manual About, dialogs, VoiceOver and physical phone checks remain open.
