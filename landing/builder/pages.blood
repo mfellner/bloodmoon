@@ -11,6 +11,19 @@ priv fn icon(mut v: web.View<web.NoMsg>, name: str) {
         "compare" => "M3 5h18v14H3Z M12 2v20 M6 8v8m3-8v8"
         "sliders" => "M3 7h6m4 0h8M3 17h10m4 0h4 M9 5h4v4H9Z M13 15h4v4h-4Z"
         "target" => "M12 4a8 8 0 1 1-.01 0M12 2v5m0 10v5M2 12h5m10 0h5M12 11v2"
+        "x" => "M6 6l12 12M18 6 6 18"
+        "chevron-up" => "m6 15 6-6 6 6"
+        "chevron-down" => "m6 9 6 6 6-6"
+        "arrow-left" => "M19 12H5m6-6-6 6 6 6"
+        "arrow-up" => "M12 19V5m-6 6 6-6 6 6"
+        "arrow-down" => "M12 5v14m-6-6 6 6 6-6"
+        "arrow-right" => "M5 12h14m-6-6 6 6-6 6"
+        "edit" => "M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4"
+        "save" => "M5 3h11l3 3v15H5ZM8 3v6h7V3M8 21v-7h8v7"
+        "upload" => "M12 16V4m-5 5 5-5 5 5M4 20h16"
+        "trash" => "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"
+        "history" => "M4 12a8 8 0 1 0 2-5.3M4 4v5h5M12 8v5l3 2"
+        "image" => "M4 5h16v14H4ZM4 15l5-5 4 4 3-3 4 4M8 9h.01"
         _ => ""
     }
     let _ = v.open_svg("svg")
@@ -256,8 +269,14 @@ priv fn app_page() -> web.Document {
                 v.div { v =>
                     v.id("empty")
                     v.bool_attr("hidden",true)
-                    v.h2 { v => v.text("Bring your exposures together") }
-                    v.p { v => v.text("Choose Add frames… above to review two or more images of the same target.") }
+                    v.h2 { v => v.text("Start a stack") }
+                    v.p { v => v.text("Add two or more exposures of the same target.") }
+                    v.button { v =>
+                        v.id("emptySampleStack")
+                        v.class("primary")
+                        icon(mut v,"layers")
+                        v.text("Open Orion stack · 4 frames")
+                    }
                 }
                 v.el("div") { v =>
                     v.id("drop")
@@ -438,7 +457,7 @@ priv fn app_page() -> web.Document {
                         v.text("Choose a tool")
                     }
                     v.el("div") { v =>
-                        v.class("pair")
+                        v.class("pair toolRow")
                         v.el("select") { v =>
                             v.id("tool")
                         }
@@ -484,6 +503,10 @@ priv fn app_page() -> web.Document {
                         v.button { v => v.id("estimatePSF"); v.attr("data-read","param"); v.text("Estimate from stars") }
                         v.button { v => v.id("defaultPSF"); v.attr("data-read","param"); v.text("Default") }
                     }
+                    v.div { v =>
+                        v.id("paramControls")
+                        v.class("paramControls")
+                    }
                     v.el("label") { v =>
                         v.id("paramLabel")
                         v.bool_attr("hidden",true)
@@ -520,8 +543,14 @@ priv fn app_page() -> web.Document {
                     v.el("h2") { v =>
                         v.text("Aperture photometry")
                     }
-                    v.p { v => v.id("measureContext") }
-                    v.p { v => v.text("Click a star or enter pixel coordinates from the top left, starting at zero. The solid circle marks the aperture. The dashed ring samples sky from 1.5 to 2 radii.") }
+                    v.p { v => v.id("measureContext"); v.class("measureContext") }
+                    v.p { v => v.id("measureWarn"); v.class("measureWarn"); v.bool_attr("hidden",true) }
+                    v.p { v => v.text("Click a star or enter X/Y from the top-left. Solid ring = aperture; dashed ring = sky.") }
+                    v.el("details") { v =>
+                        v.id("measureHelp")
+                        v.el("summary") { v => v.text("How measurement works") }
+                        v.p { v => v.text("Coordinates start at zero. The solid circle is the aperture; the dashed ring samples sky from 1.5 to 2 radii. Leave two radii of room on every side. Stripes mark areas outside the image. Flux error includes sky variation under the star and uncertainty in the ring mean. SNR divides flux by this error and excludes source shot noise, assuming independent pixels. Avoid nearby stars in the ring.") }
+                    }
                     v.div { v =>
                         v.class("coords")
                         number_field(mut v,"coordX","X","0","0")
@@ -534,25 +563,29 @@ priv fn app_page() -> web.Document {
                             v.id("aim-left")
                             v.attr("data-read","coordX coordY radius")
                             v.aria_label("Move left one pixel")
-                            v.text("←")
+                            v.attr("title","Move left one pixel")
+                            icon(mut v,"arrow-left")
                         }
                         v.button { v =>
                             v.id("aim-up")
                             v.attr("data-read","coordX coordY radius")
                             v.aria_label("Move up one pixel")
-                            v.text("↑")
+                            v.attr("title","Move up one pixel")
+                            icon(mut v,"arrow-up")
                         }
                         v.button { v =>
                             v.id("aim-down")
                             v.attr("data-read","coordX coordY radius")
                             v.aria_label("Move down one pixel")
-                            v.text("↓")
+                            v.attr("title","Move down one pixel")
+                            icon(mut v,"arrow-down")
                         }
                         v.button { v =>
                             v.id("aim-right")
                             v.attr("data-read","coordX coordY radius")
                             v.aria_label("Move right one pixel")
-                            v.text("→")
+                            v.attr("title","Move right one pixel")
+                            icon(mut v,"arrow-right")
                         }
                         v.button { v =>
                             v.id("aim-go")
@@ -638,23 +671,49 @@ priv fn app_page() -> web.Document {
                 }
                 v.el("details") { v =>
                     v.id("editHistory")
-                    v.el("summary") { v => v.text("Edit history") }
-                    v.p { v => v.text("Return to an earlier edit. Making a new change replaces later edits.") }
-                    v.p { v => v.text("Keep the original image. History saves adjustments and undo steps only.") }
-                    v.el("input") { v =>
-                        v.id("editsFile"); v.type_attr("file"); v.attr("accept",".bmedits"); v.bool_attr("hidden",true)
+                    v.el("summary") { v => v.text("History") }
+                    v.div { v =>
+                        v.class("historyHead")
+                        v.el("button") { v =>
+                            v.id("historyUndo")
+                            v.class("iconButton")
+                            v.attr("type","button")
+                            v.attr("aria-label","Undo")
+                            v.attr("title","Undo")
+                            icon(mut v,"undo")
+                        }
+                        v.el("button") { v =>
+                            v.id("historyRedo")
+                            v.class("iconButton")
+                            v.attr("type","button")
+                            v.attr("aria-label","Redo")
+                            v.attr("title","Redo")
+                            icon(mut v,"redo")
+                        }
+                        v.el("span") { v => v.id("historyCount") }
                     }
-                    v.button { v => v.id("saveEdits"); v.text("Save history") }
-                    v.button { v => v.id("restoreEdits"); v.text("Restore history…") }
-                    v.el("label") { v =>
-                        v.class("pref")
-                        v.el("input") { v => v.id("autoEdits"); v.attr("type","checkbox") }
-                        v.text(" Auto-save edits for this image")
-                    }
-                    v.p { v => v.text("One local recovery slot shared by all tabs. New edits replace the previous copy.") }
-                    v.button { v => v.id("recoverEdits"); v.text("Recover last") }
-                    v.button { v => v.id("forgetEdits"); v.text("Erase recovery") }
                     v.div { v => v.id("timeline") }
+                    v.el("details") { v =>
+                        v.id("historyFiles")
+                        v.class("historyFiles")
+                        v.el("summary") { v => v.text("Save & recovery") }
+                        v.p { v => v.class("historyNote"); v.text("Saves adjustments, not pixels.") }
+                        v.el("input") { v =>
+                            v.id("editsFile"); v.type_attr("file"); v.attr("accept",".bmedits"); v.bool_attr("hidden",true)
+                        }
+                        v.div { v =>
+                            v.class("historyGrid")
+                            v.button { v => v.id("saveEdits"); v.attr("type","button"); icon(mut v,"save"); v.text("Save history") }
+                            v.button { v => v.id("restoreEdits"); v.attr("type","button"); icon(mut v,"upload"); v.text("Restore…") }
+                            v.button { v => v.id("recoverEdits"); v.attr("type","button"); icon(mut v,"history"); v.text("Recover") }
+                            v.button { v => v.id("forgetEdits"); v.attr("type","button"); icon(mut v,"trash"); v.text("Erase recovery") }
+                        }
+                        v.el("label") { v =>
+                            v.class("pref")
+                            v.el("input") { v => v.id("autoEdits"); v.attr("type","checkbox") }
+                            v.text(" Auto-save edits for this image")
+                        }
+                    }
                 }
                 v.el("label") { v =>
                     v.class("pref")
@@ -665,12 +724,23 @@ priv fn app_page() -> web.Document {
                     }
                     v.text(" Preview stretch when opening FITS")
                 }
-                v.el("div") { v =>
-                    v.class("footlinks")
-                    v.el("button") { v =>
+                v.div { v =>
+                    v.class("samples")
+                    v.button { v =>
                         v.id("sample")
-                        v.text("Open Orion sample")
+                        v.attr("type","button")
+                        icon(mut v,"image")
+                        v.text("Open Orion image")
                     }
+                    v.button { v =>
+                        v.id("sampleStack")
+                        v.attr("type","button")
+                        icon(mut v,"layers")
+                        v.text("Open Orion stack · 4 frames")
+                    }
+                }
+                v.div { v =>
+                    v.class("footlinks")
                     v.el("a") { v =>
                         v.attr("href","/docs/")
                         v.attr("target","_blank")
@@ -814,7 +884,7 @@ priv fn app_page() -> web.Document {
                 v.attr("type","button")
                 v.class("close")
                 v.attr("aria-label","Close actions")
-                v.text("×")
+                icon(mut v,"x")
             }
         }
         v.el("div") { v =>
@@ -834,7 +904,7 @@ priv fn app_page() -> web.Document {
                 v.attr("type","button")
                 v.class("close")
                 v.attr("aria-label","Close shortcuts")
-                v.text("×")
+                icon(mut v,"x")
             }
         }
         v.el("input") { v =>
@@ -885,7 +955,7 @@ priv fn app_page() -> web.Document {
                     v.class("close")
                     v.attr("aria-label","Close")
                     v.id("close-output")
-                    v.text("×")
+                    icon(mut v,"x")
                 }
             }
             v.el("div") { v =>
@@ -1014,7 +1084,7 @@ priv fn docs_page() -> web.Document {
                 v.attr("href","/app/")
                 v.text("Orion sample")
             }
-            v.text(" or open your own exposure. Blood Moon runs on your device. Your files stay in the tab and closing it discards your work. Save an image or recipe before leaving.")
+            v.text(" or open your own exposure. Choose Open Orion stack to load four frames and try the stacking workspace. Blood Moon runs on your device. Your files stay in the tab and closing it discards your work. Save an image or recipe before leaving.")
         }
         v.el("h2") { v =>
             v.text("Develop a single exposure")
@@ -1061,6 +1131,7 @@ priv fn docs_page() -> web.Document {
         v.p { v => v.text("Start Multiscale denoise at 0.5 and compare faint detail at 100%. This filter now smooths small differences between nearby pixels. Earlier recipes can look different. Keep the original linear master for measurements.") }
         v.p { v => v.text("Star brightness changes the estimated stellar layer. Range mask and Star mask show grayscale masks. Apply Reduce stars and Stars only separately to the same input at strength 1. Save both layers as FITS masters to retain negative values. Stars can remain in the background, and the star layer can include compact nebular detail.") }
         v.p { v => v.text("Deconvolution accepts an iteration count and optional Gaussian FWHM in pixels, such as 3,2.5. Estimate from stars fits a circular Gaussian and the local sky on at least three isolated stars, then uses their median width (1–12 pixels). Try a manual width if the field is too crowded or noisy.") }
+        v.p { v => v.text("Sharpen uses a labeled Amount slider (0–2) and Radius control (1–4 px). Wavelets, denoise, star tools, masks, deconvolution, lens distortion, binning, pixel math and thresholds use labeled sliders or fields that keep the recipe canonical. Use the icon buttons to edit, reorder or remove a step. History has Undo and Redo buttons above the state list, with Save & recovery in a separate disclosure.") }
         v.el("p") { v =>
             v.text("In ")
             v.el("strong") { v =>
@@ -1108,13 +1179,13 @@ priv fn docs_page() -> web.Document {
         v.p { v => v.text("To keep one exposure length, select a checked light in Frames and choose its duration in Quality. This leaves calibration choices and earlier exclusions in place. Undo match restores the prior selection and pin. Check the target and filter separately. Choose a metric in Compare frames, then select a bar to inspect an exposure. Height shows the selected measurement. A tiny tick means unavailable. Filter included lights applies a minimum for stars or a maximum for the other measurements. Unavailable shapes, calibration frames and manual exclusions keep their current state. Undo filters restores the lights removed by these cutoffs. FWHM estimates the major-axis width in pixels and e estimates eccentricity. Check each role suggested from the filename. Include matching raw darks or bias, and flats if needed. Blood Moon combines each calibration group by median, subtracts dark or bias from each light, then divides by a normalized, bias-corrected flat before alignment.") }
         v.p { v => v.text("In Frames, open Session & folder import. Choose Save after all files have finished checking. The Session.bmoon download remembers the list, framing and locked stretch. Changing Preview stretch releases the lock and affects only the display. Clear list removes all rows. Your files stay on disk.") }
         v.p { v => v.text("To restore a session, add the same exposures first, including excluded ones. Wait for the checks to finish, then choose Restore. Names, file sizes and modification times must match. New sessions check every file’s contents. Check the originals before saving an older list again. Allow extra time for a large night. In a 210-file test, the browser was still checking files after four minutes when we added them in reverse order.") }
-        v.p { v => v.text("A session contains no pixels or edits. Save masters separately. For reversible edits choose Edit history → Save history and keep the .bmedits file. Reopen the same input pixels, choose Restore history and confirm to replace the current edits. History can hold 64 states and up to 256 KiB.") }
+        v.p { v => v.text("A session contains no pixels or edits. Save masters separately. For reversible edits choose History → Save history and keep the .bmedits file. Reopen the same input pixels, choose Restore history and confirm to replace the current edits. History can hold 64 states and up to 256 KiB.") }
         v.el("p") { v =>
             v.text("Choose ")
             v.el("strong") { v =>
                 v.text("Stack → Add frames")
             }
-            v.text(" or drop several files. Click a name to preview it. With a name focused, use the arrows to step through frames and Space to include or exclude. Use Lock stretch to compare brightness at the same display settings. If you cancel a preview or file check, choose Resume checks. Finish checking excluded files too before saving the session. Remove a row with ×. The original files stay intact.")
+            v.text(" or drop several files. Click a name to preview it. With a name focused, use the arrows to step through frames and Space to include or exclude. Use Lock stretch to compare brightness at the same display settings. If you cancel a preview or file check, choose Resume checks. Finish checking excluded files too before saving the session. Remove a row with its remove icon. The original files stay intact.")
         }
         v.el("p") { v =>
             v.text("The first included light with a valid preview is the automatic alignment reference. Selecting a row changes the preview. Pin another light to change the reference. On a focused frame row, use the arrows to browse and Space to include or exclude the frame. The caption shows the selected file and whether its preview is linear, stretched automatically or locked. The Stack button counts lights separately from calibration files. Excluding a pinned frame chooses a replacement. Undo exclusion restores it. Exclude mismatched frames before starting. Return to Develop to see the current image without losing your list.")

@@ -538,6 +538,19 @@ test "curve and stretch reset locally without touching other tone values" {
     assert s.tune.exposure == 1.3
 }
 
+test "structured sharpen fields keep the recipe canonical and bounded" {
+    let s = review_fixture()
+    s.steps = ["sharpen=1.0,1"]
+    s.command = s.steps[0].clone()
+    s.editing = 0
+    let _ = change(mut s,.StepField(0,0,"0.5"),ui.Cmds.new<Msg>())
+    assert s.command == "sharpen=0.5,1"
+    let _ = change(mut s,.StepField(0,1,"2"),ui.Cmds.new<Msg>())
+    assert s.command == "sharpen=0.5,2"
+    let _ = change(mut s,.StepField(0,0,"0"),ui.Cmds.new<Msg>())
+    assert s.command == "sharpen=0,2"
+}
+
 test "process picker adds an effect and bypass keeps its row" {
     provide { FilePublication, std.sys.MemFs, ui.desktop.Host.Memory } {
         let s = review_fixture()

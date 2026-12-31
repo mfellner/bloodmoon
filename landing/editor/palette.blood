@@ -36,7 +36,8 @@ fn actions() -> Vec<Action> {
         Action { id: "focus-photo", label: "Toggle focus photo", keys: "⌘\\" },
         Action { id: "shortcutsOpen", label: "Keyboard shortcuts", keys: "?" },
         Action { id: "designOpen", label: "Design system", keys: "" },
-        Action { id: "sample", label: "Load Orion sample", keys: "" }
+        Action { id: "sample", label: "Load Orion sample", keys: "" },
+        Action { id: "sampleStack", label: "Load Orion stack sample", keys: "" }
     ]
 }
 

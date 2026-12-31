@@ -28,6 +28,42 @@ pub fn button(mut v: web.View<web.NoMsg>, id: str, label: str, title: str = "") 
         v.text(label)
     }
 }
+
+pub fn icon(mut v: web.View<web.NoMsg>, name: str) {
+    let path = match name {
+        "x" => "M6 6l12 12M18 6 6 18"
+        "chevron-up" => "m6 15 6-6 6 6"
+        "chevron-down" => "m6 9 6 6 6-6"
+        "arrow-left" => "M19 12H5m6-6-6 6 6 6"
+        "arrow-up" => "M12 19V5m-6 6 6-6 6 6"
+        "arrow-down" => "M12 5v14m-6-6 6 6 6-6"
+        "arrow-right" => "M5 12h14m-6-6 6 6-6 6"
+        "edit" => "M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4"
+        "save" => "M5 3h11l3 3v15H5ZM8 3v6h7V3M8 21v-7h8v7"
+        "upload" => "M12 16V4m-5 5 5-5 5 5M4 20h16"
+        "trash" => "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"
+        "history" => "M4 12a8 8 0 1 0 2-5.3M4 4v5h5M12 8v5l3 2"
+        _ => ""
+    }
+    let _ = v.open_svg("svg")
+    v.aria_hidden()
+    v.attr("viewBox","0 0 24 24")
+    let _ = v.open_svg("path")
+    v.attr("d",path)
+    v.close()
+    v.close()
+}
+
+pub fn icon_button(mut v: web.View<web.NoMsg>, id: str, name: str, title: str) {
+    v.el("button") { v =>
+        v.id(id)
+        v.type_attr("button")
+        v.class("iconButton")
+        v.aria_label(title)
+        v.attr("title",title)
+        icon(mut v,name)
+    }
+}
 pub fn Editor.controls(mut s: Editor) {
     for group in 0..2 {
         let v = web.View.new<web.NoMsg>()
@@ -68,6 +104,10 @@ pub fn Editor.controls(mut s: Editor) {
 pub fn Editor.sync(mut s: Editor) {
     s.flag("undo","disabled",s.history.cursor == 0)
     s.flag("redo","disabled",s.history.cursor+1 >= s.history.saved.len())
+    s.flag("historyUndo","disabled",s.history.cursor == 0)
+    s.flag("historyRedo","disabled",s.history.cursor+1 >= s.history.saved.len())
+    let total = s.history.saved.len()
+    s.text("historyCount",if total == 0 { "" } else { "${s.history.cursor+1} / $total" })
     for def in sliders() {
         let item = def.clone()
         let i = item.i
@@ -160,10 +200,12 @@ pub fn Editor.adjust(mut s: Editor, e: Vec<str>) {
             s.history.edit.tone[i] = num(e,2)
         } else { return }
         s.change(kind != "input")
-    } else if kind == "click" && (id == "undo" || id == "redo" || key[0] == "revision") {
+    } else if kind == "click" && (id == "undo" || id == "redo" || id == "historyUndo" || id == "historyRedo" || key[0] == "revision") {
+        let up = id == "undo" || id == "historyUndo"
+        let down = id == "redo" || id == "historyRedo"
         if key[0] == "revision" && i < s.history.saved.len() { s.history.cursor = i }
-        else if id == "undo" && s.history.cursor > 0 { s.history.cursor -= 1 }
-        else if id == "redo" && s.history.cursor+1 < s.history.saved.len() { s.history.cursor += 1 }
+        else if up && s.history.cursor > 0 { s.history.cursor -= 1 }
+        else if down && s.history.cursor+1 < s.history.saved.len() { s.history.cursor += 1 }
         else { return }
         s.history.edit = s.history.saved[s.history.cursor].clone()
         s.history.view = "edited"

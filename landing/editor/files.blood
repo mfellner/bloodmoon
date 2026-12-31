@@ -16,6 +16,11 @@ pub fn Editor.fetch_sample(mut s: Editor) {
     s.cmd(["fetch","sample-${s.request}","/orion.jpg","Orion.jpg"])
 }
 
+pub fn Editor.fetch_sample_stack(mut s: Editor) {
+    s.request += 1
+    s.cmd(["fetch","sample-${s.request}","/orion-stack-1.jpg","Orion-1.jpg","/orion-stack-2.jpg","Orion-2.jpg","/orion-stack-3.jpg","Orion-3.jpg","/orion-stack-4.jpg","Orion-4.jpg"])
+}
+
 pub fn Editor.files(mut s: Editor, e: Vec<str>) {
     if e[0] == "error" {
         if e[1].starts_with("sample-") && e[1] != "sample-${s.request}" { return }
@@ -76,6 +81,7 @@ pub fn Editor.files(mut s: Editor, e: Vec<str>) {
         return
     }
     let sample = e[0] == "fetched"
+    if sample { s.sample = true }
     if e[0] == "files" && s.starting_sample() && (e[1] == "pick" || e[1] == "multi" || e[1].is_empty()) {
         s.cancel()
     }

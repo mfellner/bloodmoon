@@ -23,6 +23,6 @@ fi
 cp web/link/*.mjs build/link/
 node build/link/static-calls.mjs build/web/engine.wasm build/site/engine.wasm
 cp -R site/blood site/style.css site/tokens.css site/guide.css site/moon.png site/cover-mobile.jpg build/site/
-cp assets/orion.jpg assets/banner.png LICENSE build/site/
+cp assets/orion.jpg assets/orion-stack-*.jpg assets/banner.png LICENSE build/site/
 
 sh landing/build.sh

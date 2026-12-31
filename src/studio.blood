@@ -7,7 +7,7 @@ pub enum Msg {
     None, Open, PasteFiles, Export, SaveMaster, DevelopResult, Save, Batch, Stack, Auto, Reset, ResetGroup(u64), ExportMeasure, Compare, Channel(u64),
     Zoom(f32), AtPoint(f32,f32,f32), Actual(f32), Undo, Redo, Tab(u64), Apply(u64), Rotate(u64), Group(u64), Review(ReviewAction), CheckpointFile(u64), Integrate, PauseStack, StopStack, Report, CalibratedReport, AddSource, Quit, Pick(f32,f32),
     Field(u64,str), Adjust(u64,f32,bool), Type(u64), Commit, Revert(u64), Picker(bool),
-    Option(u64,u64), Visit(u64), Step(u64,u64), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, Extract(u64), ObserveCatalog, FitSip, FieldColor, History(bool), Recovery(bool),
+    Option(u64,u64), Visit(u64), Step(u64,u64), StepField(u64,u64,str), SavePreset, LoadPreset, Session(u64), Catalog, Identify, Blind, Extract(u64), ObserveCatalog, FitSip, FieldColor, History(bool), Recovery(bool),
     Page(u64), SettingsPage(f32), Choose(Chooser), ShowHistory, Sidebar, Inspector, Film, Screen, Clip, Night, Full, Split, Pair,
     Demo, Recent(u64), Drag(f32,f32,bool), Divider(f32), Proof,
     Palette, PaletteClose, PaletteField(str), PaletteMove(i64), PaletteRun(u64)
@@ -376,6 +376,20 @@ priv fn change(mut s: Studio, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds
                 s.dirty = true }
             _ => s.command = text.clone()
         }
+        .StepField(i,k,text) => {
+            let key = step_key(s.command)
+            let raw = raw_step(s.command)
+            let parts = raw.split("=")
+            let vals: Vec<str> = if parts.len() > 1 { parts[1].split(",") } else { [] }
+            let need = k+1
+            if vals.len() < need {
+                vals.reserve(need - vals.len())
+                while vals.len() < need { vals.push("") }
+            }
+            vals[k] = text.clone()
+            s.command = "$key=${std.text.join(vals,",")}"
+            s.dirty = true
+        }
         .Option(k,i) => {
             match k {
                 0 => s.output.format = i
@@ -490,7 +504,7 @@ priv fn stack_mode(i: u64) -> str {
 
 priv fn tool_name(i: u64) -> str {
     match i {
-        0 => "rotate", 1 => "mirror", 2 => "median", 3 => "sharpen", 4 => "background",
+        0 => "rotate", 1 => "mirror", 2 => "median", 3 => "sharpen=1.0,1", 4 => "background",
         5 => "mono", 6 => "scnr", 7 => "debayer=RGGB", 8 => "bias", 9 => "dark",
         10 => "flat", 11 => "wavelet=0.4,1.1,1.2", 13 => "flip", 14 => "denoise=0.5",
         15 => "starmask=0.5", 16 => "range=0.5", 17 => "stars=1", 18 => "starless=1", 19 => "stargain=0.6",

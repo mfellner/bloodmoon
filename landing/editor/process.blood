@@ -75,8 +75,57 @@ pub fn Editor.tools(mut s: Editor) {
     }
     s.cmd(["html","tool",v.render_html(.Static)])
 }
+priv struct Param {
+    label: str
+    low: f64 = 0.0
+    high: f64 = 1.0
+    step: f64 = 0.01
+    initial: str = ""
+    text: bool = false
+}
+
+priv fn param_specs(key: str) -> Vec<Param> {
+    match key {
+        "sharpen" => [
+            Param { label:"Amount", low:0.0, high:2.0, step:0.05, initial:"1.0" },
+            Param { label:"Radius (px)", low:1.0, high:4.0, step:1.0, initial:"1" }
+        ]
+        "wavelet" => [
+            Param { label:"Fine band", low:0.0, high:2.0, step:0.05, initial:"0.4" },
+            Param { label:"Mid band", low:0.0, high:2.0, step:0.05, initial:"1.1" },
+            Param { label:"Coarse band", low:0.0, high:2.0, step:0.05, initial:"1.2" }
+        ]
+        "denoise" => [Param { label:"Strength", low:0.0, high:1.0, step:0.01, initial:"0.5" }]
+        "stars" => [Param { label:"Strength", low:0.0, high:1.0, step:0.01, initial:"1" }]
+        "starless" => [Param { label:"Strength", low:0.0, high:1.0, step:0.01, initial:"1" }]
+        "starmask" => [Param { label:"Feather", low:0.0, high:1.0, step:0.01, initial:"0.5" }]
+        "range" => [Param { label:"Threshold", low:0.0, high:1.0, step:0.01, initial:"0.5" }]
+        "stargain" => [Param { label:"Gain", low:0.0, high:3.0, step:0.05, initial:"0.6" }]
+        "deconv" => [
+            Param { label:"Iterations", low:1.0, high:10.0, step:1.0, initial:"3" },
+            Param { label:"FWHM (px or auto)", initial:"auto", text:true }
+        ]
+        "lens" => [
+            Param { label:"k1", low:-1.0, high:1.0, step:0.01, initial:"0" },
+            Param { label:"k2", low:-1.0, high:1.0, step:0.01, initial:"0" }
+        ]
+        "bin" => [Param { label:"Factor", low:1.0, high:4.0, step:1.0, initial:"1" }]
+        "fmul" => [Param { label:"Factor", low:0.0, high:4.0, step:0.05, initial:"1" }]
+        "offset" => [Param { label:"Offset (ADU)", low:-1000.0, high:1000.0, step:1.0, initial:"0" }]
+        "threshlo" => [Param { label:"Floor (ADU)", low:0.0, high:65535.0, step:1.0, initial:"0" }]
+        "threshhi" => [Param { label:"Ceiling (ADU)", low:0.0, high:65535.0, step:1.0, initial:"65535" }]
+        _ => { let none: Vec<Param> = []; none }
+    }
+}
+
+priv fn param_pct(spec: Param, value: str) -> f64 {
+    let n = std.num.parse_f64(value) ?? spec.low
+    std.num.clamp((n-spec.low)/std.num.max(1e-30,spec.high-spec.low)*100.0,0.0,100.0)
+}
+
 pub fn Editor.params(mut s: Editor, key: str, value: str = "") {
     let t = tool(key)
+    s.param_key = key.clone()
     s.flag("bounds","hidden",key != "crop")
     s.flag("cropBox","hidden",true)
     s.flag("mapControls","hidden",key != "badpixels")
@@ -94,6 +143,68 @@ pub fn Editor.params(mut s: Editor, key: str, value: str = "") {
         for i in 0..4 { s.value(ids[i],field(fields,i)) }
         let _ = s.crop_preview(fields)
     }
+    let specs = param_specs(key)
+    if !specs.is_empty() {
+        let raw: Vec<str> = if value.is_empty() { [] } else { value.split(",") }
+        let vals: Vec<str> = []
+        for i in 0..specs.len() {
+            let p = specs[i]
+            let v = if i < raw.len() && !raw[i].trim().is_empty() { raw[i].trim() } else { p.initial.clone() }
+            vals.push(v)
+        }
+        s.param_values = vals.clone()
+        let view = web.View.new<web.NoMsg>()
+        for i in 0..specs.len() {
+            let p = specs[i]
+            let current = vals[i].clone()
+            let pct = param_pct(p,current.clone())
+            view.div { v =>
+                v.class("paramRow")
+                v.el("label") { v =>
+                    v.attr("for","param$i")
+                    v.text(p.label)
+                }
+                if p.text {
+                    v.el("input") { v =>
+                        v.id("param$i")
+                        v.type_attr("text")
+                        v.class("paramText")
+                        v.attr("value",current.clone())
+                        v.attr("data-live","")
+                        v.aria_label("${p.label} value")
+                    }
+                } else {
+                    v.el("input") { v =>
+                        v.id("param$i-range")
+                        v.type_attr("range")
+                        v.attr("min","${p.low}")
+                        v.attr("max","${p.high}")
+                        v.attr("step","${p.step}")
+                        v.attr("value",current.clone())
+                        v.attr("data-live","")
+                        v.attr("style","--pct:$pct%")
+                        v.aria_label(p.label)
+                    }
+                    v.el("input") { v =>
+                        v.id("param$i")
+                        v.type_attr("number")
+                        v.attr("min","${p.low}")
+                        v.attr("max","${p.high}")
+                        v.attr("step","${p.step}")
+                        v.attr("value",current.clone())
+                        v.attr("data-live","")
+                        v.aria_label("${p.label} value")
+                    }
+                }
+            }
+        }
+        s.cmd(["html","paramControls",view.render_html(.Static)])
+        s.flag("paramLabel","hidden",true)
+        s.value("param",std.text.join(vals,","))
+        return
+    }
+    s.param_values.clear()
+    s.cmd(["html","paramControls",""])
     s.text("paramName",t.hint)
     s.value("param",if value.is_empty() { t.initial.clone() } else { value.clone() })
 }
@@ -139,10 +250,10 @@ pub fn Editor.panel(mut s: Editor) {
                 v.attr("title",step.op)
                 v.text(label)
             }
-            if !t.hint.is_empty() { button(mut v,"edit-$i","Edit","Edit $label") }
-            if i > 0 { button(mut v,"up-$i","↑","Move up $label") }
-            if i+1 < steps.len() { button(mut v,"down-$i","↓","Move down $label") }
-            button(mut v,"remove-$i","×","Remove $label")
+            if !t.hint.is_empty() || !param_specs(step.op.split("=")[0]).is_empty() { icon_button(mut v,"edit-$i","edit","Edit $label") }
+            if i > 0 { icon_button(mut v,"up-$i","chevron-up","Move up $label") }
+            if i+1 < steps.len() { icon_button(mut v,"down-$i","chevron-down","Move down $label") }
+            icon_button(mut v,"remove-$i","x","Remove $label")
         }
     }
     for i in 0..4 { s.press("angle-$i",angle == i*90) }
@@ -164,6 +275,24 @@ pub fn Editor.process_event(mut s: Editor, e: Vec<str>, key: str, i: u64) {
     let n = s.history.edit.steps.len()
     if e[0] == "input" && (key == "left" || key == "top" || key == "width" || key == "height") {
         let _ = s.crop_preview(e.slice(4,e.len()))
+        return
+    }
+    if (e[0] == "input" || e[0] == "change") && key.starts_with("param") && key.len() > 5 {
+        let idx = std.num.parse_u64(key[5..key.len()].clone()) ?? 999
+        if idx < s.param_values.len() {
+            s.param_values[idx] = e[2].clone()
+            let canonical = std.text.join(s.param_values,",")
+            s.value("param",canonical)
+            let specs = param_specs(s.param_key)
+            let is_text = idx < specs.len() && specs[idx].text
+            if is_text { s.value("param$idx",e[2].clone()) }
+            else if e[1].ends_with("-range") { s.value("param$idx",e[2].clone()) }
+            else { s.value("param$idx-range",e[2].clone()) }
+            if !is_text && idx < specs.len() {
+                let pct = param_pct(specs[idx],e[2].clone())
+                s.cmd(["style","param$idx-range","--pct","$pct%"])
+            }
+        }
         return
     }
     if e[0] == "change" && key == "tool" {
@@ -188,7 +317,8 @@ pub fn Editor.process_event(mut s: Editor, e: Vec<str>, key: str, i: u64) {
         return
     } else if key == "add" {
         let name = field(e,4)
-        let op = if tool(name).hint.is_empty() { name.clone() } else { "$name=${field(e,5).trim()}" }
+        let t = tool(name)
+        let op = if t.hint.is_empty() && t.initial.is_empty() && param_specs(name).is_empty() { name.clone() } else { "$name=${field(e,5).trim()}" }
         if name == "debayer" && e.len() > 6 { op = "debayer=${e[6]}" }
         if name == "crop" && e.len() >= 11 {
             let parts = e.slice(7,11)

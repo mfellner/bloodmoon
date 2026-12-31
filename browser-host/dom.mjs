@@ -115,10 +115,14 @@ function perform([op,id,x,y,...p], bytes, event) {
     case 'release': files.delete(id); break
     case 'retain': files.set(id,new File([bytes],x)); break
     case 'read': files.get(id).text().then(t=>send('read',id,t),()=>send('error',id)); break
-    case 'fetch':
-      fetch(x).then(r=>r.ok?r.blob():Promise.reject())
-        .then(b=>send('fetched',id,...remember(new File([b],y))),()=>send('error',id))
+    case 'fetch': {
+      const args = [x,y,...p], pairs = []
+      for (let i=0;i+1<args.length;i+=2) pairs.push([args[i],args[i+1]])
+      Promise.all(pairs.map(([url,name])=>fetch(url).then(r=>r.ok?r.blob():Promise.reject())
+        .then(b=>new File([b],name))))
+        .then(list=>send('fetched',id,...list.flatMap(remember)),()=>send('error',id))
       break
+    }
     case 'download': download(new Blob([x ?? bytes], {type:y}), id); break
     case 'binary': download(new Blob([bytes], {type:x}), id); break
     case 'store': try {localStorage.setItem(id,x)} catch {send('storageError',id)} break

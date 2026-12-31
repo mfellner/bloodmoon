@@ -1,8 +1,8 @@
 # Astrophotography workflow compatibility
 
-Blood Moon 0.4.16 source preview · build 65 · 31 December 2026. **Measured** means the named operations ran on the same Apple silicon Mac. **Interface** means the input controls were inspected in Chrome at 390 × 844. A file chooser advertising a format does not establish decoding quality or speed.
+Blood Moon 0.4.17 source preview · build 66 · 31 December 2026. **Measured** means the named operations ran on the same Apple silicon Mac. **Interface** means the input controls were inspected in Chrome at 390 × 844. A file chooser advertising a format does not establish decoding quality or speed.
 
-See the [three matched comparisons](../tracking/siril-v1.md) for timing, memory, precision, failed checks and recovery. No overall advantage has been established. [Release evidence](../tracking/verification.md#published-0416-build-65) records the tested devices, simulations and remaining human checks.
+See the [three matched comparisons](../tracking/siril-v1.md) for timing, memory, precision, failed checks and recovery. No overall advantage has been established. [Release evidence](../tracking/verification.md#published-0417-build-66) records the tested devices, simulations and remaining human checks.
 
 | Workflow | Blood Moon Mac and CLI | Blood Moon web | Comparison and limits |
 | --- | --- | --- | --- |

@@ -410,7 +410,7 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
     if key == "measure" {
         let noise = meta.len() == 9 || meta.len() == 11
         let valid = noise && meta[meta.len()-1] > 0.0
-        s.text("measureHint",if valid { "Uncalibrated magnitude · SNR excludes source shot noise." } else { "Uncalibrated magnitude · sky variation too low for SNR." })
+        s.text("measureHint",if valid { "Uncalibrated · sky-only SNR" } else { "Uncalibrated · sky too quiet for SNR" })
         let names: Vec<str> = ["Center X","Center Y","Flux","Sky","Est. FWHM · px","Instrumental mag"]
         if meta.len() == 11 || meta.len() == 8 { names.push("RA · °"); names.push("Dec · °") }
         if noise { names.push("Sky σ") }
@@ -462,19 +462,22 @@ pub fn Editor.finish(mut s: Editor, key: str, error: str, header: str) {
         let visible = s.tab == "measure" && s.viewport.point && s.history.view != "original"
         s.flag("target","hidden",!visible)
         let plane = if meta[2] == 3.0 { "Green" } else { "Mono" }
-        let demo = if s.current.name == "Orion.jpg" && s.sample { " · JPEG demonstration" } else { "" }
+        let demo = if s.current.name == "Orion.jpg" && s.sample { " · JPEG demo" } else { "" }
         let before = s.history.view == "original"
-        let context = if before { "Original · return to the processed frame to measure." } else { "Processed · $plane · before Light$demo" }
+        let context = if before { "Original · return to processed frame" } else { "Processed · $plane · before Light$demo" }
+        s.text("measureContext",context)
+        let warning = ""
         if !before {
             for step in s.history.edit.steps {
                 if step.on && affects_flux(step.op) {
                     let name = tool(step.op.split("=")[0]).label
-                    context.push(" · $name can change flux. Use the linear master for photometry.")
+                    warning = "Flux altered by $name · use the linear master"
                     break
                 }
             }
         }
-        s.text("measureContext",context)
+        s.text("measureWarn",warning)
+        s.flag("measureWarn","hidden",warning.is_empty())
         let sky=std.json.decode<Vec<f64>>(field(fields,2)) ?? []
         let solved = !before && meta.len() >= 12 && meta[10] > 0.0 && meta[10] <= (if sky.len()==4 {3200.0} else {48.0})
         s.flag("colorControl","hidden",meta[2] != 3.0)

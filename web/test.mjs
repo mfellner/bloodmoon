@@ -26,6 +26,9 @@ const paths = await readdir('build/site',{recursive:true})
 assert.deepEqual(paths.filter(p=>/\.[cm]?js$/.test(p)).sort(),['host/dom.mjs','host/task.mjs'])
 const page = await readFile('build/site/app/index.html','utf8')
 assert.match(page,/data-module="\/editor.wasm\?v=\d+"/)
+assert.match(page,/id="emptySampleStack"/)
+assert.match(page,/Open Orion stack · 4 frames/)
+assert.match(page,/id="historyUndo"/)
 assert.match(page,/src="\/host\/dom.mjs\?v=\d+"/)
 assert.doesNotMatch(page,/\son\w+=/i)
 const run = async (files, mode, recipe = '', pixels = 6, options = 'mean,off') => {
@@ -1533,4 +1536,45 @@ console.log('Full night roster, explicit alignment choice and retry passed')
   assert.ok(error.some(c=>c[1]==='status' && /exposure time/.test(c[2])))
   assert.deepEqual(save(),invalid)
   console.log('Reversible light duration and pin restoration passed')
+}
+
+// New control pass: structured tool options, icon actions, global history
+// controls and the four-frame Orion sample loader.
+{
+  handle = w.ui_open()
+  event('init')
+  const stackFetch = event('click','sampleStack').find(c=>c[0]==='fetch')
+  assert.ok(stackFetch)
+  assert.deepEqual(stackFetch.slice(2),[
+    '/orion-stack-1.jpg','Orion-1.jpg','/orion-stack-2.jpg','Orion-2.jpg',
+    '/orion-stack-3.jpg','Orion-3.jpg','/orion-stack-4.jpg','Orion-4.jpg'
+  ])
+  const emptyFetch = event('click','emptySampleStack').find(c=>c[0]==='fetch')
+  assert.ok(emptyFetch && emptyFetch[2] === '/orion-stack-1.jpg')
+  const opening = await complete(event('files','pick','1','test.ppm','29','1'))
+  await complete(opening.ops)
+  event('click','tab-process')
+  const sharpen = event('change','tool','sharpen')
+  assert.ok(sharpen.some(c=>c[0]==='html' && c[1]==='paramControls' &&
+    c[2].includes('id="param0-range"') && c[2].includes('id="param1"')))
+  const slider = event('input','param0-range','0.5')
+  assert.ok(slider.some(c=>c[0]==='prop' && c[1]==='param' && c[3]==='0.5,1'))
+  assert.ok(slider.some(c=>c[0]==='prop' && c[1]==='param0' && c[3]==='0.5'))
+  const add = event('click','add','','true','sharpen','0.5,1')
+  assert.match(job(add)[5],/sharpen=0\.5,1/)
+  const steps = add.find(c=>c[0]==='html' && c[1]==='steps')?.[2] ?? ''
+  assert.ok(steps.includes('class="iconButton"') && !/[↑↓×←→]/.test(steps))
+  const added = await complete(add)
+  assert.ok(added.ops.length > 0)
+  const undo = event('click','historyUndo')
+  assert.ok(job(undo) && !job(undo)[5].includes('sharpen='))
+  const redo = event('click','historyRedo')
+  assert.ok(job(redo) && job(redo)[5].includes('sharpen=0.5,1'))
+  event('click','cancel')
+  const deconv = event('change','tool','deconv')
+  assert.ok(deconv.some(c=>c[0]==='html' && c[1]==='paramControls' &&
+    c[2].includes('id="param1"') && c[2].includes('type="text"')))
+  const fwhm = event('input','param1','auto')
+  assert.ok(fwhm.some(c=>c[0]==='prop' && c[1]==='param' && c[3]==='3,auto'))
+  console.log('Structured options, icon actions, history controls and sample stack passed')
 }

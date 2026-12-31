@@ -70,6 +70,19 @@ summary{font-weight:550;font-size:13px}
 .pair{margin:10px 0}
 .pair>*{flex:1}
 #add{flex:0}
+.toolRow{gap:8px}
+.toolRow select{flex:1 1 auto;min-width:0;width:auto}
+.toolRow #add{flex:0 0 auto;min-width:72px;padding-inline:14px}
+.paramControls{display:grid;gap:9px;margin:10px 0}
+.paramRow{display:grid;grid-template-columns:88px minmax(0,1fr) 66px;gap:8px;align-items:center}
+.paramRow label{grid-column:1;font-size:12px;color:var(--soft);overflow-wrap:anywhere}
+.paramRow input[type=range]{grid-column:2;margin:0}
+.paramRow input[type=number]{grid-column:3;background:var(--line);border:1px solid var(--line-strong);border-radius:6px;padding:4px 6px;font:12px var(--mono);font-variant-numeric:tabular-nums;text-align:right;min-height:28px;color:var(--ink);width:100%}
+.paramRow input.paramText{grid-column:2/-1;background:var(--line);border:1px solid var(--line-strong);border-radius:6px;padding:4px 8px;font:12px var(--mono);min-height:28px;color:var(--ink);width:100%}
+.iconButton{width:30px;height:30px;min-height:30px;padding:0;flex:none;background:transparent;color:var(--secondary)}
+.iconButton:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.iconButton svg{width:16px;height:16px}
+#steps .iconButton{width:30px;height:30px;min-height:30px;padding:0}
 label{display:block;font-size:13px;min-width:0}
 label input:not([type=range],[type=checkbox]),label select{display:block;width:100%;margin-top:5px}
 .control label input{margin:0}
@@ -253,8 +266,14 @@ dialog .primary{width:100%;padding:11px}
  #stackError{max-height:36px}
 }
 
-#measureContext,#measureHint,#cropHint{color:var(--warning);font-size:12px}
-#measureContext{font:12px/1.5 var(--mono)}
+#measureContext,#measureHint,#cropHint{font-size:12px}
+#measureContext{color:var(--soft);font:12px/1.5 var(--mono)}
+#measureHint,#cropHint{color:var(--warning)}
+.measureWarn{color:var(--warning);font-size:12px;margin:4px 0 0}
+#measureHelp{margin:10px 0 0;border-top:1px solid var(--line);padding-top:8px}
+#measureHelp summary{font-size:12px;color:var(--soft)}
+#measureHelp p{font-size:12px;margin:6px 0 0}
+.nudges svg{width:18px;height:18px}
 .coords,#bounds,.nudges{display:grid;gap:8px;margin:12px 0}
 .coords{grid-template-columns:repeat(3,minmax(0,1fr))}
 #bounds{grid-template-columns:1fr 1fr}
@@ -274,7 +293,21 @@ dialog .primary{width:100%;padding:11px}
 .stacking #cropBox{display:none}
 @media(pointer:coarse){.nudges button,.coords input,#bounds input,#bayer{min-height:44px}}
 #timeline{display:grid;gap:4px;max-height:210px;overflow:auto}
-#timeline button{justify-content:flex-start}
+#timeline button{justify-content:flex-start;width:100%;min-height:34px;padding:6px 10px;font-size:12px;background:var(--sky);border:1px solid transparent;text-align:left;white-space:normal}
+#timeline button[aria-pressed=true]{background:var(--line);border-color:var(--line-strong);color:var(--ink)}
+.historyHead{display:flex;align-items:center;gap:6px;margin:10px 0}
+#historyCount{margin-left:auto;font:11px var(--mono);color:var(--soft)}
+.historyFiles{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.historyFiles summary{font-size:12px;color:var(--soft)}
+.historyNote{font-size:11px;margin:6px 0 8px}
+.historyGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.historyGrid button{justify-content:flex-start;min-height:36px;padding:6px 8px;font-size:12px;white-space:normal;text-align:left;background:var(--sky)}
+.historyGrid button svg{width:14px;height:14px}
+.historyFiles .pref{margin-top:10px}
+.samples{display:grid;gap:6px;margin-top:18px;border-top:1px solid var(--line);padding-top:15px}
+.samples button{width:100%;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.25;min-height:38px;padding:8px 10px;font-size:12px;background:var(--sky);color:var(--ink)}
+.samples button:hover:not(:disabled){background:var(--hover)}
+#empty button{margin-top:12px;white-space:normal;min-height:40px}
 #sheet{display:none}
 #previewHint{color:var(--warning);margin-bottom:0}
 .toolbar button[aria-pressed=true]{background:var(--line);color:var(--ink)}
@@ -568,9 +601,7 @@ footer:has(#cancel:not([hidden])) .spacer{display:none}
 .workspaces button[aria-pressed=true],#tabs button[aria-pressed=true],.segments button[aria-pressed=true]{
  color:var(--ink);background:var(--line)
 }
-:is(.workspaces,#tabs,#reviewTabs,.segments) button[aria-pressed=true]::after{
- content:"";position:absolute;bottom:1px;left:calc(50% - 8px);width:16px;height:2px;background:var(--coral)
-}
+:is(.workspaces,#tabs,#reviewTabs,.segments) button[aria-pressed=true]{box-shadow:inset 0 -2px var(--line-strong)}
 #bar button,#tabs button,.toolbar button{font-size:13px;min-height:32px;padding:5px 10px}
 #bar #help{margin-left:auto;background:transparent;color:var(--ink)}
 #bar #help::after{content:"";border-top:5px solid currentColor;border-inline:4px solid transparent}
@@ -874,6 +905,9 @@ kbd{font:11px var(--mono);background:var(--well);border:1px solid var(--line);bo
   button,select,input:not([type=range],[type=checkbox]),summary{min-height:var(--touch)}
   .toolbar button,.palette-row{min-height:var(--touch)}
   #helpLinks button{min-height:var(--touch)}
+  .iconButton,#steps .iconButton{width:var(--touch);height:var(--touch);min-height:var(--touch)}
+  .paramRow input[type=number],.paramRow input.paramText{min-height:var(--touch)}
+  .samples button,.historyGrid button{min-height:var(--touch)}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:0.01ms!important;animation-duration:0.01ms!important;scroll-behavior:auto!important}

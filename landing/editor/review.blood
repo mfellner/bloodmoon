@@ -481,7 +481,7 @@ priv fn Editor.rows(mut s: Editor) {
                 v.el("small") { v => v.id("desc-$id") }
             }
             button(mut v,"pin-$id","Pin","Pin reference ${f.name}")
-            button(mut v,"discard-$id","×","Remove ${f.name}")
+            icon_button(mut v,"discard-$id","x","Remove ${f.name}")
         }
     }
     s.cmd(["html","rows",v.render_html(.Static)])

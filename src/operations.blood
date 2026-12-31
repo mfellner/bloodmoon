@@ -179,7 +179,16 @@ priv fn process_token(mut f: Frame, token: str) fails { Problem } {
         }
         "flip" | "mirror" => f = geometry(f,op,0,0,f.w,f.h)?
         "bin" => f = binning(f,positive(val)?)?
-        "median" | "blur" | "sharpen" => f = filter(f,op)
+        "median" | "blur" => f = filter(f,op)
+        "sharpen" => {
+            if parts.len() > 1 {
+                if parts.len() != 2 { fail .Arguments }
+                let amount = scalar(parts[0])?
+                let radius = positive(parts[1])?
+                if amount < 0.0 || amount > 2.0 || radius < 1 || radius > 4 { fail .Arguments }
+            }
+            f = filter(f,op)
+        }
         "wavelet" => {
             let gains: Vec<f32> = []
             for entry in parts { gains.push(scalar(entry)?) }
@@ -280,6 +289,14 @@ priv fn trim_sensor(f: Frame, margins: str = "") -> Frame fails { Problem } {
     note.push(std.text.repeat(" ",80-note.len()))
     out.cards.push(move note)
     out
+}
+
+test "sharpen recipe validates amount and radius" {
+    let f = Frame { w:5, h:5, data:Vec.filled<f32>(25,0.1) }
+    assert (try process_token(mut f,"sharpen=1,2")) is .Ok(_)
+    assert (try process_token(mut f,"sharpen=3,1")) is .Err(.Arguments)
+    assert (try process_token(mut f,"sharpen=1,5")) is .Err(.Arguments)
+    assert (try process_token(mut f,"sharpen=1,2,3")) is .Err(.Arguments)
 }
 
 test "trimsec retains camera identity and removes stale sections and sky coordinates" {

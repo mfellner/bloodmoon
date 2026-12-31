@@ -58,6 +58,8 @@ pub struct Editor {
     displayed: History = History {}
     tab: str = "light"
     editing: u64 = 99
+    param_key: str = ""
+    param_values: Vec<str> = []
     frames: Vec<File> = []
     metric: u64 = 0
     manifest_id: str = ""
@@ -303,6 +305,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.cmd(["close",id[6..id.len()].clone()])
         if s.task == "review" { s.cancel() }
     } else if kind == "click" && id == "sample" { s.fetch_sample() }
+    else if kind == "click" && (id == "sampleStack" || id == "emptySampleStack") { s.fetch_sample_stack() }
     else if kind == "click" && id == "open" { s.cmd(["click","pick"]) }
     else if kind == "click" && (id == "stack" || id == "reviewResult") { s.review() }
     else if kind == "click" && id == "developResult" {

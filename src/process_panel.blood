@@ -102,9 +102,19 @@ priv fn tool_group(s: Studio, mut v: ui.View<Msg>, group: u64, name: str, tools:
     }
 }
 
+priv fn param_at(vals: Vec<str>, i: u64) -> str {
+    if i < vals.len() { vals[i].clone() } else { "" }
+}
+
+priv fn step_field(mut v: ui.View<Msg>, key: str, text: str, i: u64, slot: u64) {
+    let st = v.style(ui.Style { bg: .Some(rgb(WELL)), color: .Some(rgb(INK)), radius: 5.0, pad: ui.Insets.xy(6.0,4.0), font: ui.Font { size_pt: TEXT_BODY, face: ui.FACE_MONO } })
+    v.field(key,key,text,ui.FieldSpec { h: .Fixed(CONTROL_H), style: st }, { move next => .StepField(i,slot,move next) })
+}
+
 priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
     let key = step_key(s.steps[i])
     let help = match key {
+        "sharpen" => "Amount 0–2 · Radius 1–4 px"
         "deconv" => "Iterations, FWHM · 3,auto or 3,2.5"
         "identify" => "RA,Dec in degrees · 5–24 pairs"
         "badpixels" => "X,Y pairs · append ,cfa for raw Bayer"
@@ -136,14 +146,100 @@ priv fn step_editor(s: Studio, mut v: ui.View<Msg>, i: u64) {
         label(mut v,"solution","Use Measure to identify the sky again.",12.0,MUTED,ui.FACE_MEDIUM)
     } else if key == "rotate" {
         label(mut v,"angle","Set the angle in Transform above.",12.0,MUTED,ui.FACE_MEDIUM)
-    } else if s.steps[i].contains("=") || key == "wavelet" || key == "deconv" || key == "crop" || tool_title(key) == key {
+    } else if key == "sharpen" || key == "wavelet" || key == "denoise" || key == "stars" || key == "starless" || key == "starmask" || key == "range" || key == "stargain" || key == "lens" || key == "crop" || key == "deconv" || key == "fmul" || key == "offset" || key == "threshlo" || key == "threshhi" || key == "bin" || key == "cosmetic" {
+        let raw = raw_step(s.steps[i])
+        let parts = raw.split("=")
+        let vals: Vec<str> = if parts.len() > 1 { parts[1].split(",") } else { [] }
         if key == "deconv" {
             v.row("psf",ui.Box {gap:4.0}) { v =>
-                let steps = s.command.split(",")[0].clone()
-                segment(mut v,"fit","Estimate from stars",.Field(3,"$steps,auto"),s.command.ends_with(",auto"),169.0)
-                segment(mut v,"default","Default",.Field(3,steps.clone()),!s.command.contains(","))
+                let count = if param_at(vals.clone(),0).is_empty() { "3" } else { param_at(vals.clone(),0) }
+                segment(mut v,"fit","Estimate from stars",.Field(3,"$count,auto"),s.command.ends_with(",auto"),169.0)
+                segment(mut v,"default","Default",.Field(3,count.clone()),!s.command.contains(","))
             }
         }
+        label(mut v,"help",help,11.0,MUTED,ui.FACE_MEDIUM)
+        if key == "sharpen" {
+            v.row("params",ui.Box {gap:6.0}) { v =>
+                v.col("amount",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Amount",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"amount",param_at(vals.clone(),0),i,0)
+                }
+                v.col("radius",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Radius (px)",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"radius",param_at(vals.clone(),1),i,1)
+                }
+            }
+        } else if key == "wavelet" {
+            v.row("params",ui.Box {gap:4.0}) { v =>
+                let names: Vec<str> = ["Fine","Mid","Coarse"]
+                for j in 0..3 {
+                    v.col("band$j",ui.Box {w:.Fixed(86.0),gap:2.0}) { v =>
+                        label(mut v,"label",names[j],11.0,MUTED,ui.FACE_MEDIUM)
+                        step_field(mut v,"band$j",param_at(vals.clone(),j),i,j)
+                    }
+                }
+            }
+        } else if key == "deconv" {
+            v.row("params",ui.Box {gap:6.0}) { v =>
+                v.col("iterations",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Iterations",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"iterations",param_at(vals.clone(),0),i,0)
+                }
+                v.col("fwhm",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","FWHM (px or auto)",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"fwhm",param_at(vals.clone(),1),i,1)
+                }
+            }
+        } else if key == "lens" {
+            v.row("params",ui.Box {gap:6.0}) { v =>
+                v.col("k1",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","k1",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"k1",param_at(vals.clone(),0),i,0)
+                }
+                v.col("k2",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","k2",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"k2",param_at(vals.clone(),1),i,1)
+                }
+            }
+        } else if key == "crop" {
+            v.row("params1",ui.Box {gap:6.0}) { v =>
+                v.col("left",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Left",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"left",param_at(vals.clone(),0),i,0)
+                }
+                v.col("top",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Top",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"top",param_at(vals.clone(),1),i,1)
+                }
+            }
+            v.row("params2",ui.Box {gap:6.0}) { v =>
+                v.col("width",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Width",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"width",param_at(vals.clone(),2),i,2)
+                }
+                v.col("height",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label","Height",11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"height",param_at(vals.clone(),3),i,3)
+                }
+            }
+        } else {
+            let title = match key {
+                "stargain" => "Gain", "starmask" => "Feather", "range" => "Threshold",
+                "cosmetic" => "Sigma", "fmul" => "Factor", "offset" => "ADU",
+                "threshlo" => "Floor · ADU", "threshhi" => "Ceiling · ADU", "bin" => "Factor",
+                _ => "Amount"
+            }
+            v.row("params",ui.Box {gap:6.0}) { v =>
+                v.col("value",ui.Box {w:.Fixed(132.0),gap:2.0}) { v =>
+                    label(mut v,"label",title,11.0,MUTED,ui.FACE_MEDIUM)
+                    step_field(mut v,"value",param_at(vals.clone(),0),i,0)
+                }
+            }
+        }
+        v.row("command",ui.Box { gap: 6.0 }) { v =>
+            command(mut v,"update","Update",.Step(i,3),77.0)
+        }
+    } else if s.steps[i].contains("=") || tool_title(key) == key {
         label(mut v,"help",help,11.0,MUTED,ui.FACE_MEDIUM)
         v.row("command",ui.Box { gap: 6.0 }) { v =>
             field(mut v,"Edit",s.command,3)

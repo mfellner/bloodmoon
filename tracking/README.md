@@ -14,6 +14,7 @@ The goal is to complete an observing session from camera files to a scientifical
 | [0.4.2 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.2) | Build 32, reversible matching and split UTC clocks | [Evidence and next actions](verification.md) · [Holomon](holomon.md) |
 | [0.4.3–0.4.11](stable-1.0.md#prior-preview--0411-build-41) | Builds 33–41 | [Release history](https://github.com/mfellner/bloodmoon/releases) |
 | [0.4.12](stable-1.0.md#untagged-deployment--0412-build-42) | Build 42 on main and Pages | No release tag |
+| [0.4.17 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.17) | Mac build 66, structured options, icon actions, compact history and Orion stack sample | [Release evidence](verification.md#published-0417-build-66) |
 | [0.4.16 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.16) | Mac build 65, control grammar, process picker, measure results and export layout | [Release evidence](verification.md#published-0416-build-65) |
 | [0.4.15 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.15) | Mac build 64, Blood 0.0.27 toolchain | [Release evidence](verification.md#published-0415-build-64) |
 | [0.4.14 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.14) | Mac build 63, shared UI tokens, discoverability and feedback | [Release evidence](verification.md#published-0414-build-63) |

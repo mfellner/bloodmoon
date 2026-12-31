@@ -260,6 +260,39 @@ pub fn geometry(f: Frame, op: str, left: u64, top: u64, w: u64, h: u64) -> Frame
 pub fn filter(f: Frame, op: str) -> Frame {
     let out = f.clone()
     if f.w < 3 || f.h < 3 { return out }
+    let parts = op.split("=")
+    let base = parts[0].clone()
+    let args: Vec<str> = if parts.len() > 1 { parts[1].split(",") } else { [] }
+    let amount: f32 = 1.0
+    let radius: u64 = 1
+    if base == "sharpen" && args.len() >= 2 {
+        amount = (std.num.parse_f64(args[0]) ?? 1.0).to_f32()
+        radius = std.num.parse_u64(args[1]) ?? 1
+        if radius < 1 { radius = 1 }
+        if radius > 4 { radius = 4 }
+        if amount < 0.0 { amount = 0.0 }
+        if amount > 2.0 { amount = 2.0 }
+    }
+    let r = if base == "sharpen" { radius } else { 1 }
+    if base == "sharpen" && r > 1 {
+        let side = 2*r+1
+        let count = (side*side).to_f32()
+        for c in 0..f.planes {
+            for y in r..f.h-r {
+                for x in r..f.w-r {
+                    let i = (c*f.h+y)*f.w+x
+                    let total: f32 = 0.0
+                    for j in 0..side {
+                        for k in 0..side {
+                            total += f.data[i-f.w*r+j*f.w-r+k]
+                        }
+                    }
+                    out.data[i] = f.data[i]+amount*(f.data[i]-total/count)
+                }
+            }
+        }
+        return out
+    }
     let samples = Vec.filled<f32>(9, 0.0)
     for c in 0..f.planes {
         for y in 1..f.h-1 {
@@ -278,9 +311,9 @@ pub fn filter(f: Frame, op: str) -> Frame {
                         samples[k] = v
                     }
                 }
-                out.data[i] = match op {
+                out.data[i] = match base {
                     "median" => samples[4]
-                    "sharpen" => 2.0*f.data[i]-total/9.0
+                    "sharpen" => f.data[i]+amount*(f.data[i]-total/9.0)
                     _ => total/9.0
                 }
             }
@@ -295,6 +328,18 @@ test "master flat and bias" {
     combine(mut light, Frame { w: 2, h: 1, data: [1.0, 3.0] }, "flat")?
     assert light.data[0] == 10.0 && light.data[1] == 10.0
     assert stats(light.data).sigma == 0.0
+}
+
+test "sharpen amount and radius" {
+    let f = Frame { w:5, h:5, data:Vec.filled<f32>(25,0.0) }
+    f.data[12] = 1.0
+    let old = filter(f,"sharpen")
+    let same = filter(f,"sharpen=1,1")
+    assert old.data[12] == same.data[12]
+    let half = filter(f,"sharpen=0.5,1")
+    assert half.data[12] < same.data[12] && half.data[12] > 1.0
+    let wide = filter(f,"sharpen=1,2")
+    assert wide.data[12] > same.data[12]
 }
 
 test "develop and rotate" {

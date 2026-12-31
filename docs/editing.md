@@ -25,7 +25,7 @@ Use **Blood Moon → About Blood Moon** to check your version. The [release hist
 
 7. **Auto-save edits** is opt-in for the current image. Each completed change updates one local slot. Open the matching original in a fresh app and use **Recover last**. Choose **Stop & erase** to clear it. External-file edits pause automatic recovery.
 
-8. **History** opens from the upper left of the canvas. Click an entry, use ⌘Z to undo or ⇧⌘Z to redo. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
+8. **History** opens from the upper left of the canvas. Use the Undo and Redo icon buttons at the top of the panel or ⌘Z and ⇧⌘Z. Click an entry to return to an earlier edit. Save & recovery holds history files and the opt-in auto-save control in a separate disclosure. Up to 64 recipe snapshots per image stay in memory. Switching between recent files restores edits within the running session. Closing the window discards unsaved work.
 9. **Measure** by clicking a star. The peak snaps within four pixels. The two circles show the aperture and outer sky boundary. Measurements use the processed mono or green plane before tone mapping. The result cards show peak, flux, FWHM and sky-only SNR; **Export measurement CSV…** saves the current star. The CLI reports all channels.
 10. **Export** with ⌘S. Choose a preset or set the format, filename, channels, crop and scale. Export as… opens the native destination picker. Batch export… prompts for input images and a destination directory, then applies the same recipe and export settings to each file.
 
@@ -76,7 +76,7 @@ Click **Stack** once at least two lights are included. During processing choose 
 
 **Transform** sets one clockwise rotation. Select **0°** to remove it. Horizontal and vertical flips toggle independently. Each change can be undone.
 
-Choose tools under **Detail & noise**, **Sky & color** or **Calibration & Bayer**. The **Adjustments** list shows processing order. Uncheck a row to bypass it while preserving its position. Click the name to change parameters, move the adjustment or remove it. Wavelet gains run from fine to coarse, separated by commas. Deconvolution accepts 1–50 iterations. For mono Bayer input, select the sensor pattern in the Debayer row.
+Choose tools under **Detail & noise**, **Sky & color** or **Calibration & Bayer**. The **Adjustments** list shows processing order. Uncheck a row to bypass it while preserving its position. Click the name to change parameters, then use the icon buttons to edit, reorder or remove the adjustment. Sharpen has labeled **Amount** (0–2) and **Radius** (1–4 px) fields. Wavelet gains run from fine to coarse, with separate Fine, Mid and Coarse fields. Deconvolution accepts 1–50 iterations and an optional FWHM in pixels or `auto`. For mono Bayer input, select the sensor pattern in the Debayer row.
 
 Use **Advanced** to enter a recipe operation such as `crop=0,0,512,512`. Save a recipe to reuse it from the GUI or CLI. Recipes keep references to calibration files by path. Keep those files available and only load trusted recipes.
 
