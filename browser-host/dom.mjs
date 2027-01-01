@@ -206,6 +206,12 @@ function connect(w) {
     }
   }
   send('init')
+  const reportResize = () => {
+    for (const el of document.querySelectorAll('[data-resize]'))
+      send('resize',el.id,el.clientWidth,el.clientHeight)
+  }
+  requestAnimationFrame(()=>{ reportResize(); requestAnimationFrame(reportResize) })
+  window.addEventListener('load',()=>requestAnimationFrame(reportResize))
 }
 const root = document.querySelector('[data-module]')
 try {

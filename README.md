@@ -1,6 +1,6 @@
 # ![Blood Moon](assets/banner.png)
 
-**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.18 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.18) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
+**[Blood Moon Astro](https://bloodmoonastro.com/)** · [v0.4.19 preview](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.19) · [Open the editor](https://bloodmoonastro.com/app/) · [Web guide](https://bloodmoonastro.com/docs/) · [Install on Mac](#install-on-macos)
 
 Blood Moon is an astrophotography editor for the web and Apple silicon Macs. Combine exposures, reveal faint detail in a FITS image and export a picture to share. Your images stay on your device.
 
@@ -44,7 +44,7 @@ The web app needs JavaScript and WebAssembly. Mixed formats and other methods ta
 
 **Requirements** · Apple silicon (M-series) · macOS 15 or later · Xcode Command Line Tools 16.3 or later
 
-[Blood Moon 0.4.18](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.18) (build 67) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0418-build-67). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
+[Blood Moon 0.4.19](https://github.com/mfellner/bloodmoon/releases/tag/v0.4.19) (build 68) is a source preview. See the [verified build, source checksums and known limits](tracking/verification.md#published-0419-build-68). Your Mac signs the app locally. Developer ID signing and notarization are still pending. Save any work and quit earlier versions before installing. You'll use Terminal for setup, then you can launch the app from Finder or the Dock.
 
 ### 1. Prepare your Mac
 
@@ -62,13 +62,13 @@ curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.27/tools/insta
 
 ### 3. Download and open Blood Moon
 
-[Download the v0.4.18 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.18.zip) and double-click it to unpack it in **Downloads**.
+[Download the v0.4.19 source ZIP](https://github.com/mfellner/bloodmoon/archive/refs/tags/v0.4.19.zip) and double-click it to unpack it in **Downloads**.
 
 Run the following in Terminal. If you saved the folder elsewhere, change the first line to its location.
 
 ```sh
 export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/Downloads/bloodmoon-0.4.18" &&
+cd "$HOME/Downloads/bloodmoon-0.4.19" &&
   blood pkg fetch &&
   make install &&
   open "$HOME/Applications/Blood Moon.app"
