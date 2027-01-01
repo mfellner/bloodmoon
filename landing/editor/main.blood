@@ -98,7 +98,13 @@ pub struct Editor {
     summary_text: str = ""
     result_text: str = ""
     sheet: u64 = 0
+    pane_width: f64 = 0.0
     pane_height: f64 = 0.0
+    sidebar_width: f64 = 0.0
+    sidebar_start_width: f64 = 0.0
+    sidebar_start_x: f64 = 0.0
+    sidebar_drag: str = ""
+    sidebar_open: bool = true
     divider: str = ""
     start_height: f64 = 0.0
     start_pointer: f64 = 0.0
@@ -227,9 +233,12 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.stretch = val != "off"
         s.flag("stretchPref","checked",s.stretch)
     } else if kind == "resize" && id == "main" {
+        s.pane_width = num(e,2)
         s.pane_height = num(e,3)
     } else if id == "dividerHandle" && kind.starts_with("pointer") {
         s.drag_divider(e)
+    } else if (id == "sidebarHandle" || id == "reviewSidebarHandle") && kind.starts_with("pointer") {
+        s.drag_sidebar(e)
     } else if kind == "resize" || kind == "wheel" || kind.starts_with("pointer") {
         s.gesture(e)
     } else if kind == "progress" {
@@ -270,6 +279,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if kind == "click" && id == "identifyButton" { s.cmd(["click","identifyFile"]) }
     else if kind == "click" && id == "catalogButton" { s.cmd(["click","catalogFile"]) }
     else if kind == "click" && id == "hideMarks" { s.cmd(["html","marks",""]); s.flag("hideMarks","hidden",true) }
+    else if kind == "click" && id == "sidebarToggle" { s.toggle_sidebar() }
     else if kind == "click" && id == "sheet" {
         s.split = ""
         s.cmd(["style","main","--split",""])
@@ -281,6 +291,9 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
         s.cmd(["attr","main","data-sheet","$size"])
     }
     else if kind == "click" && (id == "actual" || id == "centerStar") { s.pixel_view(id == "centerStar") }
+    else if kind == "click" && id == "sample" { s.fetch_sample() }
+    else if kind == "click" && (id == "sampleStack" || id == "emptySampleStack") { s.fetch_sample_stack() }
+    else if kind == "click" && id == "open" { s.cmd(["click","pick"]) }
     else if s.reviewing && kind == "click" && (id == "saveList" || id == "restoreList" || id == "addFolder") { s.session_action(id) }
     else if s.reviewing && s.stack_event(e) { return }
     else if kind == "key" {
@@ -304,10 +317,7 @@ priv fn dispatch(mut s: Editor, e: Vec<str>) {
     else if kind == "click" && id.starts_with("close-") {
         s.cmd(["close",id[6..id.len()].clone()])
         if s.task == "review" { s.cancel() }
-    } else if kind == "click" && id == "sample" { s.fetch_sample() }
-    else if kind == "click" && (id == "sampleStack" || id == "emptySampleStack") { s.fetch_sample_stack() }
-    else if kind == "click" && id == "open" { s.cmd(["click","pick"]) }
-    else if kind == "click" && (id == "stack" || id == "reviewResult") { s.review() }
+    } else if kind == "click" && (id == "stack" || id == "reviewResult") { s.review() }
     else if kind == "click" && id == "developResult" {
         s.flag("resultActions","hidden",true)
         s.switch_tab("light")

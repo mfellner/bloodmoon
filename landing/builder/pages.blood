@@ -24,6 +24,7 @@ priv fn icon(mut v: web.View<web.NoMsg>, name: str) {
         "trash" => "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"
         "history" => "M4 12a8 8 0 1 0 2-5.3M4 4v5h5M12 8v5l3 2"
         "image" => "M4 5h16v14H4ZM4 15l5-5 4 4 3-3 4 4M8 9h.01"
+        "panel-right" => "M4 4h16v16H4ZM10 4v16"
         _ => ""
     }
     let _ = v.open_svg("svg")
@@ -95,6 +96,15 @@ priv fn app_page() -> web.Document {
             v.attr("data-tip","Help, shortcuts and actions")
             v.attr("popovertarget","helpLinks")
             v.text("Help")
+        }
+        v.el("button") { v =>
+            v.id("sidebarToggle")
+            v.type_attr("button")
+            v.attr("aria-label","Hide sidebar")
+            v.attr("title","Hide sidebar")
+            v.attr("aria-expanded","true")
+            v.attr("data-tip","Hide sidebar")
+            icon(mut v,"panel-right")
         }
         v.el("nav") { v =>
             v.id("helpLinks")
@@ -330,6 +340,12 @@ priv fn app_page() -> web.Document {
         v.el("aside") { v =>
             v.id("inspector")
             v.attr("aria-label","Image adjustments")
+            v.el("div") { v =>
+                v.id("sidebarHandle")
+                v.class("sidebarHandle")
+                v.attr("data-pointer","")
+                v.attr("aria-hidden","true")
+            }
             v.el("div") { v =>
                 v.id("tabs")
                 v.el("button") { v =>
@@ -669,6 +685,10 @@ priv fn app_page() -> web.Document {
                         v.id("stats")
                     }
                 }
+            }
+            v.el("div") { v =>
+                v.class("sidebarExtra")
+                v.id("sidebarExtra")
                 v.el("details") { v =>
                     v.id("editHistory")
                     v.el("summary") { v => v.text("History") }
@@ -739,15 +759,6 @@ priv fn app_page() -> web.Document {
                         v.text("Open Orion stack · 4 frames")
                     }
                 }
-                v.div { v =>
-                    v.class("footlinks")
-                    v.el("a") { v =>
-                        v.attr("href","/docs/")
-                        v.attr("target","_blank")
-                        v.attr("rel","noopener")
-                        v.text("User guide ↗")
-                    }
-                }
             }
         }
         review_panel(mut v)
@@ -774,6 +785,13 @@ priv fn app_page() -> web.Document {
         v.el("span") { v =>
             v.id("privacy")
             v.text("Local processing · No uploads")
+        }
+        v.el("a") { v =>
+            v.class("guide")
+            v.attr("href","/docs/")
+            v.attr("target","_blank")
+            v.attr("rel","noopener")
+            v.text("User guide")
         }
         release_link(mut v)
     }
@@ -1084,7 +1102,7 @@ priv fn docs_page() -> web.Document {
                 v.attr("href","/app/")
                 v.text("Orion sample")
             }
-            v.text(" or open your own exposure. Choose Open Orion stack to load four frames and try the stacking workspace. Blood Moon runs on your device. Your files stay in the tab and closing it discards your work. Save an image or recipe before leaving.")
+            v.text(" or open your own exposure. Choose Open Orion stack to load four separate exposures with different framing, brightness and noise, then try the stacking workspace. Blood Moon runs on your device. Your files stay in the tab and closing it discards your work. Save an image or recipe before leaving.")
         }
         v.el("h2") { v =>
             v.text("Develop a single exposure")
@@ -1131,7 +1149,7 @@ priv fn docs_page() -> web.Document {
         v.p { v => v.text("Start Multiscale denoise at 0.5 and compare faint detail at 100%. This filter now smooths small differences between nearby pixels. Earlier recipes can look different. Keep the original linear master for measurements.") }
         v.p { v => v.text("Star brightness changes the estimated stellar layer. Range mask and Star mask show grayscale masks. Apply Reduce stars and Stars only separately to the same input at strength 1. Save both layers as FITS masters to retain negative values. Stars can remain in the background, and the star layer can include compact nebular detail.") }
         v.p { v => v.text("Deconvolution accepts an iteration count and optional Gaussian FWHM in pixels, such as 3,2.5. Estimate from stars fits a circular Gaussian and the local sky on at least three isolated stars, then uses their median width (1–12 pixels). Try a manual width if the field is too crowded or noisy.") }
-        v.p { v => v.text("Sharpen uses a labeled Amount slider (0–2) and Radius control (1–4 px). Wavelets, denoise, star tools, masks, deconvolution, lens distortion, binning, pixel math and thresholds use labeled sliders or fields that keep the recipe canonical. Use the icon buttons to edit, reorder or remove a step. History has Undo and Redo buttons above the state list, with Save & recovery in a separate disclosure.") }
+        v.p { v => v.text("Sharpen uses a labeled Amount slider (0–2) and Radius control (1–4 px). Wavelets, denoise, star tools, masks, deconvolution, lens distortion, binning, pixel math and thresholds use labeled sliders or fields that keep the recipe canonical. Use the icon buttons to edit, reorder or remove a step. History has Undo and Redo buttons above the state list, with Save & recovery in a separate disclosure. History, Save & recovery, preview stretch and the sample buttons scroll in their own lower sidebar pane. Drag the sidebar edge to resize it, or use the header button to collapse it. The User guide link is in the footer.") }
         v.el("p") { v =>
             v.text("In ")
             v.el("strong") { v =>
@@ -1335,6 +1353,12 @@ priv fn review_panel(mut v: web.View<web.NoMsg>) {
         v.id("review")
         v.bool_attr("hidden",true)
         v.aria_label("Stack exposures")
+        v.el("div") { v =>
+            v.id("reviewSidebarHandle")
+            v.class("sidebarHandle")
+            v.attr("data-pointer","")
+            v.attr("aria-hidden","true")
+        }
         v.div { v =>
             v.id("reviewTabs")
             v.attr("role","group")

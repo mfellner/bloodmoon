@@ -318,3 +318,44 @@ pub fn Editor.drag_divider(mut s: Editor, e: Vec<str>) {
     }
     s.cmd(["style","main","--split","$pct%"])
 }
+
+pub fn Editor.toggle_sidebar(mut s: Editor) {
+    s.sidebar_open = !s.sidebar_open
+    let state = if s.sidebar_open { "open" } else { "closed" }
+    let label = if s.sidebar_open { "Hide sidebar" } else { "Show sidebar" }
+    let expanded = if s.sidebar_open { "true" } else { "false" }
+    s.cmd(["attr","main","data-sidebar",state])
+    if s.sidebar_open && s.sidebar_width > 0.0 {
+        s.cmd(["style","main","--sidebar","${s.sidebar_width}px"])
+    }
+    s.cmd(["attr","sidebarToggle","aria-expanded",expanded])
+    s.cmd(["attr","sidebarToggle","aria-label",label.clone()])
+    s.cmd(["attr","sidebarToggle","title",label.clone()])
+    s.cmd(["attr","sidebarToggle","data-tip",label])
+}
+
+pub fn Editor.drag_sidebar(mut s: Editor, e: Vec<str>) {
+    if s.busy || !s.sidebar_open { return }
+    let pointer = field(e,2)
+    if e[0] == "pointerdown" && s.sidebar_drag.is_empty() {
+        s.sidebar_drag = pointer.clone()
+        s.sidebar_start_x = num(e,3)
+        let base = if s.sidebar_width > 0.0 { s.sidebar_width } else { 360.0 }
+        s.sidebar_width = base
+        s.sidebar_start_width = base
+        s.cmd(["style","main","--sidebar","${base}px"])
+        return
+    }
+    if pointer != s.sidebar_drag || pointer.is_empty() { return }
+    if e[0] == "pointercancel" {
+        s.sidebar_drag = ""
+        s.sidebar_width = s.sidebar_start_width
+        s.cmd(["style","main","--sidebar","${s.sidebar_width}px"])
+        return
+    }
+    let maxw = if s.pane_width > 0.0 { std.num.max(280.0,std.num.min(640.0,s.pane_width*0.55)) } else { 640.0 }
+    let width = std.num.clamp(s.sidebar_start_width+s.sidebar_start_x-num(e,3),280.0,maxw)
+    s.sidebar_width = width
+    if e[0] == "pointerup" { s.sidebar_drag = "" }
+    s.cmd(["style","main","--sidebar","${width}px"])
+}
